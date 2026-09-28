@@ -431,3 +431,20 @@ Phase 1 is done when each of the following is shown with real command output:
 | `//nolint:<rule>` for individual plugin analyzers is unverified | Phase 1 verifies it in e2e. If it doesn't work, document `//nolint:tricorder` plus `issues.exclusions` on the message prefix |
 | Cold `golangci-lint custom` build time is unmeasured | Measure it in Phase 1 and record it in the README |
 | `chandir` false positives on interface-forced signatures | Documented; justified `//nolint` (nolintlint requires the justification) |
+
+## 12. Run contract (feature-workflow, agreed 2026-09-27)
+
+Copy these verbatim into the Phase 1 plan header.
+
+- **Integration:** (a) merge locally into `main` when green, then remove the worktree.
+- **Base branch:** `main`.
+- **Remote / forge:** none. The repo has no remote (`git remote get-url origin` → "No such remote"), so there is no push and no PR.
+- **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user. It is moot for option (a).
+- **Direct push to base branch:** never.
+- **Branch / worktree:** `feat/go-tricorder-phase1` at `.worktrees/feat/go-tricorder-phase1`.
+- **Sanctioned test command:** `task test`. Task 1 creates the taskfile; before it exists, use `go test ./...`.
+- **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.51.1). There is no `.devcontainer/`.
+- **New dependencies:** only with a present requirement, pinned, and named in the report. Expected: `golang.org/x/tools v0.50.0`, `github.com/golangci/plugin-module-register v0.1.2`.
+- **Reference-doc corrections (§9):** builders write the corrected full files to `docs/proposed/` in the worktree and never touch `~/.config/reference/`. After the run, the controller shows the user the diff and applies it only on an explicit yes (D8).
+- **Boundaries:** 8 h wall clock; dispatch cap 6 × tasks + 6; 2 h without a task completing.
+- **Worktree after merge:** remove it.
