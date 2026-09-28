@@ -5096,8 +5096,10 @@ check() { # $1 = item label, $2 = yq expression that prints "true" when the item
 	fi
 }
 
+# Item 1 also rejects a floor linter listed in linters.disable: golangci-lint
+# accepts a linter in both lists and disables it.
 check "1 every floor linter enabled" \
-	'((load(env(FLOOR)).linters.enable) - (load(env(CONFIG)).linters.enable)) | length == 0'
+	'(((load(env(FLOOR)).linters.enable) - (load(env(CONFIG)).linters.enable)) | length == 0) and (((load(env(CONFIG)).linters.disable // []) - ((load(env(CONFIG)).linters.disable // []) - load(env(FLOOR)).linters.enable)) | length == 0)'
 check "2 every floor revive rule present" \
 	'([load(env(FLOOR)).linters.settings.revive.rules[].name] - [load(env(CONFIG)).linters.settings.revive.rules[].name]) | length == 0'
 check "3 every floor formatter enabled" \
@@ -5162,13 +5164,13 @@ Run:
 ```bash
 # raw output: this first line keeps the host's RTK hook from rewriting the command
 N=$(mktemp)
-for mut in '.linters.enable -= ["dupl"]' '.linters.settings.nolintlint.["require-specific"] = false' '.issues.["max-same-issues"] = 3' '.run.tests = false' '.linters.exclusions.paths += ["examples$"]' '.linters.exclusions.rules += [{"path":"x","linters":["revive"]}]' '.linters.settings.gocyclo.["min-complexity"] = 30' '.linters.exclusions.paths += ["internal$"]' '.formatters.exclusions.paths += ["internal$"]'; do
+for mut in '.linters.enable -= ["dupl"]' '.linters.disable = ["dupl"]' '.linters.settings.nolintlint.["require-specific"] = false' '.issues.["max-same-issues"] = 3' '.run.tests = false' '.linters.exclusions.paths += ["examples$"]' '.linters.exclusions.rules += [{"path":"x","linters":["revive"]}]' '.linters.settings.gocyclo.["min-complexity"] = 30' '.linters.exclusions.paths += ["internal$"]' '.formatters.exclusions.paths += ["internal$"]'; do
   yq "$mut" config/golangci.yml > "$N"
   echo "$mut -> $(CONFIG="$N" sh scripts/floor-check.sh 2>&1 | grep FAIL | cut -c1-7 | tr '\n' ' ')"
 done
 rm -f "$N"
 ```
-Expected, one line per mutation: `dupl` → `FAIL 1`; `require-specific` → `FAIL 5`; `max-same-issues` → `FAIL 7`; `run.tests` → `FAIL 9`; `examples$` → `FAIL 8`; uncommented rule → `FAIL 10`; `min-complexity` → `FAIL 4`; linters `internal$` → `FAIL 10`; formatters `internal$` → `FAIL 10`. No other FAIL appears.
+Expected, one line per mutation: `dupl` → `FAIL 1`; `disable = ["dupl"]` → `FAIL 1`; `require-specific` → `FAIL 5`; `max-same-issues` → `FAIL 7`; `run.tests` → `FAIL 9`; `examples$` → `FAIL 8`; uncommented rule → `FAIL 10`; `min-complexity` → `FAIL 4`; linters `internal$` → `FAIL 10`; formatters `internal$` → `FAIL 10`. No other FAIL appears.
 
 - [ ] **Step 7: Self-lint go-tricorder**
 

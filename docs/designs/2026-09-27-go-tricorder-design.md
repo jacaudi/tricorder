@@ -548,7 +548,8 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
 
 `config/golangci.yml` must hold every one of these relative to `config/fleet-floor.golangci.yml`:
 
-1. Every floor linter in `.linters.enable` is enabled.
+1. Every floor linter in `.linters.enable` is enabled, and none is listed in `.linters.disable`
+   (golangci-lint accepts a linter in both lists and disables it; Task 13 ruling).
 2. Every floor revive rule name in `.linters.settings.revive.rules[].name` is present:
    `var-naming`, `package-comments`, `exported`, `error-return`, `error-naming`,
    `indent-error-flow`, `unexported-return`, `comment-spacings`, `import-shadowing`.
