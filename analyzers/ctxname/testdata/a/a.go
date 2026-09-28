@@ -30,3 +30,7 @@ type iface interface {
 }
 
 type fn func(c context.Context)
+
+type aliasCtx = context.Context
+
+func viaAlias(c aliasCtx) {} // want `context.Context parameter "c" is not named ctx`

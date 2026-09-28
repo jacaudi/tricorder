@@ -57,7 +57,7 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 }
 
 func isContext(t types.Type) bool {
-	named, ok := t.(*types.Named)
+	named, ok := types.Unalias(t).(*types.Named) // aliases of context.Context count too
 	if !ok {
 		return false
 	}
