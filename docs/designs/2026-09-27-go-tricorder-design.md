@@ -410,9 +410,10 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 
   `Sprint` and `Sprintln` map to `Append` and `Appendln` the same way.
 - **Reports at:** the conversion or the `append` call.
-- **Fix:** only for form 1, and only when `b`'s type is exactly `[]byte` (`types.Identical`
-  with an unnamed `[]byte`). A named byte-slice type would change the result type. There is no
-  fix for form 2 (nil semantics, golang/go#77557). The fix has a `.go.golden` test.
+- **Fix:** none (D7). Upstream removed the rewrite (golang/go#77581), and form 2 would also
+  change nil semantics (golang/go#77557). A `.go.golden` identical to the input pins that no
+  fix is emitted. (Execution ruling, Task 12: an earlier revision fixed form 1, contradicting
+  D7 and §9.1; D7 is the user's decision and governs.)
 - **Test files:** checked.
 
 ## 7. `RULES.md`

@@ -4171,8 +4171,8 @@ type Bytes []byte
 
 func forms(w io.Writer, name string, n int) ([]byte, []byte, []byte, Bytes) {
 	buf := []byte("hdr:")
-	buf = fmt.Appendf(buf, "name=%s", name) // want `appending fmt.Sprintf output builds a throwaway string; use fmt.Appendf\(buf, ...\)`
-	buf = fmt.Append(buf, n) // want `appending fmt.Sprint output builds a throwaway string; use fmt.Append\(buf, ...\)`
+	buf = append(buf, []byte(fmt.Sprintf("name=%s", name))...) // want `appending fmt.Sprintf output builds a throwaway string; use fmt.Appendf\(buf, ...\)`
+	buf = append(buf, fmt.Sprint(n)...)                         // want `appending fmt.Sprint output builds a throwaway string; use fmt.Append\(buf, ...\)`
 	raw := []byte(fmt.Sprintf("n=%d", n))                       // want `\[\]byte\(fmt.Sprintf\(...\)\) builds a throwaway string; use fmt.Appendf\(nil, ...\)`
 	w.Write([]byte(fmt.Sprintf("n=%d", n)))
 	var named Bytes
@@ -4286,7 +4286,8 @@ func isWriteCall(call *ast.CallExpr) bool {
 }
 
 // checkAppend handles form 1: append(b, []byte(fmt.Sprintf(...))...) and
-// append(b, fmt.Sprintf(...)...).
+// append(b, fmt.Sprintf(...)...). No fix (D7): upstream removed the
+// fmt.Appendf rewrite (golang/go#77581).
 func checkAppend(pass *analysis.Pass, call *ast.CallExpr, skip map[ast.Node]bool) {
 	if len(call.Args) != 2 || !call.Ellipsis.IsValid() {
 		return
@@ -4297,28 +4298,13 @@ func checkAppend(pass *analysis.Pass, call *ast.CallExpr, skip map[ast.Node]bool
 	if conv, ok := byteConversion(pass, arg); ok {
 		inner = conv
 	}
-	sprint, name, ok := sprintCall(pass, inner)
-	if !ok {
-		return
+	if name, ok := sprintCall(pass, inner); ok {
+		pass.Report(analysis.Diagnostic{
+			Pos:     call.Pos(),
+			End:     call.End(),
+			Message: "appending " + name + " output builds a throwaway string; use " + appendFor(name) + "(" + text(pass.Fset, call.Args[0]) + ", ...) (Go 1.19)",
+		})
 	}
-	dst := call.Args[0]
-	d := analysis.Diagnostic{
-		Pos:     call.Pos(),
-		End:     call.End(),
-		Message: "appending " + name + " output builds a throwaway string; use " + appendFor(name) + "(" + text(pass.Fset, dst) + ", ...) (Go 1.19)",
-	}
-	if types.Identical(pass.TypesInfo.TypeOf(dst), types.NewSlice(types.Typ[types.Byte])) {
-		args := make([]string, 0, len(sprint.Args)+1)
-		args = append(args, text(pass.Fset, dst))
-		for _, a := range sprint.Args {
-			args = append(args, text(pass.Fset, a))
-		}
-		d.SuggestedFixes = []analysis.SuggestedFix{{
-			Message:   "replace with " + appendFor(name),
-			TextEdits: []analysis.TextEdit{{Pos: call.Pos(), End: call.End(), NewText: []byte(appendFor(name) + "(" + join(args) + ")")}},
-		}}
-	}
-	pass.Report(d)
 }
 
 // checkConversion handles form 2: any other []byte(fmt.Sprintf(...)). No fix:
@@ -4328,7 +4314,7 @@ func checkConversion(pass *analysis.Pass, call *ast.CallExpr) {
 	if !ok {
 		return
 	}
-	if _, name, ok := sprintCall(pass, inner); ok {
+	if name, ok := sprintCall(pass, inner); ok {
 		pass.Reportf(call.Pos(), "[]byte(%s(...)) builds a throwaway string; use %s(nil, ...) (Go 1.19)", name, appendFor(name))
 	}
 }
@@ -4346,25 +4332,25 @@ func byteConversion(pass *analysis.Pass, e ast.Expr) (ast.Expr, bool) {
 	return ast.Unparen(call.Args[0]), true
 }
 
-// sprintCall returns the call and its qualified name when e calls fmt.Sprint*.
-func sprintCall(pass *analysis.Pass, e ast.Expr) (*ast.CallExpr, string, bool) {
+// sprintCall returns the qualified name when e calls fmt.Sprint*.
+func sprintCall(pass *analysis.Pass, e ast.Expr) (string, bool) {
 	call, ok := e.(*ast.CallExpr)
 	if !ok || call.Ellipsis.IsValid() {
-		return nil, "", false
+		return "", false
 	}
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
-		return nil, "", false
+		return "", false
 	}
 	fn, ok := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
 	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
-		return nil, "", false
+		return "", false
 	}
 	name := "fmt." + fn.Name()
 	if appendFor(name) == "" {
-		return nil, "", false
+		return "", false
 	}
-	return call, name, true
+	return name, true
 }
 
 func isBuiltin(pass *analysis.Pass, call *ast.CallExpr, name string) bool {
@@ -4380,17 +4366,6 @@ func text(fset *token.FileSet, n ast.Node) string {
 	var buf bytes.Buffer
 	if err := printer.Fprint(&buf, fset, n); err != nil {
 		return "expr"
-	}
-	return buf.String()
-}
-
-func join(parts []string) string {
-	var buf bytes.Buffer
-	for i, p := range parts {
-		if i > 0 {
-			buf.WriteString(", ")
-		}
-		buf.WriteString(p)
 	}
 	return buf.String()
 }
@@ -8011,7 +7986,8 @@ generated block by hand: run `task docs:mgg` in go-tricorder to refresh it (desi
 - **`fmt.Appendf` (Go 1.19).** go-tricorder's `sprintfbytes` reports `[]byte(fmt.Sprintf(...))`
   without an auto-fix: upstream removed that rewrite (golang/go#77581), and the nil semantics
   differ (golang/go#77557). When the bytes go straight to a writer, prefer `fmt.Fprintf(w, ...)`.
-  `append(b, fmt.Sprintf(...)...)` → `fmt.Appendf(b, ...)` is auto-fixed.
+  The append form `append(b, fmt.Sprintf(...)...)` is reported suggesting `fmt.Appendf(b, ...)`,
+  also without a fix.
 - **`time.Tick` (Go 1.23).** Unreferenced tickers are only collected when the main module's
   `go.mod` says `go 1.23` or later.
 - **`new(expr)` (Go 1.26).** go-tricorder's `newval` reports `x := <constant>; ... &x` and
@@ -8155,7 +8131,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
 | <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
-| <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (append form auto-fixed) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
+| <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
 | <a id="tr-tlsfloor"></a>TR-tlsfloor | `tls.Config` `MinVersion` missing or below TLS 1.3 | go-standards §15.1; D22; design §6.5 | tricorder `tlsfloor` | ENFORCED | P1 |
 
 ## go-standards and modern-Go rules
@@ -8264,7 +8240,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | SR-7 | `go test -race` in the `test` task and in CI | samber/cc-skills-golang `testing SKILL.md:36; CI test.yml:45` | `.taskfiles/go.yml` `test` runs `go test ./... -race`; go-standards §9.3 cgo exception (D19) | NOT-STATIC | taskfile `test` (`-race`) |
 | SR-8 | Comma-ok type assertions; consistent receiver kinds; tagged marshaled structs; examples have `// Output:` | samber/cc-skills-golang `structs-interfaces SKILL.md:157,225,247; testing examples.md` | `forcetypeassert`, `recvcheck`, `musttag`, `testableexamples` (baseline) | ENFORCED | P1 (baseline) |
 | SR-9 | depguard additions | samber/cc-skills-golang `modernize versions.md; DI; libraries.md` | depguard deny list (baseline, design §8) | ENFORCED | P1 (baseline) |
-| SR-10 | `append(b, fmt.Sprintf(…)...)` → `fmt.Appendf(b, …)` | samber/cc-skills-golang `modernize versions.md:552` | tricorder `sprintfbytes` (append form auto-fixed) | ENFORCED | P1 (`sprintfbytes`) |
+| SR-10 | `append(b, fmt.Sprintf(…)...)` → `fmt.Appendf(b, …)` | samber/cc-skills-golang `modernize versions.md:552` | tricorder `sprintfbytes` (no auto-fix, D7) | ENFORCED | P1 (`sprintfbytes`) |
 | SR-11 | Don't reuse a parent-bound `assert.New(t)` inside `t.Run` closures (failures are misattributed; subtest shows PASS) | samber/cc-skills-golang `testing SKILL.md:121` | — (planned P3 test rule) | GAP | P3 |
 | SR-12 | Spans are ended and error paths set status; no PII keys in logs; snake_case log keys | samber/cc-skills-golang `observability tracing.md:140; logging.md:196` | `spancheck` `checks: [end, set-status]`; sloglint `forbidden-keys`, `key-naming-case: snake` (baseline) | ENFORCED | P1 (baseline) |
 | SR-13 | Config: `viper.New()` decoded into a typed struct in `cmd/`; no global `viper.*`; viper and cobra imported only under `cmd/` | samber/cc-skills-golang `viper SKILL.md:149` | forbidigo global-viper pattern + depguard `cli-config-in-cmd-only` (baseline) | ENFORCED | P1 (baseline) |
