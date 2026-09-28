@@ -50,6 +50,9 @@ vet, but that hasn't been proven.
    `unexported-return` are already on via the fleet floor); staticcheck ST1003/ST1016; gocritic
    checkers.
 4. Apply the §5 precedence to any rule that conflicts with your standards.
+5. Amend D42 to allow a shared `internal/typeident` package (`types.Unalias` plus named-type
+   identity), and replace the five copies in `cobrarune`, `ctxname`, `httptimeout`, `tlsfloor`
+   and `benchloop` with it (user decision 2026-09-28; Phase 1 final review S4).
 
 **Exit:** no `UNMAPPED` rows; a list of GAP rows to feed P5.
 
