@@ -3151,6 +3151,22 @@ func reassignedSource(n int) *int {
 	_ = n
 	return &x
 }
+
+func side() {}
+
+func commentBefore() *int {
+	/* note
+	*/ x := 30
+	side()
+	return &x // want `x is declared only to take its address; use new\(30\)`
+}
+
+func commentAfter() *int {
+	x := 40 /* note
+	*/
+	side()
+	return &x // want `x is declared only to take its address; use new\(40\)`
+}
 ```
 
 Create `analyzers/newval/testdata/go126/a.go.golden`:
@@ -3244,6 +3260,22 @@ func reassignedSource(n int) *int {
 	n = 2
 	_ = n
 	return &x
+}
+
+func side() {}
+
+func commentBefore() *int {
+	/* note
+	*/ x := 30
+	side()
+	return &x // want `x is declared only to take its address; use new\(30\)`
+}
+
+func commentAfter() *int {
+	x := 40 /* note
+	*/
+	side()
+	return &x // want `x is declared only to take its address; use new\(40\)`
 }
 ```
 
@@ -3507,8 +3539,8 @@ func lineRange(fset *token.FileSet, f *ast.File, stmt ast.Stmt) (start, end toke
 	start = tf.LineStart(first)
 	end = tf.LineStart(last + 1)
 	for _, n := range f.Comments {
-		if n.Pos() >= start && n.End() <= end {
-			return token.NoPos, token.NoPos, false // keep comments sharing the line
+		if n.Pos() < end && n.End() > start {
+			return token.NoPos, token.NoPos, false // keep comments touching the line(s)
 		}
 	}
 	return start, end, true
