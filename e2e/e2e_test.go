@@ -149,8 +149,15 @@ func TestCurrentFixtureMatchesExpected(t *testing.T) {
 }
 
 func TestDisableRemovesExactlyThatRule(t *testing.T) {
-	base := tricorderLines(lint(t, "current", repoPath(t, "config", "golangci.yml"), "--enable-only", "tricorder").report)
+	baseOut := lint(t, "current", repoPath(t, "config", "golangci.yml"), "--enable-only", "tricorder")
 	out := lint(t, "current", configWithDisable(t, "[cobrarune]"), "--enable-only", "tricorder")
+	if baseOut.exit != 1 || out.exit != 1 {
+		t.Fatalf("exit = %d without disable, %d with it; want 1 (findings) for both\nstderr:\n%s%s", baseOut.exit, out.exit, baseOut.stderr, out.stderr)
+	}
+	base := tricorderLines(baseOut.report)
+	if count(base, "cobrarune") == 0 {
+		t.Fatal("cobrarune never fired without disable, so disabling it proves nothing") // positive control
+	}
 	var want []string
 	for _, l := range base {
 		if !strings.HasPrefix(l, "cobrarune: ") {
