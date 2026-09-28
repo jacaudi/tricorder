@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
 )
 
 // All returns every tricorder analyzer, one per rule. Adding a rule means
@@ -21,6 +22,7 @@ func All() []*analysis.Analyzer {
 		cobrarune.Analyzer,
 		ctxname.Analyzer,
 		httptimeout.Analyzer,
+		tlsfloor.Analyzer,
 	}
 }
 
