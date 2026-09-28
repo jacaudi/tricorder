@@ -15,6 +15,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
 	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
 )
 
@@ -30,6 +31,7 @@ func All() []*analysis.Analyzer {
 		httptimeout.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
+		sprintfbytes.Analyzer,
 		tlsfloor.Analyzer,
 	}
 }
