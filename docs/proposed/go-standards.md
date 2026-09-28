@@ -845,7 +845,8 @@ type Secret string
 // String redacts the value for %s and %v.
 func (s Secret) String() string { return "****" }
 
-// Format redacts the value for every fmt verb, including %#v, %d and %x.
+// Format redacts the value for every fmt verb except %p, including %#v, %d
+// and %x. fmt handles %p before calling Format and prints the raw value.
 func (s Secret) Format(f fmt.State, _ rune) {
 	if _, err := io.WriteString(f, "****"); err != nil {
 		return // fmt.State offers no way to report a write error
@@ -866,7 +867,7 @@ func (s Secret) MarshalText() ([]byte, error) { return []byte("****"), nil }
 func (s Secret) Expose() string { return string(s) }
 ```
 
-`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb and `LogValue` covers slog. One gap remains that no method on `Secret` can close: **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (planned tricorder rule `secretfield`).
+`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb except `%p`, and `LogValue` covers slog. Two gaps remain that no method on `Secret` can close. **`%p` bypasses `Format`:** fmt handles the verb before calling any method and prints `%!p(main.Secret=hunter2)` (verified), and `go vet` stays silent because `Secret` implements `fmt.Formatter`, so never format a `Secret` with `%p`. **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (planned tricorder rule `secretfield`, which should also flag `%p` on a `Secret`).
 
 Use `Expose()` only when passing the value to an API client or TLS config. The name is intentional — it is grep-able in code review.
 

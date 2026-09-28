@@ -1,8 +1,8 @@
 package tricorder
 
 import (
+	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -35,7 +35,11 @@ func TestSnippetsAppearVerbatimInProposedStandards(t *testing.T) {
 			return nil
 		}
 		checked++
-		region := snippetRegion(t, path)
+		region, err := snippetRegion(readFile(t, path))
+		if err != nil {
+			t.Errorf("%s: %v", path, err)
+			return nil
+		}
 		for _, b := range blocks {
 			if strings.Contains(b, region) {
 				return nil
@@ -53,18 +57,36 @@ func TestSnippetsAppearVerbatimInProposedStandards(t *testing.T) {
 }
 
 // snippetRegion returns the text between the file's single doc:begin and
-// doc:end lines, with leading and trailing blank lines trimmed.
-func snippetRegion(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
+// doc:end lines, with leading and trailing blank lines trimmed. Markers match
+// only as whole lines, and the region must hold code.
+func snippetRegion(text string) (string, error) {
+	begin, end := "\n"+beginMarker+"\n", "\n"+endMarker+"\n"
+	if strings.Count(text, beginMarker) != 1 || strings.Count(text, endMarker) != 1 ||
+		!strings.Contains(text, begin) || !strings.Contains(text, end) {
+		return "", fmt.Errorf("want exactly one %q line and one %q line", beginMarker, endMarker)
 	}
-	text := string(data)
-	if strings.Count(text, beginMarker) != 1 || strings.Count(text, endMarker) != 1 {
-		t.Fatalf("%s: want exactly one %q and one %q line", path, beginMarker, endMarker)
+	_, after, _ := strings.Cut(text, begin)
+	region, _, found := strings.Cut("\n"+after, end)
+	region = strings.Trim(region, "\n")
+	if !found || region == "" {
+		return "", fmt.Errorf("want code between %q and %q, in that order", beginMarker, endMarker)
 	}
-	_, after, _ := strings.Cut(text, beginMarker+"\n")
-	region, _, _ := strings.Cut(after, endMarker)
-	return strings.Trim(region, "\n")
+	return region, nil
+}
+
+// TestSnippetRegionRejectsMalformedMarkers keeps the D8 proof from passing
+// vacuously: an empty region is contained in every go block.
+func TestSnippetRegionRejectsMalformedMarkers(t *testing.T) {
+	for name, text := range map[string]string{
+		"marker with trailing text": "package p\n\n// doc:begin (shown in §15.2)\nfunc F() {}\n// doc:end\n",
+		"empty region":              "package p\n\n// doc:begin\n// doc:end\n",
+		"end before begin":          "package p\n\n// doc:end\nfunc F() {}\n// doc:begin\n",
+	} {
+		if region, err := snippetRegion(text); err == nil {
+			t.Errorf("%s: got region %q, want an error", name, region)
+		}
+	}
+	if region, err := snippetRegion("package p\n\n// doc:begin\n\nfunc F() {}\n\n// doc:end\n"); err != nil || region != "func F() {}" {
+		t.Errorf("well-formed: got %q, %v; want %q, nil", region, err, "func F() {}")
+	}
 }

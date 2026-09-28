@@ -14,7 +14,8 @@ type Secret string
 // String redacts the value for %s and %v.
 func (s Secret) String() string { return "****" }
 
-// Format redacts the value for every fmt verb, including %#v, %d and %x.
+// Format redacts the value for every fmt verb except %p, including %#v, %d
+// and %x. fmt handles %p before calling Format and prints the raw value.
 func (s Secret) Format(f fmt.State, _ rune) {
 	if _, err := io.WriteString(f, "****"); err != nil {
 		return // fmt.State offers no way to report a write error
