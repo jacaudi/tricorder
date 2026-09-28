@@ -1,0 +1,224 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jacaudi/tricorder"
+)
+
+type issue struct {
+	FromLinter string `json:"FromLinter"`
+	Text       string `json:"Text"`
+	Pos        struct {
+		Filename string `json:"Filename"`
+		Line     int    `json:"Line"`
+	} `json:"Pos"`
+}
+
+type report struct {
+	Issues []issue `json:"Issues"`
+}
+
+type outcome struct {
+	report report
+	stderr string
+	exit   int
+}
+
+var disableLine = regexp.MustCompile(`(?m)^(\s*)disable: \[\]$`)
+
+func repoPath(t *testing.T, parts ...string) string {
+	t.Helper()
+	root, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatalf("resolve repo root: %v", err)
+	}
+	return filepath.Join(append([]string{root}, parts...)...)
+}
+
+// lint runs bin/custom-gcl in the fixture module dir with the given config.
+func lint(t *testing.T, fixture, config string, extra ...string) outcome {
+	t.Helper()
+	bin := repoPath(t, "bin", "custom-gcl")
+	if _, err := os.Stat(bin); err != nil {
+		t.Fatalf("custom binary missing (run task gcl:build): %v", err)
+	}
+	args := append([]string{"run", "--output.json.path", "stdout", "--show-stats=false", "-c", config}, extra...)
+	args = append(args, "./...")
+	cmd := exec.CommandContext(t.Context(), bin, args...)
+	cmd.Dir = repoPath(t, "e2e", "testdata", fixture)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	exit := 0
+	if err := cmd.Run(); err != nil {
+		exitErr, ok := errors.AsType[*exec.ExitError](err)
+		if !ok {
+			t.Fatalf("run %s: %v", bin, err)
+		}
+		exit = exitErr.ExitCode()
+	}
+	var r report
+	if stdout.Len() > 0 {
+		if err := json.NewDecoder(&stdout).Decode(&r); err != nil {
+			t.Fatalf("decode JSON output: %v\nstderr:\n%s", err, stderr.String())
+		}
+	}
+	return outcome{report: r, stderr: stderr.String(), exit: exit}
+}
+
+// tricorderLines renders tricorder findings as sorted "<rule>: <file>:<line>".
+func tricorderLines(r report) []string {
+	var lines []string
+	for _, is := range r.Issues {
+		if is.FromLinter != "tricorder" {
+			continue
+		}
+		rule, _, _ := strings.Cut(is.Text, ": ")
+		lines = append(lines, fmt.Sprintf("%s: %s:%d", rule, is.Pos.Filename, is.Pos.Line))
+	}
+	slices.Sort(lines)
+	return lines
+}
+
+func readExpected(t *testing.T) []string {
+	t.Helper()
+	data, err := os.ReadFile(repoPath(t, "e2e", "testdata", "current", "expected.txt"))
+	if err != nil {
+		t.Fatalf("read expected.txt: %v", err)
+	}
+	return strings.Split(strings.TrimSpace(string(data)), "\n")
+}
+
+// configWithDisable writes a copy of config/golangci.yml whose tricorder
+// disable list is value, and returns its path.
+func configWithDisable(t *testing.T, value string) string {
+	t.Helper()
+	data, err := os.ReadFile(repoPath(t, "config", "golangci.yml"))
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if n := len(disableLine.FindAll(data, -1)); n != 1 {
+		t.Fatalf("config has %d lines matching %s, want exactly 1", n, disableLine)
+	}
+	path := filepath.Join(t.TempDir(), "golangci.yml")
+	patched := disableLine.ReplaceAll(data, []byte("${1}disable: "+value))
+	if err := os.WriteFile(path, patched, 0o600); err != nil {
+		t.Fatalf("write patched config: %v", err)
+	}
+	return path
+}
+
+func count(lines []string, rule string) int {
+	n := 0
+	for _, l := range lines {
+		if strings.HasPrefix(l, rule+": ") {
+			n++
+		}
+	}
+	return n
+}
+
+func TestCurrentFixtureMatchesExpected(t *testing.T) {
+	out := lint(t, "current", repoPath(t, "config", "golangci.yml"), "--enable-only", "tricorder")
+	if out.exit != 1 {
+		t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	got := tricorderLines(out.report)
+	want := readExpected(t)
+	if !slices.Equal(got, want) {
+		t.Errorf("tricorder findings differ from expected.txt\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	for _, a := range tricorder.All() {
+		if count(got, a.Name) == 0 {
+			t.Errorf("rule %s never fired on the current fixture", a.Name)
+		}
+	}
+}
+
+func TestDisableRemovesExactlyThatRule(t *testing.T) {
+	base := tricorderLines(lint(t, "current", repoPath(t, "config", "golangci.yml"), "--enable-only", "tricorder").report)
+	out := lint(t, "current", configWithDisable(t, "[cobrarune]"), "--enable-only", "tricorder")
+	var want []string
+	for _, l := range base {
+		if !strings.HasPrefix(l, "cobrarune: ") {
+			want = append(want, l)
+		}
+	}
+	if got := tricorderLines(out.report); !slices.Equal(got, want) {
+		t.Errorf("with disable: [cobrarune]\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestDisableUnknownRuleFails(t *testing.T) {
+	out := lint(t, "current", configWithDisable(t, "[nosuchrule]"), "--enable-only", "tricorder")
+	if out.exit != 3 {
+		t.Errorf("exit = %d, want 3 for an unknown rule", out.exit)
+	}
+	if !strings.Contains(out.stderr, `unknown rule "nosuchrule"`) {
+		t.Errorf("stderr does not name the unknown rule:\n%s", out.stderr)
+	}
+}
+
+func TestNolintSemantics(t *testing.T) {
+	out := lint(t, "current", repoPath(t, "config", "golangci.yml"), "--enable-only", "tricorder")
+	got := tricorderLines(out.report)
+	if slices.Contains(got, "ctxname: ctx.go:7") {
+		t.Error("//nolint:tricorder did not suppress the ctxname finding on ctx.go:7")
+	}
+	if !slices.Contains(got, "ctxname: ctx.go:9") {
+		t.Error("//nolint:ctxname unexpectedly suppressed the finding on ctx.go:9")
+	}
+	if !strings.Contains(out.stderr, "Found unknown linters in //nolint directives: ctxname") {
+		t.Errorf("stderr lacks the unknown-linter warning for //nolint:ctxname:\n%s", out.stderr)
+	}
+}
+
+func TestVersionGateWithPositiveControl(t *testing.T) {
+	for _, name := range []string{"gated.go", "gated_test.go"} {
+		cur, err := os.ReadFile(repoPath(t, "e2e", "testdata", "current", name))
+		if err != nil {
+			t.Fatalf("read current/%s: %v", name, err)
+		}
+		old, err := os.ReadFile(repoPath(t, "e2e", "testdata", "go118", name))
+		if err != nil {
+			t.Fatalf("read go118/%s: %v", name, err)
+		}
+		if !bytes.Equal(cur, old) {
+			t.Errorf("go118/%s is not byte-identical to current/%s", name, name)
+		}
+	}
+	got := tricorderLines(lint(t, "go118", repoPath(t, "config", "golangci.yml"), "--enable-only", "tricorder").report)
+	for _, gated := range []string{"benchloop", "sprintfbytes", "newval"} {
+		if n := count(got, gated); n != 0 {
+			t.Errorf("gated rule %s fired %d times on a go 1.18 module, want 0", gated, n)
+		}
+	}
+	for _, control := range []string{"ctxname", "cobrarune"} {
+		if count(got, control) == 0 {
+			t.Errorf("positive control %s did not fire on the go118 fixture; did tricorder load?", control)
+		}
+	}
+}
+
+func TestMusttagCoversViperMethods(t *testing.T) {
+	out := lint(t, "musttag", repoPath(t, "config", "golangci.yml"))
+	for _, is := range out.report.Issues {
+		if is.FromLinter == "musttag" {
+			return
+		}
+	}
+	t.Errorf("no musttag finding on (*viper.Viper).Unmarshal of an untagged struct; stderr:\n%s", out.stderr)
+}

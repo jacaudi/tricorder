@@ -1,0 +1,12 @@
+package fixture
+
+import "fmt"
+
+func timeout() *int {
+	t := 30
+	return &t
+}
+
+func render(n int) []byte {
+	return []byte(fmt.Sprintf("n=%d", n))
+}
