@@ -31,7 +31,7 @@ Research inputs, verified 2026-09-27:
   `internal/gover`, the baseline `config/golangci.yml`, `config/custom-gcl.yml`, the e2e harness,
   and `RULES.md` v1.
 - **Analyzers:** `cobrarune`, `ctxname`, `chandir`, `httptimeout`, `tlsfloor`, `enumstringer`,
-  `newval`, `nogoinctor`, `bloop`, `fmtappendf`.
+  `newval`, `nogoinctor`, `benchloop`, `sprintfbytes`.
 - **Reference docs:** correct `modern-go-guidelines.md` and `go-standards.md` (spec §9).
 
 **Exit:** the spec §10 done criteria, shown with real output.
@@ -111,20 +111,19 @@ hasn't added it. If it has, mark it ENFORCED instead of writing it.
 These are the GAP rows produced by Phase 2. Likely candidates, to confirm in P2:
 - no `Get` prefix on getters;
 - `Must*` naming;
-- a function that exits must not have pending defers;
 - subtest names without spaces;
 - got-before-want in failure messages;
 - `%q` instead of `'%s'`;
 - flags defined only in `main`;
-- no goroutines in `init()`;
 - `typednilerr`: never return a typed-nil pointer as an `error`. No existing linter catches it
   (confirmed: staticcheck, nilnil, nilnesserr, nilerr and vet nilness all miss it);
 - `logandreturn`: don't log an error and also return it (upstream-rules.md);
 - `regexpinfunc`: `regexp.MustCompile` with a constant pattern inside a function body belongs
   in a package-level var. SA6000 only covers loops.
 
-(Printf wrappers ending in `f` and test helpers calling `t.Helper()` were removed from this
-list: the baseline covers them with `goprintffuncname` and `thelper`.)
+(Removed from this list because existing linters cover them: printf wrappers ending in `f`
+(`goprintffuncname`), test helpers calling `t.Helper()` (`thelper`), exiting with pending defers
+(gocritic `exitAfterDefer`), and goroutines in `init()` (`gochecknoinits`).)
 
 ## Phase 6: Module-wide analysis
 
@@ -138,7 +137,7 @@ list: the baseline covers them with `goprintffuncname` and `thelper`.)
 These rules aren't go/analysis rules, so they need a separate command or CI step:
 - no `pkg/`;
 - `cmd/<bin>/main.go`;
-- `examples/` with its own go.mod and a README;
+- `examples/<name>/` as `package main` inside the main module, with a README (D24);
 - lowercase `taskfile.yml` + `.taskfiles/` per the github-actions-align contract (`task ci`; decision D11);
 - `.golangci.yml` at the repo root;
 - README section order (§11.1);
@@ -153,13 +152,17 @@ Design it separately when Phase 1 is done.
 
 ## Fleet integration (after Phase 1)
 
+- **First, publish go-tricorder** (a remote plus a tag), then run the live consumer test of
+  `config/custom-gcl.yml` that Phase 1 could only check statically (design §2).
+
 Make tricorder the lint gate that `github-actions-align` rolls out. The templates live at
 `~/.claude/skills/github-actions-align/templates/`, which is not in a git repo, so these changes
 are tracked here rather than as issues.
 
-- **`templates/taskfiles/go.yml`:** `lint` and `fmt:check` must run `golangci-lint custom`, then
-  `bin/custom-gcl run` / `fmt --diff`. The stock binary hard-fails on a config that names the
-  tricorder plugin.
+- **`templates/taskfiles/go.yml`:** adopt go-tricorder's own D25 deviation: `lint` depends on a
+  `gcl:build` task (`golangci-lint custom` with `sources:`/`generates:`) and runs `bin/custom-gcl run`.
+  `fmt`/`fmt:check` keep the stock `golangci-lint fmt`, which works with a plugin config
+  (verified, design gate 1).
 - **`templates/lint/.golangci.yml`:** replace it with, or generate it from, go-tricorder's
   `config/golangci.yml`, so the fleet has one baseline and not two (D12). Also add
   `templates/.custom-gcl.yml`.
