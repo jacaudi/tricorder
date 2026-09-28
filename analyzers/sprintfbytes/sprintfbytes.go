@@ -70,7 +70,8 @@ func isWriteCall(call *ast.CallExpr) bool {
 }
 
 // checkAppend handles form 1: append(b, []byte(fmt.Sprintf(...))...) and
-// append(b, fmt.Sprintf(...)...).
+// append(b, fmt.Sprintf(...)...). No fix (D7): upstream removed the
+// fmt.Appendf rewrite (golang/go#77581).
 func checkAppend(pass *analysis.Pass, call *ast.CallExpr, skip map[ast.Node]bool) {
 	if len(call.Args) != 2 || !call.Ellipsis.IsValid() {
 		return
@@ -81,28 +82,13 @@ func checkAppend(pass *analysis.Pass, call *ast.CallExpr, skip map[ast.Node]bool
 	if conv, ok := byteConversion(pass, arg); ok {
 		inner = conv
 	}
-	sprint, name, ok := sprintCall(pass, inner)
-	if !ok {
-		return
+	if name, ok := sprintCall(pass, inner); ok {
+		pass.Report(analysis.Diagnostic{
+			Pos:     call.Pos(),
+			End:     call.End(),
+			Message: "appending " + name + " output builds a throwaway string; use " + appendFor(name) + "(" + text(pass.Fset, call.Args[0]) + ", ...) (Go 1.19)",
+		})
 	}
-	dst := call.Args[0]
-	d := analysis.Diagnostic{
-		Pos:     call.Pos(),
-		End:     call.End(),
-		Message: "appending " + name + " output builds a throwaway string; use " + appendFor(name) + "(" + text(pass.Fset, dst) + ", ...) (Go 1.19)",
-	}
-	if types.Identical(pass.TypesInfo.TypeOf(dst), types.NewSlice(types.Typ[types.Byte])) {
-		args := make([]string, 0, len(sprint.Args)+1)
-		args = append(args, text(pass.Fset, dst))
-		for _, a := range sprint.Args {
-			args = append(args, text(pass.Fset, a))
-		}
-		d.SuggestedFixes = []analysis.SuggestedFix{{
-			Message:   "replace with " + appendFor(name),
-			TextEdits: []analysis.TextEdit{{Pos: call.Pos(), End: call.End(), NewText: []byte(appendFor(name) + "(" + join(args) + ")")}},
-		}}
-	}
-	pass.Report(d)
 }
 
 // checkConversion handles form 2: any other []byte(fmt.Sprintf(...)). No fix:
@@ -112,7 +98,7 @@ func checkConversion(pass *analysis.Pass, call *ast.CallExpr) {
 	if !ok {
 		return
 	}
-	if _, name, ok := sprintCall(pass, inner); ok {
+	if name, ok := sprintCall(pass, inner); ok {
 		pass.Reportf(call.Pos(), "[]byte(%s(...)) builds a throwaway string; use %s(nil, ...) (Go 1.19)", name, appendFor(name))
 	}
 }
@@ -130,25 +116,25 @@ func byteConversion(pass *analysis.Pass, e ast.Expr) (ast.Expr, bool) {
 	return ast.Unparen(call.Args[0]), true
 }
 
-// sprintCall returns the call and its qualified name when e calls fmt.Sprint*.
-func sprintCall(pass *analysis.Pass, e ast.Expr) (*ast.CallExpr, string, bool) {
+// sprintCall returns the qualified name when e calls fmt.Sprint*.
+func sprintCall(pass *analysis.Pass, e ast.Expr) (string, bool) {
 	call, ok := e.(*ast.CallExpr)
 	if !ok || call.Ellipsis.IsValid() {
-		return nil, "", false
+		return "", false
 	}
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
-		return nil, "", false
+		return "", false
 	}
 	fn, ok := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
 	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
-		return nil, "", false
+		return "", false
 	}
 	name := "fmt." + fn.Name()
 	if appendFor(name) == "" {
-		return nil, "", false
+		return "", false
 	}
-	return call, name, true
+	return name, true
 }
 
 func isBuiltin(pass *analysis.Pass, call *ast.CallExpr, name string) bool {
@@ -164,17 +150,6 @@ func text(fset *token.FileSet, n ast.Node) string {
 	var buf bytes.Buffer
 	if err := printer.Fprint(&buf, fset, n); err != nil {
 		return "expr"
-	}
-	return buf.String()
-}
-
-func join(parts []string) string {
-	var buf bytes.Buffer
-	for i, p := range parts {
-		if i > 0 {
-			buf.WriteString(", ")
-		}
-		buf.WriteString(p)
 	}
 	return buf.String()
 }

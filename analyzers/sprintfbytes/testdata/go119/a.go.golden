@@ -9,8 +9,8 @@ type Bytes []byte
 
 func forms(w io.Writer, name string, n int) ([]byte, []byte, []byte, Bytes) {
 	buf := []byte("hdr:")
-	buf = fmt.Appendf(buf, "name=%s", name) // want `appending fmt.Sprintf output builds a throwaway string; use fmt.Appendf\(buf, ...\)`
-	buf = fmt.Append(buf, n) // want `appending fmt.Sprint output builds a throwaway string; use fmt.Append\(buf, ...\)`
+	buf = append(buf, []byte(fmt.Sprintf("name=%s", name))...) // want `appending fmt.Sprintf output builds a throwaway string; use fmt.Appendf\(buf, ...\)`
+	buf = append(buf, fmt.Sprint(n)...)                         // want `appending fmt.Sprint output builds a throwaway string; use fmt.Append\(buf, ...\)`
 	raw := []byte(fmt.Sprintf("n=%d", n))                       // want `\[\]byte\(fmt.Sprintf\(...\)\) builds a throwaway string; use fmt.Appendf\(nil, ...\)`
 	w.Write([]byte(fmt.Sprintf("n=%d", n)))
 	var named Bytes
