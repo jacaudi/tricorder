@@ -263,8 +263,8 @@ Every other row is written in Task 3 exactly as in the table above.
 | UP-111 | modernize `stringsbuilder`; gocritic `preferFprint`; staticcheck `QF1012` | ENFORCED | P2 |
 | UP-112 | prealloc (slices) — missing: map size hints (declined: C09, D14) | PARTIAL | P2 |
 
-UP-107 and UP-111 change only by gaining a perfsprint line, and UP-2 and UP-9 only by gaining
-a revive line. Their cells change only in "Enforced by".
+UP-107 gains a perfsprint golden line in Task 4 but its cells stay the same (it is listed so
+the Task 3 table is complete). UP-2, UP-9 and UP-111 change only in "Enforced by".
 
 ## Candidates tested
 

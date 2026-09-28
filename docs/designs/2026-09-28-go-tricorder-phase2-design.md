@@ -112,7 +112,9 @@ This matches `internal/gover` and `internal/scope` (go-standards §11.2) and kee
 | `ctxname` | `isContext(t)`: unalias, **no** deref | `typeident.Is(t, "context", "Context")` |
 | `benchloop` | `benchParam`: requires `*types.Pointer`, **no unalias** (`benchloop.go:63`) | `ptr, ok := types.Unalias(pass.TypesInfo.TypeOf(params[0].Type)).(*types.Pointer)`, then `ok && typeident.Is(ptr.Elem(), "testing", "B")` |
 
-The private helpers `isNamed`, `isCommand` and `isContext` are deleted.
+The private helpers `isNamed` and `isContext` are deleted. `isCommand` stays as a one-line
+wrapper, `return typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")`, because it has
+two call sites and keeps the cobra path in one place.
 
 **The benchloop exception is intended.** A benchmark whose parameter is spelled through an
 alias (`type B = testing.B; func BenchmarkX(b *B)`) is now recognised, and a new analysistest
