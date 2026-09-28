@@ -101,6 +101,8 @@ The verified research behind this design is in `docs/research/`:
 go-tricorder/
   analyzers/<rule>/            one package per rule: <rule>.go, <rule>_test.go, testdata/
   internal/gover/              file-level Go version gate (§4.2)
+  internal/scope/              which files a rule inspects: generated never, tests per rule (D42)
+  scripts/                     floor-check.sh, mgg-snapshot.sh (D42)
   tricorder.go                 func All() []*analysis.Analyzer: the single registry list
   plugin/                      register.Plugin("tricorder", New) in the one allowed init() (D26)
   config/golangci.yml          baseline config for consuming repos AND for this repo (single source)
@@ -121,7 +123,7 @@ go-tricorder/
                                `task docs:mgg` (verified on task 3.51.1)
 ```
 
-The root `taskfile.yml`'s `ci` runs `repo:ci`, `go:ci` and `floor:check`. The root taskfile is
+The root `taskfile.yml`'s `ci` runs `repo:ci`, `go:ci`, `floor:check` and `e2e` (D42). The root taskfile is
 generated per repo, so this is not a template deviation. `.worktrees/` goes in
 `.git/info/exclude`, never in the committed `.gitignore` (feature-workflow). The fleet
 `gitignore.base` commits `.worktrees/`; this repo doesn't. That known drift is left to Fleet
@@ -348,7 +350,7 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
   Constants have no evaluation order, so moving them is safe. Non-constant expressions like
   `time.Now()`, or a variable reassigned between the declaration and `&x`, change meaning
   (gate 3 S-4, verified) and are never reported.
-- **Fix:** offered only when `<expr>` is a **basic literal**, optionally with a unary `-` or `+`
+- **Fix:** offered only when the declaration shares none of its lines with a sibling statement or its block's braces (so deleting the line removes nothing else; plan gate 1 S4), and only when `<expr>` is a **basic literal**, optionally with a unary `-` or `+`
   (`30`, `-1`, `"s"`, `2.5`). Such an expression has no identifiers and no side effects, so it
   can move safely. Named constants and `true`/`false` get the diagnostic only (condition 5
   guards their resolution). The
@@ -656,7 +658,7 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
      - logging inside `run` uses the `…Context` slog variants (sloglint).
    - **§13.2 health checker:** rename `HealthState` → `State` and `HealthChecker` → `Checker`
      (revive stutter); handle both `fmt.Fprintf` errors (errcheck); give `State` a `String()`
-     (enumstringer) and report it with `%s`; add doc comments to every exported symbol
+     (enumstringer) and report it with `%q` (D42); add doc comments to every exported symbol
      (godoclint, revive `exported`).
    - **Appendix B:** `fmt.Fprintf(&sb, …)` instead of `sb.WriteString(fmt.Sprintf(…))`
      (staticcheck QF1012); add doc comments on `Error`, `Unwrap` and the enum constants.
@@ -688,8 +690,8 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
    - §4.2: the computed-unit iota form `KB ByteSize = 1 << (10 * (iota + 1))` (D36);
    - §4.4: the two `Close` idioms under errcheck `check-blank` (D38);
    - §4.1 or §12: the embedding note (D39);
-   - §15.2: the `Secret` fix (D40): `GoString`, `Format` and `LogValue`, plus the unexported-field
-     struct rule;
+   - §15.2: the `Secret` fix (D40): `Format` and `LogValue`, plus the unexported-field struct rule
+     (the struct implements `Format` and `LogValue`);
    - practices the audit found missing from go-standards:
      - make the zero value useful (EG#allocation_new);
      - multiple returns instead of in-band errors (EG#multiple-returns);

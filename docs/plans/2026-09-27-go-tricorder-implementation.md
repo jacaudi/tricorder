@@ -45,6 +45,7 @@
 - **Go:** the `go` directive is `go 1.26.0`. Direct requires are exactly `golang.org/x/tools v0.50.0` and `github.com/golangci/plugin-module-register v0.1.2` (design §4.4); `go mod tidy` adds indirect requires (`golang.org/x/mod v0.41.0`, `golang.org/x/sync v0.23.0`). Never add another direct dependency.
 - **golangci-lint:** v2.14.0, built with `golangci-lint custom` into `bin/custom-gcl`. Lint and format only through `bin/custom-gcl` (design D25); the stock binary cannot load the config.
 - **Versions verified on the host (macOS, BSD tools):** go 1.27.1, golangci-lint 2.13.2 (used only to run `golangci-lint custom`), task 3.51.1, yq v4.53.2, shellcheck, yamllint, govulncheck. `sed -i ''` is the BSD form and is correct here.
+- **Run commands exactly as the plan's `bash` blocks show them, including the first comment line.** On this host an RTK hook rewrites commands such as `go test`, `grep` and `git status` into compressed forms whose output differs from `Expected:`. A command whose text starts with a comment line is passed through unchanged (checked with `rtk hook check`), so every command block starts with `# raw output: …`.
 - **Network:** allowed only for `go get`/`go mod tidy` module downloads, `golangci-lint custom` (clones golangci-lint v2.14.0), govulncheck, and the use-modern-go CLI.
 - **TDD:** each task writes its test first, runs it and sees it fail for the stated reason, then implements. Paste the failing and passing output in the report. Tasks 16 and 17 state their exemption.
 - **Commits:** one commit per task with the message given, ending with the trailer `Co-Authored-By: Claude <noreply@anthropic.com>`. Commits are SSH-signed by the user's git config: never pass `-c commit.gpgsign=false`, `--no-gpg-sign`, or `--no-verify`. If signing fails or hangs, stop and report BLOCKED. Never push. Never amend a previous task's commit.
@@ -83,8 +84,13 @@ Plan-level rulings are recorded in the design as **D42** (plan gate 1, `docs/res
 
 - [ ] **Step 1: Create the module**
 
-Run: `go mod init github.com/jacaudi/tricorder && go mod edit -go=1.26.0 && go get golang.org/x/tools@v0.50.0`
-Expected: `go: added golang.org/x/tools v0.50.0`; `grep '^go ' go.mod` prints `go 1.26.0`.
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go mod init github.com/jacaudi/tricorder && go mod edit -go=1.26.0 && go get golang.org/x/tools@v0.50.0 && grep '^go ' go.mod
+```
+
+Expected: `go: added golang.org/x/tools v0.50.0`, then `go 1.26.0`.
 
 - [ ] **Step 2: Create the repo files**
 
@@ -471,7 +477,12 @@ func TestFileAtLeastWithoutRecordedVersion(t *testing.T) {
 
 - [ ] **Step 4: Run it to see it fail**
 
-Run: `go test ./internal/gover/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./internal/gover/
+```
+
 Expected: FAIL — build failure `undefined: AtLeast` / `undefined: FileAtLeast` (no package source yet).
 
 - [ ] **Step 5: Implement**
@@ -568,7 +579,12 @@ func IsTestFile(pass *analysis.Pass, f *ast.File) bool {
 
 - [ ] **Step 6: Run the tests to see them pass**
 
-Run: `go mod tidy && task test`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go mod tidy && task test
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/internal/gover`; `internal/scope` reports `[no test files]`; exit 0.
 
 
@@ -576,6 +592,7 @@ Expected: `ok  github.com/jacaudi/tricorder/internal/gover`; `internal/scope` re
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add go.mod go.sum .gitignore .yamllint.yml taskfile.yml .taskfiles internal
 git commit -m "build: module skeleton, task contract, version gate and file scope
 
@@ -596,7 +613,12 @@ Expected: exit 0, and `git log -1 --format=%s` prints `build: module skeleton, t
 
 - [ ] **Step 1: Add the plugin dependency**
 
-Run: `go get github.com/golangci/plugin-module-register@v0.1.2`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go get github.com/golangci/plugin-module-register@v0.1.2
+```
+
 Expected: `go: added github.com/golangci/plugin-module-register v0.1.2`
 
 - [ ] **Step 2: Write the failing tests**
@@ -706,7 +728,12 @@ func TestPluginIsRegistered(t *testing.T) {
 
 - [ ] **Step 3: Run them to see them fail**
 
-Run: `go test . ./plugin/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test . ./plugin/
+```
+
 Expected: FAIL — build failures (`undefined: All`, `undefined: Select`, `undefined: New`, `undefined: Name`).
 
 - [ ] **Step 4: Implement**
@@ -847,12 +874,22 @@ plugins:
 
 - [ ] **Step 5: Run the tests to see them pass**
 
-Run: `go mod tidy && task test`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go mod tidy && task test
+```
+
 Expected: `ok` for `github.com/jacaudi/tricorder`, `internal/gover`, `plugin`; exit 0.
 
 - [ ] **Step 6: Build the custom binary**
 
-Run: `task go:gcl:build && bin/custom-gcl version`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+task go:gcl:build && bin/custom-gcl version
+```
+
 Expected: exit 0 and a version line starting `golangci-lint has version v2.14.0-custom-gcl`. (`golangci-lint custom` needs network access.)
 
 
@@ -860,6 +897,7 @@ Expected: exit 0 and a version line starting `golangci-lint has version v2.14.0-
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add doc.go tricorder.go tricorder_test.go plugin .custom-gcl.yml go.mod go.sum
 git commit -m "feat: analyzer registry, rule selection and tricorder plugin
 
@@ -969,13 +1007,23 @@ module a
 go 1.26
 ```
 
-Run: `go mod tidy && grep -c 'golang.org/x/sync v0.23.0 // indirect\|golang.org/x/mod v0.41.0 // indirect' go.mod`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go mod tidy && grep -c 'golang.org/x/sync v0.23.0 // indirect\|golang.org/x/mod v0.41.0 // indirect' go.mod
+```
+
 Expected: `2` — the analysistest test pulls in `go/packages`, which needs these indirect requires in go.mod and go.sum.
 
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/ctxname/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/ctxname/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: ctxname.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -1062,7 +1110,12 @@ func isContext(t types.Type) bool {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/ctxname/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/ctxname/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/ctxname`
 
 - [ ] **Step 5: Register the analyzer**
@@ -1102,7 +1155,7 @@ with:
 ```
 
 
-Append this to the end of `tricorder_test.go` (after the last `}`, with one blank line before it):
+Append this to the end of `tricorder_test.go` (after the last `}`, with one blank line before it). These two are characterization tests of Task 2's `Select`: they need a registered rule, so they arrive now and pass immediately. That is expected, not a TDD violation:
 
 ```go
 func TestSelectDisablesNamedRule(t *testing.T) {
@@ -1129,7 +1182,12 @@ func TestSelectErrorListsValidRules(t *testing.T) {
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `1`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -1137,6 +1195,7 @@ Expected: gofmt prints nothing; the count is `1`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/ctxname tricorder.go tricorder_test.go go.mod go.sum
 git commit -m "feat(analyzers): add ctxname rule
 
@@ -1237,7 +1296,12 @@ type Command struct {
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/cobrarune/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/cobrarune/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: cobrarune.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -1333,7 +1397,12 @@ func isCommand(t types.Type) bool {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/cobrarune/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/cobrarune/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/cobrarune`
 
 - [ ] **Step 5: Register the analyzer**
@@ -1369,7 +1438,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `2`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -1377,6 +1451,7 @@ Expected: gofmt prints nothing; the count is `2`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/cobrarune tricorder.go
 git commit -m "feat(analyzers): add cobrarune rule
 
@@ -1490,7 +1565,12 @@ go 1.26
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/chandir/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/chandir/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: chandir.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -1677,7 +1757,12 @@ func calleeIdent(call *ast.CallExpr) *ast.Ident {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/chandir/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/chandir/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/chandir`
 
 - [ ] **Step 5: Register the analyzer**
@@ -1713,7 +1798,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `3`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -1721,6 +1811,7 @@ Expected: gofmt prints nothing; the count is `3`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/chandir tricorder.go
 git commit -m "feat(analyzers): add chandir rule
 
@@ -1807,7 +1898,12 @@ go 1.26
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/httptimeout/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/httptimeout/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: httptimeout.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -1893,7 +1989,12 @@ func isNamed(t types.Type, path, name string) bool {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/httptimeout/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/httptimeout/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/httptimeout`
 
 - [ ] **Step 5: Register the analyzer**
@@ -1929,7 +2030,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `4`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -1937,6 +2043,7 @@ Expected: gofmt prints nothing; the count is `4`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/httptimeout tricorder.go
 git commit -m "feat(analyzers): add httptimeout rule
 
@@ -2018,7 +2125,12 @@ go 1.26
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/tlsfloor/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/tlsfloor/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: tlsfloor.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -2048,7 +2160,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
-const message = "tls.Config allows TLS below 1.3; set MinVersion: tls.VersionTLS13 (go-standards §15.1), or justify a downgrade with //nolint:tricorder // tlsfloor: <why>"
+const message = "tls.Config allows TLS below 1.3; set MinVersion: tls.VersionTLS13, or justify a downgrade with //nolint:tricorder // tlsfloor: <why> (go-standards §15.1)"
 
 // Analyzer reports tls.Config literals whose MinVersion is missing or a
 // constant below TLS 1.3.
@@ -2110,7 +2222,12 @@ func isNamed(t types.Type, path, name string) bool {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/tlsfloor/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/tlsfloor/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/tlsfloor`
 
 - [ ] **Step 5: Register the analyzer**
@@ -2146,7 +2263,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `5`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -2154,6 +2276,7 @@ Expected: gofmt prints nothing; the count is `5`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/tlsfloor tricorder.go
 git commit -m "feat(analyzers): add tlsfloor rule
 
@@ -2279,7 +2402,12 @@ go 1.26
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/enumstringer/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/enumstringer/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: enumstringer.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -2423,7 +2551,12 @@ func hasString(tn *types.TypeName) bool {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/enumstringer/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/enumstringer/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/enumstringer`
 
 - [ ] **Step 5: Register the analyzer**
@@ -2459,7 +2592,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `6`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -2467,6 +2605,7 @@ Expected: gofmt prints nothing; the count is `6`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/enumstringer tricorder.go
 git commit -m "feat(analyzers): add enumstringer rule
 
@@ -2621,7 +2760,12 @@ go 1.26
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/nogoinctor/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/nogoinctor/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: nogoinctor.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -2726,7 +2870,12 @@ func spawner(pass *analysis.Pass, call *ast.CallExpr) string {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/nogoinctor/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/nogoinctor/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/nogoinctor`
 
 - [ ] **Step 5: Register the analyzer**
@@ -2762,7 +2911,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `7`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -2770,6 +2924,7 @@ Expected: gofmt prints nothing; the count is `7`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/nogoinctor tricorder.go
 git commit -m "feat(analyzers): add nogoinctor rule
 
@@ -3036,7 +3191,12 @@ go 1.26
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/newval/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/newval/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: newval.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -3323,7 +3483,12 @@ func nodeText(fset *token.FileSet, n ast.Node) string {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/newval/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/newval/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/newval`
 
 - [ ] **Step 5: Register the analyzer**
@@ -3359,7 +3524,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `8`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -3367,6 +3537,7 @@ Expected: gofmt prints nothing; the count is `8`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/newval tricorder.go
 git commit -m "feat(analyzers): add newval rule
 
@@ -3526,7 +3697,12 @@ go 1.24
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/benchloop/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/benchloop/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: benchloop.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -3718,7 +3894,12 @@ func callsMethod(pass *analysis.Pass, body *ast.BlockStmt, b types.Object, name 
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/benchloop/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/benchloop/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/benchloop`
 
 - [ ] **Step 5: Register the analyzer**
@@ -3754,7 +3935,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `9`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -3762,6 +3948,7 @@ Expected: gofmt prints nothing; the count is `9`; every package `ok` (or `[no te
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/benchloop tricorder.go
 git commit -m "feat(analyzers): add benchloop rule
 
@@ -3888,7 +4075,12 @@ go 1.19
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test ./analyzers/sprintfbytes/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/sprintfbytes/
+```
+
 Expected: FAIL — build failure (`no non-test Go files` or `undefined: sprintfbytes.Analyzer`).
 
 - [ ] **Step 3: Implement**
@@ -4089,7 +4281,12 @@ func join(parts []string) string {
 
 - [ ] **Step 4: Run the test to see it pass**
 
-Run: `go test ./analyzers/sprintfbytes/`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test ./analyzers/sprintfbytes/
+```
+
 Expected: `ok  github.com/jacaudi/tricorder/analyzers/sprintfbytes`
 
 - [ ] **Step 5: Register the analyzer**
@@ -4125,7 +4322,12 @@ with:
 ```
 
 
-Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+gofmt -l tricorder.go; grep -cE '^[[:space:]]+[a-z]+\.Analyzer,$' tricorder.go; go test ./... && go vet ./...
+```
+
 Expected: gofmt prints nothing; the count is `10`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
 
 
@@ -4133,6 +4335,7 @@ Expected: gofmt prints nothing; the count is `10`; every package `ok` (or `[no t
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add analyzers/sprintfbytes tricorder.go
 git commit -m "feat(analyzers): add sprintfbytes rule
 
@@ -4239,7 +4442,12 @@ func TestGoModPins(t *testing.T) {
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test -count=1 -run 'Pin|Consumer|GoMod|DirectRequires' .`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test -count=1 -run 'Pin|Consumer|GoMod|DirectRequires' .
+```
+
 Expected: FAIL — `TestGolangciVersionPinned` and `TestConsumerTemplateImportsPlugin` fail with `read … custom-gcl.yml: open …: no such file or directory`; `TestDirectRequiresParsesBothForms` and `TestGoModPins` pass.
 
 - [ ] **Step 3: Create the configs and the floor check**
@@ -4336,6 +4544,7 @@ linters:
     - tricorder
 
   settings:
+    # go-tricorder's analyzers (design §4.3). Keep the `disable: []` line bare: e2e rewrites it.
     custom:
       tricorder:
         type: module
@@ -4480,6 +4689,7 @@ linters:
         - ssn
         - credit_card
 
+    # go-standards §14: spans are ended and error paths set status (samber review).
     spancheck:
       checks:
         - end
@@ -4818,26 +5028,47 @@ check "10 every added exclusion rule and path carries a deviation: head comment"
 [ "${fail}" = "0" ] || { echo "config/golangci.yml is not a superset of the fleet floor" >&2; exit 1; }
 ```
 
-Run: `chmod +x scripts/floor-check.sh && ln -s config/golangci.yml .golangci.yml && ls -l .golangci.yml`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+chmod +x scripts/floor-check.sh && ln -s config/golangci.yml .golangci.yml && ls -l .golangci.yml
+```
+
 Expected: `.golangci.yml -> config/golangci.yml`
 
 - [ ] **Step 4: Run the pin tests to see them pass**
 
-Run: `go test -count=1 -run 'Pin|Consumer|GoMod|DirectRequires' .`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test -count=1 -run 'Pin|Consumer|GoMod|DirectRequires' .
+```
+
 Expected: `ok  github.com/jacaudi/tricorder`
 
 - [ ] **Step 5: Validate the config both ways (design §8)**
 
-Run: `task go:gcl:build && bin/custom-gcl config verify; echo "verify=$?"`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+task go:gcl:build && bin/custom-gcl config verify; echo "verify=$?"
+```
+
 Expected: `verify=0`
 
-Run: `shellcheck scripts/floor-check.sh && yamllint . && task floor:check`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+shellcheck scripts/floor-check.sh && yamllint . && task floor:check
+```
+
 Expected: shellcheck and yamllint print nothing; floor:check prints ten `ok   <n> …` lines, items 1–10; exit 0.
 
 - [ ] **Step 6: Prove floor:check catches each violation**
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 N=$(mktemp)
 for mut in '.linters.enable -= ["dupl"]' '.linters.settings.nolintlint.["require-specific"] = false' '.issues.["max-same-issues"] = 3' '.run.tests = false' '.linters.exclusions.paths += ["examples$"]' '.linters.exclusions.rules += [{"path":"x","linters":["revive"]}]' '.linters.settings.gocyclo.["min-complexity"] = 30' '.linters.exclusions.paths += ["internal$"]' '.formatters.exclusions.paths += ["internal$"]'; do
   yq "$mut" config/golangci.yml > "$N"
@@ -4849,7 +5080,12 @@ Expected, one line per mutation: `dupl` → `FAIL 1`; `require-specific` → `FA
 
 - [ ] **Step 7: Self-lint go-tricorder**
 
-Run: `task lint`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+task lint
+```
+
 Expected: the last lint line is `0 issues.`; exit 0.
 
 
@@ -4857,6 +5093,7 @@ Expected: the last lint line is `0 issues.`; exit 0.
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add pins_test.go config scripts/floor-check.sh .golangci.yml
 git commit -m "feat(config): baseline golangci config, pins and fleet-floor check
 
@@ -5274,7 +5511,12 @@ func newRootCmd() *cobra.Command {
 }
 ```
 
-Run: `cp e2e/testdata/current/gated.go e2e/testdata/current/gated_test.go e2e/testdata/go118/ && cmp e2e/testdata/current/gated.go e2e/testdata/go118/gated.go && cmp e2e/testdata/current/gated_test.go e2e/testdata/go118/gated_test.go && echo identical`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+cp e2e/testdata/current/gated.go e2e/testdata/current/gated_test.go e2e/testdata/go118/ && cmp e2e/testdata/current/gated.go e2e/testdata/go118/gated.go && cmp e2e/testdata/current/gated_test.go e2e/testdata/go118/gated_test.go && echo identical
+```
+
 Expected: `identical` (both fixtures use `package fixture`, so the copies are byte-identical, design §10.2).
 
 
@@ -5307,12 +5549,22 @@ func load() (settings, error) {
 }
 ```
 
-Run: `for d in current go118 musttag; do (cd e2e/testdata/$d && go mod tidy) || exit 1; done; grep '^go ' e2e/testdata/go118/go.mod`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+for d in current go118 musttag; do (cd e2e/testdata/$d && go mod tidy) || exit 1; done; grep '^go ' e2e/testdata/go118/go.mod
+```
+
 Expected: exit 0; each fixture now has a `go.sum`; the go118 line is still `go 1.18`.
 
 - [ ] **Step 2: Run the suite to see it fail**
 
-Run: `task e2e`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+task e2e
+```
+
 Expected: FAIL in `TestCurrentFixtureMatchesExpected` with `read expected.txt: open …/e2e/testdata/current/expected.txt: no such file or directory`; the other five tests PASS.
 
 - [ ] **Step 3: Record the expected findings**
@@ -5336,12 +5588,22 @@ tlsfloor: net.go:10
 
 - [ ] **Step 4: Run the suite to see it pass**
 
-Run: `go test -tags e2e -count=1 -v ./e2e/ | grep -- '--- '`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test -tags e2e -count=1 -v ./e2e/ | grep -- '--- '
+```
+
 Expected: six `--- PASS` lines: `TestCurrentFixtureMatchesExpected`, `TestDisableRemovesExactlyThatRule`, `TestDisableUnknownRuleFails`, `TestNolintSemantics`, `TestVersionGateWithPositiveControl`, `TestMusttagCoversViperMethods`. Then `task e2e` exits 0.
 
 - [ ] **Step 5: Lint including the e2e build tag**
 
-Run: `task lint`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+task lint
+```
+
 Expected: `0 issues.`
 
 
@@ -5349,6 +5611,7 @@ Expected: `0 issues.`
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add e2e
 git commit -m "test(e2e): end-to-end harness through the custom binary
 
@@ -5448,7 +5711,12 @@ func snippetRegion(t *testing.T, path string) string {
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test -count=1 -run TestSnippets .`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test -count=1 -run TestSnippets .
+```
+
 Expected: FAIL — `read docs/proposed/go-standards.md: open docs/proposed/go-standards.md: no such file or directory`.
 
 - [ ] **Step 3: Create the snippets**
@@ -5854,7 +6122,12 @@ func (s Secret) Expose() string { return string(s) }
 // doc:end
 ```
 
-Run: `go build ./docs/... && task lint`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go build ./docs/... && task lint
+```
+
 Expected: build prints nothing; lint ends with `0 issues.`
 
 - [ ] **Step 4: Create the proposed go-standards**
@@ -6369,6 +6642,7 @@ var cfg Config // mapstructure tags on every field (musttag)
 hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
     mapstructure.TextUnmarshallerHookFunc(),
     mapstructure.StringToTimeDurationHookFunc(),
+    mapstructure.StringToSliceHookFunc(","), // DecodeHook replaces Viper's defaults; keep APP_HOSTS=a,b → [a b]
 ))
 if err := v.Unmarshal(&cfg, hook); err != nil {
     return nil, fmt.Errorf("decode config: %w", err)
@@ -6732,7 +7006,7 @@ func (s Secret) MarshalText() ([]byte, error) { return []byte("****"), nil }
 func (s Secret) Expose() string { return string(s) }
 ```
 
-`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb and `LogValue` covers slog. One gap remains that no method on `Secret` can close: **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v` and slog. Such a struct must implement `Format` and `LogValue` itself (planned tricorder rule `secretfield`).
+`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb and `LogValue` covers slog. One gap remains that no method on `Secret` can close: **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (planned tricorder rule `secretfield`).
 
 Use `Expose()` only when passing the value to an API client or TLS config. The name is intentional — it is grep-able in code review.
 
@@ -7412,11 +7686,17 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and guidelines.
 
 - [ ] **Step 5: Run the test to see it pass, and prove it catches drift**
 
-Run: `go test -count=1 -run TestSnippets -v .`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+go test -count=1 -run TestSnippets -v .
+```
+
 Expected: `--- PASS: TestSnippetsAppearVerbatimInProposedStandards`
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 B=$(mktemp)
 cp docs/proposed/go-standards.md "$B"
 sed -i '' 's/ReadHeaderTimeout: 5 \* time.Second,/ReadHeaderTimeout: 6 * time.Second,/' docs/proposed/go-standards.md
@@ -7430,6 +7710,7 @@ Expected: the test FAILs naming `docs/proposed/snippets/cmd/server/main.go: its 
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add docs_test.go docs/proposed/snippets docs/proposed/go-standards.md
 git commit -m "docs(proposed): lint-clean standards snippets and corrected go-standards
 
@@ -7513,6 +7794,7 @@ This maps each factor to its idiomatic Go implementation using the blessed toolc
 type Config struct {
     Port        int        `mapstructure:"port"`
     DatabaseURL Secret     `mapstructure:"database_url"`
+    APIKey      Secret     `mapstructure:"api_key"`
     LogLevel    slog.Level `mapstructure:"log_level"`
 }
 
@@ -7525,6 +7807,7 @@ func LoadConfig() (*Config, error) {
     // Every key needs a default (or BindEnv), or APP_* overrides are silently dropped.
     v.SetDefault("port", 8080)
     v.SetDefault("database_url", "")
+    v.SetDefault("api_key", "")
     v.SetDefault("log_level", "info")
 
     v.SetConfigName("config")
@@ -7541,11 +7824,12 @@ func LoadConfig() (*Config, error) {
     hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
         mapstructure.TextUnmarshallerHookFunc(),
         mapstructure.StringToTimeDurationHookFunc(),
+        mapstructure.StringToSliceHookFunc(","), // DecodeHook replaces Viper's defaults
     ))
     if err := v.Unmarshal(&cfg, hook); err != nil {
         return nil, fmt.Errorf("decode config: %w", err)
     }
-    if err := validateSecrets(cfg.DatabaseURL); err != nil {
+    if err := validateSecrets(cfg.DatabaseURL, cfg.APIKey); err != nil { // go-standards §15.3
         return nil, err
     }
     return &cfg, nil
@@ -7574,7 +7858,9 @@ func main() {
     root := &cobra.Command{Use: "myservice"}
     root.AddCommand(serveCmd())
     root.AddCommand(migrateCmd()) // same binary, different entry point
-    root.Execute()
+    if err := root.Execute(); err != nil {
+        os.Exit(1) // Cobra already printed the error
+    }
 }
 
 // Run as: myservice migrate --direction up
@@ -7655,18 +7941,29 @@ mv "${OUT}.tmp" "${OUT}"
 echo "regenerated ${OUT} (plugin ${plugin_version}, Go ${GO_VERSION})"
 ```
 
-Run: `chmod +x scripts/mgg-snapshot.sh && shellcheck scripts/mgg-snapshot.sh; grep -c '^[a-z_0-9]*: ' docs/proposed/modern-go-guidelines.md || true`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+chmod +x scripts/mgg-snapshot.sh && shellcheck scripts/mgg-snapshot.sh; grep -c '^[a-z_0-9]*: ' docs/proposed/modern-go-guidelines.md || true
+```
+
 Expected: shellcheck prints nothing; the count is `0` (the block is empty before generation).
 
 - [ ] **Step 3: Generate the snapshot**
 
-Run: `task docs:mgg && grep -c '^[a-z_0-9]*: ' docs/proposed/modern-go-guidelines.md && grep -c 'json_omitzero:\|testing_b_loop:\|strings_bytes_cut_last:' docs/proposed/modern-go-guidelines.md`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+task docs:mgg && grep -c '^[a-z_0-9]*: ' docs/proposed/modern-go-guidelines.md && grep -c 'json_omitzero:\|testing_b_loop:\|strings_bytes_cut_last:' docs/proposed/modern-go-guidelines.md
+```
+
 Expected: `regenerated docs/proposed/modern-go-guidelines.md (plugin 1.1.1, Go 1.27)`; the first count is at least `50` (54 on 2026-09-27); the second count is `3`. If the printed plugin version differs from 1.1.1, keep going and report the version.
 
 - [ ] **Step 4: Prove regeneration touches only the generated block**
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 M=$(mktemp)
 cp docs/proposed/modern-go-guidelines.md "$M"
 task docs:mgg
@@ -7680,6 +7977,7 @@ Expected: `diff=0` on the same UTC day (only the dated header line can change ac
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add docs/proposed/12-factor-go-mapping.md docs/proposed/modern-go-guidelines.md scripts/mgg-snapshot.sh
 git commit -m "docs(proposed): 12-factor mapping and generated modern-Go snapshot
 
@@ -8150,7 +8448,12 @@ Sources: Go Code Review Comments, Go Test Comments, Go Doc Comments, Effective G
 | C17 | Weaker conflicts | Channel size not enforced; underscores in test package names not enforced (D31) |
 ```
 
-Run: `grep -c '^| <a id="tr-' RULES.md && grep -cE '^\| (TR|GS|SR|EG|UP)-' RULES.md && grep -c '^| C[0-9][0-9] ' RULES.md`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+grep -c '^| <a id="tr-' RULES.md && grep -cE '^\| (TR|GS|SR|EG|UP)-' RULES.md && grep -c '^| C[0-9][0-9] ' RULES.md
+```
+
 Expected: `10`, `360`, `17`.
 
 - [ ] **Step 2: Create the README**
@@ -8256,20 +8559,40 @@ Measured `golangci-lint custom` build times (Go 1.27.1, Apple Silicon):
 
 - [ ] **Step 3: Measure the build times and record them**
 
-Run: `C=$(mktemp -d); rm -f bin/custom-gcl; /usr/bin/time -p env GOCACHE="$C" golangci-lint custom 2>&1 | grep '^real'; rm -rf "$C"; /usr/bin/time -p golangci-lint custom 2>&1 | grep '^real'`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+C=$(mktemp -d); rm -f bin/custom-gcl; /usr/bin/time -p env GOCACHE="$C" golangci-lint custom 2>&1 | grep '^real'; rm -rf "$C"; /usr/bin/time -p golangci-lint custom 2>&1 | grep '^real'
+```
+
 Expected: two lines `real <seconds>`, the cold one first.
 
-Replace `BUILD_COLD` in `README.md` with the first number followed by ` s` (for example `12.2 s`) and `BUILD_WARM` with the second (for example `5.8 s`), rounded to one decimal. Run: `grep -c 'BUILD_' README.md || true`
+Replace `BUILD_COLD` in `README.md` with the first number followed by ` s` (for example `12.2 s`) and `BUILD_WARM` with the second (for example `5.8 s`), rounded to one decimal. Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+grep -c 'BUILD_' README.md || true
+```
+
 Expected: `0`
 
 - [ ] **Step 4: Run the whole CI contract**
 
-Run: `task ci`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+task ci
+```
+
 Expected: exit 0. In the output: `bin/custom-gcl fmt --diff` prints nothing; `go mod tidy -diff` prints nothing; lint `0 issues.`; `No vulnerabilities found.`; every test package `ok`; floor:check items 1–10 `ok`; `ok  github.com/jacaudi/tricorder/e2e`.
 
 - [ ] **Step 5: Confirm only the new files are uncommitted**
 
-Run: `git status --short`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+git status --short
+```
+
 Expected: exactly `?? README.md` and `?? RULES.md`.
 
 
@@ -8277,6 +8600,7 @@ Expected: exactly `?? README.md` and `?? RULES.md`.
 
 Run:
 ```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
 git add RULES.md README.md
 git commit -m "docs: rule catalogue and README
 
@@ -8285,7 +8609,12 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
 Expected: exit 0, and `git log -1 --format=%s` prints `docs: rule catalogue and README`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
 
 
-Run: `git status --short; git log --oneline main..HEAD | wc -l`
+Run:
+```bash
+# raw output: this first line keeps the host's RTK hook from rewriting the command
+git status --short; git log --oneline main..HEAD | wc -l
+```
+
 Expected: `git status` prints nothing; the count is at least `19` (the plan and its revision, plus 17 task commits; fix rounds add more).
 
 ---
