@@ -76,7 +76,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-36 | No cgo (`import "C"`) | go-standards §9.3 | repo-structure checker (`go list -f '{{.CgoFiles}}'`) | NOT-STATIC | repo checker |
 | GS-37 | Every exported symbol has a doc comment | go-standards §11.2 | revive `exported`, godoclint `require-doc` | ENFORCED | P1 (baseline) |
 | GS-38 | Doc comment starts with the name | go-standards §11.2 | revive, ST1020/ST1021, godoclint `start-with-name` | ENFORCED | P1 (baseline) |
-| GS-39 | Package doc exists (in `doc.go`) | go-standards §11.2 | godoclint `require-pkg-doc`, revive `package-comments`; nothing checks the `doc.go` file name | PARTIAL | unscheduled |
+| GS-39 | Package doc exists (in `doc.go`) | go-standards §11.2 | godoclint `require-pkg-doc` and `single-pkg-doc`, revive `package-comments`; the `doc.go` file name is unchecked until tricorder `pkgdocfile` | GAP | P5 (`pkgdocfile`) |
 | GS-40 | Interfaces defined where they're used | go-standards §12 | iface `unused`/`opaque` | PARTIAL | unscheduled |
 | GS-41 | ≤ 5 methods per interface | go-standards §12 | interfacebloat `max:5` | ENFORCED | P1 (baseline) |
 | GS-42 | Accept interfaces, return structs | go-standards §12 | ireturn | ENFORCED | P1 (baseline) |

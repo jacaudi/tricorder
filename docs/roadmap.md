@@ -144,6 +144,9 @@ These are the GAP rows produced by Phase 2. Likely candidates, to confirm in P2:
   - a composite literal instead of `new` followed by field assignments;
   - a sole exported type's constructor is `New`, not `NewT`;
   - a signal-only `chan bool` becomes `chan struct{}`/close or a `context`.
+- `pkgdocfile`: the package doc comment lives in `doc.go` (go-standards §11.2; user decision
+  2026-09-28). godoclint `require-pkg-doc` and `single-pkg-doc` already ensure exactly one
+  package doc; this rule adds only the file-name check (RULES.md GS-39).
 
 (Removed from this list because existing linters cover them: printf wrappers ending in `f`
 (`goprintffuncname`), test helpers calling `t.Helper()` (`thelper`), exiting with pending defers
@@ -213,7 +216,7 @@ at the start of the phase that would lint them:
 | Fluent and composable builders | §5.2, §5.3 bless method chains | Chains can't return errors mid-chain. Google best practices prefer option structs or functional options | P3 (options rules) |
 | Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast. Stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | P5 (`Must*` naming) |
 | iota enum JSON | §4.2: implement `MarshalJSON`/`UnmarshalJSON` | `encoding.TextMarshaler` also covers map keys, YAML, flags and slog | P3 (enum JSON rule) |
-| `doc.go` always | §11.2: package docs live in `doc.go` | Go Doc Comments: any one file; `doc.go` is a convention for large packages | P2 (godoclint mapping) |
+| `doc.go` always | §11.2: package docs live in `doc.go` | Go Doc Comments: any one file; `doc.go` is a convention for large packages | **Settled 2026-09-28: keep and enforce** (stricter than canon, not contrary); rule `pkgdocfile` in P5 |
 | No global Cobra command vars | §6: `newXxxCmd()` constructors | cobra-cli generates `var rootCmd` + `init()`. The Go canon on globals supports go-standards | P3 (Cobra rules) |
 
 ## Maintenance (every phase)
