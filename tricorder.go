@@ -12,6 +12,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
 	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
 )
@@ -25,6 +26,7 @@ func All() []*analysis.Analyzer {
 		ctxname.Analyzer,
 		enumstringer.Analyzer,
 		httptimeout.Analyzer,
+		newval.Analyzer,
 		nogoinctor.Analyzer,
 		tlsfloor.Analyzer,
 	}
