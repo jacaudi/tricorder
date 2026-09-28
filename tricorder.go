@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/analyzers/benchloop"
 	"github.com/jacaudi/tricorder/analyzers/chandir"
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
@@ -21,6 +22,7 @@ import (
 // adding one line here; no other analyzer changes.
 func All() []*analysis.Analyzer {
 	return []*analysis.Analyzer{
+		benchloop.Analyzer,
 		chandir.Analyzer,
 		cobrarune.Analyzer,
 		ctxname.Analyzer,
