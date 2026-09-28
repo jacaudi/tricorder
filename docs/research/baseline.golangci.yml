@@ -1,0 +1,153 @@
+# Provenance: baseline produced 2026-09-27 by the coverage research (docs/research/coverage.md).
+# Verified with `golangci-lint config verify` on v2.13.2; re-verify on v2.14.0 before adopting as config/golangci.yml.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # §8.5 minimum set
+    - govet
+    - errcheck
+    - staticcheck
+    - gosec
+    - unused
+    - gocritic
+    # naming, godoc, context-arg, error strings
+    - revive
+    - godoclint
+    # modern Go (go fix parity: same x/tools modernize.Suite)
+    - modernize
+    - usetesting
+    # errors §4.4
+    - errorlint
+    - errname
+    # enums §4.2
+    - exhaustive
+    - iotamixing
+    # globals / singletons §5.4, §7
+    - gochecknoglobals
+    - gochecknoinits
+    # deps §7, §9.3, §10
+    - depguard
+    - gomoddirectives
+    # interfaces §12
+    - interfacebloat
+    - ireturn
+    - iface
+    # context / concurrency §13
+    - containedctx
+    - contextcheck
+    - noctx
+    - fatcontext
+    # logging §14.2
+    - sloglint
+    # banned calls §7, §15.1
+    - forbidigo
+    # nolint hygiene §8.5, §15
+    - nolintlint
+    # testify quality §8.2 (only matters if testify is used)
+    - testifylint
+  settings:
+    govet:
+      enable-all: true
+      disable: [fieldalignment, shadow]
+    staticcheck:
+      checks: ["all"]
+    gocritic:
+      enable-all: true
+      disabled-checks: [unnamedResult, hugeParam, whyNoLint] # whyNoLint duplicates nolintlint
+    revive:
+      rules:
+        - name: exported             # §11.2 doc on exported + stutter (§3)
+        - name: package-comments     # §11.2
+        - name: var-naming
+        - name: context-as-argument  # §13 ctx first
+        - name: context-keys-type    # §13 context.Value keys
+        - name: error-naming         # §4.4 ErrFoo
+        - name: error-strings        # §4.4
+        - name: errorf
+        - name: use-any              # modern 1.18
+        - name: use-slices-sort      # modern 1.21 (covers SortFunc; modernize only covers basic sort.Slice)
+        - name: use-waitgroup-go     # modern 1.25
+        - name: unsecure-url-scheme  # §15 TLS
+        - name: unexported-return
+    godoclint:
+      default: basic                 # pkg-doc, single-pkg-doc, start-with-name, deprecated
+      enable: [require-doc, require-pkg-doc]
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+    exhaustive:
+      default-signifies-exhaustive: false
+    interfacebloat:
+      max: 5                         # §12 "more than five methods"
+    ireturn:
+      allow: [anon, error, empty, stdlib, generic]
+    iface:
+      enable: [identical, unused, opaque]
+    gomoddirectives:
+      replace-local: false           # §3 no local replace
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    sloglint:
+      context: scope                 # §14.2 *Context variants when ctx in scope
+      no-global: all                 # §7 no package-level loggers
+      static-msg: true
+    usetesting:
+      os-temp-dir: true
+      context-background: true
+      context-todo: true
+    depguard:
+      rules:
+        banned:
+          list-mode: lax
+          deny:
+            - pkg: github.com/sirupsen/logrus
+              desc: "use log/slog (§7)"
+            - pkg: github.com/rs/zerolog
+              desc: "use log/slog (§7)"
+            - pkg: github.com/labstack/echo
+              desc: "use Huma (§10)"
+            - pkg: github.com/gin-gonic/gin
+              desc: "use Huma (§10)"
+            - pkg: github.com/mattn/go-sqlite3
+              desc: "cgo; use modernc.org/sqlite (§9.3)"
+            - pkg: gopkg.in/yaml
+              desc: "use sigs.k8s.io/yaml (§10)"
+            - pkg: github.com/golang/mock
+              desc: "prefer hand-written fakes (§8.4)"
+        library-no-reflect:
+          files: ["!$test", "!**/cmd/**"]
+          deny:
+            - pkg: reflect
+              desc: "no reflection-driven config injection (§5.4)"
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.DefaultClient$
+          msg: "build an *http.Client with timeouts (§15.1)"
+        - pattern: ^http\.(Get|Head|Post|PostForm)$
+          msg: "uses http.DefaultClient (§15.1)"
+        - pattern: ^slog\.(Info|Warn|Error)(Context)?$
+          msg: "library code must not log at Info+ (§7)"
+        - pattern: ^slog\.Logger\.(Info|Warn|Error)(Context)?$
+          msg: "library code must not log at Info+ (§7)"
+        - pattern: ^cobra\.Command\.PersistentFlags$
+          msg: "prefer cmd.Flags(); persistent only for --json/--verbose/--config (§6)"
+  exclusions:
+    rules:
+      # binaries may set process-wide state and log at any level (§7, §9.2)
+      - path: (^|/)cmd/
+        linters: [gochecknoglobals, gochecknoinits]
+      - path: (^|/)cmd/
+        linters: [forbidigo]
+        text: "must not log at Info"
+      - path: _test\.go
+        linters: [forbidigo, gochecknoglobals]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

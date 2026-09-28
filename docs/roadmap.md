@@ -1,0 +1,141 @@
+# go-tricorder: Roadmap
+
+The multi-phase plan for codifying personal Go standards, modern Go, and idiomatic Go into a lint
+setup. Each phase gets its own implementation plan (`docs/superpowers/plans/`) and runs in its own
+session. Phase 1's design is in
+[`docs/superpowers/specs/2026-09-27-go-tricorder-design.md`](superpowers/specs/2026-09-27-go-tricorder-design.md).
+Every later phase reuses that architecture: one package per rule, one line in `All()`, the §4.2
+message contract, and version gates.
+
+**How to pick up a phase:**
+1. Read the design spec and this file.
+2. Read `RULES.md` for current status.
+3. Read the relevant `docs/research/` report.
+4. Brainstorm the phase's open questions.
+5. Write a plan with `superpowers:writing-plans`.
+
+Research inputs, verified 2026-09-27:
+
+| File | Use |
+|---|---|
+| `docs/research/upstream-rules.md` | The upstream rule catalogue (about 120 rules, 17 conflicts) |
+| `docs/research/coverage.md` | Your standards and modern guidelines mapped to existing linters, with the GAP list |
+| `docs/research/plugin-mechanics.md` | Plugin workflow and gotchas |
+| `docs/research/baseline.golangci.yml` | The verified existing-linter baseline |
+
+---
+
+## Phase 1: Foundation plus first batch (designed; next up)
+
+- **Build:** the repo skeleton, the `tricorder` plugin (including the `disable` setting),
+  `internal/gover`, the baseline `config/golangci.yml`, `config/custom-gcl.yml`, the e2e harness,
+  and `RULES.md` v1.
+- **Analyzers:** `cobrarune`, `ctxname`, `chandir`, `httptimeout`, `tlsfloor`, `enumstringer`,
+  `newval`, `nogoinctor`, `bloop`, `fmtappendf`.
+- **Reference docs:** correct `modern-go-guidelines.md` and `go-standards.md` (spec §9).
+
+**Exit:** the spec §10 done criteria, shown with real output.
+
+## Phase 2: Map the upstream catalogue
+
+Most of the upstream catalogue is probably already covered by revive, staticcheck, gocritic and
+vet, but that hasn't been proven.
+
+1. For every `UNMAPPED` row in `RULES.md` (from `upstream-rules.md`), write a bad-code fixture
+   and run the baseline config against it.
+2. Record ENFORCED / PARTIAL / GAP with evidence.
+3. Enable or tune any existing linter settings that close gaps. Examples: the revive rules
+   `receiver-naming`, `var-naming`, `error-strings`, `indent-error-flow`, `bare-return` and
+   `unexported-return`; staticcheck ST1003/ST1016; gocritic checkers.
+4. Apply the §5 precedence to any rule that conflicts with your standards.
+
+**Exit:** no `UNMAPPED` rows; a list of GAP rows to feed P5.
+
+## Phase 3: Remaining go-standards gaps
+
+These come from `coverage.md`'s GAP and PARTIAL rows.
+
+- **Enums:**
+  - iota enums in serialized types implement JSON marshaling to the string form (§4.2);
+  - string enums don't implement custom Marshal/UnmarshalJSON unless validating (§4.3).
+- **Options (§5.1):** options are named `WithX`, never `SetX`, and option parameters take
+  values, not pointers.
+- **Cobra:**
+  - flags are kebab-case long names with single-character shorts (§6);
+  - `Short` has no trailing period and is sentence case; `Long`/`Example` are present (§6.2);
+  - `PersistentFlags` only for `--json`, `--verbose` or `--config` (§6; replaces the blunt
+    forbidigo pattern);
+  - no package-level `*cobra.Command` vars (§6; today this is lost when `cmd/` is excluded
+    from gochecknoglobals).
+- **Tests:**
+  - `*_integration_test.go` files carry `//go:build integration` (§8.1);
+  - no mixing of testify and stdlib assertions in one file (§8.2);
+  - tests don't write to relative paths; use `t.TempDir()` (§8.1);
+  - `goleak` is present in packages that start goroutines (§8.6).
+- **Build:** `package main` declares the `version`/`commit`/`date` vars (§9.2).
+- **Security:** a named-type `Secret` is used for fields named like secrets (§15.2).
+  Low confidence; decide in this phase's brainstorm.
+
+## Phase 4: Modern-idiom gaps
+
+These are the idioms from `modern-go-guidelines.md` with no existing analyzer. Each is
+version-gated.
+
+- `clear(m)` / `clear(s)` (1.21)
+- `slices.Index` / `IndexFunc` loops (1.21)
+- `slices.Max` / `Min` loops, `slices.Reverse` swap loops (1.21)
+- `maps.DeleteFunc` loops (1.21)
+- `sync.OnceFunc` / `OnceValue` wrappers around `sync.Once` (1.21)
+- `cmp.Or` default-value chains (1.22)
+- `slices.Collect(maps.Keys(m))` / `slices.Sorted` instead of append loops (1.23)
+- Candidate: `slices.Clone` / `bytes.Clone`, no auto-fix, because the upstream fix isn't
+  nil-preserving. Decide in this phase's brainstorm.
+
+Before each one, re-check that the current x/tools modernize suite (at the golangci-lint pin)
+hasn't added it. If it has, mark it ENFORCED instead of writing it.
+
+## Phase 5: Upstream-catalogue gaps
+
+These are the GAP rows produced by Phase 2. Likely candidates, to confirm in P2:
+- no `Get` prefix on getters;
+- `Must*` naming;
+- printf wrappers end in `f`;
+- a function that exits must not have pending defers;
+- subtest names without spaces;
+- test helpers call `t.Helper()`;
+- got-before-want in failure messages;
+- `%q` instead of `'%s'`;
+- flags defined only in `main`;
+- no goroutines in `init()`.
+
+## Phase 6: Module-wide analysis
+
+- An exported interface with only one implementation in the module (§12). This needs analysis
+  facts across packages; the `iface` linter only sees one package.
+- Revisit any other rule that needs a whole-program view (for example, generics with a single
+  instantiation, from Google's decisions). Low priority.
+
+## Separate sub-project: repo-structure checker
+
+These rules aren't go/analysis rules, so they need a separate command or CI step:
+- no `pkg/`;
+- `cmd/<bin>/main.go`;
+- `examples/` with its own go.mod and a README;
+- Makefile targets `build`/`test`/`lint`/`vet`/`clean`;
+- `.golangci.yml` at the repo root;
+- README section order (§11.1);
+- no `vendor/`;
+- `go mod tidy -diff` is clean;
+- `govulncheck` passes;
+- no cgo (checked with `go list -f '{{.CgoFiles}}'`; depguard can't do this, verified);
+- cross-compile matrix;
+- `testdata/fuzz` committed.
+
+Design it separately when Phase 1 is done.
+
+## Maintenance (every phase)
+
+- **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the go.mod
+  `x/tools` pin, and the pin-test constant together. Then re-run the modernize-overlap check
+  (P4) and `make e2e`.
+- **Adding a rule:** update `RULES.md` in the same commit as the analyzer.
