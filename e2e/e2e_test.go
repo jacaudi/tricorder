@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -37,7 +38,17 @@ type outcome struct {
 	exit   int
 }
 
+var update = flag.Bool("update", false, "rewrite e2e/testdata/upstream/expected.txt")
+
 var disableLine = regexp.MustCompile(`(?m)^(\s*)disable: \[\]$`)
+
+// ruleIDLinters emit a stable "<rule>: " message prefix (design D45).
+var ruleIDLinters = []string{"revive", "gocritic", "staticcheck", "gosec", "tricorder", "govet", "modernize", "perfsprint", "iface"}
+
+var ruleIDPrefix = regexp.MustCompile(`^([A-Za-z0-9-]+): `)
+
+// nestedUpstream is the fixture module nested in upstream/ (design D52).
+const nestedUpstream = "up124"
 
 func repoPath(t *testing.T, parts ...string) string {
 	t.Helper()
@@ -51,14 +62,22 @@ func repoPath(t *testing.T, parts ...string) string {
 // lint runs bin/custom-gcl in the fixture module dir with the given config.
 func lint(t *testing.T, fixture, config string, extra ...string) outcome {
 	t.Helper()
+	return lintDir(t, repoPath(t, "e2e", "testdata", fixture), config, extra...)
+}
+
+// lintDir runs bin/custom-gcl in dir with the given config and a fresh
+// cache, so no result cached by an earlier run can pass (design D55).
+func lintDir(t *testing.T, dir, config string, extra ...string) outcome {
+	t.Helper()
 	bin := repoPath(t, "bin", "custom-gcl")
 	if _, err := os.Stat(bin); err != nil {
-		t.Fatalf("custom binary missing (run task gcl:build): %v", err)
+		t.Fatalf("custom binary missing (run task go:gcl:build): %v", err)
 	}
 	args := append([]string{"run", "--output.json.path", "stdout", "--show-stats=false", "-c", config}, extra...)
 	args = append(args, "./...")
 	cmd := exec.CommandContext(t.Context(), bin, args...)
-	cmd.Dir = repoPath(t, "e2e", "testdata", fixture)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOLANGCI_LINT_CACHE="+t.TempDir())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -79,6 +98,18 @@ func lint(t *testing.T, fixture, config string, extra ...string) outcome {
 	return outcome{report: r, stderr: stderr.String(), exit: exit}
 }
 
+// copyModule copies e2e/testdata/<name> into a temporary directory and returns
+// it. Some linters skip paths under testdata, so the copy is linted the way a
+// consumer's code is (design D55).
+func copyModule(t *testing.T, name string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(repoPath(t, "e2e", "testdata", name))); err != nil {
+		t.Fatalf("copy the %s fixture module: %v", name, err)
+	}
+	return dir
+}
+
 // tricorderLines renders tricorder findings as sorted "<rule>: <file>:<line>".
 func tricorderLines(r report) []string {
 	var lines []string
@@ -88,6 +119,21 @@ func tricorderLines(r report) []string {
 		}
 		rule, _, _ := strings.Cut(is.Text, ": ")
 		lines = append(lines, fmt.Sprintf("%s: %s:%d", rule, is.Pos.Filename, is.Pos.Line))
+	}
+	slices.Sort(lines)
+	return lines
+}
+
+// ruleLines renders every finding as "<linter>[/<rule>] <prefix><file>:<line>",
+// sorted, keeping duplicates (design D45).
+func ruleLines(r report, prefix string) []string {
+	lines := make([]string, 0, len(r.Issues))
+	for _, is := range r.Issues {
+		id := is.FromLinter
+		if m := ruleIDPrefix.FindStringSubmatch(is.Text); m != nil && slices.Contains(ruleIDLinters, is.FromLinter) {
+			id += "/" + m[1]
+		}
+		lines = append(lines, fmt.Sprintf("%s %s%s:%d", id, prefix, is.Pos.Filename, is.Pos.Line))
 	}
 	slices.Sort(lines)
 	return lines
@@ -228,4 +274,39 @@ func TestMusttagCoversViperMethods(t *testing.T) {
 		}
 	}
 	t.Errorf("no musttag finding on (*viper.Viper).Unmarshal of an untagged struct; stderr:\n%s", out.stderr)
+}
+
+// upstreamLines lints a copy of the upstream fixture module and its nested
+// up124 module with the full baseline config and returns the golden lines.
+func upstreamLines(t *testing.T) []string {
+	t.Helper()
+	dir := copyModule(t, "upstream")
+	config := repoPath(t, "config", "golangci.yml")
+	outer := lintDir(t, dir, config)
+	nested := lintDir(t, filepath.Join(dir, nestedUpstream), config)
+	if outer.exit != 1 || nested.exit != 1 {
+		t.Fatalf("exit = %d (upstream) and %d (%s), want 1 (findings) for both\nstderr:\n%s%s", outer.exit, nested.exit, nestedUpstream, outer.stderr, nested.stderr)
+	}
+	lines := append(ruleLines(outer.report, ""), ruleLines(nested.report, nestedUpstream+"/")...)
+	slices.Sort(lines)
+	return lines
+}
+
+func TestUpstreamCatalogueMatchesExpected(t *testing.T) {
+	got := upstreamLines(t)
+	golden := repoPath(t, "e2e", "testdata", "upstream", "expected.txt")
+	if *update {
+		if err := os.WriteFile(golden, []byte(strings.Join(got, "\n")+"\n"), 0o600); err != nil {
+			t.Fatalf("write the golden file: %v", err)
+		}
+		return
+	}
+	data, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatalf("read the golden file (create it with -update): %v", err)
+	}
+	want := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if !slices.Equal(got, want) {
+		t.Errorf("upstream findings differ from the golden file; review, then rerun with -update\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
 }

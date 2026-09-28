@@ -7,7 +7,8 @@ Decisions D43–D55 were made with jacaudi in the brainstorming session.
 Phase 1 design (D1–D42). Every Phase 1 decision stands; this design amends only D42(1) (D43).
 **Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 2 items 0–4.
 **Evidence:** [`docs/research/upstream-probe.md`](../research/upstream-probe.md) and its
-fixture module [`docs/research/testdata/upstream/`](../research/testdata/upstream/). The
+fixture module, now [`e2e/testdata/upstream/`](../../e2e/testdata/upstream/) (moved there from
+`docs/research/testdata/upstream/` by Task 2). The
 probe document is the binding source for every `RULES.md` cell this phase writes.
 
 ## 1. Goal

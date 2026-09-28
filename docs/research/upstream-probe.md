@@ -9,8 +9,8 @@
 > merged them, removed incidental findings, applied the gate's fixture corrections, and re-ran
 > everything from a copy **outside** any `testdata` directory (see "Path sensitivity").
 >
-> The fixture module is `docs/research/testdata/upstream/`. The `testdata` segment keeps it
-> out of the root `./...` and `fmt`. Phase 2 Task 2 moves it to `e2e/testdata/upstream/`.
+> The fixture module now lives at `e2e/testdata/upstream/` (Phase 2 Task 2 moved it from
+> `docs/research/testdata/upstream/`), pinned by `expected.txt` and the e2e suite.
 
 ## Method
 
