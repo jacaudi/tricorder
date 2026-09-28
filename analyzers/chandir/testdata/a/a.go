@@ -58,3 +58,30 @@ func (n Node) walk(c chan *Node) { c <- n.Next } // want `channel parameter c is
 type intChan = chan int
 
 func viaAlias(out intChan) { out <- 1 } // want `channel parameter out is only sent on; declare it chan<- int`
+
+type Box[T any] struct{}
+
+func (Box[T]) Put(c chan T) {
+	var z T
+	c <- z
+}
+
+var boxPut func(chan int) = Box[int]{}.Put
+
+type pusher struct{}
+
+func (pusher) Send(c chan int) pusher { // want `channel parameter c is only sent on; declare it chan<- int`
+	c <- 1
+	return pusher{}
+}
+
+func (pusher) Wait() {}
+
+func chained(c chan int) { pusher{}.Send(c).Wait() }
+
+func gen[T any](c chan T) { // want `channel parameter c is only sent on; declare it chan<- T`
+	var z T
+	c <- z
+}
+
+func useGen(c chan int) { gen[int](c) }
