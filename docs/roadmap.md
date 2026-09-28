@@ -172,6 +172,21 @@ are tracked here rather than as issues.
   downloads a prebuilt `custom-gcl` released by go-tricorder (faster, but adds a release
   pipeline). Measure the cold build time in Phase 1 first.
 
+## Standards-vs-canon conflicts still to pros/con (standing instruction)
+
+Standing instruction (2026-09-27): wherever go-standards contradicts established Go practice,
+present the pros and cons to the user and get a decision **before** encoding the rule. Phase 1's
+conflicts are settled (spec D21–D24). These were found in the same audit and must be pros/con'd
+at the start of the phase that would lint them:
+
+| Conflict | go-standards | Established practice | Phase |
+|---|---|---|---|
+| Fluent and composable builders | §5.2, §5.3 bless method chains | Chains can't return errors mid-chain. Google best practices prefer option structs or functional options | P3 (options rules) |
+| Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast. Stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | P5 (`Must*` naming) |
+| iota enum JSON | §4.2: implement `MarshalJSON`/`UnmarshalJSON` | `encoding.TextMarshaler` also covers map keys, YAML, flags and slog | P3 (enum JSON rule) |
+| `doc.go` always | §11.2: package docs live in `doc.go` | Go Doc Comments: any one file; `doc.go` is a convention for large packages | P2 (godoclint mapping) |
+| No global Cobra command vars | §6: `newXxxCmd()` constructors | cobra-cli generates `var rootCmd` + `init()`. The Go canon on globals supports go-standards | P3 (Cobra rules) |
+
 ## Maintenance (every phase)
 
 - **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the go.mod
