@@ -91,8 +91,9 @@ The verified research behind this design is in `docs/research/`:
 | D37 | Effective Go practices enforceable by existing linters (audit §3a) | Enable in the baseline: `nakedret` (default `max-func-lines: 30`); revive `superfluous-else`, `confusing-results`, `defer`, `package-directory-mismatch`, `blank-imports`; forbidigo `^runtime\.NumCPU$` (use `runtime.GOMAXPROCS(0)`), `^os\.Is(NotExist\|Exist\|Permission\|Timeout)$` (use `errors.Is` with `fs.Err*`), `^http\.(Handle\|HandleFunc)$` (use an explicit `ServeMux`); depguard `log$` (use `log/slog`, §7) | User decision. Each fired on Effective Go's own code (audit fixtures). revive `bare-return` is **not** used: it flags EG's `ReadFull` |
 | D38 | Discarded errors (EG#blank_assign, CRC, Google) | errcheck `check-blank: true`. go-standards documents two idioms: for writes, `defer func() { err = errors.Join(err, f.Close()) }()`; for read-only closes, `defer f.Close() //nolint:errcheck // read-only` | User decision after pros/cons |
 | D39 | Embedding exported types in exported structs (EG vs Uber) | **Allowed**, not enforced. go-standards notes that promoted methods become permanent public API, so prefer a named field unless the promotion is the point | User decision |
-| D40 | `Secret` type (go-standards §15.2) | **The standard's claim is false** (verified: `%#v` prints `"hunter2"`, `%d` leaks, and a `Secret` in an unexported struct field leaks via `%v`, `%+v` and slog). `docs/proposed/go-standards.md` fixes §15.2: `Secret` adds `GoString() string`, `Format(fmt.State, rune)` and `LogValue() slog.Value`, each redacting; plus a rule that any struct holding a `Secret` in an unexported field implements `String`, `GoString` and `LogValue`. A `secretfield` analyzer for that rule is on the roadmap (P3) | Factual security bug; the user reviews the diff (D8) |
+| D40 | `Secret` type (go-standards §15.2) | **The standard's claim is false** (verified: `%#v` prints `"hunter2"`, `%d` leaks, and a `Secret` in an unexported struct field leaks via `%v`, `%+v` and slog). `docs/proposed/go-standards.md` fixes §15.2: `Secret` adds `Format(fmt.State, rune)` and `LogValue() slog.Value`, each redacting (`Format` takes precedence over `GoString` in fmt, so `GoString` is unnecessary); plus a rule that any struct holding a `Secret` in an unexported field implements `Format` and `LogValue`. **Revised by the plan gate:** the earlier wording (`String`/`GoString`/`LogValue` on the struct) still leaked through `%d` (`{%!d(main.Secret=hunter2)}`, verified), so it is unsafe. The fixed type is compiled and lint-checked as `docs/proposed/snippets/secret`. A `secretfield` analyzer for the struct rule is on the roadmap (P3) | Factual security bug; the user reviews the diff (D8) |
 | D41 | Self-lint conventions for the analyzers (gate 3 S-5) | No exclusions. Analyzer code uses comma-ok assertions (`insp, ok := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector); if !ok { return nil, errors.New("tricorder: inspector result missing") }`, and `n, ok := node.(*ast.UnaryExpr)`) to satisfy `forcetypeassert`, and `if` comparisons instead of `switch` on `go/token.Token` values to satisfy `exhaustive` | Keeps the baseline unmodified for the tool's own code |
+| D42 | Plan-gate rulings (`docs/research/plan-gate-1.md`) | (1) `internal/scope` single-sources "skip generated files; test files per rule" (§4.2), so analyzers depend on x/tools, `internal/gover` and `internal/scope`. (2) Shell logic lives in `scripts/floor-check.sh` and `scripts/mgg-snapshot.sh`. (3) A fourth snippet, `docs/proposed/snippets/secret` (D40). (4) e2e fixtures `current/` and `go118/` both use package `fixture` (byte-identical gated files). (5) `task ci` also runs `e2e`. (6) `httptimeout` and `tlsfloor` report at the offending key when one is present (`Timeout: 0`, `MinVersion` below 1.3) and at the literal otherwise, and skip positional literals (vet `composites` already reports those). (7) §13.2's snippet writes `{"status":%q}`, not `%s`, so the JSON string is quoted and escaped. (8) Registering an analyzer is an additive edit (one import, one list entry), not a rewrite, so no `Kind:` mark or blind A/B applies. (9) The Viper pattern decodes with `viper.DecodeHook(mapstructure.TextUnmarshallerHookFunc(), …)`; without it `slog.Level` fails to decode from `"info"` (verified) | Each keeps the design's intent; recorded so the reviewers and the D8 diff see them |
 
 ## 4. Architecture
 
@@ -129,7 +130,7 @@ integration.
 ### 4.1 Adding a rule (Patchbay)
 
 A new rule is a new `analyzers/<rule>/` package plus one line in `All()`. No existing analyzer
-is edited. Analyzers depend only on `x/tools` and `internal/gover`, never on each other.
+is edited. Analyzers depend only on `x/tools`, `internal/gover` and `internal/scope` (D42), never on each other.
 
 ### 4.2 Contracts every analyzer follows (single-sourced)
 
@@ -296,7 +297,7 @@ with the §4.2 message contract. Gated analyzers also have a below-gate case (mo
 - **Flags:** a composite literal of type `net/http.Client` with no `Timeout` key, or with
   `Timeout` set to a constant zero.
 - **Ignores:** a non-constant `Timeout`; `_test.go` files (httptest clients).
-- **Reports at:** the composite literal.
+- **Reports at:** the `Timeout` key when it is present with a constant zero, otherwise the composite literal (D42). Positional literals are skipped; vet `composites` reports them.
 - **Fix:** none.
 - **Scope note:** assignments after construction are not tracked. `http.DefaultClient` is already
   covered by forbidigo/noctx.

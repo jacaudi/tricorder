@@ -40,25 +40,20 @@
 
 ## Global Constraints
 
-- **Worktree:** every command runs from the worktree root `.worktrees/feat/go-tricorder-phase1` unless a step says `cd`. Never touch `~/.config/reference/`, `~/.claude/`, or anything outside the worktree except reading.
-- **Code is verbatim:** every file's content is given in full below and was verified in a prototype (`task ci` green). Create files exactly as shown; do not reformat, rename, or "improve" them. If a command's output differs from `Expected:`, stop and report it as BLOCKED with the full output.
-- **Go:** the `go` directive is `go 1.26.0`. Direct requires are exactly `golang.org/x/tools v0.50.0` and `github.com/golangci/plugin-module-register v0.1.2` (design §4.4); `go mod tidy` may add indirect requires. Never add another direct dependency.
+- **Where you may write:** only inside the worktree root `.worktrees/feat/go-tricorder-phase1` (every command runs there unless a step says `cd`), the Go, Task and golangci-lint caches those tools manage themselves, and temporary files a step creates with `mktemp` and deletes in the same step. Everything else, including `~/.config/reference/` and `~/.claude/`, is read-only.
+- **Code is verbatim:** every file's content is given in full below and was verified in a prototype (`task ci` green). Create files exactly as shown and apply edits exactly as given; do not reformat, rename, or "improve" them. If a command's output differs from `Expected:`, stop and report BLOCKED with the full output.
+- **Go:** the `go` directive is `go 1.26.0`. Direct requires are exactly `golang.org/x/tools v0.50.0` and `github.com/golangci/plugin-module-register v0.1.2` (design §4.4); `go mod tidy` adds indirect requires (`golang.org/x/mod v0.41.0`, `golang.org/x/sync v0.23.0`). Never add another direct dependency.
 - **golangci-lint:** v2.14.0, built with `golangci-lint custom` into `bin/custom-gcl`. Lint and format only through `bin/custom-gcl` (design D25); the stock binary cannot load the config.
-- **Versions verified on the host:** go 1.27.1, golangci-lint 2.13.2 (used only to run `golangci-lint custom`), task 3.51.1, yq v4.53.2, shellcheck, yamllint, govulncheck.
+- **Versions verified on the host (macOS, BSD tools):** go 1.27.1, golangci-lint 2.13.2 (used only to run `golangci-lint custom`), task 3.51.1, yq v4.53.2, shellcheck, yamllint, govulncheck. `sed -i ''` is the BSD form and is correct here.
 - **Network:** allowed only for `go get`/`go mod tidy` module downloads, `golangci-lint custom` (clones golangci-lint v2.14.0), govulncheck, and the use-modern-go CLI.
-- **TDD:** each task writes its test first, runs it and sees it fail, then implements. Paste the failing and passing output in the report.
-- **Commits:** one commit per task, message given in the task, ending with the trailer `Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>`. Commits are SSH-signed by the user's git config: never pass `-c commit.gpgsign=false`, `--no-gpg-sign`, or `--no-verify`. Never push. Never amend a previous task's commit.
+- **TDD:** each task writes its test first, runs it and sees it fail for the stated reason, then implements. Paste the failing and passing output in the report. Tasks 16 and 17 state their exemption.
+- **Commits:** one commit per task with the message given, ending with the trailer `Co-Authored-By: Claude <noreply@anthropic.com>`. Commits are SSH-signed by the user's git config: never pass `-c commit.gpgsign=false`, `--no-gpg-sign`, or `--no-verify`. If signing fails or hangs, stop and report BLOCKED. Never push. Never amend a previous task's commit.
 - **No `//nolint` additions** beyond those in the given files.
 - **Reference docs:** corrected versions go only to `docs/proposed/`; the controller applies them to `~/.config/reference/` after the run, and only on the user's explicit yes (design D8, §12).
 
-## Rulings recorded while writing this plan
+## Rulings
 
-- `Ruling: add internal/scope (Files, IsTestFile) — design §4.2's "generated files skipped; test files per rule" is one contract, so it is single-sourced (Patchbay) instead of copied into ten analyzers; design §4.1 said analyzers depend only on x/tools and internal/gover — cost if wrong: one extra internal package.`
-- `Ruling: shell logic lives in scripts/floor-check.sh and scripts/mgg-snapshot.sh — shellcheck-able and testable with injected violations; the design names the tasks, not their file layout — cost if wrong: two small files.`
-- `Ruling: a fourth snippet package docs/proposed/snippets/secret — the §15.2 Secret fix (D40) is security-relevant, so docs_test proves the doc shows exactly the verified code — cost if wrong: one extra snippet.`
-- `Ruling: e2e fixtures current/ and go118/ both use package name fixture — required for the byte-identical gated files (design §10.2) — cost if wrong: none.`
-- `Ruling: README build times are measured by the builder in Task 17 and written into the README — design §10.6 — cost if wrong: none.`
-- `Ruling: .yamllint.yml copied from the fleet template (github-actions-align places it in every repo) — it caught unquoted " #" forbidigo messages in the prototype — cost if wrong: none.`
+Plan-level rulings are recorded in the design as **D42** (plan gate 1, `docs/research/plan-gate-1.md`): `internal/scope`, `scripts/`, the fourth snippet `secret`, the shared fixture package name, `task ci` running `e2e`, key-level report positions for `httptimeout`/`tlsfloor`, `%q` in the §13.2 snippet, registry edits as additive (no `Kind:` mark), and the Viper `DecodeHook`. D40 was revised by the same gate.
 
 ## File map
 
@@ -66,7 +61,7 @@
 |---|---|---|
 | `go.mod`, `go.sum`, `.gitignore`, `.yamllint.yml`, `taskfile.yml`, `.taskfiles/*.yml` | 1 | module, pins, task contract |
 | `internal/gover/`, `internal/scope/` | 1 | version gate; file selection |
-| `doc.go`, `tricorder.go`, `tricorder_test.go`, `plugin/`, `.custom-gcl.yml` | 2 (+3–12 edit `tricorder.go`) | registry, `Select`, golangci plugin |
+| `doc.go`, `tricorder.go`, `tricorder_test.go`, `plugin/`, `.custom-gcl.yml` | 2 (3–12 add registry lines) | registry, `Select`, golangci plugin |
 | `analyzers/<rule>/` | 3–12 | one rule each |
 | `config/`, `.golangci.yml` (symlink), `pins_test.go`, `scripts/floor-check.sh` | 13 | baseline config, pins, floor check |
 | `e2e/` | 14 | end-to-end harness and fixtures |
@@ -576,14 +571,18 @@ func IsTestFile(pass *analysis.Pass, f *ast.File) bool {
 Run: `go mod tidy && task test`
 Expected: `ok  github.com/jacaudi/tricorder/internal/gover`; `internal/scope` reports `[no test files]`; exit 0.
 
+
 - [ ] **Step 7: Commit**
 
+Run:
 ```bash
 git add go.mod go.sum .gitignore .yamllint.yml taskfile.yml .taskfiles internal
 git commit -m "build: module skeleton, task contract, version gate and file scope
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `build: module skeleton, task contract, version gate and file scope`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -593,8 +592,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 - Create: `doc.go`, `tricorder.go`, `tricorder_test.go`, `plugin/doc.go`, `plugin/plugin.go`, `plugin/plugin_test.go`, `.custom-gcl.yml`
 
 **Interfaces:**
-- Consumes: nothing from Task 1 in code.
-- Produces: `tricorder.All() []*analysis.Analyzer`; `tricorder.Select(disable []string) ([]*analysis.Analyzer, error)` (unknown name → error containing `unknown rule "<name>"` and the valid names); `plugin.Name = "tricorder"`; `plugin.Settings` (one field, `Disable []string` with JSON key `disable`); `plugin.New(conf any) (register.LinterPlugin, error)`. Tasks 3–12 add one import and one list entry to `All()`.
+- Produces: `tricorder.All() []*analysis.Analyzer`; `tricorder.Select(disable []string) ([]*analysis.Analyzer, error)` (unknown name → error containing `unknown rule "<name>"` and `valid rules: ` followed by the registered names); `plugin.Name = "tricorder"`; `plugin.Settings` (one field, `Disable []string` with JSON key `disable`); `plugin.New(conf any) (register.LinterPlugin, error)`. Tasks 3–12 each add one import and one `All()` entry.
 
 - [ ] **Step 1: Add the plugin dependency**
 
@@ -855,24 +853,28 @@ Expected: `ok` for `github.com/jacaudi/tricorder`, `internal/gover`, `plugin`; e
 - [ ] **Step 6: Build the custom binary**
 
 Run: `task go:gcl:build && bin/custom-gcl version`
-Expected: the build finishes with exit 0 and the version line starts with `golangci-lint has version v2.14.0-custom-gcl`. (`golangci-lint custom` needs network access.)
+Expected: exit 0 and a version line starting `golangci-lint has version v2.14.0-custom-gcl`. (`golangci-lint custom` needs network access.)
+
 
 - [ ] **Step 7: Commit**
 
+Run:
 ```bash
 git add doc.go tricorder.go tricorder_test.go plugin .custom-gcl.yml go.mod go.sum
 git commit -m "feat: analyzer registry, rule selection and tricorder plugin
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat: analyzer registry, rule selection and tricorder plugin`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
 ### Task 3: Analyzer `ctxname`
 
 **Files:**
-- Create: `analyzers/ctxname/ctxname_test.go`, `analyzers/ctxname/testdata/a/a.go`, `analyzers/ctxname/testdata/a/a_test.go`, `analyzers/ctxname/testdata/a/go.mod`, `analyzers/ctxname/doc.go`, `analyzers/ctxname/ctxname.go`
-- Modify: `tricorder.go` (register the analyzer) and `tricorder_test.go` (add the disable test)
+- Create: `analyzers/ctxname/ctxname_test.go`, `analyzers/ctxname/testdata/a/a.go`, `analyzers/ctxname/testdata/a/a_test.go`, `analyzers/ctxname/testdata/a/gen.go`, `analyzers/ctxname/testdata/a/go.mod`, `analyzers/ctxname/doc.go`, `analyzers/ctxname/ctxname.go`
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry) and `tricorder_test.go` (append two tests that need a registered rule); `go.mod`, `go.sum` (`go mod tidy` adds what analysistest needs)
 
 **Interfaces:**
 - Consumes: `scope.Files` from Task 1.
@@ -913,17 +915,17 @@ func blank(_ context.Context) {}
 
 func unnamed(context.Context) {}
 
-func bad(c context.Context) {} // want `context.Context parameter "c" should be named ctx`
+func bad(c context.Context) {} // want `context.Context parameter "c" is not named ctx`
 
-func badSecond(n int, parent context.Context) {} // want `context.Context parameter "parent" should be named ctx`
+func badSecond(n int, parent context.Context) {} // want `context.Context parameter "parent" is not named ctx`
 
 func two(a, b context.Context) {}
 
 type T struct{}
 
-func (T) method(c context.Context) {} // want `context.Context parameter "c" should be named ctx`
+func (T) method(c context.Context) {} // want `context.Context parameter "c" is not named ctx`
 
-var lit = func(c context.Context) {} // want `context.Context parameter "c" should be named ctx`
+var lit = func(c context.Context) {} // want `context.Context parameter "c" is not named ctx`
 
 func shadow(ctx context.Context) {
 	f := func(ctx context.Context) {}
@@ -944,7 +946,19 @@ package a
 
 import "context"
 
-func helper(c context.Context) {} // want `context.Context parameter "c" should be named ctx`
+func helper(c context.Context) {} // want `context.Context parameter "c" is not named ctx`
+```
+
+Create `analyzers/ctxname/testdata/a/gen.go`:
+
+```go
+// Code generated for tests; proves generated files are skipped. DO NOT EDIT.
+
+package a
+
+import "context"
+
+func generated(c context.Context) {}
 ```
 
 Create `analyzers/ctxname/testdata/a/go.mod`:
@@ -954,6 +968,10 @@ module a
 
 go 1.26
 ```
+
+Run: `go mod tidy && grep -c 'golang.org/x/sync v0.23.0 // indirect\|golang.org/x/mod v0.41.0 // indirect' go.mod`
+Expected: `2` — the analysistest test pulls in `go/packages`, which needs these indirect requires in go.mod and go.sum.
+
 
 - [ ] **Step 2: Run it to see it fail**
 
@@ -1029,7 +1047,7 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 	if name.Name == "ctx" || name.Name == "_" {
 		return
 	}
-	pass.Reportf(name.Pos(), "context.Context parameter %q should be named ctx (go-standards §13)", name.Name)
+	pass.Reportf(name.Pos(), "context.Context parameter %q is not named ctx; rename it ctx (go-standards §13)", name.Name)
 }
 
 func isContext(t types.Type) bool {
@@ -1049,103 +1067,44 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/ctxname`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
+	"golang.org/x/tools/go/analysis"
+)
+```
 
-import (
-	"fmt"
-	"slices"
-	"strings"
+with:
 
+```go
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 )
+```
 
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
+
+Edit 2 — replace:
+
+```go
+	return []*analysis.Analyzer{}
+```
+
+with:
+
+```go
 	return []*analysis.Analyzer{
 		ctxname.Analyzer,
 	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Replace the whole of `tricorder_test.go` with (adds `TestSelectDisablesNamedRule`, which needs a registered rule):
+
+Append this to the end of `tricorder_test.go` (after the last `}`, with one blank line before it):
 
 ```go
-package tricorder
-
-import (
-	"regexp"
-	"strings"
-	"testing"
-)
-
-var ruleID = regexp.MustCompile(`^[a-z]+$`)
-
-func TestAllRuleIDsAreUniqueAndWellFormed(t *testing.T) {
-	seen := map[string]bool{}
-	for _, a := range All() {
-		if !ruleID.MatchString(a.Name) {
-			t.Errorf("rule ID %q does not match %s", a.Name, ruleID)
-		}
-		if seen[a.Name] {
-			t.Errorf("rule ID %q is registered twice", a.Name)
-		}
-		seen[a.Name] = true
-		if a.Doc == "" {
-			t.Errorf("rule %q has an empty Doc", a.Name)
-		}
-	}
-}
-
-func TestSelectWithoutDisableReturnsAll(t *testing.T) {
-	got, err := Select(nil)
-	if err != nil {
-		t.Fatalf("Select(nil) error = %v, want nil", err)
-	}
-	if len(got) != len(All()) {
-		t.Errorf("Select(nil) returned %d analyzers, want %d", len(got), len(All()))
-	}
-}
-
-func TestSelectRejectsUnknownRule(t *testing.T) {
-	_, err := Select([]string{"nosuchrule"})
-	if err == nil {
-		t.Fatal("Select([nosuchrule]) error = nil, want an error")
-	}
-	if !strings.Contains(err.Error(), `unknown rule "nosuchrule"`) {
-		t.Errorf("Select([nosuchrule]) error = %q, want it to name the unknown rule", err)
-	}
-}
-
 func TestSelectDisablesNamedRule(t *testing.T) {
 	got, err := Select([]string{"ctxname"})
 	if err != nil {
@@ -1160,19 +1119,31 @@ func TestSelectDisablesNamedRule(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectErrorListsValidRules(t *testing.T) {
+	_, err := Select([]string{"nosuchrule"})
+	if err == nil || !strings.Contains(err.Error(), "valid rules: ") || !strings.Contains(err.Error(), "ctxname") {
+		t.Errorf("Select([nosuchrule]) error = %v, want it to list the valid rules, including ctxname", err)
+	}
+}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `1`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
-git add analyzers/ctxname tricorder.go tricorder_test.go
+git add analyzers/ctxname tricorder.go tricorder_test.go go.mod go.sum
 git commit -m "feat(analyzers): add ctxname rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add ctxname rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -1180,7 +1151,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/cobrarune/cobrarune_test.go`, `analyzers/cobrarune/testdata/src/a/a.go`, `analyzers/cobrarune/testdata/src/github.com/spf13/cobra/cobra.go`, `analyzers/cobrarune/doc.go`, `analyzers/cobrarune/cobrarune.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files` from Task 1.
@@ -1367,67 +1338,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/cobrarune`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/cobrarune"
+	"github.com/jacaudi/tricorder/analyzers/ctxname"
+```
+
+
+Edit 2 — replace:
+
+```go
+		ctxname.Analyzer,
+```
+
+with:
+
+```go
+		cobrarune.Analyzer,
+		ctxname.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `2`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/cobrarune tricorder.go
 git commit -m "feat(analyzers): add cobrarune rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add cobrarune rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -1435,7 +1391,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/chandir/chandir_test.go`, `analyzers/chandir/testdata/a/a.go`, `analyzers/chandir/testdata/a/go.mod`, `analyzers/chandir/doc.go`, `analyzers/chandir/chandir.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files` from Task 1.
@@ -1574,9 +1530,10 @@ var Analyzer = &analysis.Analyzer{
 type usage struct{ sends, recvs, other int }
 
 func run(pass *analysis.Pass) (any, error) {
-	files := scope.Files(pass, true)
-	asValue := funcsUsedAsValues(pass, files)
-	for _, f := range files {
+	// Value uses are collected from every file, generated ones included: a
+	// function referenced only from generated code still has a forced signature.
+	asValue := funcsUsedAsValues(pass, pass.Files)
+	for _, f := range scope.Files(pass, true) {
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil || asValue[pass.TypesInfo.Defs[fn.Name]] {
@@ -1725,69 +1682,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/chandir`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/chandir"
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
-	"github.com/jacaudi/tricorder/analyzers/ctxname"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/chandir"
+	"github.com/jacaudi/tricorder/analyzers/cobrarune"
+```
+
+
+Edit 2 — replace:
+
+```go
+		cobrarune.Analyzer,
+```
+
+with:
+
+```go
+		chandir.Analyzer,
+		cobrarune.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `3`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/chandir tricorder.go
 git commit -m "feat(analyzers): add chandir rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add chandir rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -1795,11 +1735,11 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/httptimeout/httptimeout_test.go`, `analyzers/httptimeout/testdata/a/a.go`, `analyzers/httptimeout/testdata/a/a_test.go`, `analyzers/httptimeout/testdata/a/go.mod`, `analyzers/httptimeout/doc.go`, `analyzers/httptimeout/httptimeout.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files` from Task 1.
-- Produces: `httptimeout.Analyzer *analysis.Analyzer` with `Name: "httptimeout"`; it flags an `http.Client` literal without `Timeout` (design §6.4).
+- Produces: `httptimeout.Analyzer *analysis.Analyzer` with `Name: "httptimeout"`; it flags an `http.Client` literal without `Timeout` (design §6.4, D42).
 
 - [ ] **Step 1: Write the failing test and its fixtures**
 
@@ -1958,71 +1898,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/httptimeout`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/chandir"
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
-	"github.com/jacaudi/tricorder/analyzers/httptimeout"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-		httptimeout.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/ctxname"
+	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+```
+
+
+Edit 2 — replace:
+
+```go
+		ctxname.Analyzer,
+```
+
+with:
+
+```go
+		ctxname.Analyzer,
+		httptimeout.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `4`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/httptimeout tricorder.go
 git commit -m "feat(analyzers): add httptimeout rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add httptimeout rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -2030,11 +1951,11 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/tlsfloor/tlsfloor_test.go`, `analyzers/tlsfloor/testdata/a/a.go`, `analyzers/tlsfloor/testdata/a/a_test.go`, `analyzers/tlsfloor/testdata/a/go.mod`, `analyzers/tlsfloor/doc.go`, `analyzers/tlsfloor/tlsfloor.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files` from Task 1.
-- Produces: `tlsfloor.Analyzer *analysis.Analyzer` with `Name: "tlsfloor"`; it flags a `tls.Config` whose `MinVersion` is missing or below TLS 1.3 (design §6.5).
+- Produces: `tlsfloor.Analyzer *analysis.Analyzer` with `Name: "tlsfloor"`; it flags a `tls.Config` whose `MinVersion` is missing or below TLS 1.3 (design §6.5, D42).
 
 - [ ] **Step 1: Write the failing test and its fixtures**
 
@@ -2069,10 +1990,10 @@ func configs(v uint16) []*tls.Config {
 	return []*tls.Config{
 		{MinVersion: tls.VersionTLS13},
 		{MinVersion: v},
-		{}, // want `tls.Config MinVersion must be tls.VersionTLS13`
-		{ServerName: "example.com"}, // want `tls.Config MinVersion must be tls.VersionTLS13`
-		{MinVersion: tls.VersionTLS12}, // want `tls.Config MinVersion must be tls.VersionTLS13`
-		{MinVersion: 0x0303}, // want `tls.Config MinVersion must be tls.VersionTLS13`
+		{}, // want `tls.Config allows TLS below 1.3`
+		{ServerName: "example.com"}, // want `tls.Config allows TLS below 1.3`
+		{MinVersion: tls.VersionTLS12}, // want `tls.Config allows TLS below 1.3`
+		{MinVersion: 0x0303}, // want `tls.Config allows TLS below 1.3`
 	}
 }
 ```
@@ -2127,7 +2048,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
-const message = "tls.Config MinVersion must be tls.VersionTLS13 (go-standards §15.1); justify a downgrade with //nolint:tricorder // tlsfloor: <why>"
+const message = "tls.Config allows TLS below 1.3; set MinVersion: tls.VersionTLS13 (go-standards §15.1), or justify a downgrade with //nolint:tricorder // tlsfloor: <why>"
 
 // Analyzer reports tls.Config literals whose MinVersion is missing or a
 // constant below TLS 1.3.
@@ -2194,73 +2115,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/tlsfloor`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/chandir"
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
-	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
-	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-		httptimeout.Analyzer,
-		tlsfloor.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
+```
+
+
+Edit 2 — replace:
+
+```go
+		httptimeout.Analyzer,
+```
+
+with:
+
+```go
+		httptimeout.Analyzer,
+		tlsfloor.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `5`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/tlsfloor tricorder.go
 git commit -m "feat(analyzers): add tlsfloor rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add tlsfloor rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -2268,7 +2168,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/enumstringer/enumstringer_test.go`, `analyzers/enumstringer/testdata/a/a.go`, `analyzers/enumstringer/testdata/a/go.mod`, `analyzers/enumstringer/doc.go`, `analyzers/enumstringer/enumstringer.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files` from Task 1.
@@ -2528,75 +2428,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/enumstringer`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/chandir"
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
-	"github.com/jacaudi/tricorder/analyzers/enumstringer"
-	"github.com/jacaudi/tricorder/analyzers/httptimeout"
-	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-		enumstringer.Analyzer,
-		httptimeout.Analyzer,
-		tlsfloor.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/ctxname"
+	"github.com/jacaudi/tricorder/analyzers/enumstringer"
+```
+
+
+Edit 2 — replace:
+
+```go
+		ctxname.Analyzer,
+```
+
+with:
+
+```go
+		ctxname.Analyzer,
+		enumstringer.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `6`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/enumstringer tricorder.go
 git commit -m "feat(analyzers): add enumstringer rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add enumstringer rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -2604,7 +2481,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/nogoinctor/nogoinctor_test.go`, `analyzers/nogoinctor/testdata/a/a.go`, `analyzers/nogoinctor/testdata/a/cmd/tool/main.go`, `analyzers/nogoinctor/testdata/a/eg.go`, `analyzers/nogoinctor/testdata/a/go.mod`, `analyzers/nogoinctor/testdata/a/xsync/errgroup/errgroup.go`, `analyzers/nogoinctor/testdata/a/xsync/go.mod`, `analyzers/nogoinctor/doc.go`, `analyzers/nogoinctor/nogoinctor.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files` from Task 1.
@@ -2773,8 +2650,9 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
-// constructorName matches New, NewFoo, New2, New_x and lowercase newFoo.
-var constructorName = regexp.MustCompile(`^[Nn]ew([A-Z0-9_]|$)`)
+// constructorName matches NewFoo, New2, New_x and lowercase newFoo; the bare
+// name New is checked separately so that a function named new is not matched.
+var constructorName = regexp.MustCompile(`^[Nn]ew[A-Z0-9_]`)
 
 // Analyzer reports goroutines started directly in New* functions and Build methods.
 var Analyzer = &analysis.Analyzer{
@@ -2803,7 +2681,7 @@ func run(pass *analysis.Pass) (any, error) {
 // inScope reports whether fn is a New* function (no receiver) or a method named Build.
 func inScope(fn *ast.FuncDecl) bool {
 	if fn.Recv == nil {
-		return constructorName.MatchString(fn.Name.Name)
+		return fn.Name.Name == "New" || constructorName.MatchString(fn.Name.Name)
 	}
 	return fn.Name.Name == "Build"
 }
@@ -2853,77 +2731,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/nogoinctor`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/chandir"
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
-	"github.com/jacaudi/tricorder/analyzers/ctxname"
-	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
-	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
-	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-		enumstringer.Analyzer,
-		httptimeout.Analyzer,
-		nogoinctor.Analyzer,
-		tlsfloor.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+```
+
+
+Edit 2 — replace:
+
+```go
+		httptimeout.Analyzer,
+```
+
+with:
+
+```go
+		httptimeout.Analyzer,
+		nogoinctor.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `7`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/nogoinctor tricorder.go
 git commit -m "feat(analyzers): add nogoinctor rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add nogoinctor rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -2931,7 +2784,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/newval/newval_test.go`, `analyzers/newval/testdata/go125/a.go`, `analyzers/newval/testdata/go125/go.mod`, `analyzers/newval/testdata/go126/a.go`, `analyzers/newval/testdata/go126/a.go.golden`, `analyzers/newval/testdata/go126/go.mod`, `analyzers/newval/doc.go`, `analyzers/newval/newval.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files, gover.FileAtLeast` from Task 1.
@@ -3001,18 +2854,18 @@ const limit = 10
 func literals() Config {
 	timeout := 30
 	name := "svc"
-	return Config{Timeout: &timeout, Name: &name} // want `use new\(30\) instead of declaring timeout` `use new\("svc"\) instead of declaring name`
+	return Config{Timeout: &timeout, Name: &name} // want `timeout is declared only to take its address; use new\(30\)` `name is declared only to take its address; use new\("svc"\)`
 }
 
 func negative() *int {
 	n := -1
-	return &n // want `use new\(-1\) instead of declaring n`
+	return &n // want `n is declared only to take its address; use new\(-1\)`
 }
 
 func namedConstant() Config {
 	d := time.Second
 	on := true
-	return Config{Delay: &d, Debug: &on} // want `use new\(time.Second\) instead of declaring d` `use new\(true\) instead of declaring on`
+	return Config{Delay: &d, Debug: &on} // want `d is declared only to take its address; use new\(time.Second\)` `on is declared only to take its address; use new\(true\)`
 }
 
 func loop() []*int {
@@ -3063,6 +2916,18 @@ func nonConstant() *time.Time {
 func usedTwice() *int {
 	x := 1
 	_ = x
+	return &x
+}
+
+func sharedLine() (*int, int) {
+	x := 30; y := 2
+	return &x, y // want `x is declared only to take its address; use new\(30\)`
+}
+
+func reassignedSource(n int) *int {
+	x := n
+	n = 2
+	_ = n
 	return &x
 }
 ```
@@ -3084,17 +2949,17 @@ type Config struct {
 const limit = 10
 
 func literals() Config {
-	return Config{Timeout: new(30), Name: new("svc")} // want `use new\(30\) instead of declaring timeout` `use new\("svc"\) instead of declaring name`
+	return Config{Timeout: new(30), Name: new("svc")} // want `timeout is declared only to take its address; use new\(30\)` `name is declared only to take its address; use new\("svc"\)`
 }
 
 func negative() *int {
-	return new(-1) // want `use new\(-1\) instead of declaring n`
+	return new(-1) // want `n is declared only to take its address; use new\(-1\)`
 }
 
 func namedConstant() Config {
 	d := time.Second
 	on := true
-	return Config{Delay: &d, Debug: &on} // want `use new\(time.Second\) instead of declaring d` `use new\(true\) instead of declaring on`
+	return Config{Delay: &d, Debug: &on} // want `d is declared only to take its address; use new\(time.Second\)` `on is declared only to take its address; use new\(true\)`
 }
 
 func loop() []*int {
@@ -3145,6 +3010,18 @@ func nonConstant() *time.Time {
 func usedTwice() *int {
 	x := 1
 	_ = x
+	return &x
+}
+
+func sharedLine() (*int, int) {
+	x := 30; y := 2
+	return &x, y // want `x is declared only to take its address; use new\(30\)`
+}
+
+func reassignedSource(n int) *int {
+	x := n
+	n = 2
+	_ = n
 	return &x
 }
 ```
@@ -3364,7 +3241,7 @@ func report(pass *analysis.Pass, f *ast.File, c *candidate, addr *ast.UnaryExpr)
 	d := analysis.Diagnostic{
 		Pos:     addr.Pos(),
 		End:     addr.End(),
-		Message: "use new(" + src + ") instead of declaring " + c.obj.Name() + " only to take its address (Go 1.26)",
+		Message: c.obj.Name() + " is declared only to take its address; use new(" + src + ") (Go 1.26)",
 	}
 	if isLiteral(c.stmt.Rhs[0]) {
 		if start, end, ok := lineRange(pass.Fset, f, c.stmt); ok {
@@ -3398,7 +3275,7 @@ func lineRange(fset *token.FileSet, f *ast.File, stmt ast.Stmt) (start, end toke
 	}
 	first := tf.Line(stmt.Pos())
 	last := tf.Line(stmt.End())
-	if last >= tf.LineCount() {
+	if last >= tf.LineCount() || !aloneOnLines(tf, f, stmt) {
 		return token.NoPos, token.NoPos, false
 	}
 	start = tf.LineStart(first)
@@ -3409,6 +3286,30 @@ func lineRange(fset *token.FileSet, f *ast.File, stmt ast.Stmt) (start, end toke
 		}
 	}
 	return start, end, true
+}
+
+// aloneOnLines reports whether stmt shares none of its lines with a sibling
+// statement or with its block's braces, so deleting those lines removes only stmt.
+func aloneOnLines(tf *token.File, f *ast.File, stmt ast.Stmt) bool {
+	var block *ast.BlockStmt
+	ast.Inspect(f, func(n ast.Node) bool {
+		if b, ok := n.(*ast.BlockStmt); ok && slices.Contains(b.List, stmt) {
+			block = b
+		}
+		return block == nil
+	})
+	if block == nil {
+		return false
+	}
+	first, last := tf.Line(stmt.Pos()), tf.Line(stmt.End())
+	if tf.Line(block.Lbrace) == first || tf.Line(block.Rbrace) == last {
+		return false
+	}
+	i := slices.Index(block.List, stmt)
+	if i > 0 && tf.Line(block.List[i-1].End()) == first {
+		return false
+	}
+	return i+1 == len(block.List) || tf.Line(block.List[i+1].Pos()) != last
 }
 
 func nodeText(fset *token.FileSet, n ast.Node) string {
@@ -3427,79 +3328,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/newval`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/chandir"
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
-	"github.com/jacaudi/tricorder/analyzers/ctxname"
-	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
-	"github.com/jacaudi/tricorder/analyzers/newval"
-	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
-	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-		enumstringer.Analyzer,
-		httptimeout.Analyzer,
-		newval.Analyzer,
-		nogoinctor.Analyzer,
-		tlsfloor.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/newval"
+```
+
+
+Edit 2 — replace:
+
+```go
+		httptimeout.Analyzer,
+```
+
+with:
+
+```go
+		httptimeout.Analyzer,
+		newval.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `8`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/newval tricorder.go
 git commit -m "feat(analyzers): add newval rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add newval rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -3507,7 +3381,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/benchloop/benchloop_test.go`, `analyzers/benchloop/testdata/go123/a.go`, `analyzers/benchloop/testdata/go123/a_test.go`, `analyzers/benchloop/testdata/go123/go.mod`, `analyzers/benchloop/testdata/go124/a.go`, `analyzers/benchloop/testdata/go124/a_test.go`, `analyzers/benchloop/testdata/go124/go.mod`, `analyzers/benchloop/doc.go`, `analyzers/benchloop/benchloop.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files, scope.IsTestFile, gover.FileAtLeast` from Task 1.
@@ -3585,13 +3459,13 @@ package a
 import "testing"
 
 func BenchmarkClassic(b *testing.B) {
-	for i := 0; i < b.N; i++ { // want `use for b.Loop\(\) \{ ... \} instead of a b.N loop`
+	for i := 0; i < b.N; i++ { // want `b.N loop lets the compiler drop the measured code`
 		work()
 	}
 }
 
 func BenchmarkRange(b *testing.B) {
-	for range b.N { // want `use for b.Loop\(\) \{ ... \} instead of a b.N loop`
+	for range b.N { // want `b.N loop lets the compiler drop the measured code`
 		work()
 	}
 }
@@ -3716,7 +3590,7 @@ func checkBenchmark(pass *analysis.Pass, fn *ast.FuncDecl) {
 	}
 	for _, stmt := range fn.Body.List { // condition 1: directly in the body
 		if loop, ok := bnLoop(pass, stmt, b); ok && !callsTimer(pass, loop, b) {
-			pass.Reportf(stmt.Pos(), "use for %s.Loop() { ... } instead of a %s.N loop (Go 1.24); it can skew nanosecond-scale benchmarks, so suppress those with //nolint:tricorder // benchloop: <why>", b.Name(), b.Name())
+			pass.Reportf(stmt.Pos(), "%s.N loop lets the compiler drop the measured code and reruns setup; use for %s.Loop() { ... } (Go 1.24). It can skew nanosecond-scale benchmarks: suppress those with //nolint:tricorder // benchloop: <why>", b.Name(), b.Name())
 		}
 	}
 }
@@ -3849,81 +3723,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/benchloop`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/benchloop"
 	"github.com/jacaudi/tricorder/analyzers/chandir"
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
-	"github.com/jacaudi/tricorder/analyzers/ctxname"
-	"github.com/jacaudi/tricorder/analyzers/enumstringer"
-	"github.com/jacaudi/tricorder/analyzers/httptimeout"
-	"github.com/jacaudi/tricorder/analyzers/newval"
-	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
-	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		benchloop.Analyzer,
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-		enumstringer.Analyzer,
-		httptimeout.Analyzer,
-		newval.Analyzer,
-		nogoinctor.Analyzer,
-		tlsfloor.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/benchloop"
+	"github.com/jacaudi/tricorder/analyzers/chandir"
+```
+
+
+Edit 2 — replace:
+
+```go
+		chandir.Analyzer,
+```
+
+with:
+
+```go
+		benchloop.Analyzer,
+		chandir.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `9`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/benchloop tricorder.go
 git commit -m "feat(analyzers): add benchloop rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add benchloop rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -3931,7 +3776,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `analyzers/sprintfbytes/sprintfbytes_test.go`, `analyzers/sprintfbytes/testdata/go118/a.go`, `analyzers/sprintfbytes/testdata/go118/go.mod`, `analyzers/sprintfbytes/testdata/go119/a.go`, `analyzers/sprintfbytes/testdata/go119/a.go.golden`, `analyzers/sprintfbytes/testdata/go119/go.mod`, `analyzers/sprintfbytes/doc.go`, `analyzers/sprintfbytes/sprintfbytes.go`
-- Modify: `tricorder.go` (register the analyzer)
+- Modify: `tricorder.go` (additive: one import line and one `All()` entry)
 
 **Interfaces:**
 - Consumes: `scope.Files, gover.FileAtLeast` from Task 1.
@@ -3997,12 +3842,12 @@ type Bytes []byte
 
 func forms(w io.Writer, name string, n int) ([]byte, []byte, []byte, Bytes) {
 	buf := []byte("hdr:")
-	buf = append(buf, []byte(fmt.Sprintf("name=%s", name))...) // want `use fmt.Appendf\(buf, ...\) instead of appending fmt.Sprintf output`
-	buf = append(buf, fmt.Sprint(n)...)                         // want `use fmt.Append\(buf, ...\) instead of appending fmt.Sprint output`
-	raw := []byte(fmt.Sprintf("n=%d", n))                       // want `use fmt.Appendf\(nil, ...\) instead of \[\]byte\(fmt.Sprintf\(...\)\)`
+	buf = append(buf, []byte(fmt.Sprintf("name=%s", name))...) // want `appending fmt.Sprintf output builds a throwaway string; use fmt.Appendf\(buf, ...\)`
+	buf = append(buf, fmt.Sprint(n)...)                         // want `appending fmt.Sprint output builds a throwaway string; use fmt.Append\(buf, ...\)`
+	raw := []byte(fmt.Sprintf("n=%d", n))                       // want `\[\]byte\(fmt.Sprintf\(...\)\) builds a throwaway string; use fmt.Appendf\(nil, ...\)`
 	w.Write([]byte(fmt.Sprintf("n=%d", n)))
 	var named Bytes
-	named = append(named, fmt.Sprintln(n)...) // want `use fmt.Appendln\(named, ...\) instead of appending fmt.Sprintln output`
+	named = append(named, fmt.Sprintln(n)...) // want `appending fmt.Sprintln output builds a throwaway string; use fmt.Appendln\(named, ...\)`
 	plain := []byte(name)
 	return buf, raw, plain, named
 }
@@ -4022,12 +3867,12 @@ type Bytes []byte
 
 func forms(w io.Writer, name string, n int) ([]byte, []byte, []byte, Bytes) {
 	buf := []byte("hdr:")
-	buf = fmt.Appendf(buf, "name=%s", name) // want `use fmt.Appendf\(buf, ...\) instead of appending fmt.Sprintf output`
-	buf = fmt.Append(buf, n) // want `use fmt.Append\(buf, ...\) instead of appending fmt.Sprint output`
-	raw := []byte(fmt.Sprintf("n=%d", n))                       // want `use fmt.Appendf\(nil, ...\) instead of \[\]byte\(fmt.Sprintf\(...\)\)`
+	buf = fmt.Appendf(buf, "name=%s", name) // want `appending fmt.Sprintf output builds a throwaway string; use fmt.Appendf\(buf, ...\)`
+	buf = fmt.Append(buf, n) // want `appending fmt.Sprint output builds a throwaway string; use fmt.Append\(buf, ...\)`
+	raw := []byte(fmt.Sprintf("n=%d", n))                       // want `\[\]byte\(fmt.Sprintf\(...\)\) builds a throwaway string; use fmt.Appendf\(nil, ...\)`
 	w.Write([]byte(fmt.Sprintf("n=%d", n)))
 	var named Bytes
-	named = append(named, fmt.Sprintln(n)...) // want `use fmt.Appendln\(named, ...\) instead of appending fmt.Sprintln output`
+	named = append(named, fmt.Sprintln(n)...) // want `appending fmt.Sprintln output builds a throwaway string; use fmt.Appendln\(named, ...\)`
 	plain := []byte(name)
 	return buf, raw, plain, named
 }
@@ -4151,7 +3996,7 @@ func checkAppend(pass *analysis.Pass, call *ast.CallExpr, skip map[ast.Node]bool
 	d := analysis.Diagnostic{
 		Pos:     call.Pos(),
 		End:     call.End(),
-		Message: "use " + appendFor(name) + "(" + text(pass.Fset, dst) + ", ...) instead of appending " + name + " output (Go 1.19)",
+		Message: "appending " + name + " output builds a throwaway string; use " + appendFor(name) + "(" + text(pass.Fset, dst) + ", ...) (Go 1.19)",
 	}
 	if types.Identical(pass.TypesInfo.TypeOf(dst), types.NewSlice(types.Typ[types.Byte])) {
 		args := make([]string, 0, len(sprint.Args)+1)
@@ -4175,7 +4020,7 @@ func checkConversion(pass *analysis.Pass, call *ast.CallExpr) {
 		return
 	}
 	if _, name, ok := sprintCall(pass, inner); ok {
-		pass.Reportf(call.Pos(), "use %s(nil, ...) instead of []byte(%s(...)) (Go 1.19)", appendFor(name), name)
+		pass.Reportf(call.Pos(), "[]byte(%s(...)) builds a throwaway string; use %s(nil, ...) (Go 1.19)", name, appendFor(name))
 	}
 }
 
@@ -4249,83 +4094,52 @@ Expected: `ok  github.com/jacaudi/tricorder/analyzers/sprintfbytes`
 
 - [ ] **Step 5: Register the analyzer**
 
-Replace the whole of `tricorder.go` with:
+In `tricorder.go`, make these two exact edits (each old text occurs exactly once):
+
+
+Edit 1 — replace:
 
 ```go
-package tricorder
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"golang.org/x/tools/go/analysis"
-
-	"github.com/jacaudi/tricorder/analyzers/benchloop"
-	"github.com/jacaudi/tricorder/analyzers/chandir"
-	"github.com/jacaudi/tricorder/analyzers/cobrarune"
-	"github.com/jacaudi/tricorder/analyzers/ctxname"
-	"github.com/jacaudi/tricorder/analyzers/enumstringer"
-	"github.com/jacaudi/tricorder/analyzers/httptimeout"
-	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
-	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
-	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
-)
-
-// All returns every tricorder analyzer, one per rule. Adding a rule means
-// adding one line here; no other analyzer changes.
-func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{
-		benchloop.Analyzer,
-		chandir.Analyzer,
-		cobrarune.Analyzer,
-		ctxname.Analyzer,
-		enumstringer.Analyzer,
-		httptimeout.Analyzer,
-		newval.Analyzer,
-		nogoinctor.Analyzer,
-		sprintfbytes.Analyzer,
-		tlsfloor.Analyzer,
-	}
-}
-
-// Select returns All minus the analyzers named in disable. Every name in
-// disable must be a known rule ID; an unknown name is an error that lists
-// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
-func Select(disable []string) ([]*analysis.Analyzer, error) {
-	all := All()
-	valid := make([]string, 0, len(all))
-	for _, a := range all {
-		valid = append(valid, a.Name)
-	}
-	for _, name := range disable {
-		if !slices.Contains(valid, name) {
-			slices.Sort(valid)
-			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
-		}
-	}
-	selected := make([]*analysis.Analyzer, 0, len(all))
-	for _, a := range all {
-		if !slices.Contains(disable, a.Name) {
-			selected = append(selected, a)
-		}
-	}
-	return selected, nil
-}
 ```
 
-Run: `go test ./... && go vet ./...`
-Expected: every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+with:
+
+```go
+	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
+```
+
+
+Edit 2 — replace:
+
+```go
+		nogoinctor.Analyzer,
+```
+
+with:
+
+```go
+		nogoinctor.Analyzer,
+		sprintfbytes.Analyzer,
+```
+
+
+Run: `gofmt -l tricorder.go; grep -c '\.Analyzer,' tricorder.go; go test ./... && go vet ./...`
+Expected: gofmt prints nothing; the count is `10`; every package `ok` (or `[no test files]`), vet prints nothing; exit 0.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add analyzers/sprintfbytes tricorder.go
 git commit -m "feat(analyzers): add sprintfbytes rule
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add sprintfbytes rule`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -4335,8 +4149,8 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 - Create: `pins_test.go`, `config/golangci.yml`, `config/fleet-floor.golangci.yml`, `config/custom-gcl.yml`, `scripts/floor-check.sh`, `.golangci.yml` (symlink to `config/golangci.yml`)
 
 **Interfaces:**
-- Consumes: all 10 analyzers registered (Tasks 3–12); `bin/custom-gcl` build (Task 2).
-- Produces: `config/golangci.yml` with the single-line e2e marker `          disable: []` (exactly one match of `^\s*disable: \[\]$`, used by Task 14); `readFile(t, path) string` test helper in package `tricorder` (used by Task 15's `docs_test.go`); `task floor:check`.
+- Consumes: all 10 analyzers registered (Tasks 3–12); the `bin/custom-gcl` build (Task 2).
+- Produces: `config/golangci.yml` with the single e2e marker line `          disable: []` (exactly one match of `^\s*disable: \[\]$`, used by Task 14); the `readFile(t, path) string` test helper in package `tricorder` (used by Task 15); `task floor:check`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -4349,6 +4163,8 @@ package tricorder
 import (
 	"os"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -4386,22 +4202,45 @@ func TestConsumerTemplateImportsPlugin(t *testing.T) {
 	}
 }
 
-func TestGoModPins(t *testing.T) {
-	gomod := readFile(t, "go.mod")
-	if !regexp.MustCompile(`(?m)^\s+golang\.org/x/tools ` + regexp.QuoteMeta(xtoolsVersion) + `$`).MatchString(gomod) {
-		t.Errorf("go.mod does not require golang.org/x/tools %s as a direct dependency", xtoolsVersion)
+// requireLine matches a require directive in either go.mod form: a single
+// line ("require mod v1.2.3") or an entry inside a require ( ... ) block.
+var requireLine = regexp.MustCompile(`^(?:require\s+|\s+)(\S+) (v\S+)(\s*//.*)?$`)
+
+// directRequires returns "module version" for each non-indirect require.
+func directRequires(gomod string) []string {
+	var direct []string
+	for line := range strings.SplitSeq(gomod, "\n") {
+		m := requireLine.FindStringSubmatch(line)
+		if len(m) != 4 || strings.Contains(m[3], "indirect") {
+			continue
+		}
+		direct = append(direct, m[1]+" "+m[2])
 	}
-	direct := regexp.MustCompile(`(?m)^\s+\S+ v\S+$`).FindAllString(gomod, -1)
-	if len(direct) != 2 {
-		t.Errorf("go.mod has %d direct requires %q, want exactly 2 (x/tools and plugin-module-register)", len(direct), direct)
+	return direct
+}
+
+func TestDirectRequiresParsesBothForms(t *testing.T) {
+	gomod := "module m\n\ngo 1.26.0\n\nrequire golang.org/x/tools v0.50.0\n\nrequire (\n\tgithub.com/a/b v1.0.0\n\tgolang.org/x/mod v0.41.0 // indirect\n)\n"
+	want := []string{"golang.org/x/tools v0.50.0", "github.com/a/b v1.0.0"}
+	if got := directRequires(gomod); !slices.Equal(got, want) {
+		t.Errorf("directRequires() = %q, want %q", got, want)
+	}
+}
+
+func TestGoModPins(t *testing.T) {
+	direct := directRequires(readFile(t, "go.mod"))
+	want := []string{"github.com/golangci/plugin-module-register v0.1.2", "golang.org/x/tools " + xtoolsVersion}
+	slices.Sort(direct)
+	if !slices.Equal(direct, want) {
+		t.Errorf("go.mod direct requires = %q, want exactly %q (design §4.4)", direct, want)
 	}
 }
 ```
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `go test -run 'Pin|Consumer|GoMod' .`
-Expected: FAIL — `read config/custom-gcl.yml: open config/custom-gcl.yml: no such file or directory`.
+Run: `go test -count=1 -run 'Pin|Consumer|GoMod|DirectRequires' .`
+Expected: FAIL — `TestGolangciVersionPinned` and `TestConsumerTemplateImportsPlugin` fail with `read … custom-gcl.yml: open …: no such file or directory`; `TestDirectRequiresParsesBothForms` and `TestGoModPins` pass.
 
 - [ ] **Step 3: Create the configs and the floor check**
 
@@ -4505,16 +4344,19 @@ linters:
         settings:
           disable: []
 
+    # go-standards §8.5 minimum set; fieldalignment and shadow are noise for this codebase style.
     govet:
       enable-all: true
       disable:
         - fieldalignment
         - shadow
 
+    # go-standards §8.5; includes naming (ST1003), doc (ST1000/ST1020) and quick fixes (QF1012).
     staticcheck:
       checks:
         - all
 
+    # go-standards §8.5; Effective Go idioms (ifElseChain, typeSwitchVar, deferInLoop, exitAfterDefer).
     gocritic:
       enable-all: true
       # whyNoLint duplicates nolintlint.
@@ -4523,6 +4365,7 @@ linters:
         - hugeParam
         - whyNoLint
 
+    # fleet floor.
     gocyclo:
       min-complexity: 15
 
@@ -4530,11 +4373,13 @@ linters:
       # Never discard an error with _ (Effective Go #blank_assign; D38).
       check-blank: true
 
+    # go-standards §4.4: %w wrapping, errors.Is/As instead of == and type assertions.
     errorlint:
       asserts: true
       comparison: true
       errorf: true
 
+    # go-standards §8.5: every //nolint names its linter and says why.
     nolintlint:
       require-explanation: true
       require-specific: true
@@ -4544,6 +4389,7 @@ linters:
       excludes:
         - G104
 
+    # go-standards §3, §4.4, §11.2, §13; fleet floor rules first.
     revive:
       rules:
         # fleet floor
@@ -4575,12 +4421,14 @@ linters:
         - name: package-directory-mismatch
         - name: blank-imports
 
+    # go-standards §11.2: every exported symbol and package documented.
     godoclint:
       default: basic
       enable:
         - require-doc
         - require-pkg-doc
 
+    # go-standards §4.2: enum switches list every value.
     exhaustive:
       default-signifies-exhaustive: false
 
@@ -4597,6 +4445,7 @@ linters:
         - stdlib
         - generic
 
+    # go-standards §12: interfaces at the consumer, no duplicates, no single-use exports.
     iface:
       enable:
         - identical
@@ -4607,6 +4456,7 @@ linters:
       # §3: no local replace directives.
       replace-local: false
 
+    # go-standards §8.1: t.TempDir, t.Context.
     usetesting:
       os-temp-dir: true
       context-background: true
@@ -4645,6 +4495,7 @@ linters:
           tag: mapstructure
           arg-pos: 1
 
+    # go-standards §7, §9.3, §10, §16; samber review bans (design §8).
     depguard:
       rules:
         banned:
@@ -4717,6 +4568,7 @@ linters:
             - pkg: github.com/spf13/cobra
               desc: commands live in cmd/ (go-standards §6)
 
+    # go-standards §6, §7, §10, §15.1; Effective Go (D37). analyze-types resolves import aliases.
     forbidigo:
       analyze-types: true
       forbid:
@@ -4960,8 +4812,8 @@ check "8 examples\$ linted and formatted; other floor paths kept" \
 	'(((load(env(FLOOR)).linters.exclusions.paths - ["examples$"]) - load(env(CONFIG)).linters.exclusions.paths) | length == 0) and (((load(env(FLOOR)).formatters.exclusions.paths - ["examples$"]) - load(env(CONFIG)).formatters.exclusions.paths) | length == 0) and ((load(env(CONFIG)).linters.exclusions.paths | contains(["examples$"])) | not) and ((load(env(CONFIG)).formatters.exclusions.paths | contains(["examples$"])) | not)'
 check "9 run.tests on; generated exclusions lax" \
 	'(load(env(CONFIG)).run.tests == true) and (load(env(CONFIG)).linters.exclusions.generated == "lax") and (load(env(CONFIG)).formatters.exclusions.generated == "lax")'
-check "10 every added exclusion rule carries a deviation: head comment" \
-	'[(load(env(CONFIG)).linters.exclusions.rules - load(env(FLOOR)).linters.exclusions.rules)[] | head_comment | test("(?m)^deviation:")] | all'
+check "10 every added exclusion rule and path carries a deviation: head comment" \
+	'([(load(env(CONFIG)).linters.exclusions.rules - load(env(FLOOR)).linters.exclusions.rules)[] | head_comment | test("(?m)^deviation:")] | all) and ([(load(env(CONFIG)).linters.exclusions.paths - load(env(FLOOR)).linters.exclusions.paths)[] | head_comment | test("(?m)^deviation:")] | all) and ([(load(env(CONFIG)).formatters.exclusions.paths - load(env(FLOOR)).formatters.exclusions.paths)[] | head_comment | test("(?m)^deviation:")] | all)'
 
 [ "${fail}" = "0" ] || { echo "config/golangci.yml is not a superset of the fleet floor" >&2; exit 1; }
 ```
@@ -4971,7 +4823,7 @@ Expected: `.golangci.yml -> config/golangci.yml`
 
 - [ ] **Step 4: Run the pin tests to see them pass**
 
-Run: `go test -count=1 -run 'Pin|Consumer|GoMod' .`
+Run: `go test -count=1 -run 'Pin|Consumer|GoMod|DirectRequires' .`
 Expected: `ok  github.com/jacaudi/tricorder`
 
 - [ ] **Step 5: Validate the config both ways (design §8)**
@@ -4986,26 +4838,32 @@ Expected: shellcheck and yamllint print nothing; floor:check prints ten `ok   <n
 
 Run:
 ```bash
-for mut in '.linters.enable -= ["dupl"]' '.linters.settings.nolintlint.["require-specific"] = false' '.issues.["max-same-issues"] = 3' '.run.tests = false' '.linters.exclusions.paths += ["examples$"]' '.linters.exclusions.rules += [{"path":"x","linters":["revive"]}]' '.linters.settings.gocyclo.["min-complexity"] = 30'; do
-  yq "$mut" config/golangci.yml > /tmp/tricorder-neg.yml
-  echo "$mut -> $(CONFIG=/tmp/tricorder-neg.yml sh scripts/floor-check.sh 2>&1 | grep FAIL | tr '\n' ' ')"
-done; rm -f /tmp/tricorder-neg.yml
+N=$(mktemp)
+for mut in '.linters.enable -= ["dupl"]' '.linters.settings.nolintlint.["require-specific"] = false' '.issues.["max-same-issues"] = 3' '.run.tests = false' '.linters.exclusions.paths += ["examples$"]' '.linters.exclusions.rules += [{"path":"x","linters":["revive"]}]' '.linters.settings.gocyclo.["min-complexity"] = 30' '.linters.exclusions.paths += ["internal$"]' '.formatters.exclusions.paths += ["internal$"]'; do
+  yq "$mut" config/golangci.yml > "$N"
+  echo "$mut -> $(CONFIG="$N" sh scripts/floor-check.sh 2>&1 | grep FAIL | cut -c1-7 | tr '\n' ' ')"
+done
+rm -f "$N"
 ```
-Expected, one line each: `dupl` → `FAIL 1`; `require-specific` → `FAIL 5`; `max-same-issues` → `FAIL 7`; `run.tests` → `FAIL 9`; `examples$` → `FAIL 8`; uncommented rule → `FAIL 10`; `min-complexity` → `FAIL 4`. No other FAIL on any line.
+Expected, one line per mutation: `dupl` → `FAIL 1`; `require-specific` → `FAIL 5`; `max-same-issues` → `FAIL 7`; `run.tests` → `FAIL 9`; `examples$` → `FAIL 8`; uncommented rule → `FAIL 10`; `min-complexity` → `FAIL 4`; linters `internal$` → `FAIL 10`; formatters `internal$` → `FAIL 10`. No other FAIL appears.
 
 - [ ] **Step 7: Self-lint go-tricorder**
 
 Run: `task lint`
 Expected: the last lint line is `0 issues.`; exit 0.
 
+
 - [ ] **Step 8: Commit**
 
+Run:
 ```bash
 git add pins_test.go config scripts/floor-check.sh .golangci.yml
 git commit -m "feat(config): baseline golangci config, pins and fleet-floor check
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `feat(config): baseline golangci config, pins and fleet-floor check`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -5478,22 +5336,26 @@ tlsfloor: net.go:10
 
 - [ ] **Step 4: Run the suite to see it pass**
 
-Run: `task e2e`
-Expected: `ok  github.com/jacaudi/tricorder/e2e` with all six tests passing: `TestCurrentFixtureMatchesExpected`, `TestDisableRemovesExactlyThatRule`, `TestDisableUnknownRuleFails`, `TestNolintSemantics`, `TestVersionGateWithPositiveControl`, `TestMusttagCoversViperMethods` (check with `go test -tags e2e -count=1 -v ./e2e/ | grep -- '--- '`).
+Run: `go test -tags e2e -count=1 -v ./e2e/ | grep -- '--- '`
+Expected: six `--- PASS` lines: `TestCurrentFixtureMatchesExpected`, `TestDisableRemovesExactlyThatRule`, `TestDisableUnknownRuleFails`, `TestNolintSemantics`, `TestVersionGateWithPositiveControl`, `TestMusttagCoversViperMethods`. Then `task e2e` exits 0.
 
 - [ ] **Step 5: Lint including the e2e build tag**
 
 Run: `task lint`
 Expected: `0 issues.`
 
+
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add e2e
 git commit -m "test(e2e): end-to-end harness through the custom binary
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `test(e2e): end-to-end harness through the custom binary`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -5503,8 +5365,8 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 - Create: `docs_test.go`, `docs/proposed/snippets/cmd/server/doc.go`, `docs/proposed/snippets/cmd/server/main.go`, `docs/proposed/snippets/health/doc.go`, `docs/proposed/snippets/health/health.go`, `docs/proposed/snippets/core/doc.go`, `docs/proposed/snippets/core/zz_stubs.go`, `docs/proposed/snippets/core/errors.go`, `docs/proposed/snippets/secret/doc.go`, `docs/proposed/snippets/secret/secret.go`, `docs/proposed/go-standards.md`
 
 **Interfaces:**
-- Consumes: `readFile` helper from `pins_test.go` (Task 13); the lint baseline.
-- Produces: the D8 proof (design §10.5): snippet regions appear verbatim in `docs/proposed/go-standards.md`.
+- Consumes: the `readFile` helper from `pins_test.go` (Task 13); the lint baseline.
+- Produces: the D8 proof (design §10.5): each snippet's region appears verbatim in `docs/proposed/go-standards.md`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -5801,8 +5663,10 @@ func (r ResourceRef) String() string { return r.Type + "." + r.Name }
 type LifecycleStatus int
 
 const (
+	// StatusUnknown is the zero value: an unset status is never mistaken for a real one.
+	StatusUnknown LifecycleStatus = iota
 	// Active indicates the resource is actively managed.
-	Active LifecycleStatus = iota
+	Active
 	// Destroying indicates the resource is scheduled for deletion.
 	Destroying
 )
@@ -5810,6 +5674,8 @@ const (
 // String returns the status name.
 func (s LifecycleStatus) String() string {
 	switch s {
+	case StatusUnknown:
+		return "unknown"
 	case Active:
 		return "active"
 	case Destroying:
@@ -5993,7 +5859,7 @@ Expected: build prints nothing; lint ends with `0 issues.`
 
 - [ ] **Step 4: Create the proposed go-standards**
 
-This is `~/.config/reference/go-standards.md` with every correction from design §9.2 applied (Makefile → taskfile, D13–D40 text, the lint-clean §13.1/§13.2/§15.2/Appendix B code from the snippets above, the changelog row). Create it with exactly this content:
+This is `~/.config/reference/go-standards.md` with every correction from design §9.2 applied (Makefile → taskfile, D13–D42 text, the lint-clean §13.1/§13.2/§15.2/Appendix B code from the snippets above, the changelog row). Create it with exactly this content:
 
 
 Create `docs/proposed/go-standards.md`:
@@ -6299,7 +6165,7 @@ All CLIs use [Cobra](https://github.com/spf13/cobra). Conventions:
 - **`RunE`, never `Run`.** Return errors (tricorder `cobrarune`).
 - **Handlers write through the command:** `cmd.OutOrStdout()` / `cmd.ErrOrStderr()`, never `os.Stdout`/`os.Stderr`, so tests capture output with `SetOut`/`SetErr`.
 - **`main.go` is wiring only**: parse config, build the logger, construct dependencies, run, translate the top-level error into an exit code. Business logic lives in `internal/`.
-- **Subcommands are idempotent**: running one twice with the same input leaves the same state.
+- **Subcommands, reconcilers and code generators are idempotent**: running one twice with the same input leaves the same state, with no accumulating side effects.
 
 ### 6.1 JSON output mode
 
@@ -6365,7 +6231,7 @@ Test-driven design is **mandatory**. The cycle is: write the test, watch it fail
 
 - Test files live next to the code: `foo.go` and `foo_test.go` in the same package. **Exception:** `ExampleXxx` functions go in the external `foo_test` package with an `// Output:` comment (testableexamples), because they prove the public API and render with the package qualifier on pkg.go.dev.
 - Run tests with the race detector: `go test -race ./...` (§9.3 explains the cgo exception).
-- Integration tests use the `_integration_test.go` suffix and a `//go:build integration` tag. Run via `task test-integration`.
+- Integration tests use the `_integration_test.go` suffix and a `//go:build integration` tag. Run with `go test -tags integration ./...`; a repo with integration tests adds a `test-integration` task to `.taskfiles/go.yml` that runs exactly that.
 - Use **table-driven tests** for any function with more than one input/output case. See [Appendix F](#appendix-f-table-driven-tests) for the reference implementation.
 - Use `t.TempDir()` for filesystem fixtures. Never write to the repo working directory from tests.
 - Golden files live in `testdata/` and are updated via a `-update` flag on the test binary.
@@ -6498,7 +6364,13 @@ if err := v.ReadInConfig(); err != nil {
     }
 }
 var cfg Config // mapstructure tags on every field (musttag)
-if err := v.Unmarshal(&cfg); err != nil {
+// TextUnmarshallerHookFunc decodes typed values such as slog.Level from strings like "info";
+// without it Unmarshal fails on them. mapstructure is github.com/go-viper/mapstructure/v2.
+hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+    mapstructure.TextUnmarshallerHookFunc(),
+    mapstructure.StringToTimeDurationHookFunc(),
+))
+if err := v.Unmarshal(&cfg, hook); err != nil {
     return nil, fmt.Errorf("decode config: %w", err)
 }
 return &cfg, cfg.Validate() // report every problem at once with errors.Join (§15.3)
@@ -6783,7 +6655,7 @@ func (h *TraceHandler) WithGroup(name string) slog.Handler {
 - **Metrics:** Use OpenTelemetry with a Prometheus exporter. Expose `/metrics` on a separate port (not mixed with application traffic).
 - **Tracing:** Use W3C TraceContext propagation. One span per inbound request. Pass `ctx` to all downstream calls so spans nest correctly.
 - **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — all deps reachable). See §13.2.
-- **Structured logs:** Always use `slog.InfoContext(ctx, ...)` so trace IDs propagate. Never use `slog.Info(...)` in request-handling code.
+- **Structured logs:** Always log through the injected logger's `…Context` methods (`logger.InfoContext(ctx, ...)`) so trace IDs propagate (sloglint `context: scope`). Never the package-level `slog.Info`/`slog.InfoContext` (sloglint `no-global: all`, §7).
 
 ---
 
@@ -6900,8 +6772,8 @@ These are real inconsistencies that may exist across projects. The standards abo
 | Date | Change | Author |
 |---|---|---|
 | 2026-05-11 | Initial draft | — |
-| 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
 | 2026-05-11 | Review: split string/iota enums (§4.2-4.3), add zap carve-out (§7), add test doubles and linting (§8.4-8.5), expand deps table (§10), add interfaces (§12), concurrency (§13), security (§14), clarify constructor error returns (§5.3), add README prerequisites (§11.1) | — |
+| 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
 
 ---
 ---
@@ -7543,17 +7415,28 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and guidelines.
 Run: `go test -count=1 -run TestSnippets -v .`
 Expected: `--- PASS: TestSnippetsAppearVerbatimInProposedStandards`
 
-Run: `cp docs/proposed/go-standards.md /tmp/gs.md && sed -i '' 's/ReadHeaderTimeout: 5 \* time.Second,/ReadHeaderTimeout: 6 * time.Second,/' docs/proposed/go-standards.md && go test -count=1 -run TestSnippets . ; cp /tmp/gs.md docs/proposed/go-standards.md && rm /tmp/gs.md && git diff --stat -- docs/proposed/go-standards.md`
-Expected: FAIL naming `docs/proposed/snippets/cmd/server/main.go: its doc:begin/doc:end region is not in any go block`; then the restore leaves no diff for that file.
+Run:
+```bash
+B=$(mktemp)
+cp docs/proposed/go-standards.md "$B"
+sed -i '' 's/ReadHeaderTimeout: 5 \* time.Second,/ReadHeaderTimeout: 6 * time.Second,/' docs/proposed/go-standards.md
+go test -count=1 -run TestSnippets . ; cp "$B" docs/proposed/go-standards.md
+cmp "$B" docs/proposed/go-standards.md && echo restored; rm -f "$B"
+```
+Expected: the test FAILs naming `docs/proposed/snippets/cmd/server/main.go: its doc:begin/doc:end region is not in any go block`; then `restored`.
+
 
 - [ ] **Step 6: Commit**
 
+Run:
 ```bash
 git add docs_test.go docs/proposed/snippets docs/proposed/go-standards.md
 git commit -m "docs(proposed): lint-clean standards snippets and corrected go-standards
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `docs(proposed): lint-clean standards snippets and corrected go-standards`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -7566,7 +7449,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 - Consumes: the use-modern-go CLI under `~/.claude/plugins/cache/goland-claude-marketplace/modern-go-guidelines/*/skills/use-modern-go/scripts/run-tool.sh` (read and executed, never modified).
 - Produces: `task docs:mgg`.
 
-This task has no Go test: its artifacts are documents and a generator script. The generator's behavior is verified by the commands below (TDD exemption for docs/config with the check stated here).
+**TDD:** there is no Go code here. The generator's red/green check is Step 2 (empty block: count `0`) then Step 3 (generated: count ≥ `50`).
 
 - [ ] **Step 1: Create the 12-factor mapping**
 
@@ -7653,7 +7536,13 @@ func LoadConfig() (*Config, error) {
     }
 
     var cfg Config
-    if err := v.Unmarshal(&cfg); err != nil {
+    // slog.Level decodes from "info" only through the TextUnmarshaler hook
+    // (mapstructure is github.com/go-viper/mapstructure/v2).
+    hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+        mapstructure.TextUnmarshallerHookFunc(),
+        mapstructure.StringToTimeDurationHookFunc(),
+    ))
+    if err := v.Unmarshal(&cfg, hook); err != nil {
         return nil, fmt.Errorf("decode config: %w", err)
     }
     if err := validateSecrets(cfg.DatabaseURL); err != nil {
@@ -7665,22 +7554,17 @@ func LoadConfig() (*Config, error) {
 
 ## Quick Reference: Disposability Pattern
 
-```go
-func main() {
-    ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-    defer stop()
+The reference implementation is go-standards §13.1 (compiled and lint-checked in go-tricorder's
+`docs/proposed/snippets/cmd/server`). Its essentials:
 
-    srv := &http.Server{Addr: ":" + cfg.Port, Handler: mux}
-
-    go srv.ListenAndServe()
-
-    <-ctx.Done()
-
-    shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-    defer cancel()
-    srv.Shutdown(shutdownCtx)
-}
-```
+- `signal.NotifyContext` for SIGINT/SIGTERM, and `stop()` right after the first signal so a
+  second one force-kills a stuck drain.
+- An `http.Server` with `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout` and
+  `MaxHeaderBytes`, serving an explicit `ServeMux`.
+- `ListenAndServe` errors other than `http.ErrServerClosed` reach `run` through a channel; no
+  fire-and-forget goroutine.
+- The shutdown context is `context.WithTimeout(context.WithoutCancel(ctx), grace)`: the signal
+  context is already cancelled, and a timeout derived from it drops in-flight requests.
 
 ## Quick Reference: Admin Process Pattern
 
@@ -7771,27 +7655,38 @@ mv "${OUT}.tmp" "${OUT}"
 echo "regenerated ${OUT} (plugin ${plugin_version}, Go ${GO_VERSION})"
 ```
 
-Run: `chmod +x scripts/mgg-snapshot.sh && shellcheck scripts/mgg-snapshot.sh && grep -c '^[a-z_0-9]*: ' docs/proposed/modern-go-guidelines.md`
+Run: `chmod +x scripts/mgg-snapshot.sh && shellcheck scripts/mgg-snapshot.sh; grep -c '^[a-z_0-9]*: ' docs/proposed/modern-go-guidelines.md || true`
 Expected: shellcheck prints nothing; the count is `0` (the block is empty before generation).
 
 - [ ] **Step 3: Generate the snapshot**
 
 Run: `task docs:mgg && grep -c '^[a-z_0-9]*: ' docs/proposed/modern-go-guidelines.md && grep -c 'json_omitzero:\|testing_b_loop:\|strings_bytes_cut_last:' docs/proposed/modern-go-guidelines.md`
-Expected: `regenerated docs/proposed/modern-go-guidelines.md (plugin 1.1.1, Go 1.27)`; the first count is at least `50` (54 on 2026-09-27); the second count is `3`. If the plugin version printed differs from 1.1.1, keep going and report the version.
+Expected: `regenerated docs/proposed/modern-go-guidelines.md (plugin 1.1.1, Go 1.27)`; the first count is at least `50` (54 on 2026-09-27); the second count is `3`. If the printed plugin version differs from 1.1.1, keep going and report the version.
 
 - [ ] **Step 4: Prove regeneration touches only the generated block**
 
-Run: `cp docs/proposed/modern-go-guidelines.md /tmp/mgg.md && task docs:mgg && diff /tmp/mgg.md docs/proposed/modern-go-guidelines.md; echo "diff=$?"; rm /tmp/mgg.md; grep -c '^## Local deltas' docs/proposed/modern-go-guidelines.md`
-Expected: `diff=0` on the same UTC day (only the dated header line could change across midnight); `1` Local deltas heading.
+Run:
+```bash
+M=$(mktemp)
+cp docs/proposed/modern-go-guidelines.md "$M"
+task docs:mgg
+diff "$M" docs/proposed/modern-go-guidelines.md; echo "diff=$?"; rm -f "$M"
+grep -c '^## Local deltas' docs/proposed/modern-go-guidelines.md
+```
+Expected: `diff=0` on the same UTC day (only the dated header line can change across midnight); then `1`.
+
 
 - [ ] **Step 5: Commit**
 
+Run:
 ```bash
 git add docs/proposed/12-factor-go-mapping.md docs/proposed/modern-go-guidelines.md scripts/mgg-snapshot.sh
 git commit -m "docs(proposed): 12-factor mapping and generated modern-Go snapshot
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `docs(proposed): 12-factor mapping and generated modern-Go snapshot`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
+
 
 ---
 
@@ -7803,6 +7698,8 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 **Interfaces:**
 - Consumes: everything above. The analyzers' `URL` fields point at `RULES.md#tr-<rule>`; the `TR-` rows carry those anchors.
 - Produces: the Phase 1 deliverable with `task ci` green.
+
+**TDD:** `RULES.md` and `README.md` have no executable behavior; their checks are the Step 1 counts, the Step 3 marker count, and the Step 4 `task ci`.
 
 - [ ] **Step 1: Create the rule catalogue**
 
@@ -7943,22 +7840,22 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
-| SR-1 | Close response bodies and `sql.Rows`/`Stmt`; check `rows.Err()`; never return nil when `err != nil`; flag ineffectual assignments | samber/cc-skills-golang `security SKILL.md:125; database SKILL.md:43,162; lint assets` | `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `nilerr`, `ineffassign`. **Verified: none is in the baseline, all fire (fx2), and the baseline caught 0 of these.** `ineffassign` is missing because the baseline sets `default: none`. | ENFORCED | P1 (baseline) |
-| SR-2 | Formatting is checked at all | samber/cc-skills-golang `lint assets `formatters:`` | **Verified: the baseline currently checks no formatting.** gofmt fired only once formatters were added. Prefer gofmt over samber's gofumpt: upstream canon, less churn. | ENFORCED | P1 (baseline) |
-| SR-3 | Test helpers call `t.Helper()`; printf wrappers end in `f` | samber/cc-skills-golang `lint assets (`thelper`); naming functions-methods.md:37` | `thelper`, `goprintffuncname` (verified firing) | ENFORCED | P1 (baseline) |
-| SR-4 | HTTP servers set `ReadHeaderTimeout`, Read, Write, Idle timeouts and `MaxHeaderBytes` | samber/cc-skills-golang `security network.md:97; perf io-networking.md:64` | G112 (read side) plus a new analyzer | PARTIAL | P3 (`srvtimeout`) |
-| SR-5 | Never return a typed-nil pointer as `error` | samber/cc-skills-golang `safety SKILL.md:12; common-go-bugs.md:67` | **GAP verified:** staticcheck all, `nilnil`, `nilnesserr`, `nilerr` and vet `nilness` all miss it (fx) | GAP | P5 (`typednilerr`) |
-| SR-6 | Cobra handlers write through `cmd.OutOrStdout()`/`ErrOrStderr()`; root sets `SilenceUsage`; exit-code contract 0/1/2 via a typed error decoded once in `main` | samber/cc-skills-golang `cobra SKILL.md:74,130; cli SKILL.md:151` | Custom analyzer (forbidigo can't scope to the handler) | GAP | P3 (`cobraout`) |
-| SR-7 | `go test -race` in the Makefile `test` target and in CI | samber/cc-skills-golang `testing SKILL.md:36; CI test.yml:45` | Repo checker | NOT-STATIC | taskfile `test` (`-race`) |
-| SR-8 | Comma-ok type assertions; consistent receiver kinds; tagged marshaled structs; examples have `// Output:` | samber/cc-skills-golang `structs-interfaces SKILL.md:157,225,247; testing examples.md` | `forcetypeassert`, `recvcheck`, `musttag` (also add viper `Unmarshal`/`UnmarshalKey` to its `functions:`), `testableexamples`. All verified firing. Prefer `forcetypeassert` over errcheck `check-type-assertions`: both fired, but errcheck's message is misleading. | ENFORCED | P1 (baseline) |
-| SR-9 | depguard additions | samber/cc-skills-golang `modernize versions.md; DI; libraries.md` | **Additions:** `math/rand$` → v2 (verified: `$` exact-match leaves `math/rand/v2` alone); `go.uber.org/dig`, `go.uber.org/fx`; `github.com/samber/{lo,mo,ro,oops}`; `gofiber/fiber` (fasthttp); `swaggo/*`; `go.uber.org/mock` (successor of the already-banned golang/mock); `github.com/pkg/errors`; `go.uber.org/automaxprocs` (Go ≥1.25, cgroup-aware; verified in godebug.md); `golang.org/x/crypto/{sha3,hkdf,pbkdf2}` (stdlib since 1.24, verified `api/go1.24.txt`); `hashicorp/go-multierror` and `go.uber.org/multierr` (use `errors.Join`) | ENFORCED | P1 (baseline) |
-| SR-10 | `append(b, fmt.Sprintf(…)...)` → `fmt.Appendf(b, …)` | samber/cc-skills-golang `modernize versions.md:552` | tricorder | ENFORCED | P1 (`sprintfbytes`) |
-| SR-11 | Don't reuse a parent-bound `assert.New(t)` inside `t.Run` closures (failures are misattributed; subtest shows PASS) | samber/cc-skills-golang `testing SKILL.md:121` | **GAP verified:** testifylint enable-all, `thelper`, `tparallel` and vet all say "0 issues" (fx3) | GAP | P3 |
-| SR-12 | Spans are ended and error paths set status; no PII keys in logs; snake_case log keys | samber/cc-skills-golang `observability tracing.md:140; logging.md:196` | Linters verified (`record-error` did not fire) | ENFORCED | P1 (baseline) |
-| SR-13 | Config: `viper.New()` decoded into a typed struct in `cmd/`; no global `viper.*`; viper and cobra imported only under `cmd/` | samber/cc-skills-golang `viper SKILL.md:149` | Verified firing (work-B/cfg) | ENFORCED | P1 (baseline) |
-| SR-14 | Lint integration-tagged files | samber/cc-skills-golang `derived from gopls settings.md:24` | Config (verified) | ENFORCED | P1 (baseline) |
-| SR-15 | Add to roadmap P5: `logandreturn` (upstream-rules.md:79; not in the P5 list today), `regexpinfunc` (SA6000 only covers loops; gochecknoglobals exempts regexp globals, verified). Extend spec §6.8 `nogoinctor` to builder `Build()` (samber-hot `.WithJanitor().Build()`; §5.2 "Build() only finalizes"). | samber/cc-skills-golang `error-handling ref :14; common-go-bugs.md:802; samber-hot SKILL.md:71` | tricorder | GAP | P5 |
-| SR-16 | Doc-only additions | samber/cc-skills-golang `various` | Not static | NOT-STATIC | go-standards text |
+| SR-1 | Close response bodies and `sql.Rows`/`Stmt`; check `rows.Err()`; never return nil when `err != nil`; flag ineffectual assignments | samber/cc-skills-golang `security SKILL.md:125; database SKILL.md:43,162; lint assets` | `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `nilerr`, `ineffassign` (baseline, design §8) | ENFORCED | P1 (baseline) |
+| SR-2 | Formatting is checked at all | samber/cc-skills-golang `lint assets `formatters:`` | formatters `gofmt` + `goimports` (fleet floor, kept in the baseline) | ENFORCED | P1 (baseline) |
+| SR-3 | Test helpers call `t.Helper()`; printf wrappers end in `f` | samber/cc-skills-golang `lint assets (`thelper`); naming functions-methods.md:37` | `thelper`, `goprintffuncname` (baseline) | ENFORCED | P1 (baseline) |
+| SR-4 | HTTP servers set `ReadHeaderTimeout`, Read, Write, Idle timeouts and `MaxHeaderBytes` | samber/cc-skills-golang `security network.md:97; perf io-networking.md:64` | gosec G112 (read side); `srvtimeout` planned for Write/Idle; go-standards §13.1 snippet sets all timeouts | PARTIAL | P3 (`srvtimeout`) |
+| SR-5 | Never return a typed-nil pointer as `error` | samber/cc-skills-golang `safety SKILL.md:12; common-go-bugs.md:67` | — (`typednilerr` planned) | GAP | P5 (`typednilerr`) |
+| SR-6 | Cobra handlers write through `cmd.OutOrStdout()`/`ErrOrStderr()`; root sets `SilenceUsage`; exit-code contract 0/1/2 via a typed error decoded once in `main` | samber/cc-skills-golang `cobra SKILL.md:74,130; cli SKILL.md:151` | — (`cobraout` planned); go-standards §6, §6.3 (proposed) | GAP | P3 (`cobraout`) |
+| SR-7 | `go test -race` in the `test` task and in CI | samber/cc-skills-golang `testing SKILL.md:36; CI test.yml:45` | `.taskfiles/go.yml` `test` runs `go test ./... -race`; go-standards §9.3 cgo exception (D19) | NOT-STATIC | taskfile `test` (`-race`) |
+| SR-8 | Comma-ok type assertions; consistent receiver kinds; tagged marshaled structs; examples have `// Output:` | samber/cc-skills-golang `structs-interfaces SKILL.md:157,225,247; testing examples.md` | `forcetypeassert`, `recvcheck`, `musttag`, `testableexamples` (baseline) | ENFORCED | P1 (baseline) |
+| SR-9 | depguard additions | samber/cc-skills-golang `modernize versions.md; DI; libraries.md` | depguard deny list (baseline, design §8) | ENFORCED | P1 (baseline) |
+| SR-10 | `append(b, fmt.Sprintf(…)...)` → `fmt.Appendf(b, …)` | samber/cc-skills-golang `modernize versions.md:552` | tricorder `sprintfbytes` (append form auto-fixed) | ENFORCED | P1 (`sprintfbytes`) |
+| SR-11 | Don't reuse a parent-bound `assert.New(t)` inside `t.Run` closures (failures are misattributed; subtest shows PASS) | samber/cc-skills-golang `testing SKILL.md:121` | — (planned P3 test rule) | GAP | P3 |
+| SR-12 | Spans are ended and error paths set status; no PII keys in logs; snake_case log keys | samber/cc-skills-golang `observability tracing.md:140; logging.md:196` | `spancheck` `checks: [end, set-status]`; sloglint `forbidden-keys`, `key-naming-case: snake` (baseline) | ENFORCED | P1 (baseline) |
+| SR-13 | Config: `viper.New()` decoded into a typed struct in `cmd/`; no global `viper.*`; viper and cobra imported only under `cmd/` | samber/cc-skills-golang `viper SKILL.md:149` | forbidigo global-viper pattern + depguard `cli-config-in-cmd-only` (baseline) | ENFORCED | P1 (baseline) |
+| SR-14 | Lint integration-tagged files | samber/cc-skills-golang `derived from gopls settings.md:24` | `run.build-tags: [integration, e2e]` (baseline) | ENFORCED | P1 (baseline) |
+| SR-15 | Add to roadmap P5: `logandreturn` (upstream-rules.md:79; not in the P5 list today), `regexpinfunc` (SA6000 only covers loops; gochecknoglobals exempts regexp globals, verified). Extend spec §6.8 `nogoinctor` to builder `Build()` (samber-hot `.WithJanitor().Build()`; §5.2 "Build() only finalizes"). | samber/cc-skills-golang `error-handling ref :14; common-go-bugs.md:802; samber-hot SKILL.md:71` | — (`logandreturn`, `regexpinfunc` planned; `nogoinctor` covers `Build()`) | GAP | P5 |
+| SR-16 | Doc-only additions | samber/cc-skills-golang `various` | go-standards text (proposed) | NOT-STATIC | go-standards text |
 
 ## Effective Go practices
 
@@ -8010,7 +7907,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-FN6 | Defer semantics (args evaluated at defer, LIFO) | Effective Go #defer | gocritic deferInLoop flags EG's own loop (`functions.go:97`) | ENFORCED | P1 (baseline) |
 | EG-FN7 | `defer un(trace())` idiom | Effective Go #defer | — | NOT-STATIC | — |
 | EG-FN8 | Manual read loop | Effective Go #defer | os.ReadFile | DECLINED | — |
-| EG-D1 | Make the zero value useful | Effective Go #allocation_new | **Add to go-standards §5** (only enum zero value D15 and §5.1 exist) | NOT-STATIC | — |
+| EG-D1 | Make the zero value useful | Effective Go #allocation_new | go-standards §5.4 (proposed): make the zero value useful | NOT-STATIC | — |
 | EG-D2 | `new(expr)` | Effective Go #allocation_new | tricorder `newval` + modernize `newexpr` | ENFORCED | P1 |
 | EG-D3 | Composite literal over `new` + assignments | Effective Go #composite_literals | GAP #9 | GAP | P5 |
 | EG-D4 | Returning the address of a local is fine | Effective Go #composite_literals | — | NOT-STATIC | — |
@@ -8037,7 +7934,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-D25 | "append must be built in" (no generics) | Effective Go #append | Generics, 1.18 | DECLINED | — |
 | EG-I1 | iota enumerators | Effective Go #constants | §4.2; exhaustive | NOT-STATIC | — |
 | EG-I2 | ByteSize `_ = iota` block | Effective Go #constants | #6 | DECLINED | — |
-| EG-I3 | String on scalar types | Effective Go #constants | enumstringer (planned) | ENFORCED | P1 (baseline) |
+| EG-I3 | String on scalar types | Effective Go #constants | tricorder `enumstringer` | ENFORCED | P1 |
 | EG-I4 | Package vars from runtime expressions | Effective Go #variables | #8 | DECLINED | — |
 | EG-I5 | init() for setup, log.Fatal, flags | Effective Go #init | #1 | DECLINED | — |
 | EG-M1 | Methods on any named type | Effective Go #pointers_vs_values | — | NOT-STATIC | — |
@@ -8062,7 +7959,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-B6 | Compile-time assertion only when needed | Effective Go #blank_implements | #11 (weak) | DECLINED | — |
 | EG-B7 | `os.IsNotExist` | Effective Go #blank_assign | forbidigo `^os\.Is…` (D37) | ENFORCED | P1 (baseline) |
 | EG-E1 | Interface embedding | Effective Go #embedding | Appendix A uses it | NOT-STATIC | — |
-| EG-E2 | Struct embedding to promote methods | Effective Go #embedding | Uber opposes; ours silent → **decide** | NOT-STATIC | — |
+| EG-E2 | Struct embedding to promote methods | Effective Go #embedding | Allowed, not enforced; go-standards §12 notes promoted methods become public API (D39) | NOT-STATIC | — |
 | EG-E3 | Embed `*log.Logger` | Effective Go #embedding | #10 | DECLINED | — |
 | EG-E4 | Embedded field name = type name | Effective Go #embedding | — | NOT-STATIC | — |
 | EG-E5 | Name-conflict rules | Effective Go #embedding | — | NOT-STATIC | — |
@@ -8072,7 +7969,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-CC3 | Closures and loop variables | Effective Go #goroutines | modernize forvar; 1.22 | ENFORCED | P1 (baseline) |
 | EG-CC4 | Buffered channel as semaphore | Effective Go #channels | §13 errgroup (SetLimit) | NOT-STATIC | — |
 | EG-CC5 | Bound goroutine creation | Effective Go #channels | §13 | NOT-STATIC | — |
-| EG-CC6 | Worker pool over a channel | Effective Go #channels | Planned tricorder chandir flags `handle(queue chan *Request)` | ENFORCED | P1 (baseline) |
+| EG-CC6 | Worker pool over a channel | Effective Go #channels | tricorder `chandir` (flags `handle(queue chan *Request)`) | ENFORCED | P1 |
 | EG-CC6b | `quit chan bool` | Effective Go #channels | GAP #12 | GAP | P5 |
 | EG-CC7 | Channels of channels | Effective Go #chan_of_chan | — | NOT-STATIC | — |
 | EG-CC8 | GOMAXPROCS(0) | Effective Go #parallel | forbidigo `^runtime\.NumCPU$` (D37) | ENFORCED | P1 (baseline) |
@@ -8083,11 +7980,11 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-ER3 | Expose wrapped Err (Unwrap) | Effective Go #errors | GAP #3 | GAP | P5 |
 | EG-ER4 | Error strings name their origin | Effective Go #errors | §4.4 "actionable"; heuristic only | NOT-STATIC | — |
 | EG-ER5 | Inspect errors by assertion | Effective Go #errors | errorlint enforces errors.As/Is | DECLINED | — |
-| EG-ER6 | Libraries avoid panic | Effective Go #panic | GAP #4 (not in standards) | GAP | P5 |
+| EG-ER6 | Libraries avoid panic | Effective Go #panic | go-standards §4.5 (proposed, D36); `libpanic` analyzer planned | GAP | P3 |
 | EG-ER7 | Panic in init if setup fails | Effective Go #panic | #1 | DECLINED | — |
 | EG-ER8 | Recover in server goroutines | Effective Go #recover | #4 | DECLINED | — |
 | EG-ER9 | recover only works in a defer | Effective Go #recover | revive `defer` (D37) | ENFORCED | P1 (baseline) |
-| EG-ER10 | Internal panic → error; never expose panics | Effective Go #recover | **Add to go-standards** | NOT-STATIC | — |
+| EG-ER10 | Internal panic → error; never expose panics | Effective Go #recover | go-standards §4.5 (proposed): internal panic → error, never exposed (D36) | NOT-STATIC | — |
 | EG-ER11 | Re-panic via unchecked assertion | Effective Go #recover | #7 | DECLINED | — |
 | EG-ER12 | A method named `error` is fine | Effective Go #recover | — | NOT-STATIC | — |
 | EG-W1 | `flag` globals in main | Effective Go #web_server | §6 Cobra; gochecknoglobals is excluded under `cmd/` | NOT-STATIC | — |
@@ -8269,7 +8166,9 @@ modern Go idioms, and the upstream idiomatic-Go canon.
 
 ## Quick Start
 
-In the repository you want to lint:
+In the repository you want to lint. `config/custom-gcl.yml` fetches go-tricorder `v0.1.0`, which
+resolves once the module is published; until then, replace its `version: v0.1.0` line with
+`path: <absolute path to your go-tricorder checkout>`.
 
 ```bash
 cp <go-tricorder>/config/custom-gcl.yml .custom-gcl.yml
@@ -8357,10 +8256,10 @@ Measured `golangci-lint custom` build times (Go 1.27.1, Apple Silicon):
 
 - [ ] **Step 3: Measure the build times and record them**
 
-Run: `C=$(mktemp -d); rm -f bin/custom-gcl; /usr/bin/time -p env GOCACHE=$C golangci-lint custom 2>&1 | grep '^real'; rm -rf $C; /usr/bin/time -p golangci-lint custom 2>&1 | grep '^real'`
+Run: `C=$(mktemp -d); rm -f bin/custom-gcl; /usr/bin/time -p env GOCACHE="$C" golangci-lint custom 2>&1 | grep '^real'; rm -rf "$C"; /usr/bin/time -p golangci-lint custom 2>&1 | grep '^real'`
 Expected: two lines `real <seconds>`, the cold one first.
 
-Replace `BUILD_COLD` in `README.md` with the first number followed by ` s` (for example `12.2 s`) and `BUILD_WARM` with the second (for example `5.8 s`), rounded to one decimal. Run: `grep -c 'BUILD_' README.md`
+Replace `BUILD_COLD` in `README.md` with the first number followed by ` s` (for example `12.2 s`) and `BUILD_WARM` with the second (for example `5.8 s`), rounded to one decimal. Run: `grep -c 'BUILD_' README.md || true`
 Expected: `0`
 
 - [ ] **Step 4: Run the whole CI contract**
@@ -8368,20 +8267,26 @@ Expected: `0`
 Run: `task ci`
 Expected: exit 0. In the output: `bin/custom-gcl fmt --diff` prints nothing; `go mod tidy -diff` prints nothing; lint `0 issues.`; `No vulnerabilities found.`; every test package `ok`; floor:check items 1–10 `ok`; `ok  github.com/jacaudi/tricorder/e2e`.
 
-- [ ] **Step 5: Confirm the tree is clean except the new files, then commit**
+- [ ] **Step 5: Confirm only the new files are uncommitted**
 
 Run: `git status --short`
-Expected: only `?? README.md` and `?? RULES.md` (plus ` M` nothing).
+Expected: exactly `?? README.md` and `?? RULES.md`.
 
+
+- [ ] **Step 6: Commit**
+
+Run:
 ```bash
 git add RULES.md README.md
 git commit -m "docs: rule catalogue and README
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
+Expected: exit 0, and `git log -1 --format=%s` prints `docs: rule catalogue and README`. If `git commit` fails or waits on signing (the user's SSH signing runs through the signing agent), stop and report BLOCKED with the output. Never disable signing and never use `--no-verify`.
 
-Run: `git status --short && git log --oneline main..HEAD | wc -l`
-Expected: `git status` prints nothing; the log count is at least `18` (the plan commit plus 17 task commits; fix rounds add more).
+
+Run: `git status --short; git log --oneline main..HEAD | wc -l`
+Expected: `git status` prints nothing; the count is at least `19` (the plan and its revision, plus 17 task commits; fix rounds add more).
 
 ---
 
