@@ -1566,6 +1566,33 @@ func (n Node) walk(c chan *Node) { c <- n.Next } // want `channel parameter c is
 type intChan = chan int
 
 func viaAlias(out intChan) { out <- 1 } // want `channel parameter out is only sent on; declare it chan<- int`
+
+type Box[T any] struct{}
+
+func (Box[T]) Put(c chan T) {
+	var z T
+	c <- z
+}
+
+var boxPut func(chan int) = Box[int]{}.Put
+
+type pusher struct{}
+
+func (pusher) Send(c chan int) pusher { // want `channel parameter c is only sent on; declare it chan<- int`
+	c <- 1
+	return pusher{}
+}
+
+func (pusher) Wait() {}
+
+func chained(c chan int) { pusher{}.Send(c).Wait() }
+
+func gen[T any](c chan T) { // want `channel parameter c is only sent on; declare it chan<- T`
+	var z T
+	c <- z
+}
+
+func useGen(c chan int) { gen[int](c) }
 ```
 
 Create `analyzers/chandir/testdata/a/go.mod`:
@@ -1641,12 +1668,16 @@ func run(pass *analysis.Pass) (any, error) {
 // funcsUsedAsValues returns the declared functions and methods referenced
 // anywhere other than as the callee of a call: their signatures may be
 // forced by a func type, so the parameter direction is not theirs to change.
+// Uses are keyed by Origin so a use of an instantiated generic function or
+// method matches its declaration.
 func funcsUsedAsValues(pass *analysis.Pass, files []*ast.File) map[types.Object]bool {
-	callees := map[ast.Expr]bool{}
+	callees := map[*ast.Ident]bool{}
 	for _, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
-				callees[ast.Unparen(call.Fun)] = true
+				if id := calleeName(call.Fun); id != nil {
+					callees[id] = true
+				}
 			}
 			return true
 		})
@@ -1654,15 +1685,12 @@ func funcsUsedAsValues(pass *analysis.Pass, files []*ast.File) map[types.Object]
 	used := map[types.Object]bool{}
 	for _, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.SelectorExpr:
-				if fn, ok := pass.TypesInfo.Uses[n.Sel].(*types.Func); ok && !callees[n] {
-					used[fn] = true
-				}
-				ast.Inspect(n.X, func(m ast.Node) bool { return visitIdent(pass, m, callees, used) })
-				return false
-			case *ast.Ident:
-				visitIdent(pass, n, callees, used)
+			id, ok := n.(*ast.Ident)
+			if !ok || callees[id] {
+				return true
+			}
+			if fn, ok := pass.TypesInfo.Uses[id].(*types.Func); ok {
+				used[fn.Origin()] = true
 			}
 			return true
 		})
@@ -1670,15 +1698,21 @@ func funcsUsedAsValues(pass *analysis.Pass, files []*ast.File) map[types.Object]
 	return used
 }
 
-func visitIdent(pass *analysis.Pass, n ast.Node, callees map[ast.Expr]bool, used map[types.Object]bool) bool {
-	id, ok := n.(*ast.Ident)
-	if !ok {
-		return true
+// calleeName returns the identifier naming the called function in f(),
+// pkg.F(), x.M(), f[T]() and x.M[T](), looking through parentheses.
+func calleeName(fun ast.Expr) *ast.Ident {
+	fun = ast.Unparen(fun)
+	switch idx := fun.(type) {
+	case *ast.IndexExpr:
+		fun = ast.Unparen(idx.X)
+	case *ast.IndexListExpr:
+		fun = ast.Unparen(idx.X)
 	}
-	if fn, ok := pass.TypesInfo.Uses[id].(*types.Func); ok && !callees[id] {
-		used[fn] = true
+	if sel, ok := fun.(*ast.SelectorExpr); ok {
+		return sel.Sel
 	}
-	return true
+	id, _ := fun.(*ast.Ident)
+	return id
 }
 
 func checkFunc(pass *analysis.Pass, fn *ast.FuncDecl) {
