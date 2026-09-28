@@ -7,6 +7,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 const message = "Run swallows errors; use RunE and return the error (go-standards §6)"
@@ -63,14 +64,5 @@ func checkAssign(pass *analysis.Pass, as *ast.AssignStmt) {
 
 // isCommand reports whether t is cobra.Command or *cobra.Command.
 func isCommand(t types.Type) bool {
-	t = types.Unalias(t)
-	if ptr, ok := t.(*types.Pointer); ok {
-		t = types.Unalias(ptr.Elem())
-	}
-	named, ok := t.(*types.Named)
-	if !ok {
-		return false
-	}
-	obj := named.Obj()
-	return obj.Pkg() != nil && obj.Pkg().Path() == "github.com/spf13/cobra" && obj.Name() == "Command"
+	return typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")
 }

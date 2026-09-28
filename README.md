@@ -39,6 +39,7 @@ go-tricorder/
   analyzers/<rule>/   one go/analysis analyzer per rule
   internal/gover/     Go-version gate for idiom rules
   internal/scope/     which files a rule inspects (generated files never; tests per rule)
+  internal/typeident/ named-type identity through aliases
   tricorder.go        All(): the registry; Select(): All minus disabled rules
   plugin/             golangci-lint module plugin "tricorder"
   config/             golangci.yml baseline, custom-gcl.yml template, fleet-floor snapshot

@@ -66,3 +66,12 @@ func BenchmarkRangeAssign(b *testing.B) {
 	}
 	_ = i
 }
+
+// B spells the benchmark parameter through an alias (design D43).
+type B = testing.B
+
+func BenchmarkAliasParam(b *B) {
+	for range b.N { // want `b.N loop lets the compiler drop the measured code`
+		work()
+	}
+}

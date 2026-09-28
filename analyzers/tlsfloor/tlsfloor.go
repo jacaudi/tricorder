@@ -4,11 +4,11 @@ import (
 	"crypto/tls"
 	"go/ast"
 	"go/constant"
-	"go/types"
 
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 const message = "tls.Config allows TLS below 1.3; set MinVersion: tls.VersionTLS13, or justify a downgrade with //nolint:tricorder // tlsfloor: <why> (go-standards §15.1)"
@@ -25,7 +25,7 @@ var Analyzer = &analysis.Analyzer{
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, false) {
 		ast.Inspect(f, func(n ast.Node) bool {
-			if lit, ok := n.(*ast.CompositeLit); ok && isNamed(pass.TypesInfo.TypeOf(lit), "crypto/tls", "Config") {
+			if lit, ok := n.(*ast.CompositeLit); ok && typeident.IsOrPtr(pass.TypesInfo.TypeOf(lit), "crypto/tls", "Config") {
 				check(pass, lit)
 			}
 			return true
@@ -54,19 +54,4 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 		return
 	}
 	pass.Reportf(lit.Pos(), message)
-}
-
-// isNamed reports whether t, or the type t points to, is path.name. An elided
-// literal inside []*T{...} has type *T.
-func isNamed(t types.Type, path, name string) bool {
-	t = types.Unalias(t)
-	if ptr, ok := t.(*types.Pointer); ok {
-		t = types.Unalias(ptr.Elem())
-	}
-	named, ok := t.(*types.Named)
-	if !ok {
-		return false
-	}
-	obj := named.Obj()
-	return obj.Pkg() != nil && obj.Pkg().Path() == path && obj.Name() == name
 }

@@ -2,11 +2,11 @@ package ctxname
 
 import (
 	"go/ast"
-	"go/types"
 
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports a function whose single context.Context parameter is
@@ -37,7 +37,7 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 	var ctxParams []*ast.Ident
 	unnamed := 0
 	for _, field := range ft.Params.List {
-		if !isContext(pass.TypesInfo.TypeOf(field.Type)) {
+		if !typeident.Is(pass.TypesInfo.TypeOf(field.Type), "context", "Context") {
 			continue
 		}
 		if len(field.Names) == 0 {
@@ -54,13 +54,4 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 		return
 	}
 	pass.Reportf(name.Pos(), "context.Context parameter %q is not named ctx; rename it ctx (go-standards §13)", name.Name)
-}
-
-func isContext(t types.Type) bool {
-	named, ok := types.Unalias(t).(*types.Named) // aliases of context.Context count too
-	if !ok {
-		return false
-	}
-	obj := named.Obj()
-	return obj.Pkg() != nil && obj.Pkg().Path() == "context" && obj.Name() == "Context"
 }
