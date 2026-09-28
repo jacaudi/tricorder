@@ -58,3 +58,11 @@ func BenchmarkAlready(b *testing.B) {
 		work()
 	}
 }
+
+func BenchmarkRangeAssign(b *testing.B) {
+	var i int
+	for i = range b.N {
+		work()
+	}
+	_ = i
+}

@@ -94,25 +94,36 @@ func countBN(pass *analysis.Pass, body *ast.BlockStmt, b types.Object) int {
 func bnLoop(pass *analysis.Pass, stmt ast.Stmt, b types.Object) (*ast.BlockStmt, bool) {
 	switch loop := stmt.(type) {
 	case *ast.ForStmt:
-		cond, ok := loop.Cond.(*ast.BinaryExpr)
-		if !ok || cond.Op != token.LSS || !isBN(pass, cond.Y, b) {
-			return nil, false
-		}
-		i, ok := cond.X.(*ast.Ident)
-		if !ok || !initsZero(loop.Init, i) || !incs(loop.Post, i) || usesObj(pass, loop.Body, pass.TypesInfo.Uses[i]) {
-			return nil, false
-		}
-		return loop.Body, true
+		return bnFor(pass, loop, b)
 	case *ast.RangeStmt:
-		if !isBN(pass, loop.X, b) || loop.Value != nil {
-			return nil, false
-		}
-		if id, ok := loop.Key.(*ast.Ident); ok && id.Name != "_" && usesObj(pass, loop.Body, pass.TypesInfo.Defs[id]) {
-			return nil, false
-		}
-		return loop.Body, true
+		return bnRange(pass, loop, b)
 	}
 	return nil, false
+}
+
+// bnFor matches for i := 0; i < b.N; i++ with i unused in the body.
+func bnFor(pass *analysis.Pass, loop *ast.ForStmt, b types.Object) (*ast.BlockStmt, bool) {
+	cond, ok := loop.Cond.(*ast.BinaryExpr)
+	if !ok || cond.Op != token.LSS || !isBN(pass, cond.Y, b) {
+		return nil, false
+	}
+	i, ok := cond.X.(*ast.Ident)
+	if !ok || !initsZero(loop.Init, i) || !incs(loop.Post, i) || usesObj(pass, loop.Body, pass.TypesInfo.Uses[i]) {
+		return nil, false
+	}
+	return loop.Body, true
+}
+
+// bnRange matches for range b.N and for i := range b.N with i unused in the
+// body; an assigned outer index (for i = range b.N) is not condition 3's shape.
+func bnRange(pass *analysis.Pass, loop *ast.RangeStmt, b types.Object) (*ast.BlockStmt, bool) {
+	if !isBN(pass, loop.X, b) || loop.Value != nil || (loop.Key != nil && loop.Tok != token.DEFINE) {
+		return nil, false
+	}
+	if id, ok := loop.Key.(*ast.Ident); ok && id.Name != "_" && usesObj(pass, loop.Body, pass.TypesInfo.Defs[id]) {
+		return nil, false
+	}
+	return loop.Body, true
 }
 
 func initsZero(init ast.Stmt, i *ast.Ident) bool {
