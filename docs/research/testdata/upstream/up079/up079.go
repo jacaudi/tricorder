@@ -21,3 +21,10 @@ func Encode(u User) ([]byte, error) {
 func EncodeYAML(u User) ([]byte, error) {
 	return yaml.Marshal(u) // UP-79: yaml-marshaled struct has untagged exported fields
 }
+
+// DecodeYAML parses YAML into a User.
+func DecodeYAML(data []byte) (User, error) {
+	var u User
+	err := yaml.Unmarshal(data, &u) // UP-79: yaml-unmarshaled struct has untagged exported fields
+	return u, err
+}

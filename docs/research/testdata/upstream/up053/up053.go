@@ -12,6 +12,7 @@ type Context interface { // UP-53: custom context interface type
 // RequestContext wraps a context with a user.
 type RequestContext struct { // UP-53: custom context struct type
 	context.Context
+
 	Name string
 }
 

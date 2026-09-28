@@ -30,3 +30,9 @@ type Delta struct{ n int }
 
 // Size returns the value.
 func (q *Delta) Size() int { return q.n } // UP-1: does not abbreviate the type
+
+// Foxtrot is a fixture type.
+type Foxtrot struct{ n int }
+
+// Size returns the value.
+func (self *Foxtrot) Size() int { return self.n } // UP-1: denylist self
