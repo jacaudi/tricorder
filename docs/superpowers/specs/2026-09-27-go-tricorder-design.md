@@ -34,7 +34,7 @@ The verified research behind this design is in `docs/research/`:
 - A standalone binary or `go vet -vettool` entrypoint. The user chose golangci-lint only. The
   analyzers are plain `*analysis.Analyzer` values, so a `multichecker` main can be added later
   in about 10 lines.
-- Repo-structure checks (layout, Makefile, README, cgo, vendor, tidy, govulncheck). These are
+- Repo-structure checks (layout, taskfile contract, README, cgo, vendor, tidy, govulncheck). These are
   outside go/analysis and are a separate sub-project on the roadmap.
 - Auto-fixes for contested idioms (§6.9 and §6.10).
 
@@ -52,6 +52,8 @@ The verified research behind this design is in `docs/research/`:
 | D8 | Reference-doc corrections | Part of Phase 1; the diff is shown to the user before saving | So the docs and the linter agree |
 | D9 | golangci-lint version | v2.14.0 in `.custom-gcl.yml` | It is built on x/tools v0.50.0, which gives `strings.CutLast` via modernize for free. v2.13.2 is on v0.49.0 |
 | D10 | Name | `go-tricorder`; plugin/linter name `tricorder` | User choice (Star Trek scanner) |
+| D11 | Task runner | **Lowercase `taskfile.yml` plus `.taskfiles/`**, following the `github-actions-align` contract (`task ci` is what CI runs). Not Makefile, not mise | User decision, 2026-09-27. It supersedes the Makefile references in go-standards §2, §8.5, §9.2 and Appendix G (§9 below) |
+| D12 | Relationship to the fleet lint floor | `config/golangci.yml` is a **superset** of the `github-actions-align` template `templates/lint/.golangci.yml` (the "floor, not a ceiling"). Every linter in the floor stays enabled; any tricorder deviation carries a comment saying why | One baseline per fleet, not two competing ones (DRY) |
 
 ## 4. Architecture
 
@@ -68,7 +70,9 @@ go-tricorder/
   e2e/                    fixture module + expected findings, run through the real binary
   RULES.md                rule catalogue (§7)
   docs/roadmap.md         all phases
-  Makefile                build, test, lint, vet, clean, e2e
+  taskfile.yml            LOWERCASE; github-actions-align contract (`task ci`, lint, test, build)
+  .taskfiles/             repo.yml + go.yml from the github-actions-align templates, plus a
+                          tricorder.yml adding custom-gcl build and e2e tasks
 ```
 
 ### 4.1 Adding a rule (Patchbay)
@@ -116,7 +120,9 @@ is edited. Analyzers depend only on `x/tools` and `internal/gover`, never on eac
 ### 4.5 Consumer workflow
 
 1. Copy `config/custom-gcl.yml` to `.custom-gcl.yml` and `config/golangci.yml` to `.golangci.yml`.
-2. `make lint` runs `golangci-lint custom` (cached; about 9 s warm) and then `bin/custom-gcl run ./...`.
+2. `task lint` runs `golangci-lint custom` (cached; about 9 s warm) and then `bin/custom-gcl run ./...`.
+   The fleet `github-actions-align` template `.taskfiles/go.yml` runs the stock `golangci-lint run`,
+   so repos adopting tricorder need that task changed. That is a roadmap item: "Fleet integration".
 3. Point the editor's golangci integration at `bin/custom-gcl`. The stock binary hard-fails with
    `plugin "tricorder" not found` (verified), so it can't be used with this config.
 
@@ -259,8 +265,13 @@ as `UNMAPPED`.
 
 ## 8. Baseline config (`config/golangci.yml`)
 
-- **Starting point:** `docs/research/baseline.golangci.yml`, re-verified on v2.14.0 with
-  `golangci-lint config verify`.
+- **Starting point:** `docs/research/baseline.golangci.yml`, merged with the fleet floor
+  (`~/.claude/skills/github-actions-align/templates/lint/.golangci.yml`, D12). The result must
+  enable every floor linter, keep the floor's `formatters` (gofmt + goimports) and its
+  test-file exclusions, and carry a comment on every deviation from the floor.
+- **Validation:** `golangci-lint config verify` is **not sufficient**. It validates structure,
+  not linter names, and accepted a homoglyph linter name with exit 0 (the github-actions-align
+  README, "config verify blind spot"). The gate is an actual `run`.
 - **Changes from the starting point:**
   - Add the `tricorder` custom-linter block.
   - Keep `issues.uniq-by-line: false` and `max-same-issues: 0`. The defaults hide findings
@@ -293,21 +304,32 @@ as `UNMAPPED`.
 ### `~/.config/reference/go-standards.md`
 1. **Toolchain "Linting" row and §8.5:** golangci-lint plus the go-tricorder plugin. The
    minimum linter list points to `config/golangci.yml`.
-2. **§17:** add a changelog row.
+2. **Task runner (D11):** replace Makefile with the lowercase `taskfile.yml` +
+   `.taskfiles/` contract (`task ci`) in these places:
+   - the toolchain table "Build" row;
+   - §2 layout and rules;
+   - §8.1 (`make test-integration`);
+   - §8.5 (`lint` target);
+   - §9.2;
+   - Appendix G, which becomes a taskfile example with `-ldflags` version injection,
+     `-trimpath`, and `go test -race`, consistent with the github-actions-align `go.yml`.
+3. **§17:** add a changelog row.
 
 ## 10. Testing and done criteria
 
 Phase 1 is done when each of the following is shown with real command output:
 
-1. `make test` passes: analysistest for all 10 analyzers (fewer if `newval` is dropped under
+1. `task test` passes: analysistest for all 10 analyzers (fewer if `newval` is dropped under
    §6.7), plus registry-uniqueness, disable-validation and pin tests.
-2. `make e2e` builds `bin/custom-gcl` from `.custom-gcl.yml` and runs it on `e2e/fixture`. It
+2. `task e2e` builds `bin/custom-gcl` from `.custom-gcl.yml` and runs it on `e2e/fixture`. It
    passes when:
    - the sorted `rule:` prefixes in the JSON output match `e2e/expected.txt`;
    - a second run with `disable: [cobrarune]` drops exactly that rule;
    - a fixture whose go.mod says `go 1.18` produces no gated-rule findings.
-3. `make lint`: go-tricorder's own code is clean under its own baseline config.
-4. `config/golangci.yml` passes `golangci-lint config verify`.
+3. `task ci` is clean for go-tricorder's own code under its own baseline config. This covers
+   format, tidy, lint, vuln and test.
+4. `config/golangci.yml` passes an actual `bin/custom-gcl run` with no `unknown linters` error
+   (not just `config verify`, per §8), and enables every linter in the fleet floor (D12).
 5. The reference-doc diffs (§9) have been shown to the user and saved.
 
 ## 11. Risks and gotchas (from research)

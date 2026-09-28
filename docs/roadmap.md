@@ -121,7 +121,7 @@ These rules aren't go/analysis rules, so they need a separate command or CI step
 - no `pkg/`;
 - `cmd/<bin>/main.go`;
 - `examples/` with its own go.mod and a README;
-- Makefile targets `build`/`test`/`lint`/`vet`/`clean`;
+- lowercase `taskfile.yml` + `.taskfiles/` per the github-actions-align contract (`task ci`; decision D11);
 - `.golangci.yml` at the repo root;
 - README section order (§11.1);
 - no `vendor/`;
@@ -133,9 +133,30 @@ These rules aren't go/analysis rules, so they need a separate command or CI step
 
 Design it separately when Phase 1 is done.
 
+## Fleet integration (after Phase 1)
+
+Make tricorder the lint gate that `github-actions-align` rolls out. The templates live at
+`~/.claude/skills/github-actions-align/templates/`, which is not in a git repo, so these changes
+are tracked here rather than as issues.
+
+- **`templates/taskfiles/go.yml`:** `lint` and `fmt:check` must run `golangci-lint custom`, then
+  `bin/custom-gcl run` / `fmt --diff`. The stock binary hard-fails on a config that names the
+  tricorder plugin.
+- **`templates/lint/.golangci.yml`:** replace it with, or generate it from, go-tricorder's
+  `config/golangci.yml`, so the fleet has one baseline and not two (D12). Also add
+  `templates/.custom-gcl.yml`.
+- **`templates/actions/setup/action.yml`:**
+  - its golangci-lint pin is 2.12.2; align it with the tricorder pin (v2.14.0), keeping the
+    `# renovate:` annotation;
+  - confirm that git and network access are available to `golangci-lint custom` in CI;
+  - cache `bin/custom-gcl` keyed on `.custom-gcl.yml` plus the plugin version.
+- **Decide:** whether CI builds the custom binary per repo (simple, but costs build time) or
+  downloads a prebuilt `custom-gcl` released by go-tricorder (faster, but adds a release
+  pipeline). Measure the cold build time in Phase 1 first.
+
 ## Maintenance (every phase)
 
 - **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the go.mod
   `x/tools` pin, and the pin-test constant together. Then re-run the modernize-overlap check
-  (P4) and `make e2e`.
+  (P4) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer.
