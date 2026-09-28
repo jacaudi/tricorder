@@ -20,8 +20,10 @@ check() { # $1 = item label, $2 = yq expression that prints "true" when the item
 	fi
 }
 
+# Item 1 also rejects a floor linter listed in linters.disable: golangci-lint
+# accepts a linter in both lists and disables it.
 check "1 every floor linter enabled" \
-	'((load(env(FLOOR)).linters.enable) - (load(env(CONFIG)).linters.enable)) | length == 0'
+	'(((load(env(FLOOR)).linters.enable) - (load(env(CONFIG)).linters.enable)) | length == 0) and (((load(env(CONFIG)).linters.disable // []) - ((load(env(CONFIG)).linters.disable // []) - load(env(FLOOR)).linters.enable)) | length == 0)'
 check "2 every floor revive rule present" \
 	'([load(env(FLOOR)).linters.settings.revive.rules[].name] - [load(env(CONFIG)).linters.settings.revive.rules[].name]) | length == 0'
 check "3 every floor formatter enabled" \
