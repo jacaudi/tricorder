@@ -1,0 +1,10 @@
+# Consumer template: copy to .custom-gcl.yml, then `golangci-lint custom` builds bin/custom-gcl.
+# version v0.1.0 is go-tricorder's planned first tag; it resolves once the module is published
+# (roadmap: Fleet integration). Keep `version:` below in step with go-tricorder's pins.
+version: v2.14.0
+name: custom-gcl
+destination: ./bin
+plugins:
+  - module: github.com/jacaudi/tricorder
+    import: github.com/jacaudi/tricorder/plugin
+    version: v0.1.0
