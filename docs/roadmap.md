@@ -42,6 +42,11 @@ Research inputs, verified 2026-09-27:
 Most of the upstream catalogue is probably already covered by revive, staticcheck, gocritic and
 vet, but that hasn't been proven.
 
+0. **First, as its own task with its own critic** (user decision 2026-09-28): amend D42 to allow
+   a shared `internal/typeident` package (`types.Unalias` plus named-type identity), and replace
+   the five copies in `cobrarune`, `ctxname`, `httptimeout`, `tlsfloor` and `benchloop` with it
+   (Phase 1 final review S4). It is the phase's only code change; everything after it is
+   fixtures, evidence and config.
 1. For every `UNMAPPED` row in `RULES.md` (from `upstream-rules.md`), write a bad-code fixture
    and run the baseline config against it. **Commit every fixture** (user decision 2026-09-28)
    as one e2e coverage suite: a fixture module `e2e/testdata/upstream/` with one small file per
@@ -53,11 +58,12 @@ vet, but that hasn't been proven.
 3. Enable or tune any existing linter settings that close gaps. Examples: the revive rules
    `receiver-naming`, `error-strings` and `bare-return` (`var-naming`, `indent-error-flow` and
    `unexported-return` are already on via the fleet floor); staticcheck ST1003/ST1016; gocritic
-   checkers.
-4. Apply the §5 precedence to any rule that conflicts with your standards.
-5. Amend D42 to allow a shared `internal/typeident` package (`types.Unalias` plus named-type
-   identity), and replace the five copies in `cobrarune`, `ctxname`, `httptimeout`, `tlsfloor`
-   and `benchloop` with it (user decision 2026-09-28; Phase 1 final review S4).
+   checkers. **Churn rule** (user decision 2026-09-28): before enabling a setting, run it on
+   go-tricorder and one fleet repo and record the new finding counts in the task report. A
+   setting with more than 20 new findings in the fleet repo ships in its own clearly labelled
+   commit, so consumers can see what changed their CI.
+4. Apply the §5 precedence to any rule that conflicts with your standards. A conflict §5 does
+   not settle goes to the user with pros and cons before it is encoded (standing instruction).
 
 **Exit:** no `UNMAPPED` rows; a list of GAP rows to feed P5.
 
