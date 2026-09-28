@@ -1,0 +1,441 @@
+# go-tricorder rules
+
+The codified standard: every rule go-tricorder's lint setup knows about, where it comes from, what
+enforces it, and its status. Generated on 2026-09-27 from the verified research in
+`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D41).
+Update a row in the same commit as the analyzer or config change that moves it (roadmap,
+Maintenance).
+
+**Status values:** `ENFORCED` · `PARTIAL` (what is missing is noted) · `GAP` (no enforcement yet;
+the phase column says when) · `NOT-STATIC` (not checkable by go/analysis; standards text, CI, or
+the repo-structure checker) · `DECLINED` (deliberately not enforced; decision cited) ·
+`UNMAPPED` (upstream rule not yet proven against the baseline; Phase 2).
+
+**ID prefixes:** `TR-` go-tricorder analyzers · `GS-` go-standards and modern-Go rows
+(`coverage.md` order) · `SR-` samber-review additions (`samber-review.md` §3 `#`) · `EG-` Effective
+Go practices (`effective-go-audit.md` §5 IDs) · `UP-` upstream style-guide rules
+(`upstream-rules.md` order) · `C` upstream conflicts.
+
+Suppress a tricorder rule only with `//nolint:tricorder // <rule>: <why>`; `//nolint:<rule>` does
+not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin settings.
+
+## go-tricorder analyzers
+
+| ID | Rule | Source(s) | Enforced by | Status | Phase |
+|---|---|---|---|---|---|
+| <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
+| <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
+| <a id="tr-cobrarune"></a>TR-cobrarune | `cobra.Command` sets `Run` instead of `RunE` | go-standards §6; design §6.1 | tricorder `cobrarune` | ENFORCED | P1 |
+| <a id="tr-ctxname"></a>TR-ctxname | `context.Context` parameter not named `ctx` | go-standards §13; design §6.2 | tricorder `ctxname` | ENFORCED | P1 |
+| <a id="tr-enumstringer"></a>TR-enumstringer | Sequential iota enum type without `String()` | go-standards §4.2; D21, D30; design §6.6 | tricorder `enumstringer` | ENFORCED | P1 |
+| <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
+| <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
+| <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
+| <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
+| <a id="tr-tlsfloor"></a>TR-tlsfloor | `tls.Config` `MinVersion` missing or below TLS 1.3 | go-standards §15.1; D22; design §6.5 | tricorder `tlsfloor` | ENFORCED | P1 |
+
+## go-standards and modern-Go rules
+
+| ID | Rule | Source(s) | Enforced by | Status | Phase |
+|---|---|---|---|---|---|
+| GS-1 | No local `replace` | go-standards §3 | gomoddirectives `replace-local:false` | ENFORCED | P1 (baseline) |
+| GS-2 | Package names: no underscores | go-standards §3 | staticcheck ST1003 | ENFORCED | P1 (baseline) |
+| GS-3 | Package name carries the prefix (no stutter) | go-standards §3 | revive `exported` | ENFORCED | P1 (baseline) |
+| GS-4 | Named types instead of `string` params | go-standards §4.1 | — | GAP | unscheduled |
+| GS-5 | iota enum implements Stringer | go-standards §4.2 | tricorder `enumstringer` | ENFORCED | P1 |
+| GS-6 | iota enum marshals to its string form in JSON | go-standards §4.2 | — (musttag only checks tags) | GAP | P3 |
+| GS-7 | Grouped const block, type on first entry | go-standards §4.2/4.3 | iotamixing; staticcheck SA9004 | PARTIAL | unscheduled |
+| GS-8 | String enum: Stringer, and no custom Marshal/UnmarshalJSON | go-standards §4.3 | — (Stringer part removed by D21) | GAP | P3 |
+| GS-9 | Enum switches are exhaustive (supports §1) | go-standards §4 | exhaustive | ENFORCED | P1 (baseline) |
+| GS-10 | Wrap errors with `%w` | go-standards §4.4 | errorlint `errorf` | ENFORCED | P1 (baseline) |
+| GS-11 | No `==` or type assertions on errors | go-standards §4.4 | errorlint `comparison`/`asserts` | ENFORCED | P1 (baseline) |
+| GS-12 | Sentinels named `ErrFoo`; error types named `XxxError` | go-standards §4.4 | errname, revive `error-naming`, ST1012 | ENFORCED | P1 (baseline) |
+| GS-13 | Actionable error messages | go-standards §4.4 | revive `error-strings`/ST1005 (format only) | PARTIAL | unscheduled |
+| GS-14 | Options named `WithFoo`, never `SetFoo` | go-standards §5.1 | — | GAP | P3 |
+| GS-15 | Options take values, not pointers | go-standards §5.1 | — | GAP | P3 |
+| GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | — | GAP | unscheduled |
+| GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect` outside tests and `cmd/` | PARTIAL | unscheduled |
+| GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals, gochecknoinits | ENFORCED | P1 (baseline) |
+| GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | gochecknoglobals (lost if `cmd/` is excluded) | PARTIAL | P3 |
+| GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | forbidigo `^cobra\.Command\.PersistentFlags$` | PARTIAL | P3 |
+| GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | — | GAP | P3 |
+| GS-22 | `RunE`, never `Run` | go-standards §6 | tricorder `cobrarune` | ENFORCED | P1 |
+| GS-23 | Cobra `Short`/`Long`/`Example` format | go-standards §6.2 | — | GAP | P3 |
+| GS-24 | `--json` mode, 2-space indent, `message` field | go-standards §6.1 | — | NOT-STATIC | — |
+| GS-25 | No logrus/zerolog/echo/gin/mattn-sqlite/yaml.v*/gomock | go-standards §7, 9.3, 10 | depguard deny list | ENFORCED | P1 (baseline) |
+| GS-26 | No package-level loggers | go-standards §7 | sloglint `no-global:all`, gochecknoglobals | ENFORCED | P1 (baseline) |
+| GS-27 | Library code doesn't log at Info or above | go-standards §7 | forbidigo `^slog\.(Info\\|Warn\\|Error)(Context)?$` and `^slog\.Logger\.…`, with `cmd/` excluded | PARTIAL | P3 |
+| GS-28 | `*_integration_test.go` has `//go:build integration` | go-standards §8.1 | — | GAP | P3 |
+| GS-29 | `t.TempDir`; never write to the repo from tests | go-standards §8.1 | usetesting (MkdirTemp, CreateTemp, Chdir) | PARTIAL | unscheduled |
+| GS-30 | Test file next to code, same package | go-standards §8.1 | — | GAP | unscheduled |
+| GS-31 | Don't mix testify and stdlib asserts in one file | go-standards §8.2 | — (testifylint only checks testify usage) | GAP | P3 |
+| GS-32 | Fakes over mock libraries; one mock library | go-standards §8.4 | depguard | PARTIAL | unscheduled |
+| GS-33 | `//nolint` must name a linter and explain why | go-standards §8.5, 15 | nolintlint `require-explanation`/`require-specific` | ENFORCED | P1 (baseline) |
+| GS-34 | goleak in packages that start goroutines | go-standards §8.6 | — | GAP | P3 |
+| GS-35 | `version`/`commit`/`date` vars in main | go-standards §9.2 | — | GAP | P3 |
+| GS-36 | No cgo (`import "C"`) | go-standards §9.3 | repo-structure checker (`go list -f '{{.CgoFiles}}'`) | NOT-STATIC | repo checker |
+| GS-37 | Every exported symbol has a doc comment | go-standards §11.2 | revive `exported`, godoclint `require-doc` | ENFORCED | P1 (baseline) |
+| GS-38 | Doc comment starts with the name | go-standards §11.2 | revive, ST1020/ST1021, godoclint `start-with-name` | ENFORCED | P1 (baseline) |
+| GS-39 | Package doc exists (in `doc.go`) | go-standards §11.2 | godoclint `require-pkg-doc`, revive `package-comments`; nothing checks the `doc.go` file name | PARTIAL | unscheduled |
+| GS-40 | Interfaces defined where they're used | go-standards §12 | iface `unused`/`opaque` | PARTIAL | unscheduled |
+| GS-41 | ≤ 5 methods per interface | go-standards §12 | interfacebloat `max:5` | ENFORCED | P1 (baseline) |
+| GS-42 | Accept interfaces, return structs | go-standards §12 | ireturn | ENFORCED | P1 (baseline) |
+| GS-43 | No exported interface with a single implementation in the module | go-standards §12 | iface `opaque` (one package only) | PARTIAL | P6 |
+| GS-44 | ctx is the first parameter | go-standards §13 | revive `context-as-argument` | ENFORCED | P1 (baseline) |
+| GS-45 | ctx parameter is named `ctx` | go-standards §13 | tricorder `ctxname` | ENFORCED | P1 |
+| GS-46 | No context stored in a struct | go-standards §13 | containedctx | ENFORCED | P1 (baseline) |
+| GS-47 | Pass ctx down; respect cancellation | go-standards §13 | contextcheck, noctx, fatcontext (`ctx.Err()` in loops is not checked) | PARTIAL | unscheduled |
+| GS-48 | `context.Value` not used for parameters | go-standards §13 | revive `context-keys-type`/SA1029 (key type only) | PARTIAL | unscheduled |
+| GS-49 | Every goroutine can be shut down | go-standards §13 | goleak at runtime (§8.6) | GAP | P3 |
+| GS-50 | Channel direction in signatures | go-standards §13 | tricorder `chandir` | ENFORCED | P1 |
+| GS-51 | No goroutines in `New*` constructors | go-standards §13 | tricorder `nogoinctor` | ENFORCED | P1 |
+| GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; `srvtimeout` planned | PARTIAL | P3 |
+| GS-53 | `slog.*Context` wherever ctx is in scope | go-standards §14.2 | sloglint `context: scope` | ENFORCED | P1 (baseline) |
+| GS-54 | No hard-coded secrets | go-standards §15 | gosec G101 | PARTIAL | unscheduled |
+| GS-55 | TLS for all network traffic | go-standards §15 | gosec G402, revive `unsecure-url-scheme` | PARTIAL | unscheduled |
+| GS-56 | TLS 1.3 minimum | go-standards §15.1 | tricorder `tlsfloor` | ENFORCED | P1 |
+| GS-57 | Never use `http.DefaultClient` / `http.Get` | go-standards §15.1 | forbidigo, noctx | ENFORCED | P1 (baseline) |
+| GS-58 | `http.Client` sets a Timeout | go-standards §15.1 | tricorder `httptimeout` | ENFORCED | P1 |
+| GS-59 | `time.Since` / `time.Until` | modern-go-guidelines Go 1.0/1.8 | staticcheck S1012/S1024 | ENFORCED | P1 (baseline) |
+| GS-60 | `errors.Is` | modern-go-guidelines Go 1.13 | errorlint | ENFORCED | P1 (baseline) |
+| GS-61 | `any` | modern-go-guidelines Go 1.18 | modernize `any`, revive `use-any` | ENFORCED | P1 (baseline) |
+| GS-62 | `strings.Cut` / `bytes.Cut` | modern-go-guidelines Go 1.18 | stringscut | ENFORCED | P1 (baseline) |
+| GS-63 | `fmt.Appendf` | modern-go-guidelines Go 1.19 | tricorder `sprintfbytes` | ENFORCED | P1 |
+| GS-64 | `atomic.Int32` etc. | modern-go-guidelines Go 1.19 | atomictypes | ENFORCED | P1 (baseline) |
+| GS-65 | `slices.Clone` / `bytes.Clone` | modern-go-guidelines Go 1.20/1.21 | — (upstream fix not nil-preserving) | GAP | P4 (candidate) |
+| GS-66 | `CutPrefix` | modern-go-guidelines Go 1.20 | stringscutprefix | ENFORCED | P1 (baseline) |
+| GS-67 | `min` / `max` | modern-go-guidelines Go 1.21 | minmax | ENFORCED | P1 (baseline) |
+| GS-68 | `clear` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
+| GS-69 | `slices.Contains` | modern-go-guidelines Go 1.21 | slicescontains | ENFORCED | P1 (baseline) |
+| GS-70 | `slices.Index` / `IndexFunc` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
+| GS-71 | `slices.Sort` / `SortFunc` | modern-go-guidelines Go 1.21 | slicessort (basic types), revive `use-slices-sort` (custom sorts) | ENFORCED | P1 (baseline) |
+| GS-72 | `slices.Max`/`Min` loops, `slices.Reverse` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
+| GS-73 | `maps.Copy` / `maps.Clone` | modern-go-guidelines Go 1.21 | mapsloop | ENFORCED | P1 (baseline) |
+| GS-74 | `maps.DeleteFunc`, `sync.OnceFunc`/`OnceValue` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
+| GS-75 | Range over int | modern-go-guidelines Go 1.22 | rangeint | ENFORCED | P1 (baseline) |
+| GS-76 | Loop-variable copy | modern-go-guidelines Go 1.22 | forvar, copyloopvar | ENFORCED | P1 (baseline) |
+| GS-77 | `cmp.Or` | modern-go-guidelines Go 1.22 | — | GAP | P4 |
+| GS-78 | `reflect.TypeFor` | modern-go-guidelines Go 1.22 | reflecttypefor | ENFORCED | P1 (baseline) |
+| GS-79 | `slices.Collect(maps.Keys)` / `slices.Sorted` | modern-go-guidelines Go 1.23 | — | GAP | P4 |
+| GS-80 | `time.Tick` allowed | modern-go-guidelines Go 1.23 | SA1015 only fires below Go 1.23 | ENFORCED | P1 (baseline) |
+| GS-81 | `t.Context()` | modern-go-guidelines Go 1.24 | testingcontext, usetesting | ENFORCED | P1 (baseline) |
+| GS-82 | `omitzero` | modern-go-guidelines Go 1.24 | modernize omitzero (time.Time and struct fields only) | PARTIAL | unscheduled |
+| GS-83 | `b.Loop()` | modern-go-guidelines Go 1.24 | tricorder `benchloop` | ENFORCED | P1 |
+| GS-84 | `SplitSeq` / `FieldsSeq` | modern-go-guidelines Go 1.24 | stringsseq | ENFORCED | P1 (baseline) |
+| GS-85 | `wg.Go` | modern-go-guidelines Go 1.25 | waitgroupgo, revive `use-waitgroup-go` | ENFORCED | P1 (baseline) |
+| GS-86 | `new(expr)` | modern-go-guidelines Go 1.26 | tricorder `newval` + modernize `newexpr` | ENFORCED | P1 |
+| GS-87 | `errors.AsType` | modern-go-guidelines Go 1.26 | errorsastype | ENFORCED | P1 (baseline) |
+| GS-88 | `strings.CutLast` | modern-go-guidelines Go 1.27 | modernize `stringscut` (x/tools v0.50.0 via golangci-lint v2.14.0) | ENFORCED | P1 |
+
+## samber-review additions
+
+| ID | Rule | Source(s) | Enforced by | Status | Phase |
+|---|---|---|---|---|---|
+| SR-1 | Close response bodies and `sql.Rows`/`Stmt`; check `rows.Err()`; never return nil when `err != nil`; flag ineffectual assignments | samber/cc-skills-golang `security SKILL.md:125; database SKILL.md:43,162; lint assets` | `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `nilerr`, `ineffassign` (baseline, design §8) | ENFORCED | P1 (baseline) |
+| SR-2 | Formatting is checked at all | samber/cc-skills-golang `lint assets `formatters:`` | formatters `gofmt` + `goimports` (fleet floor, kept in the baseline) | ENFORCED | P1 (baseline) |
+| SR-3 | Test helpers call `t.Helper()`; printf wrappers end in `f` | samber/cc-skills-golang `lint assets (`thelper`); naming functions-methods.md:37` | `thelper`, `goprintffuncname` (baseline) | ENFORCED | P1 (baseline) |
+| SR-4 | HTTP servers set `ReadHeaderTimeout`, Read, Write, Idle timeouts and `MaxHeaderBytes` | samber/cc-skills-golang `security network.md:97; perf io-networking.md:64` | gosec G112 (read side); `srvtimeout` planned for Write/Idle; go-standards §13.1 snippet sets all timeouts | PARTIAL | P3 (`srvtimeout`) |
+| SR-5 | Never return a typed-nil pointer as `error` | samber/cc-skills-golang `safety SKILL.md:12; common-go-bugs.md:67` | — (`typednilerr` planned) | GAP | P5 (`typednilerr`) |
+| SR-6 | Cobra handlers write through `cmd.OutOrStdout()`/`ErrOrStderr()`; root sets `SilenceUsage`; exit-code contract 0/1/2 via a typed error decoded once in `main` | samber/cc-skills-golang `cobra SKILL.md:74,130; cli SKILL.md:151` | — (`cobraout` planned); go-standards §6, §6.3 (proposed) | GAP | P3 (`cobraout`) |
+| SR-7 | `go test -race` in the `test` task and in CI | samber/cc-skills-golang `testing SKILL.md:36; CI test.yml:45` | `.taskfiles/go.yml` `test` runs `go test ./... -race`; go-standards §9.3 cgo exception (D19) | NOT-STATIC | taskfile `test` (`-race`) |
+| SR-8 | Comma-ok type assertions; consistent receiver kinds; tagged marshaled structs; examples have `// Output:` | samber/cc-skills-golang `structs-interfaces SKILL.md:157,225,247; testing examples.md` | `forcetypeassert`, `recvcheck`, `musttag`, `testableexamples` (baseline) | ENFORCED | P1 (baseline) |
+| SR-9 | depguard additions | samber/cc-skills-golang `modernize versions.md; DI; libraries.md` | depguard deny list (baseline, design §8) | ENFORCED | P1 (baseline) |
+| SR-10 | `append(b, fmt.Sprintf(…)...)` → `fmt.Appendf(b, …)` | samber/cc-skills-golang `modernize versions.md:552` | tricorder `sprintfbytes` (no auto-fix, D7) | ENFORCED | P1 (`sprintfbytes`) |
+| SR-11 | Don't reuse a parent-bound `assert.New(t)` inside `t.Run` closures (failures are misattributed; subtest shows PASS) | samber/cc-skills-golang `testing SKILL.md:121` | — (planned P3 test rule) | GAP | P3 |
+| SR-12 | Spans are ended and error paths set status; no PII keys in logs; snake_case log keys | samber/cc-skills-golang `observability tracing.md:140; logging.md:196` | `spancheck` `checks: [end, set-status]`; sloglint `forbidden-keys`, `key-naming-case: snake` (baseline) | ENFORCED | P1 (baseline) |
+| SR-13 | Config: `viper.New()` decoded into a typed struct in `cmd/`; no global `viper.*`; viper and cobra imported only under `cmd/` | samber/cc-skills-golang `viper SKILL.md:149` | forbidigo global-viper pattern + depguard `cli-config-in-cmd-only` (baseline) | ENFORCED | P1 (baseline) |
+| SR-14 | Lint integration-tagged files | samber/cc-skills-golang `derived from gopls settings.md:24` | `run.build-tags: [integration, e2e]` (baseline) | ENFORCED | P1 (baseline) |
+| SR-15 | Add to roadmap P5: `logandreturn` (upstream-rules.md:79; not in the P5 list today), `regexpinfunc` (SA6000 only covers loops; gochecknoglobals exempts regexp globals, verified). Extend spec §6.8 `nogoinctor` to builder `Build()` (samber-hot `.WithJanitor().Build()`; §5.2 "Build() only finalizes"). | samber/cc-skills-golang `error-handling ref :14; common-go-bugs.md:802; samber-hot SKILL.md:71` | — (`logandreturn`, `regexpinfunc` planned; `nogoinctor` covers `Build()`) | GAP | P5 |
+| SR-16 | Doc-only additions | samber/cc-skills-golang `various` | go-standards text (proposed) | NOT-STATIC | go-standards text |
+
+## Effective Go practices
+
+Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are conflicts resolved in favor of go-standards (D36–D40) or advice outdated by modern Go; see `docs/research/effective-go-audit.md`.
+
+| ID | Rule | Source(s) | Enforced by | Status | Phase |
+|---|---|---|---|---|---|
+| EG-F1 | gofmt everything; don't work around it | Effective Go #formatting | Floor formatters gofmt+goimports ([M] `control.go:55`) | ENFORCED | P1 (baseline) |
+| EG-F2 | Align field comments | Effective Go #formatting | gofmt (`gf/a.go` diff) | ENFORCED | P1 (baseline) |
+| EG-F3 | Tabs | Effective Go #formatting | gofmt | ENFORCED | P1 (baseline) |
+| EG-F4 | No line limit; wrap with an extra tab | Effective Go #formatting | Design §5: lll off (agrees) | NOT-STATIC | — |
+| EG-F5 | No parens in control clauses; spacing shows precedence | Effective Go #formatting | gofmt removes `(x > 0)`, keeps `x<<8 + y<<16` | ENFORCED | P1 (baseline) |
+| EG-C1 | Line comments are the norm | Effective Go #commentary | — | NOT-STATIC | — |
+| EG-C2 | Block comments to disable code | Effective Go #commentary | #9 | DECLINED | — |
+| EG-C3 | Doc comments precede top-level declarations | Effective Go #commentary | revive exported, godoclint, §11.2 | ENFORCED | P1 (baseline) |
+| EG-N1 | Lowercase single-word package names | Effective Go #package-names | ST1003 (`badpkg_name`, `mixedPkg`) | ENFORCED | P1 (baseline) |
+| EG-N2 | Package name = directory | Effective Go #package-names | revive `package-directory-mismatch` (D37) | ENFORCED | P1 (baseline) |
+| EG-N3 | Short names; don't pre-worry about collisions | Effective Go #package-names | §3 | NOT-STATIC | — |
+| EG-N4 | No dot imports except tests | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`) | ENFORCED | P1 (baseline) |
+| EG-N5 | Use the package name to avoid repetition | Effective Go #package-names | revive stutter (`names.go:36`), §3 | ENFORCED | P1 (baseline) |
+| EG-N6 | Sole type's constructor is `New` | Effective Go #package-names | GAP #11 | GAP | P5 |
+| EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | Could go in go-standards | NOT-STATIC | — |
+| EG-N8 | No `Get` prefix | Effective Go #Getters | GAP #1 | GAP | P5 |
+| EG-N9 | Setter `SetX` | Effective Go #Getters | Compatible with §5.1 | NOT-STATIC | — |
+| EG-N10 | One-method interface named with `-er` | Effective Go #interface-names | Low value | GAP | P5 |
+| EG-N11 | Canonical method names and signatures | Effective Go #interface-names | GAP #2 | GAP | P5 |
+| EG-N12 | MixedCaps | Effective Go #mixed-caps | revive var-naming, ST1003 (`names.go:41`) | ENFORCED | P1 (baseline) |
+| EG-S1 | No semicolons; one statement per line | Effective Go #semicolons | gofmt splits `a := 1; b := 2` | ENFORCED | P1 (baseline) |
+| EG-S2 | Brace on the same line | Effective Go #semicolons | Compiler + gofmt | ENFORCED | P1 (baseline) |
+| EG-CS1 | Multi-line if bodies | Effective Go #if | gofmt | ENFORCED | P1 (baseline) |
+| EG-CS2 | if/switch init statement scopes locals | Effective Go #if | Keep `noinlineerr` off (it bans this) | NOT-STATIC | — |
+| EG-CS3 | No else after return | Effective Go #if | revive indent-error-flow (`control.go:9`) | ENFORCED | P1 (baseline) |
+| EG-CS4 | …after break/continue/goto | Effective Go #if | revive `superfluous-else` (D37) | ENFORCED | P1 (baseline) |
+| EG-CS5 | Guard clauses; success path runs down the page | Effective Go #if | indent-error-flow, partial; revive early-return is available | ENFORCED | P1 (baseline) |
+| EG-CS6 | `:=` redeclaration and scope | Effective Go #redeclaration | govet `shadow` deliberately disabled in the baseline | NOT-STATIC | — |
+| EG-CS7 | Three for forms; prefer range | Effective Go #for | modernize rangeint (`control.go:67`) | ENFORCED | P1 (baseline) |
+| EG-CS8 | Drop unused range variables | Effective Go #for | gofmt simplify (default true, `formatters_settings.go:5`) + S1005 (`control.go:55,58`) | ENFORCED | P1 (baseline) |
+| EG-CS9 | range over string yields runes | Effective Go #for | — | NOT-STATIC | — |
+| EG-CS10 | Parallel assignment (reverse) | Effective Go #for | slices.Reverse; GAP | DECLINED | — |
+| EG-CS11 | if-else chain → switch | Effective Go #switch | gocritic ifElseChain (`control.go:42`) | ENFORCED | P1 (baseline) |
+| EG-CS12 | Comma-separated cases, no fallthrough | Effective Go #switch | — | NOT-STATIC | — |
+| EG-CS13 | Labeled break out of a loop | Effective Go #switch | SA4011 + S1023 (`control.go:87`) | ENFORCED | P1 (baseline) |
+| EG-CS14 | Type switch with binding | Effective Go #type_switch | gocritic typeSwitchVar + S1034 (`control.go:95`) | ENFORCED | P1 (baseline) |
+| EG-FN1 | Multiple returns instead of in-band errors or out-pointers | Effective Go #multiple-returns | Belongs in §4.4 | NOT-STATIC | — |
+| EG-FN2 | Named results as documentation | Effective Go #named-results | revive `confusing-results` (D37) | ENFORCED | P1 (baseline) |
+| EG-FN3 | Naked returns | Effective Go #named-results | `nakedret` (D37) | ENFORCED | P1 (baseline) |
+| EG-FN4 | Defer Unlock/Close near acquisition | Effective Go #defer | bodyclose/sqlclosecheck cover HTTP/SQL only; GAP #7 | GAP | P5 |
+| EG-FN5 | `defer f.Close()` | Effective Go #defer | #5 | DECLINED | — |
+| EG-FN6 | Defer semantics (args evaluated at defer, LIFO) | Effective Go #defer | gocritic deferInLoop flags EG's own loop (`functions.go:97`) | ENFORCED | P1 (baseline) |
+| EG-FN7 | `defer un(trace())` idiom | Effective Go #defer | — | NOT-STATIC | — |
+| EG-FN8 | Manual read loop | Effective Go #defer | os.ReadFile | DECLINED | — |
+| EG-D1 | Make the zero value useful | Effective Go #allocation_new | go-standards §5.4 (proposed): make the zero value useful | NOT-STATIC | — |
+| EG-D2 | `new(expr)` | Effective Go #allocation_new | tricorder `newval` + modernize `newexpr` | ENFORCED | P1 |
+| EG-D3 | Composite literal over `new` + assignments | Effective Go #composite_literals | GAP #9 | GAP | P5 |
+| EG-D4 | Returning the address of a local is fine | Effective Go #composite_literals | — | NOT-STATIC | — |
+| EG-D5 | Keyed fields when omitting | Effective Go #composite_literals | vet composites for imported types (D31); local positional allowed | ENFORCED | P1 (baseline) |
+| EG-D6 | `new(T)` ≡ `&T{}` | Effective Go #composite_literals | Design §5 not enforced (agrees) | NOT-STATIC | — |
+| EG-D7 | Index-keyed array/slice/map literals | Effective Go #composite_literals | — | NOT-STATIC | — |
+| EG-D8 | `make` only for slice/map/chan; no `new([]T)` | Effective Go #allocation_make | Only QF1011 fired (`data.go:36`) | GAP | P5 |
+| EG-D9 | Omit redundant make capacity | Effective Go #allocation_make | S1019 (`data.go:37`) | ENFORCED | P1 (baseline) |
+| EG-D10 | Slices, not pointers to arrays | Effective Go #arrays | — | NOT-STATIC | — |
+| EG-D11 | Slice bounds as Read limit | Effective Go #slices | — | NOT-STATIC | — |
+| EG-D12 | Use append's result | Effective Go #append | SA4006/ineffassign (`data.go:64`), gocritic appendAssign | ENFORCED | P1 (baseline) |
+| EG-D13 | 2-D allocation strategies | Effective Go #two_dimensional_slices | — | NOT-STATIC | — |
+| EG-D14 | Comma-ok for map presence | Effective Go #maps | — | NOT-STATIC | — |
+| EG-D15 | delete is safe on a missing key | Effective Go #maps | S1033 (`data.go:69`) | ENFORCED | P1 (baseline) |
+| EG-D16 | Verbs match argument types | Effective Go #printing | vet printf, SA5009 (`data.go:99`) | ENFORCED | P1 (baseline) |
+| EG-D17 | `%v` / `%+v` / `%#v` / `%T` semantics | Effective Go #printing | #2 (Secret leak) | DECLINED | — |
+| EG-D18 | `String()` for custom formatting | Effective Go #printing | §4.2; tricorder enumstringer (int enums, D21) | ENFORCED | P1 (baseline) |
+| EG-D19 | Value receiver for String | Effective Go #printing | GAP #6 | GAP | P5 |
+| EG-D20 | No recursive Sprintf in String | Effective Go #printing | vet printf (`data.go:78`) | ENFORCED | P1 (baseline) |
+| EG-D21 | Forward variadics with `v...` | Effective Go #printing | vet printf (`data.go:94`) | ENFORCED | P1 (baseline) |
+| EG-D22 | `...interface{}` | Effective Go #printing | → any; modernize/revive enforce | DECLINED | — |
+| EG-D23 | Hand-written Min | Effective Go #printing | → min / slices.Min | DECLINED | — |
+| EG-D24 | `append(x, y...)` | Effective Go #append | Compiler | NOT-STATIC | — |
+| EG-D25 | "append must be built in" (no generics) | Effective Go #append | Generics, 1.18 | DECLINED | — |
+| EG-I1 | iota enumerators | Effective Go #constants | §4.2; exhaustive | NOT-STATIC | — |
+| EG-I2 | ByteSize `_ = iota` block | Effective Go #constants | #6 | DECLINED | — |
+| EG-I3 | String on scalar types | Effective Go #constants | tricorder `enumstringer` | ENFORCED | P1 |
+| EG-I4 | Package vars from runtime expressions | Effective Go #variables | #8 | DECLINED | — |
+| EG-I5 | init() for setup, log.Fatal, flags | Effective Go #init | #1 | DECLINED | — |
+| EG-M1 | Methods on any named type | Effective Go #pointers_vs_values | — | NOT-STATIC | — |
+| EG-M2 | Pointer receiver to mutate | Effective Go #pointers_vs_values | SA4005 (`initmeth.go:68`); recvcheck for mixed kinds (`:53`) | ENFORCED | P1 (baseline) |
+| EG-M3 | Match standard interface signatures (Write) | Effective Go #pointers_vs_values | vet stdmethods is partial | NOT-STATIC | — |
+| EG-IF1 | Small interfaces named after the method | Effective Go #interfaces | interfacebloat max 5 (§12) | ENFORCED | P1 (baseline) |
+| EG-IF2 | One type, several interfaces | Effective Go #interfaces | — | NOT-STATIC | — |
+| EG-IF3 | Conversion to reach a method set (sort.IntSlice) | Effective Go #conversions | → slices.Sort | DECLINED | — |
+| EG-IF4 | Avoid O(N²) string building | Effective Go #conversions | modernize stringsbuilder (`data.go:127`) | ENFORCED | P1 (baseline) |
+| EG-IF5 | Mix concrete and interface cases in a type switch | Effective Go #interface_conversions | — | NOT-STATIC | — |
+| EG-IF6 | Comma-ok assertions | Effective Go #interface_conversions | forcetypeassert (`ifaces.go:19`) | ENFORCED | P1 (baseline) |
+| EG-IF7 | If-else assertion chain → type switch | Effective Go #interface_conversions | gocritic typeAssertChain (`ifaces.go:23`) | ENFORCED | P1 (baseline) |
+| EG-IF8 | Return the interface, hide the type | Effective Go #generality | #3 | DECLINED | — |
+| EG-IF9 | Compose through interfaces (Block → Stream) | Effective Go #generality | Matches §12 "accept interfaces" | NOT-STATIC | — |
+| EG-IF10 | Methods on func/chan/int types (HandlerFunc) | Effective Go #interface_methods | — | NOT-STATIC | — |
+| EG-IF11 | Protect shared counters | Effective Go #interface_methods | `-race` at runtime (D19) | NOT-STATIC | — |
+| EG-B1 | `_` for irrelevant values | Effective Go #blank_assign | — | NOT-STATIC | — |
+| EG-B2 | Never discard errors | Effective Go #blank_assign | errcheck `check-blank` (D38) | ENFORCED | P1 (baseline) |
+| EG-B3 | Delete debug placeholders | Effective Go #blank_unused | GAP #8 | GAP | P5 |
+| EG-B4 | Blank import for side effects only | Effective Go #blank_import | revive `blank-imports` (D37) | ENFORCED | P1 (baseline) |
+| EG-B5 | Runtime `_, ok := v.(I)` check | Effective Go #blank_implements | — | NOT-STATIC | — |
+| EG-B6 | Compile-time assertion only when needed | Effective Go #blank_implements | #11 (weak) | DECLINED | — |
+| EG-B7 | `os.IsNotExist` | Effective Go #blank_assign | forbidigo `^os\.Is…` (D37) | ENFORCED | P1 (baseline) |
+| EG-E1 | Interface embedding | Effective Go #embedding | Appendix A uses it | NOT-STATIC | — |
+| EG-E2 | Struct embedding to promote methods | Effective Go #embedding | Allowed, not enforced; go-standards §12 notes promoted methods become public API (D39) | NOT-STATIC | — |
+| EG-E3 | Embed `*log.Logger` | Effective Go #embedding | #10 | DECLINED | — |
+| EG-E4 | Embedded field name = type name | Effective Go #embedding | — | NOT-STATIC | — |
+| EG-E5 | Name-conflict rules | Effective Go #embedding | — | NOT-STATIC | — |
+| EG-E6 | Named, not embedded, mutex | Effective Go #allocation_new | gocritic exposedSyncMutex (`ifaces.go:96`) | ENFORCED | P1 (baseline) |
+| EG-CC1 | Share by communicating; mutex is OK | Effective Go #sharing | Not a conflict with §13 | NOT-STATIC | — |
+| EG-CC2 | Goroutine completion signalling | Effective Go #goroutines | §13 no fire-and-forget; §8.6 goleak | NOT-STATIC | — |
+| EG-CC3 | Closures and loop variables | Effective Go #goroutines | modernize forvar; 1.22 | ENFORCED | P1 (baseline) |
+| EG-CC4 | Buffered channel as semaphore | Effective Go #channels | §13 errgroup (SetLimit) | NOT-STATIC | — |
+| EG-CC5 | Bound goroutine creation | Effective Go #channels | §13 | NOT-STATIC | — |
+| EG-CC6 | Worker pool over a channel | Effective Go #channels | tricorder `chandir` (flags `handle(queue chan *Request)`) | ENFORCED | P1 |
+| EG-CC6b | `quit chan bool` | Effective Go #channels | GAP #12 | GAP | P5 |
+| EG-CC7 | Channels of channels | Effective Go #chan_of_chan | — | NOT-STATIC | — |
+| EG-CC8 | GOMAXPROCS(0) | Effective Go #parallel | forbidigo `^runtime\.NumCPU$` (D37) | ENFORCED | P1 (baseline) |
+| EG-CC9 | Concurrency ≠ parallelism | Effective Go #parallel | — | NOT-STATIC | — |
+| EG-CC10 | Leaky-buffer free list | Effective Go #leaky_buffer | sync.Pool note | NOT-STATIC | — |
+| EG-ER1 | Return detailed errors | Effective Go #errors | §4.4 | NOT-STATIC | — |
+| EG-ER2 | Custom error types with context | Effective Go #errors | §4.4 / Appendix B; errname enforces naming | NOT-STATIC | — |
+| EG-ER3 | Expose wrapped Err (Unwrap) | Effective Go #errors | GAP #3 | GAP | P5 |
+| EG-ER4 | Error strings name their origin | Effective Go #errors | §4.4 "actionable"; heuristic only | NOT-STATIC | — |
+| EG-ER5 | Inspect errors by assertion | Effective Go #errors | errorlint enforces errors.As/Is | DECLINED | — |
+| EG-ER6 | Libraries avoid panic | Effective Go #panic | go-standards §4.5 (proposed, D36); `libpanic` analyzer planned | GAP | P3 |
+| EG-ER7 | Panic in init if setup fails | Effective Go #panic | #1 | DECLINED | — |
+| EG-ER8 | Recover in server goroutines | Effective Go #recover | #4 | DECLINED | — |
+| EG-ER9 | recover only works in a defer | Effective Go #recover | revive `defer` (D37) | ENFORCED | P1 (baseline) |
+| EG-ER10 | Internal panic → error; never expose panics | Effective Go #recover | go-standards §4.5 (proposed): internal panic → error, never exposed (D36) | NOT-STATIC | — |
+| EG-ER11 | Re-panic via unchecked assertion | Effective Go #recover | #7 | DECLINED | — |
+| EG-ER12 | A method named `error` is fine | Effective Go #recover | — | NOT-STATIC | — |
+| EG-W1 | `flag` globals in main | Effective Go #web_server | §6 Cobra; gochecknoglobals is excluded under `cmd/` | NOT-STATIC | — |
+| EG-W2 | ListenAndServe with no timeouts or graceful stop | Effective Go #web_server | gosec G114 (`main.go:18`); §13.1 | ENFORCED | P1 (baseline) |
+| EG-W3 | DefaultServeMux | Effective Go #web_server | forbidigo `^http\.(Handle\\|HandleFunc)$` (D37) | ENFORCED | P1 (baseline) |
+| EG-W4 | Ignored `templ.Execute` error | Effective Go #web_server | errcheck (`main.go:26`) | ENFORCED | P1 (baseline) |
+| EG-W5 | html/template auto-escaping | Effective Go #web_server | — | NOT-STATIC | — |
+| EG-W6 | chart.apis.google.com over http | Effective Go #web_server | 404; scheme not caught | DECLINED | — |
+| EG-W7 | `log.Fatal` only in main | Effective Go #web_server | revive deep-exit | ENFORCED | P1 (baseline) |
+| EG-W8 | `log` vs slog | Effective Go #web_server | depguard `log$` (D37) | ENFORCED | P1 (baseline) |
+
+## Upstream style-guide rules (Phase 2 maps these)
+
+Sources: Go Code Review Comments, Go Test Comments, Go Doc Comments, Effective Go, the Google Go Style Guide and the Uber Go Style Guide; anchors are in `docs/research/upstream-rules.md`.
+
+| ID | Rule | Source(s) | Enforced by | Status | Phase |
+|---|---|---|---|---|---|
+| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | — (candidate: FuncDecl.Recv ident: denylist, length, `_`) | UNMAPPED | P2 |
+| UP-2 | Receiver name is the same across all methods of a type | CRC#receiver-names, GD#receiver-names, DC#func | — (candidate: Group methods by receiver's named type; compare names) | UNMAPPED | P2 |
+| UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | — (candidate: Declared idents containing `_`) | UNMAPPED | P2 |
+| UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | — (candidate: Const ident regex `^[A-Z0-9_]*_` or `^k[A-Z]`) | UNMAPPED | P2 |
+| UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | — (candidate: Split ident into words, match against initialism list) | UNMAPPED | P2 |
+| UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | — (candidate: Func/method `^Get[A-Z]`, 0 params, ≥1 result) | UNMAPPED | P2 |
+| UP-7 | One-method interfaces named with `-er` | EG#interface-names | — (candidate: 1-method interface whose name ≠ method+"er") | UNMAPPED | P2 |
+| UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | — (candidate: Method-name denylist plus signature compare (vet stdmethods skips these)) | UNMAPPED | P2 |
+| UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | — (candidate: ast.File.Name) | UNMAPPED | P2 |
+| UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | — (candidate: Denylist) | UNMAPPED | P2 |
+| UP-11 | Package name not plural | U#package-names | — (candidate: Trailing-`s` heuristic plus allowlist) | UNMAPPED | P2 |
+| UP-12 | Package name equals the last import-path element (and the directory) | EG#package-names, U#import-aliasing | — (candidate: `types.Package.Name()` vs `path.Base` (strip `/vN`)) | UNMAPPED | P2 |
+| UP-13 | No stutter with the package name (`chubby.ChubbyFile`, `widget.NewWidget` → `New`) | CRC#package-names, EG#package-names, GD#repetitive-with-package, GB#avoid-repetition | — (candidate: Exported name has package name as prefix) | UNMAPPED | P2 |
+| UP-14 | Method name doesn't repeat the receiver type; function name doesn't repeat param/result names | GB#avoid-repetition | — (candidate: Substring match on name vs receiver/param/result types) | UNMAPPED | P2 |
+| UP-15 | Variable name doesn't repeat its type (`nameString`, `primaryProject *Project`) | GD#repetitive-with-type | — (candidate: Ident suffix matches type name) | UNMAPPED | P2 |
+| UP-16 | Don't shadow predeclared identifiers (`len`, `error`, `new`, `string`, …) | U#avoid-using-built-in-names | — (candidate: Declared name found in `types.Universe`) | UNMAPPED | P2 |
+| UP-17 | Local variables don't shadow imported package names (`url`, `path`); package names avoid common variable names | GB#shadowing, GD#package-names | — (candidate: Local name == imported package name in scope) | UNMAPPED | P2 |
+| UP-18 | Error variables prefixed `Err`/`err`; error types end in `Error` | U#error-naming | — (candidate: Package-level var of type `error`; types implementing `error`) | UNMAPPED | P2 |
+| UP-19 | Functions that stop the program on error are named `Must*`, and are called only at package init or in tests | GD#must-functions | — (candidate: Call-site location of `Must*`; name of funcs that panic on error) | UNMAPPED | P2 |
+| UP-20 | Printf-style wrappers have names ending in `f` | U#naming-printf-style-functions | — (candidate: Func with `(format string, args ...any)` that forwards to a `*printf` call) | UNMAPPED | P2 |
+| UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | — (candidate: ImportSpec.Name checks plus per-package alias map) | UNMAPPED | P2 |
+| UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | — (candidate: Alias present, no collision, alias == pkg name) | UNMAPPED | P2 |
+| UP-23 | Import groups separated by blank lines, stdlib first (Uber: 2 groups; Google: std / other / proto / side-effect) | CRC#imports, U#import-group-ordering, GD#import-grouping | — (candidate: Group ImportSpecs by blank lines, classify each group) | UNMAPPED | P2 |
+| UP-24 | Blank imports only in `package main` or tests (exception: `embed` with `//go:embed`) | CRC#import-blank, GD#import-blank-import-_, EG#blank_import | — (candidate: Name `_`, package not main, file not `_test.go`) | UNMAPPED | P2 |
+| UP-25 | No dot imports | CRC#import-dot, EG#package-names, GD#import-dot-import- | — (candidate: Name `.`) | UNMAPPED | P2 |
+| UP-26 | Every exported top-level name has a doc comment | CRC#doc-comments, GD#doc-comments, DC (intro) | — (candidate: Exported decl with nil Doc) | UNMAPPED | P2 |
+| UP-27 | Doc comment begins with the symbol name, is a full sentence, and ends with a period | CRC#comment-sentences, GD#doc-comments, GD#comment-sentences, DC#type, DC#func | — (candidate: First word(s) and last character of Doc text) | UNMAPPED | P2 |
+| UP-28 | Package comment: exactly one file has it, adjacent to the `package` clause, starts with "Package <name>"; for `main` it starts with the capitalized command name | CRC#package-comments, GD#package-comments, DC#package, DC#cmd | — (candidate: Per-package scan of File.Doc) | UNMAPPED | P2 |
+| UP-29 | Functions returning bool are documented with "reports whether", without "or not" | DC#func | — (candidate: Regex on Doc of single-bool-result funcs) | UNMAPPED | P2 |
+| UP-30 | Deprecation notice is a paragraph starting exactly `Deprecated: ` | DC#deprecations | — (candidate: Detect `DEPRECATED` / `Deprecated.` / `@deprecated` variants) | UNMAPPED | P2 |
+| UP-31 | Headings use `# ` syntax; notes use `MARKER(uid):` with MARKER of 2+ uppercase letters; no accidental code blocks (indented wrapped lines); no nested lists | DC#headings, DC#notes, DC#mistakes | — (candidate: Parse with go/doc/comment; flag 1-line Code blocks inside prose) | UNMAPPED | P2 |
+| UP-32 | Wrap long comment lines (80–100 common; no fixed number) | GD#comment-line-length | — (candidate: Comment line width over a configurable threshold) | UNMAPPED | P2 |
+| UP-33 | Runnable `Example*` funcs belong in `_test.go` files; new packages should have examples | GD#examples, CRC#examples | — (candidate: `func Example*` in non-test file; package with no Example) | UNMAPPED | P2 |
+| UP-34 | Error strings not capitalized (unless proper noun, acronym or exported name) and no trailing punctuation | CRC#error-strings, GD#error-strings | — (candidate: Constant string arg of `errors.New` / `fmt.Errorf`) | UNMAPPED | P2 |
+| UP-35 | Error strings identify their origin (`"image: unknown format"`) | EG#errors | — (candidate: Prefix heuristic) | UNMAPPED | P2 |
+| UP-36 | Don't discard errors with `_`; Google allows it only with a comment explaining why | CRC#handle-errors, GD#handle-errors, EG#blank_assign | — (candidate: Error-typed result assigned to `_`, or an ExprStmt call that returns an error) | UNMAPPED | P2 |
+| UP-37 | `error` is the last result | GD#returning-errors | — (candidate: Result tuple where `error` is not last) | UNMAPPED | P2 |
+| UP-38 | Exported funcs return the `error` interface, not a concrete error type | GD#returning-errors | — (candidate: Exported result type implements error but isn't `error`) | UNMAPPED | P2 |
+| UP-39 | No `else` after an if-block that ends in return/break/continue/goto/panic | CRC#indent-error-flow, GD#indent-error-flow, EG#if, U#reduce-nesting | — (candidate: IfStmt with terminating body and non-nil Else) | UNMAPPED | P2 |
+| UP-40 | Use an extra bool/error result instead of in-band sentinels (-1, "") | CRC#in-band-errors, GD#in-band-errors | — (candidate: Returns of -1 or "" alongside failure paths) | UNMAPPED | P2 |
+| UP-41 | No "failed to" / "error" filler in wrap context | U#error-wrapping, GB#adding-information-to-errors | — (candidate: `fmt.Errorf` format prefix regex) | UNMAPPED | P2 |
+| UP-42 | Put `%w` at the end (`": %w"`), except when wrapping a sentinel as a category | GB#placement-of-w-in-errors, GB#sentinel-error-placement | — (candidate: `%w` position in format; is the arg a package-level error var) | UNMAPPED | P2 |
+| UP-43 | Don't distinguish errors by their string | GB#error-structure, TC#test-error-semantics, GD#test-error-semantics | — (candidate: `err.Error() ==` or `strings.Contains(err.Error(), …)`) | UNMAPPED | P2 |
+| UP-44 | Handle an error once: don't log and also return it | U#handle-errors-once, GB#logging-errors | — (candidate: In an `if err != nil` block: a log call using err plus `return …err`) | UNMAPPED | P2 |
+| UP-45 | Static message → `errors.New`, not `fmt.Errorf` without verbs | U#error-types | — (candidate: `fmt.Errorf` with a constant, verb-free format and no args) | UNMAPPED | P2 |
+| UP-46 | Use comma-ok type assertions | U#handle-type-assertion-failures | — (candidate: Single-value TypeAssertExpr outside a type switch) | UNMAPPED | P2 |
+| UP-47 | No panic for normal error handling or in libraries (init / `Must*` / internal panic-recover excepted); panics must not escape the package | CRC#dont-panic, GD#dont-panic, EG#panic, EG#recover, U#dont-panic, GB#when-to-panic | — (candidate: `panic()` in a non-main package outside init/`Must*`; exported func with no recover) | UNMAPPED | P2 |
+| UP-48 | In tests, use `t.Fatal`/`t.FailNow`, not panic | U#dont-panic | — (candidate: `panic()` in `_test.go` Test funcs) | UNMAPPED | P2 |
+| UP-49 | `os.Exit` / `log.Fatal*` only in `main()`, and at most once there (the `run()` pattern) | U#exit-in-main, U#exit-once | — (candidate: Call sites outside `main.main`; count inside it) | UNMAPPED | P2 |
+| UP-50 | Don't exit in a function that has pending defers (they are skipped) | U#exit-in-main, GB#cleanup (cites GoTip #110) | — (candidate: Func containing both `defer` and `os.Exit`/`log.Fatal`) | UNMAPPED | P2 |
+| UP-51 | `ctx context.Context` is the first parameter; test helpers use ctx, then t, then the rest | CRC#contexts, GD#contexts, GD#test-helpers | — (candidate: Parameter index of `context.Context` / `testing.TB`) | UNMAPPED | P2 |
+| UP-52 | No `context.Context` struct fields, including option structs (exemption: signature forced by an interface) | CRC#contexts, GD#contexts, GB#option-structure | — (candidate: Field type is `context.Context`) | UNMAPPED | P2 |
+| UP-53 | No custom context types, and no interfaces other than `context.Context` in signatures | CRC#contexts, GD#custom-contexts | — (candidate: Params of named types embedding or wrapping Context) | UNMAPPED | P2 |
+| UP-54 | No `context.Background()` mid-callchain in libraries; tests use `t.Context()`; cobra uses `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces | — (candidate: `Background`/`TODO` calls in non-main funcs that have a ctx in scope, and in Test funcs) | UNMAPPED | P2 |
+| UP-55 | A func taking ctx should usually return `error` | GD#returning-errors | — (candidate: Has a ctx param but no error result) | UNMAPPED | P2 |
+| UP-56 | Channel buffer size is 0 or 1 | U#channel-size-is-one-or-none | — (candidate: `make(chan T, n)` where n is not constant 0 or 1) | UNMAPPED | P2 |
+| UP-57 | Don't embed `sync.Mutex`/`RWMutex` (even in unexported types); no `*sync.Mutex` fields | U#zero-value-mutexes-are-valid, U#embedding-in-structs | — (candidate: Embedded or pointer field of a sync lock type) | UNMAPPED | P2 |
+| UP-58 | Don't copy locks, or values whose methods are on `*T` (e.g. `bytes.Buffer`) | CRC#copying, GD#copying | — (candidate: [vet copylocks] for locks; extend to types with pointer-only method sets) | UNMAPPED | P2 |
+| UP-59 | Pointer receiver when the struct has a mutex or the method mutates it; no pointer receivers on map/func/chan types; don't mix pointer and value receivers | CRC#receiver-type, GD#receiver-type | — (candidate: Receiver kind vs underlying type; mixed kinds per type ([vet copylocks] covers the mutex case)) | UNMAPPED | P2 |
+| UP-60 | No goroutines in `init()` | U#no-goroutines-in-init | — (candidate: GoStmt inside `func init`) | UNMAPPED | P2 |
+| UP-61 | Every goroutine has an obvious exit and a way to wait (WaitGroup, done chan, ctx); prefer synchronous APIs | CRC#goroutine-lifetimes, GD#goroutine-lifetimes, U#dont-fire-and-forget-goroutines, CRC#synchronous-functions | — (candidate: `go` stmt with no WaitGroup / done / ctx in the closure) | UNMAPPED | P2 |
+| UP-62 | No `t.Fatal`/`FailNow` from spawned goroutines | GB#dont-call-tfatal-from-separate-goroutines | — (candidate: [vet testinggoroutine]) | UNMAPPED | P2 |
+| UP-63 | Specify channel direction on parameters | GB#channel-direction | — (candidate: Bidirectional chan param that is only sent to or only received from) | UNMAPPED | P2 |
+| UP-64 | Typed atomics instead of raw `atomic.AddInt32`-style calls on plain ints | U#use-gouberorgatomic | — (candidate: Calls to sync/atomic function-style APIs) | UNMAPPED | P2 |
+| UP-65 | `defer` for cleanup (Unlock, Close) | U#defer-to-clean-up | — (candidate: `Lock()` / `Open` without a matching defer in the same func) | UNMAPPED | P2 |
+| UP-66 | Avoid `init()`; when used, keep it deterministic: no env, I/O, `os.Args` or working directory | U#avoid-init | — (candidate: `func init` present; calls to `os.Getenv`/`Open`, `net.*`, `os.Args` inside it) | UNMAPPED | P2 |
+| UP-67 | Avoid mutable globals (including func vars); libraries shouldn't export behaviour-controlling package vars | U#avoid-mutable-globals, GB#global-state | — (candidate: Package-level vars assigned inside funcs; exported non-const vars) | UNMAPPED | P2 |
+| UP-68 | Flags defined only in `package main` | GD#flags | — (candidate: `flag.String` / `Int` / `Var` / … calls in a non-main package) | UNMAPPED | P2 |
+| UP-69 | Top-level `var`: omit the type when it matches the expression | U#top-level-variable-declarations | — (candidate: ValueSpec Type identical to the Value's type) | UNMAPPED | P2 |
+| UP-70 | Unexported globals prefixed `_` (conflicts with GD#underscores) | U#prefix-unexported-globals-with-_ | — (candidate: Unexported package-level var/const without `_`) | UNMAPPED | P2 |
+| UP-71 | No pointers to interfaces; don't pass `*string` just to save bytes | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values | — (candidate: `*I` where I is an interface; pointer param only ever dereferenced) | UNMAPPED | P2 |
+| UP-72 | Interface assertion `var _ I = (*T)(nil)` uses a zero-value RHS | U#verify-interface-compliance | — (candidate: RHS form check) | UNMAPPED | P2 |
+| UP-73 | Accept interfaces, return concrete types; no producer-side interfaces "for mocking"; don't export test doubles | CRC#interfaces, GD#interfaces, GB#avoid-unnecessary-interfaces, GB#designing-effective-interfaces | — (candidate: Exported func returns a same-package interface (non-error) with one implementor in the package) | UNMAPPED | P2 |
+| UP-74 | Keep interfaces small, and unexported if only used internally | GD#interfaces, GB#interface-ownership-and-visibility | — (candidate: Method count threshold; exported interface referenced only in its own package) | UNMAPPED | P2 |
+| UP-75 | Don't embed types in exported structs | U#avoid-embedding-types-in-public-structs | — (candidate: Exported struct with an embedded field) | UNMAPPED | P2 |
+| UP-76 | Embedded fields first, followed by a blank line | U#embedding-in-structs | — (candidate: Field order and line positions) | UNMAPPED | P2 |
+| UP-77 | Enums start at `iota + 1` unless zero is the meaningful default | U#start-enums-at-one | — (candidate: Typed const block whose first value is bare `iota`) | UNMAPPED | P2 |
+| UP-78 | Use `time.Duration`/`time.Time` for time; if an int is unavoidable, put the unit in the name | U#use-time-to-handle-time | — (candidate: int/float params or fields named `*timeout*`, `*interval*`, `*delay*` with no unit suffix) | UNMAPPED | P2 |
+| UP-79 | Tag fields of marshaled structs | U#use-field-tags-in-marshaled-structs | — (candidate: Structs reaching `json`/`yaml` Marshal/Unmarshal with exported, untagged fields) | UNMAPPED | P2 |
+| UP-80 | Use `any`, not `interface{}` | GD#use-any | — (candidate: Empty InterfaceType) | UNMAPPED | P2 |
+| UP-81 | Type aliases only for migration | GD#type-aliases | — (candidate: TypeSpec with `=`) | UNMAPPED | P2 |
+| UP-82 | Don't write generics with only one instantiation | GD#generics | — (candidate: Whole-program instantiation count) | UNMAPPED | P2 |
+| UP-83 | Many params → option struct or functional options (Uber: ≥3 args); options take a value (`FailFast(bool)`) | U#functional-options, GB#function-argument-lists, GB#variadic-options | — (candidate: Param-count threshold on exported funcs) | UNMAPPED | P2 |
+| UP-84 | Copy slices/maps at API boundaries | U#copy-slices-and-maps-at-boundaries | — (candidate: Param slice/map stored to a field; field returned from an exported method) | UNMAPPED | P2 |
+| UP-85 | `:=` for explicit non-zero initialization in funcs | U#local-variable-declarations, GB#initialization | — (candidate: DeclStmt `var x = v` inside a func) | UNMAPPED | P2 |
+| UP-86 | Zero values via `var x T`, not `x := T{}` / `[]T{}` (JSON `[]` exception) | CRC#declaring-empty-slices, U#use-var-for-zero-value-structs, GB#declaring-variables-with-zero-values, GD#nil-slices | — (candidate: Empty CompositeLit in `:=`) | UNMAPPED | P2 |
+| UP-87 | Return `nil`, not `[]T{}`; test emptiness with `len(s) == 0`, not `s == nil` | U#nil-is-a-valid-slice, GD#nil-slices | — (candidate: ReturnStmt with empty slice literal; `slice == nil` BinaryExpr) | UNMAPPED | P2 |
+| UP-88 | `&T{}` rather than `new(T)`; `make` for empty maps | U#initializing-struct-references, U#initializing-maps | — (candidate: `new(struct)` calls; empty map literals) | UNMAPPED | P2 |
+| UP-89 | Keyed struct literals (Google: required for types from other packages) | GD#field-names, U#use-field-names-to-initialize-structs, GB#use-field-names-in-struct-literals | — (candidate: [vet composites] for imported types; extend to local types) | UNMAPPED | P2 |
+| UP-90 | Omit zero-value fields in keyed literals (test tables excepted) | U#omit-zero-value-fields-in-structs, GD#zero-value-fields | — (candidate: KeyValue with a zero literal) | UNMAPPED | P2 |
+| UP-91 | Closing brace of a multi-line literal on its own line; cuddled braces only in limited cases | GD#matching-braces, GD#cuddled-braces | — (candidate: Rbrace line vs last element line) | UNMAPPED | P2 |
+| UP-92 | Omit repeated type names in slice/map literals | GD#repeated-type-names | — (candidate: `gofmt -s` simplification applies) | UNMAPPED | P2 |
+| UP-93 | Group adjacent related const/var/type/import declarations | U#group-similar-declarations | — (candidate: Consecutive single-spec GenDecls) | UNMAPPED | P2 |
+| UP-94 | Same variable assigned in both branches → default value plus a single `if` | U#unnecessary-else | — (candidate: If/else where both bodies assign the same var) | UNMAPPED | P2 |
+| UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | — (candidate: Var used only inside the following `if`) | UNMAPPED | P2 |
+| UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | — (candidate: BasicLit containing `\"` / `\\`, or `"\n"` concatenations) | UNMAPPED | P2 |
+| UP-97 | No Yoda conditions (constant on the left) | GD#conditionals-and-loops | — (candidate: `==`/`!=` with a literal/const on the LHS) | UNMAPPED | P2 |
+| UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | — (candidate: Node spans multiple lines before `{`) | UNMAPPED | P2 |
+| UP-99 | No redundant unlabeled `break` at the end of a `switch` case | GD#switch-and-break | — (candidate: Last stmt of a CaseClause is a bare break) | UNMAPPED | P2 |
+| UP-100 | Naked returns only in short funcs; don't name results just for naked returns or when the name repeats the type | CRC#named-result-parameters, CRC#naked-returns, GD#named-result-parameters | — (candidate: Bare ReturnStmt in func over N lines; result name == lower(type)) | UNMAPPED | P2 |
+| UP-101 | Naked bool arguments are unclear (see conflicts for the fix) | U#avoid-naked-parameters | — (candidate: Bool literal call args) | UNMAPPED | P2 |
+| UP-102 | File order: types/const/var, then exported funcs; constructor after its type; methods grouped by receiver | U#function-grouping-and-ordering | — (candidate: Declaration order per file) | UNMAPPED | P2 |
+| UP-103 | Limit nesting depth | U#reduce-nesting | — (candidate: Block depth over a threshold) | UNMAPPED | P2 |
+| UP-104 | gofmt-clean | GG#formatting, CRC#gofmt, EG#formatting | — (candidate: `format.Source` diff) | UNMAPPED | P2 |
+| UP-105 | Line length (Uber: soft limit 99) | U#avoid-overly-long-lines | — (candidate: Column count) | UNMAPPED | P2 |
+| UP-106 | Use `%q` rather than `'%s'` or `"\"%s\""` | GD#use-q | — (candidate: Format-string regex) | UNMAPPED | P2 |
+| UP-107 | Format strings are constants | U#format-strings-outside-printf | — (candidate: [vet printf] (non-constant format)) | UNMAPPED | P2 |
+| UP-108 | Use the non-`f` variant when there's nothing to format | GD#logging | — (candidate: `*f` call with a verb-free constant format and no args) | UNMAPPED | P2 |
+| UP-109 | `strconv` over `fmt` for primitive conversions | U#prefer-strconv-over-fmt | — (candidate: `fmt.Sprint(x)` / `Sprintf("%d", x)` with a basic-typed arg) | UNMAPPED | P2 |
+| UP-110 | Don't repeat `[]byte("const")` conversions in loops | U#avoid-repeated-string-to-byte-conversions | — (candidate: Conversion of a const string inside a `for`) | UNMAPPED | P2 |
+| UP-111 | `strings.Builder` for piecemeal building; `fmt.Fprintf` to writers | GB#prefer-stringsbuilder-for-constructing-a-string-piecemeal, GB#prefer-fmtsprintf-when-formatting | — (candidate: `s +=` inside a loop; `w.Write([]byte(fmt.Sprintf(…)))`) | UNMAPPED | P2 |
+| UP-112 | Capacity hints for `make` | U#prefer-specifying-container-capacity, GB#size-hints | — (candidate: `make` without cap followed by an append loop over a known length) | UNMAPPED | P2 |
+| UP-113 | `crypto/rand`, not `math/rand` (or `/v2`), for keys | CRC#crypto-rand, GD#cryptorand | — (candidate: math/rand used in funcs/vars named key/token/secret/nonce) | UNMAPPED | P2 |
+| UP-114 | No assertion libraries or third-party test frameworks | TC#assert-libraries, GD#assertion-libraries, GD#use-package-testing | — (candidate: Import-path denylist (testify, gomega, …)) | UNMAPPED | P2 |
+| UP-115 | Failure message: got before want, using "got/want" (not expected/actual), and name the function: `F(%v) = %v, want %v` | CRC#useful-test-failures, TC#got-before-want, TC#identify-the-function, GD#got-before-want, GD#identify-the-function | — (candidate: `t.Errorf` format regex and argument order) | UNMAPPED | P2 |
+| UP-116 | Don't identify table rows by index | TC#identify-the-input, GD#identifying-the-row | — (candidate: Range index var among Errorf args) | UNMAPPED | P2 |
+| UP-117 | Keep going: `t.Error` + `continue` in non-subtest loops; `t.Fatal` only for setup or inside `t.Run` | TC#keep-going, GD#keep-going, GB#terror-vs-tfatal | — (candidate: `t.Fatal*` inside a range loop that isn't inside a `t.Run` closure) | UNMAPPED | P2 |
+| UP-118 | Helpers that take `testing.TB` and report failures call `t.Helper()` | TC#mark-test-helpers, GD#test-helpers | — (candidate: Non-Test func calling `Error`/`Fatal` without `t.Helper()`) | UNMAPPED | P2 |
+| UP-119 | `cmp.Equal`/`cmp.Diff`, not `reflect.DeepEqual`; diffs carry a `(-want +got)` legend | TC#equality-comparison-and-diffs, TC#print-diffs, GD#equality-comparison-and-diffs, GD#print-diffs | — (candidate: `reflect.DeepEqual` in tests; `cmp.Diff` result formatted without a legend) | UNMAPPED | P2 |
+| UP-120 | Compare full structs, not field by field; don't compare serialized bytes | TC#compare-full-structures, TC#compare-stable-results, GD#full-structure-comparisons | — (candidate: Multiple `got.F != want.F`; string compare on `json.Marshal` output) | UNMAPPED | P2 |
+| UP-121 | Subtest names have no spaces, slashes or non-printing characters | TC#choose-human-readable-subtest-names, GD#subtest-names | — (candidate: Literal first arg of `t.Run`) | UNMAPPED | P2 |
+| UP-122 | Table-test conventions: `tests`, `tt`, `give`/`want` | U#test-tables | — (candidate: Identifier names) | UNMAPPED | P2 |
+| UP-123 | No conditional logic or func-typed fields in test tables (one `shouldErr` is OK) | U#test-tables, GD#table-driven-tests, TC#table-driven-tests-vs-multiple-test-functions | — (candidate: Table struct with func fields or several branching bools) | UNMAPPED | P2 |
+| UP-124 | Same-package tests don't import the package under test | GD#tests-in-the-same-package | — (candidate: `_test.go` in package foo importing foo) | UNMAPPED | P2 |
+
+## Upstream conflicts
+
+| ID | Conflict | Resolution |
+|---|---|---|
+| C01 | `_` prefix on unexported globals | Not enforced (design §5) |
+| C02 | Line length | Not enforced; `lll` off (design §5) |
+| C03 | Import groups | goimports `local-prefixes` = module: std / third-party / local (D31) |
+| C04 | Dot imports | Banned except in `_test.go` (revive `dot-imports`, design §5) |
+| C05 | Constructors returning interfaces | Return structs (go-standards §12, ireturn); stdlib-interface carve-out (D36) |
+| C06 | Compile-time interface assertions | Allowed, not required (D31) |
+| C07 | Naked bool arguments | Not enforced (design §5) |
+| C08 | `&T{}` vs `new(T)`, map literal vs `make`, `errors.New` vs verb-free `fmt.Errorf` | Not enforced (design §5) |
+| C09 | Capacity hints | `prealloc` in simple cases (D14) |
+| C10 | `%w` default | `%w` default; `%v` at a deliberate public boundary (D16) |
+| C11 | Assertion libraries | testify allowed, one style per file (D23) |
+| C12 | Where to exit | `os.Exit`/`log.Fatal` only in `main` (revive `deep-exit`) |
+| C13 | `init()` | No `init()` except plugin registration (D26, D36) |
+| C14 | `recover` | No blanket `recover()` (D20, D36) |
+| C15 | Doc comment first word | Doc comments start with the symbol name (go-standards §11.2) |
+| C16 | Keyed literals | Keyed literals for other packages' types only (vet `composites`, D31) |
+| C17 | Weaker conflicts | Channel size not enforced; underscores in test package names not enforced (D31) |
