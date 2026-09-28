@@ -1,0 +1,33 @@
+// Command up050 plants exits that skip pending defers (UP-50).
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"os"
+)
+
+func main() {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := run(ctx); err != nil {
+		os.Exit(1) // UP-50: os.Exit skips the pending defer
+	}
+	mustRun(ctx)
+}
+
+func mustRun(ctx context.Context) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if err := run(ctx); err != nil {
+		log.Fatal(err) // UP-50: log.Fatal skips the pending defer
+	}
+}
+
+func run(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return errors.New("up050: cancelled")
+	}
+	return nil
+}
