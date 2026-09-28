@@ -226,8 +226,8 @@ func lineRange(fset *token.FileSet, f *ast.File, stmt ast.Stmt) (start, end toke
 	start = tf.LineStart(first)
 	end = tf.LineStart(last + 1)
 	for _, n := range f.Comments {
-		if n.Pos() >= start && n.End() <= end {
-			return token.NoPos, token.NoPos, false // keep comments sharing the line
+		if n.Pos() < end && n.End() > start {
+			return token.NoPos, token.NoPos, false // keep comments touching the line(s)
 		}
 	}
 	return start, end, true

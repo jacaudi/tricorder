@@ -87,3 +87,19 @@ func reassignedSource(n int) *int {
 	_ = n
 	return &x
 }
+
+func side() {}
+
+func commentBefore() *int {
+	/* note
+	*/ x := 30
+	side()
+	return &x // want `x is declared only to take its address; use new\(30\)`
+}
+
+func commentAfter() *int {
+	x := 40 /* note
+	*/
+	side()
+	return &x // want `x is declared only to take its address; use new\(40\)`
+}
