@@ -1,9 +1,9 @@
 # go-tricorder: Roadmap
 
 The multi-phase plan for codifying personal Go standards, modern Go, and idiomatic Go into a lint
-setup. Each phase gets its own implementation plan (`docs/superpowers/plans/`) and runs in its own
+setup. Each phase gets its own implementation plan (`docs/plans/`) and runs in its own
 session. Phase 1's design is in
-[`docs/superpowers/specs/2026-09-27-go-tricorder-design.md`](superpowers/specs/2026-09-27-go-tricorder-design.md).
+[`docs/designs/2026-09-27-go-tricorder-design.md`](designs/2026-09-27-go-tricorder-design.md).
 Every later phase reuses that architecture: one package per rule, one line in `All()`, the §4.2
 message contract, and version gates.
 

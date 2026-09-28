@@ -3,7 +3,7 @@
 **Date:** 2026-09-27
 **Status:** Approved design, Phase 1 scope
 **Module:** `github.com/jacaudi/tricorder`
-**Roadmap (all phases):** [`docs/roadmap.md`](../../roadmap.md)
+**Roadmap (all phases):** [`docs/roadmap.md`](../roadmap.md)
 
 ## 1. Goal
 
