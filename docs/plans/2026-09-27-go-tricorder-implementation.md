@@ -975,6 +975,10 @@ type iface interface {
 }
 
 type fn func(c context.Context)
+
+type aliasCtx = context.Context
+
+func viaAlias(c aliasCtx) {} // want `context.Context parameter "c" is not named ctx`
 ```
 
 Create `analyzers/ctxname/testdata/a/a_test.go`:
@@ -1099,7 +1103,7 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 }
 
 func isContext(t types.Type) bool {
-	named, ok := t.(*types.Named)
+	named, ok := types.Unalias(t).(*types.Named) // aliases of context.Context count too
 	if !ok {
 		return false
 	}
@@ -1276,6 +1280,10 @@ func notCobra() {
 	o.Run = nil
 	_ = o
 }
+
+type cmdAlias = cobra.Command
+
+func aliased() *cmdAlias { return &cmdAlias{Run: nil} } // want `Run swallows errors; use RunE`
 ```
 
 Create `analyzers/cobrarune/testdata/src/github.com/spf13/cobra/cobra.go`:
@@ -1383,8 +1391,9 @@ func checkAssign(pass *analysis.Pass, as *ast.AssignStmt) {
 
 // isCommand reports whether t is cobra.Command or *cobra.Command.
 func isCommand(t types.Type) bool {
+	t = types.Unalias(t)
 	if ptr, ok := t.(*types.Pointer); ok {
-		t = ptr.Elem()
+		t = types.Unalias(ptr.Elem())
 	}
 	named, ok := t.(*types.Named)
 	if !ok {
@@ -1553,6 +1562,10 @@ func usesT() { T{}.Push(nil) }
 type Node struct{ Next *Node }
 
 func (n Node) walk(c chan *Node) { c <- n.Next } // want `channel parameter c is only sent on; declare it chan<- \*Node`
+
+type intChan = chan int
+
+func viaAlias(out intChan) { out <- 1 } // want `channel parameter out is only sent on; declare it chan<- int`
 ```
 
 Create `analyzers/chandir/testdata/a/go.mod`:
@@ -1670,7 +1683,7 @@ func visitIdent(pass *analysis.Pass, n ast.Node, callees map[ast.Expr]bool, used
 
 func checkFunc(pass *analysis.Pass, fn *ast.FuncDecl) {
 	for _, field := range fn.Type.Params.List {
-		ch, ok := pass.TypesInfo.TypeOf(field.Type).(*types.Chan)
+		ch, ok := types.Unalias(pass.TypesInfo.TypeOf(field.Type)).(*types.Chan)
 		if !ok || ch.Dir() != types.SendRecv {
 			continue
 		}
@@ -1876,6 +1889,10 @@ func clients() []*http.Client {
 		&http.Client{}, // want `http.Client without a Timeout`
 	}
 }
+
+type client = http.Client
+
+func aliased() *client { return &client{} } // want `http.Client without a Timeout`
 ```
 
 Create `analyzers/httptimeout/testdata/a/a_test.go`:
@@ -1975,8 +1992,9 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 // isNamed reports whether t, or the type t points to, is path.name. An elided
 // literal inside []*T{...} has type *T.
 func isNamed(t types.Type, path, name string) bool {
+	t = types.Unalias(t)
 	if ptr, ok := t.(*types.Pointer); ok {
-		t = ptr.Elem()
+		t = types.Unalias(ptr.Elem())
 	}
 	named, ok := t.(*types.Named)
 	if !ok {
@@ -2103,6 +2121,10 @@ func configs(v uint16) []*tls.Config {
 		{MinVersion: 0x0303}, // want `tls.Config allows TLS below 1.3`
 	}
 }
+
+type tlsConf = tls.Config
+
+func aliased() *tlsConf { return &tlsConf{} } // want `tls.Config allows TLS below 1.3`
 ```
 
 Create `analyzers/tlsfloor/testdata/a/a_test.go`:
@@ -2208,8 +2230,9 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 // isNamed reports whether t, or the type t points to, is path.name. An elided
 // literal inside []*T{...} has type *T.
 func isNamed(t types.Type, path, name string) bool {
+	t = types.Unalias(t)
 	if ptr, ok := t.(*types.Pointer); ok {
-		t = ptr.Elem()
+		t = types.Unalias(ptr.Elem())
 	}
 	named, ok := t.(*types.Named)
 	if !ok {
@@ -2390,6 +2413,15 @@ const (
 )
 
 func (p *PtrString) String() string { return "p" }
+
+type Mode int // want `enum type Mode has no String method`
+
+type modeAlias = Mode
+
+const (
+	ModeA modeAlias = iota
+	ModeB
+)
 ```
 
 Create `analyzers/enumstringer/testdata/a/go.mod`:
@@ -2489,7 +2521,7 @@ func localIntegerType(pass *analysis.Pass, name *ast.Ident) *types.Named {
 	if !ok {
 		return nil
 	}
-	named, ok := c.Type().(*types.Named)
+	named, ok := types.Unalias(c.Type()).(*types.Named)
 	if !ok || named.Obj().Pkg() != pass.Pkg {
 		return nil
 	}
