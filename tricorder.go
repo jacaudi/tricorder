@@ -1,0 +1,39 @@
+package tricorder
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"golang.org/x/tools/go/analysis"
+)
+
+// All returns every tricorder analyzer, one per rule. Adding a rule means
+// adding one line here; no other analyzer changes.
+func All() []*analysis.Analyzer {
+	return []*analysis.Analyzer{}
+}
+
+// Select returns All minus the analyzers named in disable. Every name in
+// disable must be a known rule ID; an unknown name is an error that lists
+// the valid IDs, so a typo fails loudly instead of silently enabling a rule.
+func Select(disable []string) ([]*analysis.Analyzer, error) {
+	all := All()
+	valid := make([]string, 0, len(all))
+	for _, a := range all {
+		valid = append(valid, a.Name)
+	}
+	for _, name := range disable {
+		if !slices.Contains(valid, name) {
+			slices.Sort(valid)
+			return nil, fmt.Errorf("tricorder: unknown rule %q in disable; valid rules: %s", name, strings.Join(valid, ", "))
+		}
+	}
+	selected := make([]*analysis.Analyzer, 0, len(all))
+	for _, a := range all {
+		if !slices.Contains(disable, a.Name) {
+			selected = append(selected, a)
+		}
+	}
+	return selected, nil
+}

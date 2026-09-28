@@ -1,0 +1,45 @@
+package tricorder
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
+
+var ruleID = regexp.MustCompile(`^[a-z]+$`)
+
+func TestAllRuleIDsAreUniqueAndWellFormed(t *testing.T) {
+	seen := map[string]bool{}
+	for _, a := range All() {
+		if !ruleID.MatchString(a.Name) {
+			t.Errorf("rule ID %q does not match %s", a.Name, ruleID)
+		}
+		if seen[a.Name] {
+			t.Errorf("rule ID %q is registered twice", a.Name)
+		}
+		seen[a.Name] = true
+		if a.Doc == "" {
+			t.Errorf("rule %q has an empty Doc", a.Name)
+		}
+	}
+}
+
+func TestSelectWithoutDisableReturnsAll(t *testing.T) {
+	got, err := Select(nil)
+	if err != nil {
+		t.Fatalf("Select(nil) error = %v, want nil", err)
+	}
+	if len(got) != len(All()) {
+		t.Errorf("Select(nil) returned %d analyzers, want %d", len(got), len(All()))
+	}
+}
+
+func TestSelectRejectsUnknownRule(t *testing.T) {
+	_, err := Select([]string{"nosuchrule"})
+	if err == nil {
+		t.Fatal("Select([nosuchrule]) error = nil, want an error")
+	}
+	if !strings.Contains(err.Error(), `unknown rule "nosuchrule"`) {
+		t.Errorf("Select([nosuchrule]) error = %q, want it to name the unknown rule", err)
+	}
+}
