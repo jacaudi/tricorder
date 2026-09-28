@@ -32,7 +32,8 @@ Research inputs, verified 2026-09-27:
   and `RULES.md` v1.
 - **Analyzers:** `cobrarune`, `ctxname`, `chandir`, `httptimeout`, `tlsfloor`, `enumstringer`,
   `newval`, `nogoinctor`, `benchloop`, `sprintfbytes`.
-- **Reference docs:** correct `modern-go-guidelines.md` and `go-standards.md` (spec §9).
+- **Reference docs:** proposed corrections to `modern-go-guidelines.md` (generated snapshot),
+  `go-standards.md` and `12-factor-go-mapping.md` in `docs/proposed/` (design §9).
 
 **Exit:** the spec §10 done criteria, shown with real output.
 
@@ -45,8 +46,9 @@ vet, but that hasn't been proven.
    and run the baseline config against it.
 2. Record ENFORCED / PARTIAL / GAP with evidence.
 3. Enable or tune any existing linter settings that close gaps. Examples: the revive rules
-   `receiver-naming`, `var-naming`, `error-strings`, `indent-error-flow`, `bare-return` and
-   `unexported-return`; staticcheck ST1003/ST1016; gocritic checkers.
+   `receiver-naming`, `error-strings` and `bare-return` (`var-naming`, `indent-error-flow` and
+   `unexported-return` are already on via the fleet floor); staticcheck ST1003/ST1016; gocritic
+   checkers.
 4. Apply the §5 precedence to any rule that conflicts with your standards.
 
 **Exit:** no `UNMAPPED` rows; a list of GAP rows to feed P5.
@@ -193,6 +195,6 @@ at the start of the phase that would lint them:
 ## Maintenance (every phase)
 
 - **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the go.mod
-  `x/tools` pin, and the pin-test constant together. Then re-run the modernize-overlap check
+  `x/tools` pin, and the pin-test constants together. Then re-run the modernize-overlap check
   (P4) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer.

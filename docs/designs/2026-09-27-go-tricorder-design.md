@@ -2,7 +2,8 @@
 
 **Date:** 2026-09-27
 **Status:** Approved design, Phase 1 scope. Revised after design gate 1
-(`docs/research/design-gate-1.md`): B1–B3 and S1–S12 are addressed, along with the minors.
+(`docs/research/design-gate-1.md`) and design gate 2 (`docs/research/design-gate-2.md`). All
+blocking and significant findings from both passes are addressed.
 **Module:** `github.com/jacaudi/tricorder`
 **Roadmap (all phases):** [`docs/roadmap.md`](../roadmap.md)
 
@@ -73,13 +74,16 @@ The verified research behind this design is in `docs/research/`:
 | D22 | TLS floor (§15.1 vs Go default 1.2 and Mozilla intermediate) | Keep **TLS 1.3**. Legacy endpoints get a justified `//nolint:tricorder // tlsfloor: <endpoint> needs 1.2` | User decision: every downgrade becomes a visible, justified choice |
 | D23 | testify (§8.2 vs Go Test Comments and Google) | Keep it **allowed**, one style per file; `testifylint` stays on | User decision: the fleet already uses it |
 | D24 | Examples layout (§2, §11.4 vs §3 no-local-`replace`) | `ExampleXxx` funcs for API usage (D17). Runnable programs go in `examples/<name>/` as `package main` **inside the main module**, with no nested `go.mod`. The baseline must **not** exclude `examples$`, overriding the fleet floor with a comment | User decision: this removes the forced `replace`, and `go test ./...` covers the examples |
-| D25 | go-tricorder's own `.taskfiles/go.yml` (gate B3) | Copied from the fleet template with **one deliberate deviation**: `lint` depends on a `gcl:build` task that runs `golangci-lint custom` with Task `sources:`/`generates:`, then runs `bin/custom-gcl run`. `fmt`/`fmt:check` keep the stock `golangci-lint fmt`, which works with a config that names the plugin (verified). This deviation becomes the fleet template under "Fleet integration" | The stock binary exits 3 with `plugin "tricorder" not found`, so `task ci` could never pass unchanged |
-| D26 | `init()` for plugin registration | "No `init()` functions" becomes an explicit go-standards rule (`gochecknoinits` on everywhere). **The single allowed exception** is the one `init()` in `plugin/`, containing only `register.Plugin(...)` and carrying `//nolint:gochecknoinits // module plugins register only via package init` | User decision after pros/cons. golangci-lint's generated `plugins.go` only blank-imports the plugin (`_ "<import>"`, `pkg/commands/internal/imports.go`, v2.14.0), so registration must happen during package initialization. The disguised `var _ = func(){…}()` alternative was rejected as hiding the init |
+| D25 | go-tricorder's own `.taskfiles/go.yml` (gate B3) | Copied from the fleet template with **one deliberate deviation**: `lint` depends on a `gcl:build` task that runs `golangci-lint custom` with Task `sources:`/`generates:`, then runs `bin/custom-gcl run`. `fmt`/`fmt:check` also run through `bin/custom-gcl fmt`, so formatting and linting use one golangci-lint version (gate 2 m14). This deviation becomes the fleet template under "Fleet integration" | The stock binary exits 3 with `plugin "tricorder" not found`, so `task ci` could never pass unchanged |
+| D26 | `init()` for plugin registration | "No `init()` functions" becomes an explicit go-standards rule (`gochecknoinits` on everywhere). **The research baseline's `(^|/)cmd/` exclusion for `gochecknoinits` is removed (gate 2 S3). The single allowed exception** is the one `init()` in `plugin/`, containing only `register.Plugin(...)` and carrying `//nolint:gochecknoinits // module plugins register only via package init` | User decision after pros/cons. golangci-lint's generated `plugins.go` only blank-imports the plugin (`_ "<import>"`, `pkg/commands/internal/imports.go`, v2.14.0), so registration must happen during package initialization. The disguised `var _ = func(){…}()` alternative was rejected as hiding the init |
 | D27 | Analyzer descriptors are globals | Keep `var Analyzer = &analysis.Analyzer{…}` (the x/tools idiom: 54 passes in v0.50.0). One scoped exclusion: `gochecknoglobals`, path `^analyzers/`, text `^Analyzer is a global` | User decision. A constructor `New()` would create a distinct analyzer per call, and go/analysis keys results by pointer (`ResultOf map[*Analyzer]any`), which is a footgun |
 | D28 | `ireturn` on `plugin.New` | One justified `//nolint:ireturn // signature fixed by register.NewPlugin` | Not a choice: `register.NewPlugin` is `func(conf any) (LinterPlugin, error)` |
 | D29 | `modern-go-guidelines.md` | Becomes a **generated snapshot**: `task docs:mgg` writes the CLI's `list --go-version <v>` output (dated) plus a hand-written "local deltas" section. The CLI's `omitzero` wording ("bool, numeric, struct, and time fields; keep omitempty for strings, slices, maps") is accepted as is. Item-by-item corrections are dropped | User decision after pros/cons: "generate, don't hand-sync" (engineering-principles DRY) |
-| D30 | `enumstringer` scope (gate S10) | Only const groups that use `iota` | User decision: matches go-standards §4.2 "iota enums" and avoids false positives on unit types, ports and bitmasks |
+| D30 | `enumstringer` scope (gate S10, gate 2 S4) | Only **sequential** iota groups: the first constant's value expression is exactly `iota` or `iota + <int literal>`. Bitmasks (`1 << iota`) and computed units (`1 << (10 * (iota + 1))`) are excluded | User decision: matches go-standards §4.2 "iota enums" and avoids false positives on unit types, ports and bitmasks |
 | D31 | Remaining upstream conflicts (gate S11) | #3 imports: goimports with `local-prefixes` set to the module (three groups). #6 compile-time interface assertions: allowed, not required. #16 keyed literals: required for other packages' types only (vet `composites`). #17b underscores in test package names: not enforced | User decision ("accept all four"). With D31, all 17 upstream conflicts are resolved |
+| D33 | Config path base (gate 2 N-B1) | `config/golangci.yml` sets `run.relative-path-mode: gomod` | golangci-lint resolves the `.golangci.yml` symlink, so the default `cfg` mode makes every path `../…`. That broke the `^analyzers/` exclusion and editor output (reproduced). `gomod` fixes both, is a no-op for consumers whose config is at the module root, and gives e2e stable `a.go`-style paths |
+| D34 | `sprintfbytes` and `w.Write([]byte(fmt.Sprintf(…)))` (gate 2 S2) | Not reported by tricorder. It already fires staticcheck `QF1012` and gocritic `preferFprint` | §2 non-goal: don't duplicate maintained linters |
+| D35 | Standards code snippets (gate 2 N-B3) | Compilable snippets with `// doc:begin` / `// doc:end` markers; stubs in `zz_stubs.go`; the fixed layout in §9.2 item 5. Exported snippet symbols carry doc comments and avoid stutter (`health.State`, `health.Checker`), because the standards' own examples must obey §11.2 and revive `exported` | So D8 ("docs and linter agree") needs no judgment call |
 | D32 | Rule IDs next to x/tools names (gate minor) | Rename the D7 analyzers `benchloop` (was `bloop`) and `sprintfbytes` (was `fmtappendf`) | Avoids output that reads like the x/tools modernize analyzers of the same names |
 
 ## 4. Architecture
@@ -95,16 +99,22 @@ go-tricorder/
   config/fleet-floor.golangci.yml  pinned snapshot of the github-actions-align floor, with provenance
   .golangci.yml                symlink to config/golangci.yml (editors and tools find it at the root)
   .custom-gcl.yml              this repo's own build (plugin by local path: .)
-  .gitignore                   bin/
+  .gitignore                   bin/ and .task/
   e2e/                         Go test harness (build tag e2e) + testdata/ fixture modules
   docs/proposed/               corrected reference docs and compilable snippets (§9, §10.5)
   RULES.md                     rule catalogue (§7)
   README.md                    Quick start, consumer workflow, measured build times
   taskfile.yml                 LOWERCASE; github-actions-align contract
-  .taskfiles/                  repo.yml + go.yml (template, D25 deviation) + tricorder.yml
+  .taskfiles/                  repo.yml + go.yml (template, D25 deviation) + tricorder.yml, included
+                               with `flatten: true` so its tasks are `task e2e`, `task floor:check`,
+                               `task docs:mgg` (verified on task 3.51.1)
 ```
 
-`.worktrees/` goes in `.git/info/exclude`, never in the committed `.gitignore` (feature-workflow).
+The root `taskfile.yml`'s `ci` runs `repo:ci`, `go:ci` and `floor:check`. The root taskfile is
+generated per repo, so this is not a template deviation. `.worktrees/` goes in
+`.git/info/exclude`, never in the committed `.gitignore` (feature-workflow). The fleet
+`gitignore.base` commits `.worktrees/`; this repo doesn't. That known drift is left to Fleet
+integration.
 
 ### 4.1 Adding a rule (Patchbay)
 
@@ -122,7 +132,7 @@ is edited. Analyzers depend only on `x/tools` and `internal/gover`, never on eac
   `file.go:7:2: cobrarune: Run swallows errors; use RunE (go-standards §6) (tricorder)`.
   analysistest `// want` patterns match the message without a prefix; e2e expectations match
   golangci-lint's output with the prefix.
-- **Targeting one rule:** `issues.exclusions.rules: [{linters: [tricorder], text: "^<rule>: "}]`
+- **Targeting one rule:** `linters.exclusions.rules: [{linters: [tricorder], text: "^<rule>: "}]`
   suppresses exactly one rule, because it matches golangci-lint's own prefix (verified, gate B2).
 - **Suppression:** only `//nolint:tricorder` works. `//nolint:<rule>` warns "unknown linters"
   and suppresses nothing (verified, gate S7). `//nolint:tricorder` silences **all** tricorder
@@ -142,7 +152,7 @@ is edited. Analyzers depend only on `x/tools` and `internal/gover`, never on eac
 - **Gated analyzers' testdata:** must use module layout, with a `go.mod` for each case
   directory declaring its `go` version. Never the GOPATH `testdata/src` layout.
 - **Generated files:** skipped via `ast.IsGenerated`.
-- **Test files:** skipped unless the rule is about tests. §6 states which rules apply to tests.
+- **Test files:** each §6 entry states whether `_test.go` files are checked.
 
 ### 4.3 Plugin
 
@@ -163,8 +173,10 @@ is edited. Analyzers depend only on `x/tools` and `internal/gover`, never on eac
 
 - `go.mod`: `go 1.26.0` and `golang.org/x/tools v0.50.0`, the same as golangci-lint v2.14.0.
   The plugin's dependency versions silently override the host binary's (verified gotcha), so
-  they must never exceed the host's. No other `require` lines are allowed; the §12 contract
-  lists exactly two dependencies.
+  they must never exceed the host's. Exactly two **direct** requires are allowed (the §12
+  contract). Indirect requires added by `go mod tidy` are fine only at versions ≤ golangci-lint
+  v2.14.0's (for example `golang.org/x/mod`, `golang.org/x/sync`, verified). The pin test
+  asserts the direct-require count.
 - `github.com/golangci/plugin-module-register v0.1.2`.
 - **Pin test** (`pins_test.go`, stdlib only, no YAML library). It holds two constants,
   `golangciVersion = "v2.14.0"` and `xtoolsVersion = "v0.50.0"`, and checks with line regexps:
@@ -182,8 +194,8 @@ is edited. Analyzers depend only on `x/tools` and `internal/gover`, never on eac
   Measured: about 7.5 s warm. The cold time is measured in Phase 1 and recorded in the README
   (§10.6).
 - **`gcl:build` task.** Uses Task `sources:` (`.custom-gcl.yml`, `go.mod`, `go.sum`,
-  `tricorder.go`, `plugin/**/*.go`, `analyzers/**/*.go`, `internal/**/*.go`) and
-  `generates: [bin/custom-gcl]`, so the binary is rebuilt, and the network used, only when an
+  `**/*.go`, with `exclude:` entries for `**/testdata/**`, `e2e/**` and `docs/**`, which task
+  3.51.1 honors; verified) and `generates: [bin/custom-gcl]`, so the binary is rebuilt, and the network used, only when an
   input changes.
 - **Consumer steps:**
   1. Copy `config/custom-gcl.yml` to `.custom-gcl.yml` and `config/golangci.yml` to
@@ -313,17 +325,25 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
      never becomes many (gate B1: `7 7 7` became `7 0 0`).
   3. The identifier `new` at the `&x` position resolves to the builtin: `new` is not shadowed,
      matching upstream's `lookup(info, cur, "new") == builtinNew`.
+  4. The enclosing function contains **no labeled statement** (so no backward `goto` can re-run
+     the `&x`; gate 2 N-B2: `goto` turned `7 7 7` into `7 0 0`).
+  5. Every identifier in `<expr>` resolves, via `Scope.LookupParent` at the `&x` position, to the
+     **same object** it resolves to at the declaration (gate 2 N-B2: a shadowing `limit := 20`
+     turned `10` into `20`).
 - **Reports at:** the `&x` expression.
-- **Fix:** offered only when `<expr>` is a compile-time constant (`TypeAndValue.Value != nil`).
-  It replaces `&x` with `new(<expr>)` and deletes the declaration. It has a `.go.golden` test,
-  plus a negative test showing the loop case isn't reported.
+- **Fix:** offered only when `<expr>` is a **basic literal**, optionally with a unary `-` or `+`
+  (`30`, `-1`, `"s"`, `2.5`). Such an expression has no identifiers and no side effects, so it
+  can move safely. Identifiers such as `true` or named constants get the diagnostic only. The
+  fix replaces `&x` with `new(<expr>)` and deletes the declaration. It has a `.go.golden` test,
+  plus negative tests for the loop, closure, `goto`, shadowed-`new` and shadowed-identifier
+  cases.
 - **Ignores:** `var` declarations and multi-assignments.
 - **Test files:** checked.
 
 ### 6.8 `nogoinctor` (§13: no goroutines in library constructors; gate S2)
-- **Scope:** a function named `New` or matching `^[Nn]ew[A-Z0-9_]`, or a **method** named
-  exactly `Build` (§5.2 says `Build()` only finalizes). Plain functions named `Build` are not in
-  scope.
+- **Scope:** a **function** (no receiver) named `New` or matching `^[Nn]ew[A-Z0-9_]`, or a
+  **method** named exactly `Build` (§5.2 says `Build()` only finalizes). Methods named `New…`
+  and plain functions named `Build` are not in scope.
 - **Flags:** directly in the body (the walk doesn't descend into `FuncLit` bodies):
   - a `go` statement;
   - a call to `(*sync.WaitGroup).Go`;
@@ -340,8 +360,8 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 
 ### 6.9 `benchloop` (modern Go 1.24: `b.Loop`; D7, D32; gate S1)
 - **Gate:** go1.24. `_test.go` files only.
-- **Conditions,** copied from upstream's `usesBenchmarkNOnce` (x/tools v0.50.0
-  `modernize/bloop.go`) plus one of our own. All must hold:
+- **Conditions.** 1 and 2 come from upstream's `usesBenchmarkNOnce` (x/tools v0.50.0
+  `modernize/bloop.go`); 3–5 are ours. All must hold:
   1. The loop sits **directly** in a `func BenchmarkXxx(b *testing.B)` declaration's body, not
      inside a `FuncLit`.
   2. `b.N` appears **exactly once** in the whole benchmark function: the loop condition.
@@ -360,19 +380,19 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 
 ### 6.10 `sprintfbytes` (modern Go 1.19: `fmt.Appendf`; D7, D32)
 - **Gate:** go1.19.
+- **Not flagged (D34):** a `[]byte(fmt.Sprintf(…))` conversion that is the sole argument of a
+  call to any method named `Write`. staticcheck `QF1012` and gocritic `preferFprint` already
+  report `w.Write([]byte(fmt.Sprintf(…)))` (verified).
 - **Flags, with context-dependent messages:**
-  1. `w.Write([]byte(fmt.Sprintf(…)))`, where the conversion is the sole argument to a `Write`
-     method whose receiver implements `io.Writer`. Suggests `fmt.Fprintf(w, …)`; golang/go#77581
-     found this is the better fix.
-  2. `append(b, []byte(fmt.Sprintf(…))...)` or `append(b, fmt.Sprintf(…)...)`. Suggests
+  1. `append(b, []byte(fmt.Sprintf(…))...)` or `append(b, fmt.Sprintf(…)...)`. Suggests
      `fmt.Appendf(b, …)`, using the existing slice, never `nil` (#77581's example).
-  3. Any other `[]byte(fmt.Sprintf(…))`. Suggests `fmt.Appendf(nil, …)`.
+  2. Any other `[]byte(fmt.Sprintf(…))`. Suggests `fmt.Appendf(nil, …)`.
 
   `Sprint` and `Sprintln` map to `Append` and `Appendln` the same way.
 - **Reports at:** the conversion or the `append` call.
-- **Fix:** only for form 2, and only when `b`'s type is exactly `[]byte` (`types.Identical`
+- **Fix:** only for form 1, and only when `b`'s type is exactly `[]byte` (`types.Identical`
   with an unnamed `[]byte`). A named byte-slice type would change the result type. There is no
-  fix for forms 1 and 3 (nil semantics, golang/go#77557). The fix has a `.go.golden` test.
+  fix for form 2 (nil semantics, golang/go#77557). The fix has a `.go.golden` test.
 - **Test files:** checked.
 
 ## 7. `RULES.md`
@@ -380,6 +400,15 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 `RULES.md` is the codified standard. Its columns are:
 
 `ID | Rule | Source(s) (URL#anchor or go-standards §) | Enforced by (linter + setting) | Status | Phase`
+
+**ID format:**
+- `GS-<n>` for go-standards and modern-guideline rows, numbered in `coverage.md` order;
+- `UP-<n>` for `upstream-rules.md` rows, numbered in file order;
+- `SR-<n>` for samber-review additions;
+- `TR-<rule>` for tricorder analyzers (for example `TR-ctxname`).
+
+The conflicts table uses `C01`–`C17`, in `upstream-rules.md`'s conflict order. C14
+(`recover`) resolves via D20.
 
 The Status values are:
 - `ENFORCED`
@@ -401,8 +430,22 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
 - **Starting point:** `docs/research/baseline.golangci.yml` merged with the fleet floor snapshot
   `config/fleet-floor.golangci.yml`. That snapshot is copied verbatim from
   `~/.claude/skills/github-actions-align/templates/lint/.golangci.yml`, with a provenance header.
-- **Validation requires both commands (gate S5):** each misses the other's class of error.
-  - `golangci-lint config verify`: rejects invalid settings keys, such as `forbidigo.files`.
+- **Paths:** `run.relative-path-mode: gomod` (D33).
+- **The tricorder block:** exactly this shape. The `disable: []` line is the e2e substitution
+  marker (§10.2):
+  ```yaml
+      custom:
+        tricorder:
+          type: module
+          description: go-tricorder standards analyzers
+          original-url: github.com/jacaudi/tricorder
+          settings:
+            disable: []
+  ```
+- **Validation requires both commands (gate S5), both run with the 2.14.0 binary:** each misses
+  the other's class of error. `config verify` uses the schema embedded in the binary that runs it
+  (gate 2 S10).
+  - `bin/custom-gcl config verify`: rejects invalid settings keys, such as `forbidigo.files`.
   - `bin/custom-gcl run`: rejects unknown linter names, such as homoglyphs.
 - **Issue caps:** `issues.uniq-by-line: false`, `max-same-issues: 0` and
   `max-issues-per-linter: 0`. All ten analyzers share the one `tricorder` linter's cap (default
@@ -415,11 +458,14 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
 - **Additions from the samber review:**
   - linters: `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `nilerr`, `ineffassign`, `thelper`,
     `goprintffuncname`, `forcetypeassert`, `recvcheck`, `musttag`, `testableexamples`;
-  - `musttag` with viper `Unmarshal`/`UnmarshalKey` in `functions:`;
+  - `musttag` `functions:` entries `{name: "(*github.com/spf13/viper.Viper).Unmarshal", tag: mapstructure, arg-pos: 0}`
+    and `{name: "(*github.com/spf13/viper.Viper).UnmarshalKey", tag: mapstructure, arg-pos: 1}`.
+    musttag matches `callee.FullName()` (gate 2 S12). Firing is unverified, so e2e can't prove
+    it; a fixture check is a Phase 1 test item (§10.1);
   - `spancheck` with `checks: [end, set-status]`;
   - sloglint `forbidden-keys: [password, passwd, secret, token, api_key, apikey, authorization,
     cookie, ssn, credit_card]` and `key-naming-case: snake`;
-  - `run.build-tags: [integration]`;
+  - `run.build-tags: [integration, e2e]`, so `e2e_test.go` gets linted too (gate 2 m11);
   - a `_test\.go` exclusion for godoclint (`require-doc` flags `TestXxx`).
 - **depguard bans:**
   - `math/rand$` (use `math/rand/v2`);
@@ -434,18 +480,26 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
 - **Viper and cobra outside `cmd/` (D13, go-standards §6):**
   - depguard supports per-list `files:`. A list with `files: ["!**/cmd/**", "!$test"]` denies
     `github.com/spf13/viper` and `github.com/spf13/cobra` outside `cmd/`.
-  - **forbidigo has no `files:` setting** (verified, gate S5). So "no global `viper.*`" is a
-    forbidigo pattern list naming the package-level functions explicitly (Go regexps have no
-    lookahead): `^viper\.(Get|GetString|GetInt|GetBool|GetDuration|GetStringSlice|Set|SetDefault|Unmarshal|UnmarshalKey|ReadInConfig|AutomaticEnv|SetEnvPrefix|SetEnvKeyReplacer|BindEnv|BindPFlag|BindPFlags|SetConfigFile|SetConfigName|AddConfigPath)$`.
-    It is scoped with `linters.exclusions.rules` paths where needed.
-  - **Acceptance:** a fixture shows that package-level `viper.GetString` is flagged and
-    `(*viper.Viper).GetString` is not. The builder confirms forbidigo's analyze-types naming
-    for methods against that fixture.
+  - **forbidigo has no `files:` setting** (verified, gate S5), and the ban applies everywhere,
+    so no path scoping is needed. "No global `viper.*`" is one forbidigo pattern naming
+    **every** package-level function of viper v1.21.0. The list is generated from
+    `go doc -short github.com/spf13/viper`'s top-level `func` lines, plus `GetViper` and `Sub`
+    (gate 2 S9). It excludes `New`, `NewWithOptions` and the `Option` constructors, because Go
+    regexps have no lookahead. The pattern, verbatim:
+    ```
+    ^viper\.(AddConfigPath|AddRemoteProvider|AddSecureRemoteProvider|AllKeys|AllowEmptyEnv|AllSettings|AutomaticEnv|BindEnv|BindFlagValue|BindFlagValues|BindPFlag|BindPFlags|ConfigFileUsed|Debug|DebugTo|Get|GetBool|GetDuration|GetEnvPrefix|GetFloat64|GetInt|GetInt32|GetInt64|GetIntSlice|GetSizeInBytes|GetString|GetStringMap|GetStringMapString|GetStringMapStringSlice|GetStringSlice|GetTime|GetUint|GetUint16|GetUint32|GetUint64|GetUint8|GetViper|InConfig|IsSet|MergeConfig|MergeConfigMap|MergeInConfig|MustBindEnv|OnConfigChange|ReadConfig|ReadInConfig|ReadRemoteConfig|RegisterAlias|Reset|SafeWriteConfig|SafeWriteConfigAs|Set|SetConfigFile|SetConfigName|SetConfigPermissions|SetConfigType|SetDefault|SetEnvKeyReplacer|SetEnvPrefix|SetFs|SetOptions|SetTypeByDefaultValue|Sub|Unmarshal|UnmarshalExact|UnmarshalKey|WatchConfig|WatchRemoteConfig|WriteConfig|WriteConfigAs|WriteConfigTo)$
+    ```
+    The message is `use a viper.New() instance, not global viper state (go-standards §10, D13)`.
+    With the baseline's `analyze-types: true`, this flags `viper.GetString` and aliased
+    `vp.GetString`, and not `(*viper.Viper)` methods or a shadowed `viper` variable (verified,
+    gate 2 m1).
 - **Self-lint exceptions (D26–D28):**
   - the scoped `gochecknoglobals` exclusion for `^analyzers/` Analyzer vars, with a comment that
     it is inert in consumer repos;
   - the two justified nolints live in `plugin/`.
 - **`prealloc`** stays enabled (D14).
+- **forbidigo PersistentFlags message:** it lists the allowed persistent flags as `--json`,
+  `--verbose`, `--config` and `--log-format` (go-standards §6/§7, gate 2 m13).
 - **Comments:** every linter setting carries a comment giving the go-standards section or source
   it enforces.
 
@@ -463,7 +517,14 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
    `nolintlint.require-explanation`/`require-specific` are true.
 6. `gosec.excludes` ⊆ the floor's (`G104`).
 7. `issues.max-issues-per-linter` and `max-same-issues` are 0.
-8. The only floor exclusion removed is `examples$` (D24), and it is commented.
+8. `examples$` is removed from **both** `linters.exclusions.paths` and
+   `formatters.exclusions.paths` (D24). No other floor exclusion path is removed.
+9. `run.tests` is `true`, and `linters.exclusions.generated` and
+   `formatters.exclusions.generated` are `lax`, as in the floor.
+10. Every `linters.exclusions.rules` entry and every exclusion path in ours that is not in the
+    floor carries a YAML comment beginning `deviation:`, checked with yq `head_comment` /
+    `line_comment` (supported on v4.53.2, verified). This makes "every deviation is commented"
+    and "no added exclusion silently disables a floor linter" checkable.
 
 `floor:check` prints each failed item and exits non-zero. It is part of `task ci` in this repo.
 
@@ -474,11 +535,13 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
 
 ### 9.1 `docs/proposed/modern-go-guidelines.md` (D29)
 
-- Generated by `task docs:mgg`, which runs
-  `sh ~/.claude/plugins/cache/goland-claude-marketplace/modern-go-guidelines/1.1.1/skills/use-modern-go/scripts/run-tool.sh list --go-version 1.27`.
+- Generated by `task docs:mgg`. It resolves the CLI as the highest-version match of
+  `~/.claude/plugins/cache/goland-claude-marketplace/modern-go-guidelines/*/skills/use-modern-go/scripts/run-tool.sh`
+  (`sort -V | tail -1`), fails loudly if none exists, and runs `sh <path> list --go-version 1.27`.
 - **Structure:**
-  - a header naming the CLI, the plugin version and the generation date;
-  - the CLI output verbatim, between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->`;
+  - between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->`: a header naming the CLI,
+    the resolved plugin version and the generation date, then the CLI output verbatim. The date
+    sits inside the block, so it is refreshed on every regeneration (gate 2 m7);
   - a hand-written **Local deltas** section:
     - D7: `b.Loop` and `fmt.Appendf` are reported by tricorder (`benchloop`, `sprintfbytes`)
       without an auto-fix. Include the StopTimer and nanosecond-skew caveats and the `Fprintf`
@@ -498,7 +561,8 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
    - §8.5;
    - §9.2;
    - Appendix G, which becomes a taskfile example with `-ldflags`, `-trimpath` and
-     `go test -race`, matching the fleet `go.yml`.
+     `go test -race`, matching the fleet `go.yml`;
+   - Appendix H's `make build` becomes `task build` (gate 2 m8).
 3. **Decisions D21–D24 and D26:**
    - delete the §4.3 redundant-Stringer line (D21);
    - add the TLS downgrade note to §15.1 (D22);
@@ -513,8 +577,24 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
    - §6.1: `cmd.OutOrStdout()`, plus a new §6.3 for `SilenceUsage`/`SilenceErrors` and exit
      codes (D18);
    - §9.3: the race-test cgo exception (D19).
-5. **Code in the standards that fails its own linters** (verified, gate S9). Each fixed version
-   lives in `docs/proposed/snippets/` (§10.5):
+5. **Code in the standards that fails its own linters** (verified, gates 1 and 2). Each fixed
+   version lives in `docs/proposed/snippets/`, laid out as follows (D35):
+   - **Layout:**
+     - `snippets/cmd/server/main.go`, `package main`. It sits under `cmd/` so the baseline's
+       `(^|/)cmd/` exemption for Info-level logging applies, as it does for real services.
+     - `snippets/health/health.go`, `package health`.
+     - `snippets/core/errors.go`, `package core`.
+     - `snippets/core/zz_stubs.go`, holding Appendix A's `ResourceRef` and `LifecycleStatus`
+       (with `String()`) so Appendix B compiles.
+   - **Markers:** each snippet file except `zz_stubs.go` holds exactly one
+     `// doc:begin` … `// doc:end` region. The package clause and imports sit **outside** it,
+     and the region's text is what the doc shows.
+   - **No new dependencies:** OTel flushing is shown as a `shutdown func(context.Context) error`
+     parameter with a comment naming the tracer/meter provider's `Shutdown`. There is no OTel
+     import, keeping §4.4's dependency rule.
+   - **Formatting:** every region is gofmt'd with tabs. The doc's fenced blocks change from
+     4-space indentation to match.
+   - **What gets fixed:**
    - **§13.1 reference server:**
      - set `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout` and
        `MaxHeaderBytes` (gosec G112);
@@ -523,10 +603,15 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
        `exitAfterDefer`);
      - call `stop()` after the first signal so a second one force-kills;
      - flush OTel providers after the drain.
-   - **§13.2 health checker:** handle both `fmt.Fprintf` errors (errcheck), and give
-     `HealthState` a `String()` method (enumstringer). Report it with `%s`.
+   - **§13.2 health checker:** rename `HealthState` → `State` and `HealthChecker` → `Checker`
+     (revive stutter); handle both `fmt.Fprintf` errors (errcheck); give `State` a `String()`
+     (enumstringer) and report it with `%s`; add doc comments to every exported symbol
+     (godoclint, revive `exported`).
    - **Appendix B:** `fmt.Fprintf(&sb, …)` instead of `sb.WriteString(fmt.Sprintf(…))`
-     (staticcheck QF1012).
+     (staticcheck QF1012); add doc comments on `Error`, `Unwrap` and the enum constants.
+   - **Stopping rule:** the builder fixes **only** what `bin/custom-gcl run` reports on the
+     snippets, applying the same fix to the doc text. It never adds content beyond what makes
+     the snippets lint-clean.
 6. **Text fixes:**
    - §6: the persistent-flag allowlist gains `--log-format`;
    - the toolchain "Logging (large) | Zap" row is reworded as a benchmark-justified exception.
@@ -560,14 +645,24 @@ Phase 1 is done when each of the following is shown with real command output:
    - the registry-uniqueness test;
    - the disable-validation test (unknown name → error listing valid names);
    - the pin test (§4.4).
-2. **`task e2e` passes.** It builds `bin/custom-gcl` from `.custom-gcl.yml`, then runs the Go
-   test `e2e/e2e_test.go` (build tag `e2e`). That test executes the binary with
-   `--output.json.path stdout -c config/golangci.yml --enable-only tricorder` and asserts:
+2. **`task e2e` passes.** It builds `bin/custom-gcl` from `.custom-gcl.yml`, then runs
+   `go test -tags e2e ./e2e/...`. `e2e/e2e_test.go` executes the binary with
+   **`cmd.Dir` = the fixture module directory** and the arguments
+   `run --output.json.path stdout --show-stats=false -c <abs repo>/config/golangci.yml --enable-only tricorder ./...`.
+   - It decodes stdout with `json.Decoder`, reading one value (gate 2 S1).
+   - Because of D33, `Issues[].Pos.Filename` is relative to the fixture module (`a.go`).
+   - It asserts:
    - `e2e/testdata/current/` (go 1.27, real cobra v1.10.2): the sorted
-     `<rule>: <file>:<line>` list equals `e2e/testdata/current/expected.txt`. Every rule fires
-     at least once.
-   - **Disable:** a run with a config whose tricorder settings are `disable: [cobrarune]`
-     removes exactly the `cobrarune` lines.
+     `<rule>: <file>:<line>` list equals `e2e/testdata/current/expected.txt`, where `<rule>` is
+     the text before the first `: ` of `Issues[].Text`. Every rule fires at least once.
+   - **Disable:** the test reads `config/golangci.yml`, replaces the one line matching
+     `^\s*disable: \[\]$` with the same indentation plus `disable: [cobrarune]`, writes it to
+     `t.TempDir()/golangci.yml`, and runs with that config. The rest of the config, including
+     the issue caps, is unchanged; with D33 the config location doesn't affect paths. The
+     result must be exactly the first run's lines minus the `cobrarune` lines.
+   - **musttag:** `e2e/testdata/musttag/` holds a `(*viper.Viper).Unmarshal` call on an untagged
+     struct. A run with the **full** config (without `--enable-only`) reports a `musttag` finding
+     there, proving the §8 function entries fire.
    - **Suppression:** a line annotated `//nolint:tricorder // ctxname: e2e` produces no
      finding, and a `//nolint:ctxname` line still does, with golangci-lint's "unknown linters"
      warning (gate S7).
@@ -581,12 +676,14 @@ Phase 1 is done when each of the following is shown with real command output:
 4. **`config/golangci.yml` passes both** `golangci-lint config verify` **and**
    `bin/custom-gcl run` (§8), and `task floor:check` passes (§8.1).
 5. **D8 is checkable:**
-   - `docs/proposed/snippets/{server,health,validation}/` are compilable Go packages in the
-     main module, so `task ci` lints them with the baseline, and they must be clean;
-   - `docs_test.go` asserts that each snippet file's body appears verbatim inside a fenced
-     `go` block in `docs/proposed/go-standards.md`;
-   - the user has seen the diff between `docs/proposed/*` and `~/.config/reference/*`, and the
-     controller has applied it only on an explicit yes.
+   - the §9.2 item 5 snippet packages are compilable Go packages in the main module, so
+     `task ci` lints them with the baseline, and they must be clean;
+   - `docs_test.go` asserts that each snippet's `// doc:begin`…`// doc:end` region (markers
+     excluded, `zz_stubs.go` skipped) appears verbatim inside a fenced `go` block in
+     `docs/proposed/go-standards.md`;
+   - **post-run controller step, not an unattended success condition** (gate 2 m12): the user
+     sees the diff between `docs/proposed/*` and `~/.config/reference/*`, and the controller
+     applies it only on an explicit yes.
 6. **README records the measured `golangci-lint custom` build times**, cold (after
    `go clean -cache` in a throwaway `GOCACHE`) and warm, each with the command used.
 
