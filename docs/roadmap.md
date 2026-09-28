@@ -63,15 +63,27 @@ These come from `coverage.md`'s GAP and PARTIAL rows.
 - **Cobra:**
   - flags are kebab-case long names with single-character shorts (§6);
   - `Short` has no trailing period and is sentence case; `Long`/`Example` are present (§6.2);
-  - `PersistentFlags` only for `--json`, `--verbose` or `--config` (§6; replaces the blunt
-    forbidigo pattern);
+  - `PersistentFlags` only for `--json`, `--verbose`, `--config` or `--log-format` (§6, §7;
+    replaces the blunt forbidigo pattern);
+  - `cobraout`: handlers write through `cmd.OutOrStdout()`/`ErrOrStderr()`, never `os.Stdout`,
+    and the root sets `SilenceUsage` (D18);
   - no package-level `*cobra.Command` vars (§6; today this is lost when `cmd/` is excluded
     from gochecknoglobals).
 - **Tests:**
   - `*_integration_test.go` files carry `//go:build integration` (§8.1);
   - no mixing of testify and stdlib assertions in one file (§8.2);
   - tests don't write to relative paths; use `t.TempDir()` (§8.1);
-  - `goleak` is present in packages that start goroutines (§8.6).
+  - `goleak` is present in packages that start goroutines (§8.6);
+  - no reuse of a parent test's `assert.New(t)`/`require.New(t)` inside a `t.Run` closure: the
+    failure is attributed to the wrong test and the subtest reports PASS. No existing linter
+    catches this (confirmed, samber review).
+- **HTTP:** `srvtimeout`: an `http.Server` literal sets `ReadHeaderTimeout`, `ReadTimeout`,
+  `WriteTimeout` and `IdleTimeout`. It's a sibling of `httptimeout`; gosec G112 covers only
+  the read-header side.
+- **Config (D13):** `viperdefault` (candidate): every key read from a `viper.New()` instance
+  via `Unmarshal` into a struct has a `SetDefault` or `BindEnv`, because otherwise env-only
+  overrides are silently dropped (confirmed on v1.21.0). Decide in the brainstorm whether
+  static analysis can match struct `mapstructure` tags to defaults reliably.
 - **Build:** `package main` declares the `version`/`commit`/`date` vars (§9.2).
 - **Security:** a named-type `Secret` is used for fields named like secrets (§15.2).
   Low confidence; decide in this phase's brainstorm.
@@ -99,14 +111,20 @@ hasn't added it. If it has, mark it ENFORCED instead of writing it.
 These are the GAP rows produced by Phase 2. Likely candidates, to confirm in P2:
 - no `Get` prefix on getters;
 - `Must*` naming;
-- printf wrappers end in `f`;
 - a function that exits must not have pending defers;
 - subtest names without spaces;
-- test helpers call `t.Helper()`;
 - got-before-want in failure messages;
 - `%q` instead of `'%s'`;
 - flags defined only in `main`;
-- no goroutines in `init()`.
+- no goroutines in `init()`;
+- `typednilerr`: never return a typed-nil pointer as an `error`. No existing linter catches it
+  (confirmed: staticcheck, nilnil, nilnesserr, nilerr and vet nilness all miss it);
+- `logandreturn`: don't log an error and also return it (upstream-rules.md);
+- `regexpinfunc`: `regexp.MustCompile` with a constant pattern inside a function body belongs
+  in a package-level var. SA6000 only covers loops.
+
+(Printf wrappers ending in `f` and test helpers calling `t.Helper()` were removed from this
+list: the baseline covers them with `goprintffuncname` and `thelper`.)
 
 ## Phase 6: Module-wide analysis
 

@@ -54,6 +54,14 @@ The verified research behind this design is in `docs/research/`:
 | D10 | Name | `go-tricorder`; plugin/linter name `tricorder` | User choice (Star Trek scanner) |
 | D11 | Task runner | **Lowercase `taskfile.yml` plus `.taskfiles/`**, following the `github-actions-align` contract (`task ci` is what CI runs). Not Makefile, not mise | User decision, 2026-09-27. It supersedes the Makefile references in go-standards §2, §8.5, §9.2 and Appendix G (§9 below) |
 | D12 | Relationship to the fleet lint floor | `config/golangci.yml` is a **superset** of the `github-actions-align` template `templates/lint/.golangci.yml` (the "floor, not a ceiling"). Every linter in the floor stays enabled; any tricorder deviation carries a comment saying why | One baseline per fleet, not two competing ones (DRY) |
+| D13 | Config library (chaski C2) | **Viper everywhere**, with the file-plus-env pattern from §9: `viper.New()`, env prefix and key replacer, `SetDefault` for every key, `Unmarshal`, then validate | User decision. Verified on v1.21.0: without a default, `AutomaticEnv`+`Unmarshal` silently drops env-only keys. Evaluate experimental `BindStruct` later |
+| D14 | `prealloc` (fleet floor) vs capacity hints | Keep `prealloc` | The floor wins (D12) |
+| D15 | Enum zero value (samber) | New §4.2 rule: the zero value is a meaningful default or an explicit `Unknown`. Not linted; Appendix A is fixed to match | User decision |
+| D16 | `%w` vs `%v` (samber, Google) | `%w` by default; `%v` allowed at a deliberate public boundary with `//nolint:errorlint // hide internal chain` | User decision |
+| D17 | Example funcs (samber) | §8.1 carve-out: `ExampleXxx` goes in the external `foo_test` package with `// Output:` (enforced by `testableexamples`) | User decision |
+| D18 | Cobra output (samber) | Handlers use `cmd.OutOrStdout()`/`ErrOrStderr()`; the root sets `SilenceUsage: true`; with `--json`, also `SilenceErrors: true`, and `main` prints the error once. New §6.3, plus a `cobraout` analyzer in P3 | User decision |
+| D19 | `-race` vs `CGO_ENABLED=0` | §9.3 exception: race-enabled test runs set `CGO_ENABLED=1`; built and released binaries stay `CGO_ENABLED=0` | On linux, `-race` needs cgo (verified: `go: -race requires cgo`) |
+| D20 | Everything else from the chaski and samber reviews | Keep yours: explicit loggers (no global slog), OTel metrics on a separate port, §16 DI closed as manual constructors plus a dig/fx ban, no blanket `recover()`, always `doc.go`, deliberate dependency updates, and the "keep yours" rows in `docs/research/samber-review.md` §2 | User decision ("accept all") |
 
 ## 4. Architecture
 
@@ -142,7 +150,8 @@ is edited. Analyzers depend only on `x/tools` and `internal/gover`, never on eac
 |---|---|---|
 | `_` prefix on unexported globals (Uber) | Not enforced | — |
 | Line length (Uber's 99 columns) | Not enforced | `lll` stays off |
-| `iota + 1`, channel size 0/1, `&T{}` vs `new(T)`, capacity hints, naked bool args | Not enforced | — (Appendix A uses a meaningful zero value) |
+| `iota + 1`, channel size 0/1, `&T{}` vs `new(T)`, naked bool args | Not enforced | — (but §4.2 now requires a meaningful zero value, D15) |
+| Capacity hints | **Enforced in simple cases** | `prealloc`, which is in the fleet floor (D14 overrides the earlier "not enforced" default) |
 | Dot imports | Banned, except in external `_test` packages | revive `dot-imports` plus a test-file exclusion |
 | `os.Exit` / `log.Fatal` | Only in `main` | revive `deep-exit` |
 
@@ -217,7 +226,9 @@ version-gated case where relevant); and reports with the §4.2 message contract.
 
 ### 6.8 `nogoinctor` (§13: no goroutines in library constructors)
 - **Flags:** a `go` statement executed directly in a function named `New` or matching
-  `^[Nn]ew[A-Z0-9_]`. The walk doesn't descend into `FuncLit` bodies.
+  `^[Nn]ew[A-Z0-9_]`, **or in a builder method named `Build`** (§5.2 says `Build()` only
+  finalizes; the samber review found `.WithJanitor().Build()` starting goroutines). The walk
+  doesn't descend into `FuncLit` bodies.
 - **Ignores:** `package main`; `_test.go` files.
 - **Fix:** none.
 
@@ -242,7 +253,12 @@ version-gated case where relevant); and reports with the §4.2 message contract.
     `io.Writer`, suggest `fmt.Fprintf(w, …)`. golang/go#77581 found this is the better fix in
     most cases.
   - Otherwise suggest `fmt.Appendf(nil, …)` (or `Append`/`Appendln`).
-- **Fix:** none. The nil semantics differ (golang/go#77557).
+- **Also flags** `append(b, fmt.Sprintf(…)...)` and suggests `fmt.Appendf(b, …)`. x/tools only
+  matches the `[]byte(...)` form (`fmtappendf.go:36`, v0.49), and no baseline linter caught
+  this one (samber review).
+- **Fix:** none for the `[]byte(...)` form, because the nil semantics differ (golang/go#77557).
+  The `append(b, …...)` form **does** get a suggested fix: `b` is preserved, so there is no nil
+  issue. It has a `.golden` test.
 
 ## 7. `RULES.md`
 
@@ -279,6 +295,26 @@ as `UNMAPPED`.
   - Keep `intrange` and `testpackage` off; they contradict the modern-Go rules and §8.1
     respectively.
   - Add the §5 conflict defaults if they're missing: revive `dot-imports` and `deep-exit`.
+  - **Additions from the samber review** (each confirmed firing in a fixture, and each missing
+    from the research baseline):
+    - `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `nilerr`, `ineffassign`, `thelper`,
+      `goprintffuncname`, `forcetypeassert`, `recvcheck`, `musttag`, `testableexamples`.
+    - `musttag` gets viper `Unmarshal`/`UnmarshalKey` added to its `functions:`.
+    - `spancheck` with `checks: [end, set-status]`.
+    - sloglint `forbidden-keys` (PII) and `key-naming-case: snake`.
+    - `run.build-tags: [integration]`, so files tagged for integration tests get linted.
+    - A test-file exclusion for godoclint `require-doc`, which currently flags `TestXxx`.
+    - depguard bans:
+      - `math/rand$` (use `math/rand/v2`; the `$` leaves v2 alone);
+      - `go.uber.org/dig`, `go.uber.org/fx`;
+      - `github.com/samber/{lo,mo,ro,oops}`;
+      - `gofiber/fiber`, `swaggo/*`, `go.uber.org/mock`, `github.com/pkg/errors`;
+      - `go.uber.org/automaxprocs` (unneeded since Go 1.25);
+      - `golang.org/x/crypto/{sha3,hkdf,pbkdf2}` (stdlib since 1.24);
+      - `hashicorp/go-multierror`, `go.uber.org/multierr` (use `errors.Join`).
+    - forbidigo + depguard scoped with `files: ["!**/cmd/**","!$test"]`: viper and cobra only
+      under `cmd/`, and no global `viper.*`.
+  - `prealloc` stays enabled because it is in the fleet floor (D14).
 - Every linter setting carries a comment giving the go-standards section or source it enforces.
 
 ## 9. Reference-doc corrections (Phase 1; the diff is shown to the user before saving)
@@ -313,7 +349,49 @@ as `UNMAPPED`.
    - §9.2;
    - Appendix G, which becomes a taskfile example with `-ldflags` version injection,
      `-trimpath`, and `go test -race`, consistent with the github-actions-align `go.yml`.
-3. **§17:** add a changelog row.
+3. **Decisions D13–D19:**
+   - §10 and the 12-factor mapping get the Viper file-plus-env pattern and its `SetDefault`
+     trap (D13).
+   - §4.2 gets the zero-value rule, and Appendix A is fixed to match (D15).
+   - §4.4 gets the `%v` boundary exception (D16).
+   - §8.1 gets the Example-func carve-out (D17).
+   - §6.1 moves from `os.Stdout` to `cmd.OutOrStdout()`, and a new §6.3 covers
+     `SilenceUsage`/`SilenceErrors` and exit codes (D18).
+   - §9.3 gets the race-test cgo exception (D19).
+4. **Places where the standards break their own linters:**
+   - §13.1's reference server sets `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`,
+     `IdleTimeout` and `MaxHeaderBytes`; without them it fails gosec G112.
+   - §13.1 calls `stop()` after the first signal so a second SIGINT/SIGTERM force-kills a stuck
+     drain (from chaski), and flushes OTel providers after the drain.
+   - §6's persistent-flag allowlist gains `--log-format`, which §7 requires.
+   - The toolchain row "Logging (large) | Zap" is reworded as an exception needing a benchmark,
+     to match §7.
+5. **Adopted from chaski (text only, not lintable):**
+   - §3 go-directive policy: pin to the lowest `1.N.0` the dependencies allow; raise it only
+     when needed; run `go fix ./...` after a toolchain bump.
+   - Idempotent reconcilers, generators and subcommands.
+   - Classify errors in one `errors.Is` switch at the boundary.
+   - Comments explain non-obvious constraints and never describe the change.
+   - `main.go` is wiring only.
+   - `GOMEMLIMIT` for services in containers.
+6. **Close §16 open questions:**
+   - DI is manual constructors plus functional options, with dig/fx banned (D20).
+   - The logging-framework question and the CLI flag-inheritance question both resolve to
+     current text.
+7. **§17:** add a changelog row.
+
+### `modern-go-guidelines.md`: proposed replacement (confirm at diff time)
+
+The `use-modern-go` CLI (plugin v1.1.1, run 2026-09-27 with `list --go-version 1.27`) already
+has correct `omitzero` guidance ("keep omitempty for … slices, and maps") and a complete Go 1.27
+section. Keeping a hand-maintained copy in sync is the DRY violation that caused this file's
+errors. Proposal: shrink the file to three things:
+- a pointer to the CLI as the source of truth;
+- a short "local deltas" section: D7 (report `b.Loop`/`fmt.Appendf`, no auto-fix), and
+  `encoding/json/v2` only for new code;
+- the verified corrections listed above.
+
+The item-by-item edits listed above apply only if the user rejects this proposal.
 
 ## 10. Testing and done criteria
 
