@@ -738,7 +738,9 @@ Phase 1 is done when each of the following is shown with real command output:
      `^\s*disable: \[\]$` with the same indentation plus `disable: [cobrarune]`, writes it to
      `t.TempDir()/golangci.yml`, and runs with that config. The rest of the config, including
      the issue caps, is unchanged; with D33 the config location doesn't affect paths. The
-     result must be exactly the first run's lines minus the `cobrarune` lines.
+     result must be exactly the first run's lines minus the `cobrarune` lines. Both runs must exit
+     1 and the first must contain a `cobrarune` line (positive control), so a run where tricorder
+     never loaded cannot pass (Task 14 ruling).
    - **musttag:** `e2e/testdata/musttag/` holds a `(*viper.Viper).Unmarshal` call on an untagged
      struct. A run with the **full** config (without `--enable-only`) reports a `musttag` finding
      there, proving the §8 function entries fire.
