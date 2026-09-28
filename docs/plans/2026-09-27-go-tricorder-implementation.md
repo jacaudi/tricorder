@@ -4084,7 +4084,7 @@ Expected: exit 0, and `git log -1 --format=%s` prints `feat(analyzers): add benc
 
 **Interfaces:**
 - Consumes: `scope.Files, gover.FileAtLeast` from Task 1.
-- Produces: `sprintfbytes.Analyzer *analysis.Analyzer` with `Name: "sprintfbytes"`; it suggests `fmt.Append*` over `[]byte(fmt.Sprint*(…))`, fixing the append form (design §6.10).
+- Produces: `sprintfbytes.Analyzer *analysis.Analyzer` with `Name: "sprintfbytes"`; it suggests `fmt.Append*` over `[]byte(fmt.Sprint*(…))`, no auto-fix (D7; design §6.10).
 
 - [ ] **Step 1: Write the failing test and its fixtures**
 
