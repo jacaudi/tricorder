@@ -43,7 +43,12 @@ Most of the upstream catalogue is probably already covered by revive, staticchec
 vet, but that hasn't been proven.
 
 1. For every `UNMAPPED` row in `RULES.md` (from `upstream-rules.md`), write a bad-code fixture
-   and run the baseline config against it.
+   and run the baseline config against it. **Commit every fixture** (user decision 2026-09-28)
+   as one e2e coverage suite: a fixture module `e2e/testdata/upstream/` with one small file per
+   row, a golden `expected.txt` of `linter file:line` (no message text, so it churns only on real
+   behaviour changes), and one e2e test comparing the two. It proves each ENFORCED claim and
+   flags upstream drift on every golangci-lint bump; GAP and PARTIAL fixtures become P5's
+   analyzer testdata.
 2. Record ENFORCED / PARTIAL / GAP with evidence.
 3. Enable or tune any existing linter settings that close gaps. Examples: the revive rules
    `receiver-naming`, `error-strings` and `bare-return` (`var-naming`, `indent-error-flow` and
