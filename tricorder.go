@@ -6,12 +6,16 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
+
+	"github.com/jacaudi/tricorder/analyzers/ctxname"
 )
 
 // All returns every tricorder analyzer, one per rule. Adding a rule means
 // adding one line here; no other analyzer changes.
 func All() []*analysis.Analyzer {
-	return []*analysis.Analyzer{}
+	return []*analysis.Analyzer{
+		ctxname.Analyzer,
+	}
 }
 
 // Select returns All minus the analyzers named in disable. Every name in

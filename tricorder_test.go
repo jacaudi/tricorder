@@ -43,3 +43,25 @@ func TestSelectRejectsUnknownRule(t *testing.T) {
 		t.Errorf("Select([nosuchrule]) error = %q, want it to name the unknown rule", err)
 	}
 }
+
+func TestSelectDisablesNamedRule(t *testing.T) {
+	got, err := Select([]string{"ctxname"})
+	if err != nil {
+		t.Fatalf("Select([ctxname]) error = %v, want nil", err)
+	}
+	if len(got) != len(All())-1 {
+		t.Errorf("Select([ctxname]) returned %d analyzers, want %d", len(got), len(All())-1)
+	}
+	for _, a := range got {
+		if a.Name == "ctxname" {
+			t.Error("Select([ctxname]) still includes ctxname")
+		}
+	}
+}
+
+func TestSelectErrorListsValidRules(t *testing.T) {
+	_, err := Select([]string{"nosuchrule"})
+	if err == nil || !strings.Contains(err.Error(), "valid rules: ") || !strings.Contains(err.Error(), "ctxname") {
+		t.Errorf("Select([nosuchrule]) error = %v, want it to list the valid rules, including ctxname", err)
+	}
+}
