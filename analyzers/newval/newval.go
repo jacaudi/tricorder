@@ -229,6 +229,9 @@ func lineRange(fset *token.FileSet, f *ast.File, stmt ast.Stmt) (start, end toke
 		if n.Pos() < end && n.End() > start {
 			return token.NoPos, token.NoPos, false // keep comments touching the line(s)
 		}
+		if tf.Line(n.End()) == first-1 {
+			return token.NoPos, token.NoPos, false // keep a comment documenting the line above
+		}
 	}
 	return start, end, true
 }

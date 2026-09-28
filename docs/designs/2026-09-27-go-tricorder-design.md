@@ -43,7 +43,7 @@ The verified research behind this design is in `docs/research/`:
   in about 10 lines.
 - Repo-structure checks (layout, taskfile contract, README, cgo, vendor, tidy, govulncheck).
   These are outside go/analysis and are a separate sub-project on the roadmap.
-- Auto-fixes for contested idioms (§6.9 and §6.10, except the nil-safe `append` form in §6.10).
+- Auto-fixes for contested idioms (§6.9 and §6.10).
 - An end-to-end test of `config/custom-gcl.yml` as a consumer would use it. That needs a tagged,
   published go-tricorder version, and there is no remote yet (§12). Phase 1 checks it statically
   (§10.1); the live test belongs to "Fleet integration" on the roadmap.
@@ -297,9 +297,9 @@ with the §4.2 message contract. Gated analyzers also have a below-gate case (mo
 
 ### 6.4 `httptimeout` (§15.1)
 - **Flags:** a composite literal of type `net/http.Client` with no `Timeout` key, or with
-  `Timeout` set to a constant zero.
+  `Timeout` set to a constant ≤ 0 (a negative `Timeout` also means no deadline).
 - **Ignores:** a non-constant `Timeout`; `_test.go` files (httptest clients).
-- **Reports at:** the `Timeout` key when it is present with a constant zero, otherwise the composite literal (D42). Positional literals are skipped; vet `composites` reports them.
+- **Reports at:** the `Timeout` key when it is present with a constant ≤ 0, otherwise the composite literal (D42). Positional literals are skipped; vet `composites` reports them.
 - **Fix:** none.
 - **Scope note:** assignments after construction are not tracked. `http.DefaultClient` is already
   covered by forbidigo/noctx.
@@ -712,7 +712,7 @@ Phase 1 is done when each of the following is shown with real command output:
 
 1. **`task test` passes:**
    - analysistest for all 10 analyzers;
-   - golden-fix tests for `newval` and `sprintfbytes`;
+   - a golden-fix test for `newval`, plus a `sprintfbytes` golden pinning that no fix is emitted;
    - the `newval` loop, closure, `goto`, shadowed-`new`, shadowed-identifier and non-constant
      (`time.Now()`, reassigned variable) negatives;
    - the `internal/gover` table test, including a missing entry, `""`, `go1.26` vs

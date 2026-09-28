@@ -42,7 +42,7 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 		if !ok || key.Name != "Timeout" {
 			continue
 		}
-		if v := pass.TypesInfo.Types[kv.Value].Value; v != nil && constant.Sign(v) == 0 {
+		if v := pass.TypesInfo.Types[kv.Value].Value; v != nil && constant.Sign(v) <= 0 {
 			pass.Reportf(key.Pos(), message)
 		}
 		return

@@ -103,3 +103,9 @@ func commentAfter() *int {
 	side()
 	return &x // want `x is declared only to take its address; use new\(40\)`
 }
+
+func commentAbove() *int {
+	// timeout is the request budget in seconds
+	timeout := 30
+	return &timeout // want `timeout is declared only to take its address; use new\(30\)`
+}

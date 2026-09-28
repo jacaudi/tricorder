@@ -14,6 +14,7 @@ func clients() []*http.Client {
 		{}, // want `http.Client without a Timeout`
 		{Transport: http.DefaultTransport}, // want `http.Client without a Timeout`
 		{Timeout: 0}, // want `http.Client without a Timeout`
+		{Timeout: -1}, // want `http.Client without a Timeout`
 		&http.Client{}, // want `http.Client without a Timeout`
 	}
 }
