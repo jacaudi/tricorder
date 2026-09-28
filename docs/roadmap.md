@@ -87,8 +87,12 @@ These come from `coverage.md`'s GAP and PARTIAL rows.
   overrides are silently dropped (confirmed on v1.21.0). Decide in the brainstorm whether
   static analysis can match struct `mapstructure` tags to defaults reliably.
 - **Build:** `package main` declares the `version`/`commit`/`date` vars (§9.2).
-- **Security:** a named-type `Secret` is used for fields named like secrets (§15.2).
-  Low confidence; decide in this phase's brainstorm.
+- **Security:** `secretfield`: a struct holding a `Secret` in an unexported field must
+  implement `String`, `GoString` and `LogValue` (design D40; the leak was verified). Also
+  consider flagging string fields named like secrets that aren't `Secret` (low confidence;
+  decide in this phase's brainstorm).
+- **Panics:** `libpanic`: no `panic` in non-main, non-test code outside `Must*` functions and
+  panic-to-error functions (design D36; Effective Go #panic).
 
 ## Phase 4: Modern-idiom gaps
 
@@ -122,6 +126,16 @@ These are the GAP rows produced by Phase 2. Likely candidates, to confirm in P2:
 - `logandreturn`: don't log an error and also return it (upstream-rules.md);
 - `regexpinfunc`: `regexp.MustCompile` with a constant pattern inside a function body belongs
   in a package-level var. SA6000 only covers loops.
+- Effective Go gaps (`docs/research/effective-go-audit.md` §3b):
+  - getters without a `Get` prefix;
+  - canonical method names only with canonical signatures (no `ToString`);
+  - error types with an `error` field must implement `Unwrap`;
+  - `String` on a pointer receiver while `T` values are printed;
+  - `Lock()` without `defer Unlock()`;
+  - debug placeholders such as `var _ = pkg.X`;
+  - a composite literal instead of `new` followed by field assignments;
+  - a sole exported type's constructor is `New`, not `NewT`;
+  - a signal-only `chan bool` becomes `chan struct{}`/close or a `context`.
 
 (Removed from this list because existing linters cover them: printf wrappers ending in `f`
 (`goprintffuncname`), test helpers calling `t.Helper()` (`thelper`), exiting with pending defers
@@ -163,8 +177,8 @@ are tracked here rather than as issues.
 
 - **`templates/taskfiles/go.yml`:** adopt go-tricorder's own D25 deviation: `lint` depends on a
   `gcl:build` task (`golangci-lint custom` with `sources:`/`generates:`) and runs `bin/custom-gcl run`.
-  `fmt`/`fmt:check` keep the stock `golangci-lint fmt`, which works with a plugin config
-  (verified, design gate 1).
+  `fmt`/`fmt:check` also run through `bin/custom-gcl fmt`, so one golangci-lint version is used
+  (design D25).
 - **`templates/lint/.golangci.yml`:** replace it with, or generate it from, go-tricorder's
   `config/golangci.yml`, so the fleet has one baseline and not two (D12). Also add
   `templates/.custom-gcl.yml`.
@@ -173,6 +187,8 @@ are tracked here rather than as issues.
     `# renovate:` annotation;
   - confirm that git and network access are available to `golangci-lint custom` in CI;
   - cache `bin/custom-gcl` keyed on `.custom-gcl.yml` plus the plugin version.
+- **`gitignore.base` drift:** the fleet template commits `.worktrees/` to `.gitignore`, while
+  feature-workflow keeps it in `.git/info/exclude`. Reconcile the template.
 - **Decide:** whether CI builds the custom binary per repo (simple, but costs build time) or
   downloads a prebuilt `custom-gcl` released by go-tricorder (faster, but adds a release
   pipeline). Measure the cold build time in Phase 1 first.

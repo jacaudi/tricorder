@@ -2,8 +2,8 @@
 
 **Date:** 2026-09-27
 **Status:** Approved design, Phase 1 scope. Revised after design gate 1
-(`docs/research/design-gate-1.md`) and design gate 2 (`docs/research/design-gate-2.md`). All
-blocking and significant findings from both passes are addressed.
+(`docs/research/design-gate-1.md`), gate 2 (`design-gate-2.md`) and gate 3 (`design-gate-3.md`),
+and after the Effective Go audit (`effective-go-audit.md`, D36–D41).
 **Module:** `github.com/jacaudi/tricorder`
 **Roadmap (all phases):** [`docs/roadmap.md`](../roadmap.md)
 
@@ -30,7 +30,9 @@ The verified research behind this design is in `docs/research/`:
 | `plugin-mechanics.md` | golangci-lint v2 module-plugin workflow, verified end to end in a throwaway spike, with gotchas |
 | `baseline.golangci.yml` | The existing-linter baseline that the coverage research verified |
 | `samber-review.md`, `chaski-AGENTS.snapshot.md` | External reviews that fed D13–D20 |
-| `design-gate-1.md` | The adversarial review this revision answers |
+| `design-gate-1.md`, `design-gate-2.md`, `design-gate-3.md` | The adversarial reviews this revision answers |
+| `effective-go-audit.md` | All 131 Effective Go practices classified against the standards and configs; source of D36–D41 |
+| `sources/` | Snapshots of the upstream style documents |
 
 ## 2. Non-goals
 
@@ -81,10 +83,16 @@ The verified research behind this design is in `docs/research/`:
 | D29 | `modern-go-guidelines.md` | Becomes a **generated snapshot**: `task docs:mgg` writes the CLI's `list --go-version <v>` output (dated) plus a hand-written "local deltas" section. The CLI's `omitzero` wording ("bool, numeric, struct, and time fields; keep omitempty for strings, slices, maps") is accepted as is. Item-by-item corrections are dropped | User decision after pros/cons: "generate, don't hand-sync" (engineering-principles DRY) |
 | D30 | `enumstringer` scope (gate S10, gate 2 S4) | Only **sequential** iota groups: the first constant's value expression is exactly `iota` or `iota + <int literal>`. Bitmasks (`1 << iota`) and computed units (`1 << (10 * (iota + 1))`) are excluded | User decision: matches go-standards §4.2 "iota enums" and avoids false positives on unit types, ports and bitmasks |
 | D31 | Remaining upstream conflicts (gate S11) | #3 imports: goimports with `local-prefixes` set to the module (three groups). #6 compile-time interface assertions: allowed, not required. #16 keyed literals: required for other packages' types only (vet `composites`). #17b underscores in test package names: not enforced | User decision ("accept all four"). With D31, all 17 upstream conflicts are resolved |
+| D32 | Rule IDs next to x/tools names (gate minor) | Rename the D7 analyzers `benchloop` (was `bloop`) and `sprintfbytes` (was `fmtappendf`) | Avoids output that reads like the x/tools modernize analyzers of the same names |
 | D33 | Config path base (gate 2 N-B1) | `config/golangci.yml` sets `run.relative-path-mode: gomod` | golangci-lint resolves the `.golangci.yml` symlink, so the default `cfg` mode makes every path `../…`. That broke the `^analyzers/` exclusion and editor output (reproduced). `gomod` fixes both, is a no-op for consumers whose config is at the module root, and gives e2e stable `a.go`-style paths |
 | D34 | `sprintfbytes` and `w.Write([]byte(fmt.Sprintf(…)))` (gate 2 S2) | Not reported by tricorder. It already fires staticcheck `QF1012` and gocritic `preferFprint` | §2 non-goal: don't duplicate maintained linters |
 | D35 | Standards code snippets (gate 2 N-B3) | Compilable snippets with `// doc:begin` / `// doc:end` markers; stubs in `zz_stubs.go`; the fixed layout in §9.2 item 5. Exported snippet symbols carry doc comments and avoid stutter (`health.State`, `health.Checker`), because the standards' own examples must obey §11.2 and revive `exported` | So D8 ("docs and linter agree") needs no judgment call |
-| D32 | Rule IDs next to x/tools names (gate minor) | Rename the D7 analyzers `benchloop` (was `bloop`) and `sprintfbytes` (was `fmtappendf`) | Avoids output that reads like the x/tools modernize analyzers of the same names |
+| D36 | Effective Go conflicts (audit §2) | Keep go-standards, and write each rule with its Effective Go counterpoint cited: **no `init()`** (EG#init; D26); **return structs**, with the carve-out that returning a *stdlib* interface (`hash.Hash32`, `io.Reader`, `cipher.Block`) from a constructor is fine (EG#generality; ireturn `allow: [stdlib]` already permits it); **no blanket `recover()`**, allowing only a panic converted to an error inside one package and a log-then-re-panic (EG#recover; D20); the `1 << (10 * (iota + 1))` form for computed units (EG#constants vs `iotamixing`); and a new **§4.4 rule: no `panic` in library code except `Must*` functions** | User decision after pros/cons |
+| D37 | Effective Go practices enforceable by existing linters (audit §3a) | Enable in the baseline: `nakedret` (default `max-func-lines: 30`); revive `superfluous-else`, `confusing-results`, `defer`, `package-directory-mismatch`, `blank-imports`; forbidigo `^runtime\.NumCPU$` (use `runtime.GOMAXPROCS(0)`), `^os\.Is(NotExist\|Exist\|Permission\|Timeout)$` (use `errors.Is` with `fs.Err*`), `^http\.(Handle\|HandleFunc)$` (use an explicit `ServeMux`); depguard `log$` (use `log/slog`, §7) | User decision. Each fired on Effective Go's own code (audit fixtures). revive `bare-return` is **not** used: it flags EG's `ReadFull` |
+| D38 | Discarded errors (EG#blank_assign, CRC, Google) | errcheck `check-blank: true`. go-standards documents two idioms: for writes, `defer func() { err = errors.Join(err, f.Close()) }()`; for read-only closes, `defer f.Close() //nolint:errcheck // read-only` | User decision after pros/cons |
+| D39 | Embedding exported types in exported structs (EG vs Uber) | **Allowed**, not enforced. go-standards notes that promoted methods become permanent public API, so prefer a named field unless the promotion is the point | User decision |
+| D40 | `Secret` type (go-standards §15.2) | **The standard's claim is false** (verified: `%#v` prints `"hunter2"`, `%d` leaks, and a `Secret` in an unexported struct field leaks via `%v`, `%+v` and slog). `docs/proposed/go-standards.md` fixes §15.2: `Secret` adds `GoString() string`, `Format(fmt.State, rune)` and `LogValue() slog.Value`, each redacting; plus a rule that any struct holding a `Secret` in an unexported field implements `String`, `GoString` and `LogValue`. A `secretfield` analyzer for that rule is on the roadmap (P3) | Factual security bug; the user reviews the diff (D8) |
+| D41 | Self-lint conventions for the analyzers (gate 3 S-5) | No exclusions. Analyzer code uses comma-ok assertions (`insp, ok := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector); if !ok { return nil, errors.New("tricorder: inspector result missing") }`, and `n, ok := node.(*ast.UnaryExpr)`) to satisfy `forcetypeassert`, and `if` comparisons instead of `switch` on `go/token.Token` values to satisfy `exhaustive` | Keeps the baseline unmodified for the tool's own code |
 
 ## 4. Architecture
 
@@ -95,7 +103,9 @@ go-tricorder/
   tricorder.go                 func All() []*analysis.Analyzer: the single registry list
   plugin/                      register.Plugin("tricorder", New) in the one allowed init() (D26)
   config/golangci.yml          baseline config for consuming repos AND for this repo (single source)
-  config/custom-gcl.yml        consumer template: golangci-lint v2.14.0 + this plugin by version
+  config/custom-gcl.yml        consumer template: golangci-lint v2.14.0 + this plugin at
+                               `version: v0.1.0`, the planned first tag; a comment says so, and the
+                               live test waits for Fleet integration (§2)
   config/fleet-floor.golangci.yml  pinned snapshot of the github-actions-align floor, with provenance
   .golangci.yml                symlink to config/golangci.yml (editors and tools find it at the root)
   .custom-gcl.yml              this repo's own build (plugin by local path: .)
@@ -224,7 +234,7 @@ resolved with D31):**
 | Line length (Uber's 99 columns) | Not enforced | `lll` stays off |
 | `iota + 1`, channel size 0/1, `&T{}` vs `new(T)`, naked bool args | Not enforced | — (but §4.2 now requires a meaningful zero value, D15) |
 | Capacity hints | **Enforced in simple cases** | `prealloc`, in the fleet floor (D14) |
-| Dot imports | Banned, except in `_test.go` files | revive `dot-imports` plus a `_test\.go` exclusion. Known looseness: this also exempts same-package tests, where the canon allows only external tests |
+| Dot imports | Banned, except in `_test.go` files | revive `dot-imports` plus the exclusion `{path: _test\.go, linters: [revive], text: "^dot-imports: "}`. The `text:` is required: without it the rule silences every floor revive rule in tests. Known looseness: this also exempts same-package tests, where the canon allows only external tests |
 | `os.Exit` / `log.Fatal` | Only in `main` | revive `deep-exit` |
 | Import grouping | std / third-party / local | goimports `local-prefixes` set to the module (D31) |
 | Compile-time interface assertions | Allowed, not required | — (D31) |
@@ -302,11 +312,13 @@ with the §4.2 message contract. Gated analyzers also have a below-gate case (mo
 
 ### 6.6 `enumstringer` (§4.2; D21, D30)
 - **Flags:** a package-level named type with a basic **integer** underlying type, declared with
-  at least two constants in a `const` group that uses `iota`, whose value method set lacks
+  at least two constants in a **sequential iota group** (D30: the group's first constant's value
+  expression is exactly `iota` or `iota + <int literal>`), whose value method set lacks
   `String() string`.
 - **Ignores:**
   - string enums (D21);
-  - integer types whose constants don't use `iota` (units, ports, bitmasks; D30);
+  - integer types whose constants aren't a sequential iota group: no iota (ports), bitmasks
+    (`1 << iota`) and computed units (`1 << (10 * (iota + 1))`) (D30);
   - types that already have `String`, including one generated by `stringer` (generated files are
     type-checked with the package);
   - `_test.go` files.
@@ -331,9 +343,14 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
      **same object** it resolves to at the declaration (gate 2 N-B2: a shadowing `limit := 20`
      turned `10` into `20`).
 - **Reports at:** the `&x` expression.
+- **Reported only when `<expr>` is a compile-time constant** (`TypeAndValue.Value != nil`).
+  Constants have no evaluation order, so moving them is safe. Non-constant expressions like
+  `time.Now()`, or a variable reassigned between the declaration and `&x`, change meaning
+  (gate 3 S-4, verified) and are never reported.
 - **Fix:** offered only when `<expr>` is a **basic literal**, optionally with a unary `-` or `+`
   (`30`, `-1`, `"s"`, `2.5`). Such an expression has no identifiers and no side effects, so it
-  can move safely. Identifiers such as `true` or named constants get the diagnostic only. The
+  can move safely. Named constants and `true`/`false` get the diagnostic only (condition 5
+  guards their resolution). The
   fix replaces `&x` with `new(<expr>)` and deletes the declaration. It has a `.go.golden` test,
   plus negative tests for the loop, closure, `goto`, shadowed-`new` and shadowed-identifier
   cases.
@@ -404,8 +421,12 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 **ID format:**
 - `GS-<n>` for go-standards and modern-guideline rows, numbered in `coverage.md` order;
 - `UP-<n>` for `upstream-rules.md` rows, numbered in file order;
-- `SR-<n>` for samber-review additions;
-- `TR-<rule>` for tricorder analyzers (for example `TR-ctxname`).
+- `SR-<n>` for samber-review additions, numbered by the `#` column of `samber-review.md` §3;
+- `EG-<id>` for Effective Go practices, using `effective-go-audit.md` §5's IDs (F1, N1, CS3, …)
+  and its classes. ENFORCED rows cite the linter;
+- `TR-<rule>` for tricorder analyzers (for example `TR-ctxname`). When an analyzer closes a
+  `GS-`/`UP-`/`EG-` gap, that row becomes `ENFORCED` with "Enforced by: tricorder `<rule>`";
+  the `TR-` row stays as the analyzer's catalogue entry.
 
 The conflicts table uses `C01`–`C17`, in `upstream-rules.md`'s conflict order. C14
 (`recover`) resolves via D20.
@@ -452,7 +473,7 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
   50).
 - **Keep off:** `intrange` (contradicts the modern-Go rules) and `testpackage` (contradicts
   §8.1).
-- **§5 defaults:** revive `dot-imports` (with the `_test\.go` exclusion) and `deep-exit`;
+- **§5 defaults:** revive `dot-imports` (with the text-pinned `_test\.go` exclusion from §5) and `deep-exit`;
   goimports `local-prefixes: [github.com/jacaudi/tricorder]`. Consumers change that value to
   their own module path; a comment says so.
 - **Additions from the samber review:**
@@ -460,8 +481,8 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
     `goprintffuncname`, `forcetypeassert`, `recvcheck`, `musttag`, `testableexamples`;
   - `musttag` `functions:` entries `{name: "(*github.com/spf13/viper.Viper).Unmarshal", tag: mapstructure, arg-pos: 0}`
     and `{name: "(*github.com/spf13/viper.Viper).UnmarshalKey", tag: mapstructure, arg-pos: 1}`.
-    musttag matches `callee.FullName()` (gate 2 S12). Firing is unverified, so e2e can't prove
-    it; a fixture check is a Phase 1 test item (§10.1);
+    musttag matches `callee.FullName()` (gate 2 S12); firing was verified in gate 3, and the
+    e2e musttag fixture (§10.2) keeps it proven;
   - `spancheck` with `checks: [end, set-status]`;
   - sloglint `forbidden-keys: [password, passwd, secret, token, api_key, apikey, authorization,
     cookie, ssn, credit_card]` and `key-naming-case: snake`;
@@ -498,10 +519,26 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
     it is inert in consumer repos;
   - the two justified nolints live in `plugin/`.
 - **`prealloc`** stays enabled (D14).
+- **Effective Go additions (D37, D38):**
+  - `nakedret` (defaults);
+  - revive rules `superfluous-else`, `confusing-results`, `defer`, `package-directory-mismatch`,
+    `blank-imports`;
+  - errcheck `check-blank: true`;
+  - depguard deny `log$` (message: use `log/slog`, go-standards §7);
+  - forbidigo patterns, verbatim:
+    ```
+    ^runtime\.NumCPU$
+    ^os\.Is(NotExist|Exist|Permission|Timeout)$
+    ^http\.(Handle|HandleFunc)$
+    ```
+    with messages `use runtime.GOMAXPROCS(0) (Effective Go #parallel)`,
+    `use errors.Is(err, fs.ErrNotExist) etc. (Effective Go #blank_assign)`, and
+    `use an explicit http.ServeMux (Effective Go #web_server)`.
 - **forbidigo PersistentFlags message:** it lists the allowed persistent flags as `--json`,
   `--verbose`, `--config` and `--log-format` (go-standards §6/§7, gate 2 m13).
 - **Comments:** every linter setting carries a comment giving the go-standards section or source
-  it enforces.
+  it enforces. Comments go on the line **above** the setting (a YAML head comment), never
+  inline. This keeps the e2e marker line `disable: []` bare, as the §10.2 regex needs.
 
 ### 8.1 "Superset of the fleet floor" (D12), checked by `task floor:check` (uses `yq` v4)
 
@@ -522,8 +559,9 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
 9. `run.tests` is `true`, and `linters.exclusions.generated` and
    `formatters.exclusions.generated` are `lax`, as in the floor.
 10. Every `linters.exclusions.rules` entry and every exclusion path in ours that is not in the
-    floor carries a YAML comment beginning `deviation:`, checked with yq `head_comment` /
-    `line_comment` (supported on v4.53.2, verified). This makes "every deviation is commented"
+    floor carries a YAML **head comment on the sequence item** (the line(s) directly above `- `)
+    in which **some line begins with `deviation:`**. This is checked with yq `head_comment` on
+    the item (supported on v4.53.2, verified); inline comments are not accepted. This makes "every deviation is commented"
     and "no added exclusion silently disables a floor linter" checkable.
 
 `floor:check` prints each failed item and exits non-zero. It is part of `task ci` in this repo.
@@ -586,6 +624,8 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
      - `snippets/core/errors.go`, `package core`.
      - `snippets/core/zz_stubs.go`, holding Appendix A's `ResourceRef` and `LifecycleStatus`
        (with `String()`) so Appendix B compiles.
+   - **Build output:** the fleet `task build` (`go build -o bin/ ./...`) also emits `bin/server`
+     from this snippet. That is accepted; `bin/` is git-ignored.
    - **Markers:** each snippet file except `zz_stubs.go` holds exactly one
      `// doc:begin` … `// doc:end` region. The package clause and imports sit **outside** it,
      and the region's text is what the doc shows.
@@ -602,16 +642,26 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
      - no `os.Exit` while `defer stop()` is pending; use the `run() error` pattern (gocritic
        `exitAfterDefer`);
      - call `stop()` after the first signal so a second one force-kills;
-     - flush OTel providers after the drain.
+     - flush OTel providers after the drain;
+     - **the shutdown context is `context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)`**
+       and is never derived directly from the signal context. That context is already cancelled
+       when shutdown starts: a lint-clean `context.WithTimeout(ctx, …)` dropped the in-flight
+       request (`curl: (52) Empty reply`, gate 3 B-1). `contextcheck` rejects
+       `context.Background()` here, so `WithoutCancel` is the only form that is both correct and
+       lint-clean;
+     - `main` passes `shutdown` as a no-op closure `func(context.Context) error { return nil }`,
+       with a comment naming `TracerProvider.Shutdown` / `MeterProvider.Shutdown` as the real
+       value;
+     - logging inside `run` uses the `…Context` slog variants (sloglint).
    - **§13.2 health checker:** rename `HealthState` → `State` and `HealthChecker` → `Checker`
      (revive stutter); handle both `fmt.Fprintf` errors (errcheck); give `State` a `String()`
      (enumstringer) and report it with `%s`; add doc comments to every exported symbol
      (godoclint, revive `exported`).
    - **Appendix B:** `fmt.Fprintf(&sb, …)` instead of `sb.WriteString(fmt.Sprintf(…))`
      (staticcheck QF1012); add doc comments on `Error`, `Unwrap` and the enum constants.
-   - **Stopping rule:** the builder fixes **only** what `bin/custom-gcl run` reports on the
-     snippets, applying the same fix to the doc text. It never adds content beyond what makes
-     the snippets lint-clean.
+   - **Stopping rule:** the builder applies **exactly** the items listed in this item 5 plus
+     whatever `bin/custom-gcl run` reports on the snippets, and nothing else. Each change is
+     applied to the doc text too.
 6. **Text fixes:**
    - §6: the persistent-flag allowlist gains `--log-format`;
    - the toolchain "Logging (large) | Zap" row is reworded as a benchmark-justified exception.
@@ -625,7 +675,26 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
    - `GOMEMLIMIT` in containers.
 8. **§16:** close DI (manual constructors plus functional options, dig/fx banned); the logging
    and flag-inheritance questions resolve to the current text.
-9. **§17:** add a changelog row.
+9. **Effective Go decisions (D36–D40), as go-standards text:**
+   - §5.4: the no-`init()` rule with EG#init cited as the counterpoint (D26, D36);
+   - §12: the stdlib-interface return carve-out (D36);
+   - §4.4 or a new §4.5 "Panics":
+     - no `panic` in library code except `Must*`;
+     - no blanket `recover()`; allowed are panic converted to an error inside one package, and
+       log-then-re-panic;
+     - re-panic with `pe, ok := e.(Error); if !ok { panic(e) }` (D36, and the audit's CONFLICT
+       #7);
+   - §4.2: the computed-unit iota form `KB ByteSize = 1 << (10 * (iota + 1))` (D36);
+   - §4.4: the two `Close` idioms under errcheck `check-blank` (D38);
+   - §4.1 or §12: the embedding note (D39);
+   - §15.2: the `Secret` fix (D40): `GoString`, `Format` and `LogValue`, plus the unexported-field
+     struct rule;
+   - practices the audit found missing from go-standards:
+     - make the zero value useful (EG#allocation_new);
+     - multiple returns instead of in-band errors (EG#multiple-returns);
+     - name length vs doc comments (EG#package-names);
+     - use an explicit `ServeMux` (EG#web_server).
+10. **§17:** add a changelog row.
 
 ### 9.3 `docs/proposed/12-factor-go-mapping.md`
 
@@ -639,7 +708,8 @@ Phase 1 is done when each of the following is shown with real command output:
 1. **`task test` passes:**
    - analysistest for all 10 analyzers;
    - golden-fix tests for `newval` and `sprintfbytes`;
-   - the `newval` loop, closure and shadowed-`new` negatives;
+   - the `newval` loop, closure, `goto`, shadowed-`new`, shadowed-identifier and non-constant
+     (`time.Now()`, reassigned variable) negatives;
    - the `internal/gover` table test, including a missing entry, `""`, `go1.26` vs
      `go1.26.0`, and below and above the gate;
    - the registry-uniqueness test;
@@ -650,6 +720,10 @@ Phase 1 is done when each of the following is shown with real command output:
    **`cmd.Dir` = the fixture module directory** and the arguments
    `run --output.json.path stdout --show-stats=false -c <abs repo>/config/golangci.yml --enable-only tricorder ./...`.
    - It decodes stdout with `json.Decoder`, reading one value (gate 2 S1).
+   - Expected exit codes: 1 when there are findings, 0 when there are none, 3 for an unknown
+     `disable` name (verified, gate 3).
+   - The `e2e` task in the flattened `.taskfiles/tricorder.yml` declares `deps: [go:gcl:build]`
+     (namespaced; `:go:gcl:build` doesn't resolve, verified).
    - Because of D33, `Issues[].Pos.Filename` is relative to the fixture module (`a.go`).
    - It asserts:
    - `e2e/testdata/current/` (go 1.27, real cobra v1.10.2): the sorted
@@ -666,21 +740,23 @@ Phase 1 is done when each of the following is shown with real command output:
    - **Suppression:** a line annotated `//nolint:tricorder // ctxname: e2e` produces no
      finding, and a `//nolint:ctxname` line still does, with golangci-lint's "unknown linters"
      warning (gate S7).
-   - **Version gate with a positive control:** `e2e/testdata/go118/` has go.mod `go 1.18`,
-     contains only Go-1.18-valid syntax (classic `for i := 0; i < b.N; i++` loops, no range
-     over int), and its code would trigger `benchloop`, `sprintfbytes` and `newval` at a higher
-     version. The test asserts **zero** findings from those three **and at least one**
+   - **Version gate with a positive control:** `e2e/testdata/go118/` has go.mod `go 1.18`.
+     Its files for `benchloop`, `sprintfbytes` and `newval` are **byte-identical copies** of the
+     `current/` files whose findings appear in `expected.txt`, and those source files use only
+     Go-1.18-valid syntax (classic `for i := 0; i < b.N; i++`, no range over int). A test
+     asserts the byte equality, so the negative can't pass vacuously (gate 3 S-6). The test asserts **zero** findings from those three **and at least one**
      `ctxname` and `cobrarune` finding, so a run where tricorder never loaded cannot pass.
 3. **`task ci` is clean for go-tricorder's own code:** `fmt:check`, `tidy:check`, `lint` (via
    the custom binary, D25), `vuln`, `test`, and `floor:check`.
-4. **`config/golangci.yml` passes both** `golangci-lint config verify` **and**
+4. **`config/golangci.yml` passes both** `bin/custom-gcl config verify` **and**
    `bin/custom-gcl run` (§8), and `task floor:check` passes (§8.1).
 5. **D8 is checkable:**
    - the §9.2 item 5 snippet packages are compilable Go packages in the main module, so
      `task ci` lints them with the baseline, and they must be clean;
    - `docs_test.go` asserts that each snippet's `// doc:begin`…`// doc:end` region (markers
-     excluded, `zz_stubs.go` skipped) appears verbatim inside a fenced `go` block in
-     `docs/proposed/go-standards.md`;
+     excluded, leading and trailing blank lines trimmed, `zz_stubs.go` skipped) appears verbatim
+     inside a fenced `go` block in `docs/proposed/go-standards.md`. Each `// doc:begin` line is
+     followed by a blank line, so it can't merge into a following doc comment;
    - **post-run controller step, not an unattended success condition** (gate 2 m12): the user
      sees the diff between `docs/proposed/*` and `~/.config/reference/*`, and the controller
      applies it only on an explicit yes.
@@ -691,7 +767,7 @@ Phase 1 is done when each of the following is shown with real command output:
 
 | Risk | Mitigation |
 |---|---|
-| The stock golangci-lint fails on this config | Documented consumer workflow (§4.5); the custom binary is the only `run` entrypoint; `fmt` works with the stock binary (D25) |
+| The stock golangci-lint fails on this config | Documented consumer workflow (§4.5); the custom binary is the only `run` and `fmt` entrypoint (D25) |
 | Plugin dependency versions silently override the host's | Pins, no other `require` lines, and the pin test (§4.4) |
 | golangci-lint hides findings by default | The three issue caps set to off (§8) |
 | `//nolint:<rule>` doesn't work for plugin analyzers | Resolved: only `//nolint:tricorder` works, and it silences every tricorder rule on the node. Documented in §4.2 and the README; asserted in e2e |
@@ -712,7 +788,7 @@ Copy these verbatim into the Phase 1 plan header.
 - **Branch / worktree:** `feat/go-tricorder-phase1` at `.worktrees/feat/go-tricorder-phase1`.
 - **Sanctioned test command:** `task test`. Task 1 creates the taskfile; before it exists, use `go test ./...`.
 - **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.51.1, yq v4.53.2). There is no `.devcontainer/`.
-- **New dependencies:** only with a present requirement, pinned, and named in the report. Expected: `golang.org/x/tools v0.50.0`, `github.com/golangci/plugin-module-register v0.1.2`. The e2e fixture module (in `testdata/`, outside the main module) may require `github.com/spf13/cobra v1.10.2`.
+- **New dependencies:** only with a present requirement, pinned, and named in the report. Expected: `golang.org/x/tools v0.50.0`, `github.com/golangci/plugin-module-register v0.1.2`. The e2e fixture modules (in `testdata/`, outside the main module) may require `github.com/spf13/cobra v1.10.2` and `github.com/spf13/viper v1.21.0`.
 - **Reference-doc corrections (§9):** builders write the corrected full files to `docs/proposed/` in the worktree and never touch `~/.config/reference/`. After the run, the controller shows the user the diff and applies it only on an explicit yes (D8).
 - **Network:** allowed for `golangci-lint custom` (clones golangci-lint v2.14.0), module downloads, `govulncheck` and the modern-go CLI.
 - **Boundaries:** 8 h wall clock; dispatch cap 6 × tasks + 6; 2 h without a task completing.
