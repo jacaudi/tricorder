@@ -1,0 +1,19 @@
+# go-tricorder's own tasks; included with flatten: true, so they run as `task e2e` etc.
+version: '3'
+
+tasks:
+  e2e:
+    desc: End-to-end tests through bin/custom-gcl (design §10.2)
+    deps: [go:gcl:build]
+    cmds:
+      - go test -tags e2e -count=1 ./e2e/...
+
+  floor:check:
+    desc: Assert config/golangci.yml is a superset of the fleet floor (design §8.1)
+    cmds:
+      - sh scripts/floor-check.sh
+
+  docs:mgg:
+    desc: Regenerate docs/proposed/modern-go-guidelines.md from the use-modern-go CLI (design §9.1)
+    cmds:
+      - sh scripts/mgg-snapshot.sh

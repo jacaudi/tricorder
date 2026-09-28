@@ -1,0 +1,72 @@
+# Go module — checks fail on drift, never fix it. From the github-actions-align template with one
+# deliberate deviation (design D25): lint and fmt run through bin/custom-gcl, the golangci-lint
+# binary built with the tricorder plugin, because the stock binary cannot load it.
+version: '3'
+
+tasks:
+  ci:
+    desc: All Go checks
+    cmds:
+      - task: fmt:check
+      - task: tidy:check
+      - task: lint
+      - task: vuln
+      - task: test
+
+  gcl:build:
+    desc: Build bin/custom-gcl (golangci-lint + tricorder) when its inputs change
+    sources:
+      - .custom-gcl.yml
+      - go.mod
+      - go.sum
+      - '**/*.go'
+      - exclude: '**/testdata/**'
+      - exclude: 'e2e/**'
+      - exclude: 'docs/**'
+    generates:
+      - bin/custom-gcl
+    cmds:
+      # Clones golangci-lint over the network; sources/generates skip it when nothing changed.
+      - golangci-lint custom
+
+  lint:
+    desc: golangci-lint with the tricorder plugin
+    deps: [gcl:build]
+    cmds:
+      - bin/custom-gcl run
+
+  fmt:
+    desc: Format Go sources
+    deps: [gcl:build]
+    cmds:
+      - bin/custom-gcl fmt
+
+  fmt:check:
+    desc: Fail if sources are unformatted
+    deps: [gcl:build]
+    cmds:
+      - bin/custom-gcl fmt --diff
+
+  tidy:check:
+    desc: Fail if go.mod/go.sum are not tidy
+    cmds:
+      - go mod tidy -diff   # -diff exits non-zero; a bare `tidy` MUTATES go.mod in CI
+
+  vuln:
+    desc: Scan dependencies for known vulnerabilities
+    cmds:
+      - |
+        set -eu
+        command -v govulncheck >/dev/null \
+          || { echo "govulncheck not installed: go install golang.org/x/vuln/cmd/govulncheck@latest" >&2; exit 1; }
+        govulncheck ./...
+
+  test:
+    desc: Run tests with the race detector
+    cmds:
+      - go test ./... -race
+
+  build:
+    desc: Build binaries into ./bin/
+    cmds:
+      - go build -o bin/ ./...
