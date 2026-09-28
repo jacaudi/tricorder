@@ -15,7 +15,8 @@ golangci-lint settings can close. Extract `internal/typeident` first.
   - The e2e test lints a temporary copy of it with the full baseline config and a fresh cache,
     then compares the result with a `linter[/rule] path:line` golden (`expected.txt`).
   - A second test ties every RULES.md UP-row status to that evidence.
-- **Config batch A** adds the approved settings. It moves 23 rows to their final cells.
+- **Config batch A** adds the approved settings. It moves the 23 listed rows to their final
+  cells; 22 of them change, since UP-107's cells are the same in both tables.
 
 **Tech Stack:**
 - Go 1.27.1 host toolchain; the module targets `go 1.26.0`.
@@ -67,10 +68,12 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   - Every `Run:` block therefore starts with the two lines `# raw output` and `cd <absolute $WT>`.
   - A block then puts one command per line and never joins commands with `;` or `&&`.
   - Copy each block exactly as written.
-  - Why: the RTK shell hook splits a command on `;` and `&&` and rewrites each part that starts
-    with `go test`, `grep`, `ls`, `git`, `yamllint` and similar into a compressed summary. A
-    block whose first part starts with `#` is left alone, and a block containing `<` anywhere
-    is never rewritten.
+  - Why: the RTK shell hook splits a command on `;` and `&&`, and rewrites each part that
+    starts with `go test`, `grep`, `ls`, `git`, `yamllint` and similar into a compressed
+    summary. A part whose first word is `#` is left alone.
+  - The one allowed `&&` is inside the stormglass subshells of Task 4, `(cd … && "$WT/bin/custom-gcl" …)`.
+    It is safe because the part after `&&` starts with `"$WT/bin/custom-gcl"`, which is not
+    rewritten.
   - `task …` commands are never rewritten, but they still need the `cd` line.
 - **Expected output.**
   - `Expected:` quotes what the command prints.
@@ -118,11 +121,20 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   - Before and after each run, `git -C ~/src/github/stormglass status --porcelain | wc -l`
     must print `0`. If it doesn't, report BLOCKED with that output, and never touch stormglass.
 - **Starting or resuming a task.**
-  - Before Step 1, check that `git -C "$WT" status --porcelain` prints nothing. If it prints
-    anything, report BLOCKED with that output. Never discard or stash changes.
+  - A fresh dispatch of a task starts with this check:
+    ```bash
+    # raw output
+    cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+    git status --porcelain
+    ```
+    Expected: no output. If it prints anything, report BLOCKED with that output. Never discard
+    or stash changes.
+  - A re-dispatch that carries a controller ruling to resume skips that check. The ruling names
+    the step to resume from and lists the steps already applied. Continue from the named step,
+    and never re-run an already-applied append, `git mv` or "replace X with Y" step.
   - A fix round after a critic's review edits on top of the task's commit and adds a new commit.
-    It never re-runs a task's append, `git mv` or "replace X with Y" steps; those steps have
-    already been applied.
+    It never re-runs the task's append, `git mv` or "replace X with Y" steps, and never re-runs
+    Task 4 Step 1.
 - **Failure and rollback.**
   - If a step's `Expected:` does not match, do not change fixtures, hand-edit `expected.txt`,
     or edit the cell tables in `docs/research/upstream-probe.md` to force a match. Report the
@@ -156,6 +168,40 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   confirms that Phase 1 was merged.
 - The Phase 1 design amendment writes "(Phase 2 D43)" rather than "(D43)", because the Phase 1
   design has its own D-numbers.
+- Task 2 is `Kind: rewrite`, not "new" as in design §9, because it replaces the whole of the
+  existing `e2e/e2e_test.go`. That adds one blind A/B dispatch.
+- The RULES.md status-values text and header sentence (Task 3 Step 4) reword design §5.3's
+  quoted text for readability. Their meaning is unchanged, and the plan's text is the one to
+  use.
+- Task 4's commit message quotes the measured stormglass total. Everything else in it is
+  literal.
+
+## Parked gate findings
+
+Plan gate round 1 (`sr-eng-review`, 2026-09-28) raised these Minor findings. Their resolutions:
+- **Padded output.** Resolved by the "Expected output" rule in Global Constraints, and by
+  normalising `uniq -c` output with `awk '{print $2, $1}'`.
+- **Scratch directory.** The exception is now written into Global Constraints.
+- **Hardcoded "+31" in the Task 4 commit message.** Task 4 Step 6 now says to use the measured
+  total.
+- **Invariant gaps** (duplicate UP rows; one problem reported per row). Duplicates are now
+  reported, and the directory check no longer shares the status `switch`. Only the status and
+  evidence checks share it, and they are mutually exclusive.
+- **Undocumented wording changes** (the Phase 1 header; "(Phase 2 D43)"). Both are recorded
+  as plan-level rulings above.
+- **benchloop's second alias form** (`type PB = *testing.B`). Added to the Task 1 A/B note.
+- **Dangling Evidence link in the design after the move.** Fixed in Task 2 Step 6.
+- **revive `package-naming` depends on the file count.** Recorded as a maintenance note in
+  Task 5.
+- **Where `missingAnchors` goes in Task 3 Step 7.** It now says "append to the end of the
+  file"; Go does not care about declaration order.
+- **The `git status` claim in Task 2 Step 1.** The command is now in the Run block.
+- **What to do if the stormglass pre-check fails.** Global Constraints now say to report
+  BLOCKED.
+- Round 2 raised further items. The `gofmt` scope (Task 1 Step 6), the resume rule, the `main`
+  baseline, the `&&` exception and the stormglass HEAD check are fixed as above.
+- This section sits before Task 1 so that SDD's `task-brief` does not pull it into Task 5's
+  brief.
 
 ---
 
@@ -237,7 +283,7 @@ Run:
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
 go test -count=1 ./internal/typeident/
 ```
-Expected: a build failure that contains `undefined: Is` and `undefined: IsOrPtr`, and ends with
+Expected: a build failure whose output contains `undefined: Is`, `undefined: IsOrPtr` and
 `FAIL	github.com/jacaudi/tricorder/internal/typeident [build failed]`.
 
 - [ ] **Step 3: Implement the package.** Create `internal/typeident/doc.go`:
@@ -382,9 +428,10 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-gofmt -l analyzers internal
+gofmt -l internal/typeident analyzers/tlsfloor/tlsfloor.go analyzers/httptimeout/httptimeout.go analyzers/cobrarune/cobrarune.go analyzers/ctxname/ctxname.go analyzers/benchloop/benchloop.go
 ```
-Expected: no output.
+Expected: no output. (The check names only the files this task writes: several analysistest
+fixtures under `analyzers/*/testdata/` are deliberately unaligned and are left alone.)
 
 - [ ] **Step 7: Run all unit tests**
 
@@ -852,7 +899,8 @@ grep -c '^typecheck up124/up124.go:1$' e2e/testdata/upstream/expected.txt
 grep -c 'revive/package-directory-mismatch up012/foo/foo.go:2' e2e/testdata/upstream/expected.txt
 cut -d' ' -f2 e2e/testdata/upstream/expected.txt | cut -d/ -f1 | sort -u | wc -l
 ```
-Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then `163`, `1`, `1` and `61`. These mean:
+Expected: a line starting with `ok  	github.com/jacaudi/tricorder/e2e`, then `163`, `1`, `1`
+and `61`. These mean:
 - the golden has 163 lines;
 - it has the nested `up124` line;
 - it has the UP-12 line, which exists only because the test lints a copy outside `testdata`
@@ -1342,7 +1390,7 @@ Expected: `1`, then nothing.
 ### Task 4: Config batch A (design §7, D48, D49)
 
 **Files:**
-- Modify: `config/golangci.yml`, `e2e/testdata/upstream/expected.txt` (via `-update`), `RULES.md` (23 rows)
+- Modify: `config/golangci.yml`, `e2e/testdata/upstream/expected.txt` (via `-update`), `RULES.md` (22 changed lines: the 23 listed rows, minus UP-107, whose cells do not change)
 
 **Interfaces:**
 - Consumes (Task 3): `TestUpstreamStatusMatchesEvidence`, and the generator script from
@@ -1351,8 +1399,8 @@ Expected: `1`, then nothing.
 
 - [ ] **Step 1: Record the churn baseline (read-only).**
 
-This step reads the baseline config from the committed `HEAD`, so a rerun after Step 2's edits
-still records the right baseline.
+This step reads the baseline config from `main`. Task 4 never changes `main`, so the baseline
+stays right even if the step is re-run.
 
 Run:
 ```bash
@@ -1362,16 +1410,18 @@ WT=~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
 S="${TMPDIR:-/tmp}/go-tricorder-phase2-churn"
 rm -rf "$S"
 mkdir -p "$S"
-git show HEAD:config/golangci.yml > "$S/before.yml"
+git show main:config/golangci.yml > "$S/before.yml"
 git -C ~/src/github/stormglass status --porcelain | wc -l
+git -C ~/src/github/stormglass rev-parse --short HEAD
 (cd ~/src/github/stormglass && "$WT/bin/custom-gcl" run --output.json.path stdout --show-stats=false -c "$S/before.yml" ./... 2>/dev/null | jq -r '.Issues[] | "\(.FromLinter) \(.Pos.Filename):\(.Pos.Line) \(.Text)"' | sort > "$S/sg-before.txt")
 wc -l < "$S/sg-before.txt"
 bin/custom-gcl run --output.json.path stdout --show-stats=false ./... 2>/dev/null | jq '.Issues | length'
 ```
 Expected:
 - `0`: stormglass is clean.
-- The stormglass finding count: `439` at stormglass `aef62c4`. If stormglass has moved on,
-  record whatever it prints.
+- `aef62c4`: stormglass's HEAD.
+- The stormglass finding count: `439` at `aef62c4`. If the HEAD differs, record whatever it
+  prints. If the count is `0`, the run failed: report BLOCKED.
 - `0` for go-tricorder.
 
 - [ ] **Step 2: Add the settings, which makes the golden fail.** Make exactly these six edits
@@ -1553,7 +1603,8 @@ go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -upda
 wc -l < e2e/testdata/upstream/expected.txt
 go test -tags e2e -count=1 ./e2e -run TestUpstreamStatusMatchesEvidence 2>&1 | grep ' but ' | sed 's/^ *//' | sort
 ```
-Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then `215`, then exactly these 11 lines:
+Expected: a line starting with `ok  	github.com/jacaudi/tricorder/e2e`, then `215`, then
+exactly these 11 lines:
 ```
 up010: GAP but 12 golden lines
 up021: GAP but 2 golden lines
@@ -1656,8 +1707,8 @@ revive/import-alias-naming 2
 then `31`, then `0`.
 - If any single setting adds more than 20, report BLOCKED and name it. The churn rule would
   require its own commit, and the design measured ≤ 13.
-- If stormglass has moved past `aef62c4` and the numbers differ, that is not a failure while
-  every setting stays ≤ 20. Record the actual numbers, and use the actual total in the commit
+- If the numbers differ, that is not a failure while every setting stays ≤ 20. This is true
+  whether stormglass's HEAD printed in Step 1 is still `aef62c4` or not. Record the actual numbers, and use the actual total in the commit
   message below in place of `31`.
 
 Put the per-linter counts and the total in the task report.
@@ -1936,26 +1987,3 @@ git cat-file -p HEAD | grep -c '^gpgsig '
 git status --porcelain
 ```
 Expected: `1`, then nothing.
-
-## Parked gate findings
-
-Plan gate round 1 (`sr-eng-review`, 2026-09-28) raised these Minor findings. Their resolutions:
-- **Padded output.** Resolved by the "Expected output" rule in Global Constraints, and by
-  normalising `uniq -c` output with `awk '{print $2, $1}'`.
-- **Scratch directory.** The exception is now written into Global Constraints.
-- **Hardcoded "+31" in the Task 4 commit message.** Task 4 Step 6 now says to use the measured
-  total.
-- **Invariant gaps** (duplicate UP rows; one problem reported per row). Duplicates are now
-  reported, and the directory check no longer shares the status `switch`. Only the status and
-  evidence checks share it, and they are mutually exclusive.
-- **Undocumented wording changes** (the Phase 1 header; "(Phase 2 D43)"). Both are recorded
-  as plan-level rulings above.
-- **benchloop's second alias form** (`type PB = *testing.B`). Added to the Task 1 A/B note.
-- **Dangling Evidence link in the design after the move.** Fixed in Task 2 Step 6.
-- **revive `package-naming` depends on the file count.** Recorded as a maintenance note in
-  Task 5.
-- **Where `missingAnchors` goes in Task 3 Step 7.** It now says "append to the end of the
-  file"; Go does not care about declaration order.
-- **The `git status` claim in Task 2 Step 1.** The command is now in the Run block.
-- **What to do if the stormglass pre-check fails.** Global Constraints now say to report
-  BLOCKED.
