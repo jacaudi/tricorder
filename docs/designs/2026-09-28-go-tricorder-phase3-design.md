@@ -1,400 +1,514 @@
 # go-tricorder Phase 3: remaining go-standards gaps — Design
 
 **Date:** 2026-09-28
-**Status:** Draft for design gate 1. Decisions D57–D72 were made with jacaudi in the brainstorming
-session, or are settled defaults listed in §3 for his review. jacaudi's rule for this phase: **every
-call is settled here, before any plan executes**. A plan that meets a question this design does
-not answer is a design defect, not a ruling.
+**Status:** Revised after design gate 1 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)).
+Decisions D57–D77 were made with jacaudi in the brainstorming session, or are settled defaults that
+his approval of this design settles (§3 marks which). jacaudi's rule for this phase: **every call is
+settled here, before any plan executes.** A plan that meets a question this design does not answer
+has found a design defect, not a ruling.
 **Builds on:** the Phase 1 design [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md)
 (D1–D42) and the Phase 2 design [`2026-09-28-go-tricorder-phase2-design.md`](2026-09-28-go-tricorder-phase2-design.md)
-(D43–D56). Every earlier decision stands. This design amends D42(1)/D43 once more (D65: two
-new internal helpers) and D47 (D58: three churn corpora).
-**Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 3, plus the conflicts table rows settled
-on 2026-09-28 (builders, iota enum serialization, cobra command vars).
-**Evidence:** [`docs/research/phase3-probe.md`](../research/phase3-probe.md): corpus baselines,
-the viper and forbidigo spikes, the `argument-limit` and `secretfield` measurements, and the
-syntax-only churn estimates quoted below.
+(D43–D56). Every earlier decision stands. This design amends D42(1)/D43 (D65: two new internal
+helpers) and D47 (D58: three churn corpora).
+**Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 3, plus the conflicts-table rows settled on
+2026-09-28 (builders, iota enum serialization, cobra command vars).
+**Evidence:** [`docs/research/phase3-probe.md`](../research/phase3-probe.md) holds the corpus
+baselines, the viper and forbidigo spikes, the `argument-limit` and `secretfield` measurements, and
+the syntax-only churn estimates quoted below.
 
 ## 1. Goal
 
-Close the go-standards GAP and PARTIAL rows the roadmap assigns to Phase 3, and the RULES.md
-rows marked `P3`, with 20 new tricorder analyzers, one revive setting, one forbidigo removal
-and the go-standards text those rules need. Every rule's final status is proven the way Phase 2
-proved them: analysistest cases, the `current/` e2e golden, the upstream golden and
-`TestUpstreamStatusMatchesEvidence`.
+Close the go-standards GAP and PARTIAL rows that the roadmap assigns to Phase 3, and the RULES.md
+rows marked `P3`. The work is 20 new tricorder analyzers, one revive setting, one forbidigo removal,
+two forbidigo/gochecknoglobals config touches, and the go-standards text those rules need. Every
+rule's final status is proven the way Phase 2 proved them: analysistest cases, the `current/` e2e
+golden, the upstream golden and `TestUpstreamStatusMatchesEvidence`.
 
-**Exit:** no RULES.md row keeps Phase `P3`. Each P3 row is ENFORCED, PARTIAL (with the missing
-clause and its new phase named), NOT-STATIC or DECLINED, as §9 lists.
+**Exit:** no RULES.md row is left with status GAP and Phase `P3`. Each P3 row becomes ENFORCED,
+PARTIAL (its missing clause named, with the phase that will take it or `—`), NOT-STATIC, GAP moved
+to a later phase, or DECLINED, as §9 lists.
 
 ## 2. Non-goals
 
-- **`viperdefault`.** Declined (D59). The trap is fixed in go-standards §10 instead.
-- **goleak enforcement (GS-34) and goroutine shutdown (GS-49).** NOT-STATIC (D64).
-- **GS-27 (library logging).** Stays PARTIAL on forbidigo; re-phased to P5 (D64).
+- **`viperdefault`.** Declined (D59). The trap is fixed in the go-standards §10 text instead.
+- **goleak enforcement (GS-34).** NOT-STATIC (D64).
+- **GS-27 (library logging) and GS-49 (goroutine exits).** Re-phased to P5 (D64).
 - **Rows not scheduled for P3**, even where a Phase 3 helper would make them cheap (GS-4, GS-7,
-  GS-13, GS-16, GS-17, GS-30, …).
+  GS-13, GS-16, GS-17, GS-30, …). UP-19 gains a status only because `libpanic` produces its
+  evidence (§9.1).
 - **Editing a consumer repo.** The corpora are measured read-only (D58).
 - **Fleet integration** (publishing, templates). Unchanged roadmap item.
-- **Never enabled, restated:** revive `string-format` (D54), `gofumpt`, `gci`, `funcorder`,
-  `decorder`, revive `bare-return` (D37), ruleguard (D3, D51).
+- **Never enabled, restated:**
+  - revive `string-format` (D54);
+  - `gofumpt`, `gci`, `funcorder`, `decorder`;
+  - revive `bare-return` (D37);
+  - ruleguard (D3, D51).
 
 ## 3. Decisions (continuing the log)
 
-"jacaudi" means decided with jacaudi in this session. "Default" means a settled default this design
-proposes; jacaudi's approval of the design settles it.
+"jacaudi" marks a decision made with jacaudi in this session. "Default" marks a settled default that his
+approval of this design settles.
 
 | # | Decision | Chosen | Why |
 |---|---|---|---|
-| D57 | Phase structure | **One design, four plans run in sequence:** 3a settled + standalone, 3b Cobra, 3c tests, 3d options/build (§4). Each has its own plan, plan gate, worktree, run and local merge into `main`. A later plan is written only after the previous slice has merged, against the merged `main` | jacaudi. About 20 rules at Phase 1's rate (17 tasks took 10.1 h) is about 35 tasks and 20 h, past the 8 h run boundary |
-| D58 | Churn corpora (amends D47) | Measured read-only on **copies** (`rsync -a --exclude .git --exclude .worktrees --exclude node_modules`, fresh `GOLANGCI_LINT_CACHE`) of stormglass `aef62c4` (baseline 454), fleet-cli `b06d236` (655) and diyddns `0d476ac` (785), plus go-tricorder itself (0). The churn rule applies **per corpus**: a setting or analyzer that adds more than 20 findings on any one corpus ships in its own commit. A corpus that has moved past its recorded commit is measured at the recorded commit (`git -C <repo> archive <commit>` into the copy) | jacaudi chose the corpora. stormglass has no cobra, viper, testify or goleak, so on its own it proves nothing for 3b–3d. Copies drop 16 stray findings under stormglass's `web/node_modules` |
-| D59 | `viperdefault` | **Declined.** go-standards §10 switches the Viper pattern to `viper.NewWithOptions(viper.ExperimentalBindStruct())` (§8.3) | jacaudi. Verified on v1.21.0 (the latest): plain `viper.New()` + `AutomaticEnv` + `Unmarshal` drops env-only keys, BindStruct keeps them. The only real D13 user (diyddns) sets defaults in a map loop, which a conservative analyzer must skip. Accepted risk: the option is experimental; a removal is a compile error |
-| D60 | `secretfield` scope | The D40 core rule, `%p` on a `Secret`, and a **config-struct name heuristic** (§5.6) | jacaudi. The broad heuristic hit 37 diyddns fields, mostly intentional reveals; the config scope hit 2 real ones and no noise |
-| D61 | UP-83 argument count | revive `argument-limit` with `arguments: [5]` (reports functions with 6+ parameters), in its own commit | jacaudi. +5 / +13 / +42 / 0. `[3]` was +256 on diyddns; `[6]` was too weak |
-| D62 | `enumtext` scope | **Every exported sequential iota enum** must implement `MarshalText` + `UnmarshalText`. The reference snippets gain the pair: Appendix A (`LifecycleStatus`, `Mutability`), Appendix B `ValidationIssueType`, §13 `health.State` and the `core/zz_stubs.go` stub | jacaudi. "Appears in serialized output" is invisible across packages. The tagged-struct alternative misses Appendix B, whose untagged `ValidationIssue` is JSON-marshaled and today writes the enum as an int |
-| D63 | UP-48 (panic in tests) | tricorder analyzer **`testpanic`**, not forbidigo | forbidigo matches the builtin (verified), but `config/golangci.yml:441` excludes forbidigo in `_test.go`, and narrowing that exclusion means enumerating every other forbidigo message |
-| D64 | Rows not enforced statically | GS-34 goleak → **NOT-STATIC**: diyddns calls goleak from external `_test` packages, which no per-package analyzer of the library can see. GS-49 → **NOT-STATIC** (runtime property). GS-27 stays PARTIAL, Phase → **P5** | Default. GS-27 is not in the roadmap's Phase 3 list, and forbidigo already covers slog |
-| D65 | Shared helpers (amends D42(1)/D43) | Two new internal packages. **`internal/enumident`** holds the D30 sequential-iota detection, moved verbatim out of `enumstringer` (which then calls it). **`internal/cobraident`** resolves cobra handler bodies for `cobraout` and `cobractx`. Analyzers may depend on `x/tools`, `internal/gover`, `internal/scope`, `internal/typeident`, `internal/enumident` and `internal/cobraident`, never on each other | Default. DRY tier A: D30 is one named algorithm, and "which cobra.Command fields are handlers" is one contract. Each has two consumers in this phase |
-| D66 | Incidental hits in the upstream suite | Every **new** golden line in `e2e/testdata/upstream/` must be evidence listed in §9.1. Any other new line (a new rule firing on a fixture written for a different row) is suppressed on its own line in the fixture with `//nolint:tricorder // <rule>: incidental, not UP-<n> evidence` (or `//nolint:revive // argument-limit: …`), then the golden is regenerated. Nothing else in a fixture changes | Default. Keeps "every golden line is intended evidence" true, so D46's "a removed line under ENFORCED re-statuses the row" stays meaningful, and a GAP row never gains a line by accident |
-| D67 | Evidence and statuses | The transitions in §9: UP-47, UP-48, UP-54 → ENFORCED; UP-83 → ENFORCED at the D61 threshold, with the `up083` fixture's `Connect` widened to 6 parameters; UP-117 → PARTIAL (err-guarded assertion loops missed, P5). GS/SR rows as listed | Default. Each follows from the rule specs in §5–§8 |
-| D68 | `optionstyle` details | Option constructors must start with `With`; a pointer parameter is allowed only to a struct; a zero-parameter option is reported (UP-83's value clause) | Section 1 of the brainstorm (jacaudi: approved). `With` is stricter than Google's `FailFast(bool)` but not contrary to it |
-| D69 | `fatalloop` details | Exempt `if <err> != nil { t.Fatal… }` (the setup shape); `*testing.B` receivers and testify `require` are out of scope | Section 1 (jacaudi: approved) for the exemption. The exemption drops 86 of 184 raw hits across the corpora |
-| D70 | `versionvars` and the §13.1 snippet | `docs/proposed/snippets/cmd/server` is a reference program, not a binary: it gets `//nolint:tricorder // versionvars: reference snippet, not a released binary` on its package clause, outside the `doc:begin` region, so §13.1's text is unchanged | Default. Replaces section 1's "add the vars to the snippet": the vars would be unused (U1000) unless the pinned §13.1 text changed too |
-| D71 | `strenumcodec` covers `UnmarshalJSON` | On a string enum, `MarshalJSON`, `MarshalText` and `UnmarshalJSON` are reported; only `UnmarshalText` is allowed (validation) | Default. Follows settled decision 2 (`encoding.Text*` replaces the JSON pair) through to string enums: one `UnmarshalText` also validates YAML, flags and map keys |
-| D72 | go-standards text flow (D8) | The exact wording is in §10 and is approved with this design. Each slice writes its own part into `docs/proposed/go-standards.md` (3a carries the substantive rewording; 3b–3d add their tricorder references). After each slice merges, its handoff shows the `docs/proposed/go-standards.md` diff since the last apply; it is copied to `~/.config/reference/go-standards.md` only on jacaudi's explicit yes, in a later attended message | jacaudi's D8 flow. The run never writes `~/.config/reference/` |
+| D57 | Phase structure | **One design, four plans run in sequence** (§4): 3a enums, security and panics; 3b Cobra; 3c tests; 3d constructors and build. Each slice has its own plan, plan gate, worktree, run and local merge into `main`. A later plan is written only after the previous slice has merged, against the merged `main` | jacaudi. About 20 rules at Phase 1's rate (17 tasks took about 10 h) is about 35 tasks and 20 h, well past the 8 h run boundary |
+| D58 | Churn corpora (amends D47) | Measured read-only on **copies** made with `git -C <repo> archive <commit> \| tar -x -C <copy>`, each linted with a fresh `GOLANGCI_LINT_CACHE`. The corpora and baselines are stormglass `aef62c4` (454), fleet-cli `b06d236` (655) and diyddns `0d476ac` (785), plus go-tricorder itself (0). Findings are counted per corpus and recorded in each task's report and commit message | jacaudi chose the corpora. stormglass has no cobra, viper, testify or goleak, so on its own it proves nothing for 3b–3d. `git archive` leaves out untracked trees such as stormglass's `web/node_modules` (16 stray findings in place) |
+| D59 | `viperdefault` | **Declined.** go-standards §10 and the 12-factor mapping switch to `viper.NewWithOptions(viper.ExperimentalBindStruct())` (§10.7) | jacaudi. Verified on viper v1.21.0, the latest: plain `viper.New()` + `AutomaticEnv` + `Unmarshal` drops env-only keys, while BindStruct keeps them. The only real D13 user (diyddns) sets its defaults in a map loop, which a conservative analyzer must skip. Accepted risk: the option is experimental, and removing it would be a compile error |
+| D60 | `secretfield` scope | Three checks: the D40 core rule, `%p` on a string-underlying `Secret`, and a **config-struct name heuristic** (§5.5) | jacaudi. The broad heuristic hit 37 diyddns fields, mostly intentional reveals; the config scope hit 2 real ones and no noise |
+| D61 | UP-83 argument count | revive `argument-limit` with `arguments: [5]`, which reports functions with 6+ parameters | jacaudi. Churn +5 / +13 / +42 / 0. `[3]` was +256 on diyddns; `[6]` was too weak |
+| D62 | `enumtext` scope | **Every exported sequential iota enum** must implement `MarshalText` + `UnmarshalText`. The reference code gains the pair: Appendix A (`LifecycleStatus`, `Mutability`), Appendix B `ValidationIssueType`, §13's `health.State` and the `core/zz_stubs.go` stub | jacaudi. "Appears in serialized output" is invisible across packages. The tagged-struct alternative misses Appendix B, whose untagged `ValidationIssue` is JSON-marshaled and today writes the enum as an int |
+| D63 | UP-48 (panic in tests) | tricorder analyzer **`testpanic`**, not forbidigo | Default. forbidigo matches the builtin (verified), but `config/golangci.yml:441` excludes forbidigo from `_test.go`, and narrowing that exclusion would mean enumerating every other forbidigo message |
+| D64 | Rows re-phased or not statically enforced | GS-34 goleak → **NOT-STATIC**, Phase `—`: diyddns calls goleak from external `_test` packages, which no per-package analyzer of the library can see. GS-49 stays GAP, Phase → **P5**, pointing at UP-61, whose P5 heuristic covers it. GS-27 stays PARTIAL, Phase → **P5** | Default (gate S3 for GS-49). GS-27 is not in the roadmap's Phase 3 list, and forbidigo already covers slog |
+| D65 | Shared helpers (amends D42(1)/D43) | Two new internal packages, both created in slice 3a (§5.0). **`internal/enumident`** holds the D30 sequential-iota detection, moved verbatim out of `enumstringer`, which then calls it. **`internal/cobraident`** holds `IsCommand`, `IsHandlerField` and `Handlers`; `cobrarune`'s `isCommand` is replaced by `cobraident.IsCommand`. Analyzers may depend on `x/tools`, `internal/gover`, `internal/scope`, `internal/typeident`, `internal/enumident` and `internal/cobraident`, and never on each other | Default. DRY tier A: D30 is one named algorithm, and the cobra type and handler-field list are one contract. `enumident` has 2 consumers (`enumstringer`, `enumtext`); `IsCommand` has 6 analyzers (`cobrarune`, `cobravar`, `persistflag`, `cobrahelp`, `cobraout`, `cobractx`) plus `Handlers` |
+| D66 | Incidental hits in the upstream suite | Every **new** golden line under `e2e/testdata/upstream/` must be evidence listed in §9.1. Every other new line is suppressed in its fixture exactly as §9.2 lists, in the same commit as the analyzer that produces it (nolintlint reports an unused `//nolint`, verified by the gate). Report positions are chosen so that no incidental line falls on a line that already ends in a comment (§8.3) | Default. Keeps "every golden line is intended evidence" true, so D46's "a removed line under ENFORCED re-statuses the row" stays meaningful, and a GAP row never gains a line by accident |
+| D67 | Evidence and statuses | §9. Summary: UP-47, UP-48, UP-54 → ENFORCED; UP-19, UP-83, UP-117 → PARTIAL; GS/SR rows per §9.4 | Default, revised by gate S2/S15. A clause that is declined or not decidable leaves a row PARTIAL (Phase 2 precedent: UP-23, UP-102, UP-112) |
+| D68 | `optionstyle` details | Option constructors must start with `With`; a pointer parameter is allowed only to a struct; a zero-parameter option is reported (UP-83's value clause) | jacaudi (section 1). `With` is stricter than Google's `FailFast(bool)` but does not contradict it |
+| D69 | `fatalloop` details | Exempt `if <err> != nil { t.Fatal… }` (the setup shape). `*testing.B` receivers and testify `require` are out of scope | jacaudi (section 1). The exemption drops 86 of the 165 raw hits across the three corpora |
+| D70 | `versionvars` and the §13.1 snippet | The §13.1 reference server declares §9.2's three vars and logs them at startup (§10.12), so the standard's own example satisfies `versionvars` with no suppression | Default, revised during the gate fixes: a `//nolint` inside the standard's reference code would teach suppression. The revised snippet builds and lints at 0 issues (scratch copy; gochecknoglobals is excluded under `cmd/`) |
+| D71 | `strenumcodec` covers `UnmarshalJSON` | On a string enum, `MarshalJSON`, `MarshalText` and `UnmarshalJSON` are reported; only `UnmarshalText` is allowed (for validation) | Default. Follows settled decision 2 (`encoding.Text*` replaces the JSON pair) through to string enums: one `UnmarshalText` also validates YAML, flags and map keys |
+| D72 | go-standards text flow (D8) | The exact wording is in §10 and is approved with this design. Each slice writes its own part into `docs/proposed/` (§10 names the slice). After each slice merges, its handoff shows the `docs/proposed/` diff since the last apply. Nothing is copied to `~/.config/reference/` except on jacaudi's explicit yes, in a later attended message | jacaudi's D8 flow. A run never writes `~/.config/reference/` |
+| D73 | Commit granularity | **Every task is exactly one commit.** An analyzer task's commit carries the analyzer, its registry line, its analysistest data, its `current/` fixture and golden lines, its D66 suppressions, the regenerated upstream golden, and its RULES.md rows. The commit body records the churn per corpus. A config setting over 20 findings on any corpus is its own task, and so its own commit | Default (gate S11). The invariant and `TestAnalyzerURLsHaveRulesAnchors` need the pieces together. D47's "own commit" is met because every rule is its own task |
+| D74 | RULES.md Phase cell | An ENFORCED row's Phase is the phase that completed it (`P3` here). A PARTIAL row's Phase is the phase planned for its missing clause, or `—` when that clause is declined or not statically decidable. A GAP row's Phase is its planned phase. NOT-STATIC and DECLINED rows get `—` | Default (gate S1). Matches Phase 2's usage (`UP-1 PARTIAL \| P5`) |
+| D75 | TR rows | Each new analyzer's TR row reads `ENFORCED \| P3`: it describes that analyzer's own rule, which the analyzer fully checks. Missing clauses live on the GS/SR/UP rows | Default (gate S10). Matches the ten Phase 1 TR rows |
+| D76 | gochecknoglobals and version vars | `config/golangci.yml` gains an exclusion `{linters: [gochecknoglobals], text: "^(commit\|date) is a global variable$"}` in slice 3d. gochecknoglobals already allows `version` | Default (gate minor). Outside `cmd/` (fleet-cli's root `main.go`) the vars `versionvars` requires would otherwise be flagged |
+| D77 | Twelve-factor mapping | `docs/proposed/12-factor-go-mapping.md` follows §10's Viper change (§10.7), and the forbidigo global-viper message changes to `use a viper instance (viper.NewWithOptions), not global viper state (go-standards §10, D13)` | Default (gate S4). Phase 1 kept the two documents in sync. No test pins the message, and the golden carries no message text (D45) |
 
 ## 4. Slices and task order
 
-Each slice is one plan and one run. Tasks run serially (SDD). Every task ends with `task ci`
-green. The churn column is the probe's estimate (stormglass / fleet-cli / diyddns / go-tricorder);
-the builder measures the real figure (§11.2) and a task over 20 on any corpus splits its
-config/golden commit out as its own commit (D58).
+Each slice is one plan and one run. Tasks run serially (SDD), and every task ends with `task ci`
+green and one commit (D73). The churn column gives the probe's estimate (stormglass / fleet-cli /
+diyddns / go-tricorder); the builder measures the real figure (§11.2). The golden column is the
+expected upstream golden size after the task. A different count means some line is neither §9.1
+evidence nor a §9.2 suppression, and the builder investigates it; it never forces the count.
 
-### 4.1 Slice 3a — settled and standalone
+### 4.1 Slice 3a — enums, security, panics (10 tasks)
 
-| # | Task | Kind | Est. churn |
-|---|---|---|---|
-| 1 | `internal/enumident` extracted from `enumstringer`; `enumstringer` calls it (D65) | refactor (A/B on `enumstringer.go`) | 0 |
-| 2 | go-standards text for 3a (§10.1–§10.8) in `docs/proposed/go-standards.md`, with the snippet changes (`core/errors.go`, `core/zz_stubs.go`, `health/health.go`) | docs + snippets | 0 |
-| 3 | `cobravar` (§5.1) | new | 0/0/0/0 |
-| 4 | `enumtext` (§5.2) | new | 0/3/4/0 (snippets fixed by task 2) |
-| 5 | `strenumcodec` (§5.3) | new | ~0 |
-| 6 | `buildererr` (§5.4) | new | ~0 |
-| 7 | `srvtimeout` (§5.5) | new | ≤ 2/0/1/0 |
-| 8 | `secretfield` (§5.6) | new | 0/0/2/0 |
-| 9 | `libpanic` (§5.7) | new | 0/1/3/0 |
-| 10 | Roadmap and RULES.md closing edits for 3a (§9, §12) | docs | — |
+| # | Task | Kind | Est. churn | Golden |
+|---|---|---|---|---|
+| 1 | `internal/enumident` extracted from `enumstringer` (§5.0) | refactor (A/B on `enumstringer.go`) | 0 | 214 |
+| 2 | `internal/cobraident` (§5.0); `cobrarune` switches to `cobraident.IsCommand` | new + refactor (A/B on `cobrarune.go`) | 0 | 214 |
+| 3 | 3a docs: §10.1–§10.5, §10.7, §10.8; snippet edits; the 12-factor mapping; the forbidigo Viper message (D77); the RULES.md header line and GS-27/GS-34/GS-49 rows (§9.5); README internal-package list (§12) | docs + snippets + config | 0 | 214 |
+| 4 | `cobravar` (§5.1) | new | 0/0/0/0 | 214 |
+| 5 | `enumtext` (§5.2) | new | 0/3/4/0 | 214 |
+| 6 | `strenumcodec` (§5.3) | new | ~0 | 214 |
+| 7 | `srvtimeout` (§5.4) | new | ≤ 2/0/1/0 | 214 |
+| 8 | `secretfield` (§5.5) | new | 0/0/2/0 | 214 |
+| 9 | `libpanic` (§5.6) | new | 0/1/3/0 | 217 |
+| 10 | 3a closing: roadmap, README rule count (§12) | docs | — | 217 |
 
-Task 2 precedes the analyzers so go-tricorder's own lint stays at 0 when `enumtext` lands.
+Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that analyzer lands.
 
-### 4.2 Slice 3b — Cobra
+### 4.2 Slice 3b — Cobra (6 tasks)
 
-| # | Task | Kind | Est. churn |
-|---|---|---|---|
-| 1 | `internal/cobraident` (§6.0) | new | — |
-| 2 | `flagname` (§6.1) | new | 0 |
-| 3 | `persistflag` (§6.2), and removal of the forbidigo `^cobra\.Command\.PersistentFlags$` pattern | new + config | 0 |
-| 4 | `cobrahelp` (§6.3) | new | 0/≤ 26/7/0 (own commit if > 20) |
-| 5 | `cobraout` (§6.4) | new | ~0 + the `Execute` check, unmeasured |
-| 6 | `cobractx` (§6.5) | new | 0/0/1/0 |
-| 7 | go-standards §6 tricorder references (§10.9); roadmap and RULES.md closing edits | docs | — |
+| # | Task | Kind | Est. churn | Golden |
+|---|---|---|---|---|
+| 1 | `flagname` (§6.1) | new | 0 | 217 |
+| 2 | `persistflag` (§6.2), and removal of the forbidigo `^cobra\.Command\.PersistentFlags$` pattern | new + config | 0 | 217 |
+| 3 | `cobrahelp` (§6.3) | new | 0/≤ 27/7/0 | 217 |
+| 4 | `cobraout` (§6.4) | new | ~0, plus the `Execute` check (unmeasured) | 217 |
+| 5 | `cobractx` (§6.5) | new | 0/0/1/0 | 218 |
+| 6 | 3b closing: §10.9 text, roadmap, README rule count | docs | — | 218 |
 
-### 4.3 Slice 3c — tests
+### 4.3 Slice 3c — tests (7 tasks)
 
-| # | Task | Kind | Est. churn |
-|---|---|---|---|
-| 1 | `integtag` (§7.1) | new | ≤ 2/0/0/0 |
-| 2 | `testifymix` (§7.2) | new | 0 |
-| 3 | `testrelpath` (§7.3) | new | low, unmeasured |
-| 4 | `assertreuse` (§7.4) | new | 0 |
-| 5 | `fatalloop` (§7.5) | new | 17/29/33/0 (own commit) |
-| 6 | `testpanic` (§7.6) | new | 4/0/8/0 |
-| 7 | go-standards §8 references (§10.10); roadmap and RULES.md closing edits | docs | — |
+| # | Task | Kind | Est. churn | Golden |
+|---|---|---|---|---|
+| 1 | `integtag` (§7.1) | new | ≤ 2/0/0/0 | 218 |
+| 2 | `testifymix` (§7.2), and testify added to `e2e/testdata/current/go.mod` | new | 0 | 218 |
+| 3 | `testrelpath` (§7.3) | new | low, unmeasured | 218 |
+| 4 | `assertreuse` (§7.4) | new | 0 | 218 |
+| 5 | `fatalloop` (§7.5) | new | 17/29/33/0 | 219 |
+| 6 | `testpanic` (§7.6) | new | 4/0/8/0 | 220 |
+| 7 | 3c closing: §10.10 text, roadmap, README rule count | docs | — | 220 |
 
-### 4.4 Slice 3d — options and build
+### 4.4 Slice 3d — constructors and build (5 tasks)
 
-| # | Task | Kind | Est. churn |
-|---|---|---|---|
-| 1 | `optionstyle` (§8.1) | new | 0 |
-| 2 | revive `argument-limit [5]` (§8.2); the `up083` fixture widened | config | 5/13/42/0 (own commit) |
-| 3 | `versionvars` (§8.3), with the D70 nolint on the §13.1 snippet | new | 1/1/2/0 |
-| 4 | go-standards §5.1 and §9.2 references (§10.11); roadmap Phase 3 marked done; RULES.md closing edits | docs | — |
+| # | Task | Kind | Est. churn | Golden |
+|---|---|---|---|---|
+| 1 | `optionstyle` (§8.1) | new | 0 | 222 |
+| 2 | revive `argument-limit [5]` (§8.2); the `up083` fixture gains `ConnectAll` | config | 5/13/42/0 | 223 |
+| 3 | `buildererr` (§8.4), with the §10.6 text (§5.2 and Appendix D) | new + docs | ~0 | 223 |
+| 4 | `versionvars` (§8.3), with the D70 snippet change (§10.12) and the D76 exclusion | new + config + docs | 1/1/2/0 | 223 |
+| 5 | 3d closing: §10.11 text, roadmap Phase 3 done, README rule count | docs | — | 223 |
 
-## 5. Slice 3a analyzers
+`buildererr` moved from 3a to 3d (gate review) so that its §5.2 and Appendix D text sits with
+§5.1's, in the constructors slice.
 
-Common to every analyzer in this design (Phase 1 §4.2): the rule ID is `Analyzer.Name`; the
-message is `"<what is wrong>; <what to do> (<source ref>)"`; generated files are skipped
-(`scope.Files`); `URL` is `https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-<name>`;
-no analyzer has a version gate, so analysistest uses the GOPATH layout
-(`testdata/src/<pkg>/…`), with minimal stubs for third-party packages under
-`testdata/src/github.com/…`, like `cobrarune`'s cobra stub. Types are always resolved through
-`go/types` (`typeident.Is`/`IsOrPtr`), never by identifier text. No analyzer offers a fix.
+## 5. Slice 3a
+
+These points apply to every analyzer in this design (Phase 1 §4.2):
+- The rule ID is `Analyzer.Name`, and the message has the form `"<what is wrong>; <what to do> (<source ref>)"`.
+- Generated files are skipped via `scope.Files`.
+- `URL` is `https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-<name>`.
+- No analyzer has a version gate, so analysistest uses the GOPATH layout (`testdata/src/<pkg>/…`),
+  with minimal stubs for third-party packages under `testdata/src/github.com/…`, as `cobrarune`'s
+  cobra stub does.
+- Types are always resolved through `go/types` (`typeident`, `cobraident`), never by identifier text.
+- No analyzer offers a fix.
+- "Reports at" is the `pass.Reportf` position.
+
+### 5.0 Shared helpers (D65)
+
+**`internal/enumident`** (package doc: "Package enumident detects sequential iota enum types (design
+D30), for the analyzers that check them"):
+- `func EnumType(pass *analysis.Pass, gd *ast.GenDecl) *types.TypeName` is `enumstringer`'s
+  `enumType`, moved verbatim together with its helpers `localIntegerType`, `countOfType`,
+  `isSequentialIota` and `isIota`, which stay unexported.
+- `enumstringer` keeps `run` and `hasString` and calls `enumident.EnumType`. Its behaviour and
+  tests are unchanged.
+- The package gets its own table test that moves the D30 cases. Those cases stay in
+  `enumstringer`'s analysistest data too.
+
+**`internal/cobraident`** (package doc: "Package cobraident identifies cobra commands and their
+handler functions, for the analyzers that check them"):
+- `func IsCommand(t types.Type) bool` returns `typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")`.
+- `func IsHandlerField(name string) bool` is a `switch` over `Run`, `RunE`, `PreRun`, `PreRunE`,
+  `PostRun`, `PostRunE`, `PersistentPreRun`, `PersistentPreRunE`, `PersistentPostRun` and
+  `PersistentPostRunE`. It is a function, not a global slice, because gochecknoglobals only
+  exempts `Analyzer` under `analyzers/` (`config/golangci.yml:454-458`).
+- `func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt` returns every handler
+  body found in `files`, deduplicated, in source order. A handler is:
+  - a key `k` with `IsHandlerField(k)` in a composite literal whose type satisfies `IsCommand`; or
+  - an assignment `x.<k> = v` where `IsCommand(type of x)` and `IsHandlerField(k)`.
+
+  For `v`:
+  - a `*ast.FuncLit` contributes its body;
+  - an identifier, or a selector (method value), resolving to a `*types.Func` whose declaration is
+    in `files` contributes that `FuncDecl`'s body;
+  - anything else is skipped: a func from another package, a variable, a call.
+- Tests use analysistest-style fixtures over a cobra stub, covering: a literal handler, a method
+  value, a same-package func, a cross-package func (skipped), the assignment form, and dedup of a
+  func referenced twice.
+- `cobrarune`: `isCommand` is deleted, and its two call sites call `cobraident.IsCommand`.
+  Behaviour and tests are unchanged.
 
 ### 5.1 `cobravar` (GS-19; go-standards §6)
-- **Flags:** each name in a top-level `var` declaration whose object type is `cobra.Command` or
-  `*cobra.Command` (`typeident.IsOrPtr(obj.Type(), "github.com/spf13/cobra", "Command")`).
-- **Ignores:** `_`; local variables; struct fields; slices, maps and funcs of commands; `_test.go`.
+- **Flags:** each name in a top-level `var` declaration whose object type satisfies
+  `cobraident.IsCommand`.
+- **Ignores:**
+  - `_`;
+  - local variables;
+  - struct fields;
+  - slices, maps and funcs of commands;
+  - `_test.go`.
 - **Reports at:** the variable's name.
 - **Message:** `package-level cobra command var <name>; build it in a newXxxCmd() constructor (go-standards §6)`.
 
 ### 5.2 `enumtext` (GS-6; go-standards §4.2; D62)
-- **Detection:** `enumident.EnumType` (the D30 sequential iota group of a package-local named
-  integer type, at least two constants).
-- **Flags:** such a type whose name is exported and that lacks either method:
+- **Detection:** `enumident.EnumType`.
+- **Flags:** such a type, with an exported name, that lacks either method (matched by name and exact
+  signature):
   - `MarshalText() ([]byte, error)` in the **value** method set;
   - `UnmarshalText([]byte) error` in the **pointer** method set.
-
-  Methods are matched by name and exact signature.
 - **Ignores:** unexported enum types; bitmasks and computed units (D30); `_test.go`.
-- **Reports at:** the type spec's name, once per type.
-- **Message:** `iota enum <T> lacks <MarshalText | UnmarshalText | MarshalText and UnmarshalText>; implement encoding.TextMarshaler and TextUnmarshaler so every encoding carries the name (go-standards §4.2)`.
+- **Reports at:** the type spec's name, once per type. This is the same position as
+  `enumstringer`, so one `//nolint:tricorder` covers both rules. That is intended: both describe
+  the same enum.
+- **Message:** `iota enum <T> lacks <X>; implement encoding.TextMarshaler and TextUnmarshaler so every encoding carries the name (go-standards §4.2)`,
+  where `<X>` is `MarshalText`, `UnmarshalText` or `MarshalText and UnmarshalText`.
 
 ### 5.3 `strenumcodec` (GS-8; go-standards §4.3; D71)
 - **String enum:** a package-level named type declared in the package whose underlying type is
-  `string`, with at least one package-level constant of that type in a non-test file.
+  `string`, with **at least two** package-level constants of that type in non-test files. This is
+  D30's two-constant floor, so a type with one constant (for example a `Secret` default) is not an
+  enum.
 - **Flags:** a method declared on the type (value or pointer receiver) named `MarshalJSON`,
   `MarshalText` or `UnmarshalJSON`.
-- **Ignores:** `UnmarshalText` (validation, §4.3); types with no constants (a `Secret` is not an
-  enum); `_test.go`.
+- **Ignores:** `UnmarshalText` (validation, §4.3); `_test.go`.
 - **Reports at:** the method's name.
 - **Messages:**
-  - `MarshalJSON`/`MarshalText`: `string enum <T> declares <M>; a string enum already marshals as its value, so delete it (go-standards §4.3)`;
+  - `MarshalJSON`/`MarshalText`: `string enum <T> declares <M>; a string enum already marshals as its value, so delete it (go-standards §4.3)`.
   - `UnmarshalJSON`: `string enum <T> declares UnmarshalJSON; validate in UnmarshalText, which also covers YAML, flags and map keys (go-standards §4.3)`.
 
-### 5.4 `buildererr` (settled builders decision; go-standards §5.2)
-- **Builder:** a package-level named struct type `T` with a method named `Build` (value or
-  pointer receiver) and at least one other method whose only result is `T` or `*T` (a chain
-  method).
-- **Flags:**
-  1. `T` has a field of type `error` or `[]error` (the sticky error) and `Build`'s last result is
-     not `error`. **Reports at** `Build`'s name: `builder <T> records errors but Build does not return one; return (<T's Build result>, error) (go-standards §5.2)`.
-  2. A method on `T` other than `Build` whose results are exactly (`T` or `*T`, `error`).
-     **Reports at** the method's name: `builder method <m> returns an error mid-chain; record it in the builder and return it from Build (go-standards §5.2)`.
-- **Ignores:** types without `Build`; a builder with no error field and no failing method (a
-  chain that cannot fail may return `T` alone); `_test.go`.
-- **Known gap:** a chain method that silently drops a failure, with no error field, is not
-  detectable. Noted in RULES.md.
-
-### 5.5 `srvtimeout` (GS-52, SR-4; go-standards §13.1)
+### 5.4 `srvtimeout` (GS-52, SR-4; go-standards §13.1)
 - **Flags:** a keyed composite literal of type `net/http.Server` (value or `&`) where any of
-  `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout` is missing or set to a
+  `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout` and `IdleTimeout` is missing or set to a
   constant ≤ 0.
-- **Reports** (D42(6) shape, like `httptimeout`):
-  - each key set to a constant ≤ 0, **at the key**: `<Field> <= 0 disables the timeout; set a positive duration (go-standards §13.1)`;
-  - the missing keys, once, **at the literal**: `http.Server without <F1, F2, …>; set ReadHeaderTimeout, ReadTimeout, WriteTimeout and IdleTimeout (go-standards §13.1)`, listing the missing keys in that order.
-- **Ignores:** non-constant values; positional literals (vet `composites` reports them);
-  `_test.go` (httptest servers); assignments after construction.
-- **Known overlap:** gosec G112 also reports a missing `ReadHeaderTimeout`. Both are accepted,
-  as with `tlsfloor`/G402.
-- **Known false positive:** a streaming (SSE) server needs `WriteTimeout: 0`. Suppress with
+- **Reports** (the D42(6) shape, as `httptimeout` does):
+  - each key set to a constant ≤ 0, at the key: `<Field> <= 0 disables the timeout; set a positive duration (go-standards §13.1)`;
+  - the missing keys, once, at the literal: `http.Server without <missing>; set ReadHeaderTimeout, ReadTimeout, WriteTimeout and IdleTimeout (go-standards §13.1)`.
+    `<missing>` lists the missing keys in that order, joined by `, `.
+- **Ignores:**
+  - non-constant values;
+  - positional literals (vet `composites` reports them);
+  - `_test.go` (httptest servers);
+  - assignments after construction.
+- **Known overlap:** gosec G112 also reports a missing `ReadHeaderTimeout`. Both findings are
+  accepted, as with `tlsfloor` and G402.
+- **Known false positive:** a streaming (SSE) server needs `WriteTimeout: 0`. Suppress it with
   `//nolint:tricorder // srvtimeout: streaming responses; per-request deadlines via http.ResponseController`.
-- **Not covered:** SR-4's `MaxHeaderBytes`. go-standards does not require it (the 1 MB default
-  is safe), so SR-4 stays PARTIAL with that note.
 
-### 5.6 `secretfield` (go-standards §15.2; D40, D60)
-- **Secret type:** a named type whose name is exactly `Secret` and whose underlying type is
-  `string` or `[]byte`, from any package.
+### 5.5 `secretfield` (go-standards §15.2; D40, D60)
+- **Secret type:** a named type whose name is exactly `Secret` and whose underlying type is `string`
+  or `[]byte`, from any package.
 - **Flags:**
   1. **Unexported Secret field.** A package-level named struct type with an unexported field of
-     type `Secret` or `*Secret` whose **value** method set lacks `Format(fmt.State, rune)` or
-     `LogValue() log/slog.Value` (matched by name and signature; the parameter and result types
-     via `typeident.Is`). The value method set is required because fmt and slog receive the
-     struct by value as often as by pointer, and a pointer-receiver `Format` is skipped for a
-     value. **Reports at** the struct type's name: `struct <T> holds a Secret in unexported field <f>; fmt and slog bypass its redaction, so implement Format and LogValue on <T> (go-standards §15.2)`. One report per type, naming the first such field.
-  2. **`%p` on a Secret.** A call to `fmt.Printf`, `fmt.Sprintf`, `fmt.Fprintf`, `fmt.Errorf`
-     or `fmt.Appendf` whose format argument is a constant string with no explicit argument index
-     (`[n]`) and no `*` width or precision, where a `%p` verb consumes an argument of type
-     `Secret` (not `*Secret`: `%p` on a pointer prints an address). **Reports at** that argument:
-     `%p prints a Secret's raw value; use %v (go-standards §15.2)`.
-  3. **Config-struct heuristic.** A package-level named struct type with at least one field whose
-     tag has a `mapstructure` key. Each of its fields whose type's underlying type is `string` or
-     `[]byte`, that is not the Secret type, whose lower-cased name contains `password`, `passwd`,
-     `secret`, `token`, `apikey`, `privatekey` or `credential`, and whose lower-cased name does
-     **not** end in `hash`, `sealed`, `id`, `ref`, `url`, `uri`, `path`, `file`, `name`,
-     `endpoint` or `env`. **Reports at** the field's name: `config field <f> looks like a secret; make it a Secret (go-standards §15.2)`.
-- **Ignores:** `_test.go`; exported Secret fields (fmt reaches their `Format`, and
-  `encoding/json` their `MarshalJSON`).
-- **The suffix list** extends D60's `Hash/Sealed/ID/Ref` with `URL`, `URI`, `Path`, `File`,
-  `Name`, `Endpoint`, `Env`: `TokenURL`, `PasswordFile` and `SecretName` name a secret's location,
-  not its value. The corpora result is unchanged (diyddns `SecretKey`, `ClientSecret`).
+     type `Secret` or `*Secret`, whose **value** method set lacks `Format(fmt.State, rune)` or
+     `LogValue() log/slog.Value`. Methods are matched by name and signature, with parameter and
+     result types checked via `typeident.Is`. The value method set is required because fmt skips
+     a pointer-receiver `Format` for a value (verified by the gate).
+     - **Reports at:** the struct type's name, once per type, naming the first such field.
+     - **Message:** `struct <T> holds a Secret in unexported field <f>; fmt and slog bypass its redaction, so implement Format and LogValue on <T> (go-standards §15.2)`.
+  2. **`%p` on a Secret.** A call to `fmt.Printf`, `fmt.Sprintf`, `fmt.Fprintf`, `fmt.Errorf` or
+     `fmt.Appendf` where:
+     - the format argument is a constant string;
+     - the format has no explicit argument index (`[n]`) and no `*` width or precision;
+     - a `%p` verb consumes an argument of a Secret type whose underlying type is `string`.
 
-### 5.7 `libpanic` (UP-47, EG-ER6; go-standards §4.5)
-- **Flags:** a call to the builtin `panic` (`types.Universe.Lookup("panic")`) in a non-test file
-  of a package not named `main`.
+     A `[]byte` Secret under `%p` prints an address, and a `*Secret` prints a pointer; neither
+     leaks (verified by the gate).
+     - **Reports at:** that argument.
+     - **Message:** `%p prints a Secret's raw value; use %v (go-standards §15.2)`.
+  3. **Config-struct heuristic.** A package-level named struct type with at least one field whose
+     tag has a `mapstructure` key. Each of its fields is reported when all of these hold:
+     - its type's underlying type is `string` or `[]byte`, and it is not a Secret type;
+     - its lower-cased name contains `password`, `passwd`, `secret`, `token`, `apikey`,
+       `privatekey` or `credential`;
+     - its lower-cased name does **not** end in `hash`, `sealed`, `id`, `ref`, `url`, `uri`,
+       `path`, `file`, `name`, `endpoint` or `env`. These suffixes name a secret's location or
+       digest, not its value (`TokenURL`, `PasswordFile`, `SecretName`).
+     - **Reports at:** the field's name.
+     - **Message:** `config field <f> looks like a secret; make it a Secret (go-standards §15.2)`.
+
+     Measured on the corpora: diyddns `SecretKey` and `ClientSecret`; nothing else.
+- **Ignores:**
+  - `_test.go`;
+  - exported Secret fields (fmt reaches their `Format`, and `encoding/json` their `MarshalJSON`).
+
+### 5.6 `libpanic` (UP-47, EG-ER6, UP-19's naming clause; go-standards §4.5)
+- **Flags:** a call to the builtin `panic` in a non-test file of a package whose name is not `main`.
 - **Exempt:**
-  - inside a `FuncDecl` whose name is `Must` or `must`, or starts with `Must`/`must` followed by
-    an upper-case letter or a digit;
-  - inside a `FuncDecl` whose body contains a call to the builtin `recover` (the panic-to-error
-    pattern, and log-then-re-panic in a deferred literal);
-  - outside any `FuncDecl` (a package-level `var` initializer runs at init time, which UP-47
-    allows).
+  - **`Must*` functions.** The enclosing `FuncDecl`'s name is `Must` or `must`, or starts with
+    `Must`/`must` followed by an upper-case letter or a digit.
+  - **Recovering functions.** Walk outward from the call through each enclosing `FuncLit` up to and
+    including the enclosing `FuncDecl`. The call is exempt if any of those functions' bodies
+    contains a call to the builtin `recover` anywhere, nested literals included. This covers the
+    panic-to-error pattern and log-then-re-panic in a deferred literal.
+  - **Package-level initializer expressions.** A call enclosed by no `FuncDecl` and no `FuncLit`
+    runs at init time, which UP-47 allows.
+- **Reported, deliberately:**
+  - panics inside `init()` (go-standards bans `init`, D26);
+  - panics in a `FuncLit` assigned to a package-level var (it runs when called, not at init).
 - **Reports at:** the `panic` call.
 - **Message:** `panic in library code; return an error, or move it into a Must* function (go-standards §4.5)`.
-- **Known strictness:** Effective Go's `regexp` pattern panics in an internal helper and recovers
-  in the exported caller; the helper is reported. Suppress with
+- **Known strictness:** Effective Go's `regexp` pattern panics in an internal helper and recovers in
+  the exported caller, so the helper is reported. Suppress it with
   `//nolint:tricorder // libpanic: recovered in <Caller>`.
 
-## 6. Slice 3b analyzers
-
-### 6.0 `internal/cobraident` (D65)
-- `HandlerFields`: `Run`, `RunE`, `PreRun`, `PreRunE`, `PostRun`, `PostRunE`,
-  `PersistentPreRun`, `PersistentPreRunE`, `PersistentPostRun`, `PersistentPostRunE`. This is the
-  single source for "which fields hold handlers".
-- `func IsCommand(t types.Type) bool`: `typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")`.
-- `func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt`: the bodies of every
-  handler found in `files`, deduplicated, in source order:
-  - a `HandlerFields` key in a cobra.Command composite literal, or an assignment
-    `x.<HandlerField> = v` where `x` is a command;
-  - `v` a `*ast.FuncLit` → its body;
-  - `v` an identifier or selector resolving to a `*types.Func` declared in this package → that
-    `FuncDecl`'s body. Anything else (a func from another package, a variable) is skipped.
-- Tests: table-driven analysistest-style unit tests over a stub cobra package, covering literal
-  handlers, method values, a same-package func, a cross-package func (skipped) and assignment
-  form.
-- `cobrarune` is **not** changed.
+## 6. Slice 3b
 
 ### 6.1 `flagname` (GS-21; go-standards §6)
-- **Definer:** a method call whose receiver type is `github.com/spf13/pflag.FlagSet` or a pointer
-  to it, and whose signature has parameters named `name` and `usage` (every pflag definer, e.g.
-  `StringVarP(p *string, name, shorthand, value, usage string)`, and none of `Lookup`, `Set` or
-  `GetString`).
-- **Flags:** the `name` argument is a constant string that doesn't match
-  `^[a-z0-9]+(-[a-z0-9]+)*$`.
-- **Ignores:** non-constant names; the `shorthand` argument (pflag panics at definition time on a
-  shorthand longer than one character); `_test.go`.
-- **Reports at:** the `name` argument.
-- **Message:** `flag name <q-name> is not kebab-case; use lower-case words joined by '-' (go-standards §6)`.
+- **Definer:** a call to either:
+  - a method whose receiver type is `github.com/spf13/pflag.FlagSet` or a pointer to it; or
+  - a package-level function of package `github.com/spf13/pflag`;
+
+  whose signature has parameters named `name` and `usage`. This covers all 157 `FlagSet`
+  definers, e.g. `StringVarP(p *string, name, shorthand, value, usage string)`, and none of
+  `Lookup`, `Set`, `Get*` or `MarkDeprecated`, as verified by the gate.
+- **Flags:**
+  1. The `name` argument is a constant string that doesn't match `^[a-z0-9]+(-[a-z0-9]+)*$`.
+     - **At** the argument: `flag name <q> is not kebab-case; use lower-case words joined by '-' (go-standards §6)`.
+  2. The signature has a `shorthand` parameter, and its argument is a constant string of more than
+     one rune.
+     - **At** the argument: `flag shorthand <q> is longer than one character; pflag panics on it at startup (go-standards §6)`.
+
+  `<q>` is the Go-quoted value.
+- **Ignores:**
+  - non-constant arguments;
+  - stdlib `flag` (depguard allows it only in `main`, UP-68);
+  - `_test.go`.
 
 ### 6.2 `persistflag` (GS-20; go-standards §6, §7)
-- **Flags:** a definer call (§6.1) on a persistent flag set whose `name` argument is a constant
-  not in {`json`, `verbose`, `config`, `log-format`}. A persistent flag set is:
-  - the direct result of calling `PersistentFlags()` on a cobra command
-    (`cobraident.IsCommand`), or
-  - a local variable whose only assignment in the function is such a call.
-- **Ignores:** non-constant names; `_test.go`.
+- **Flags:** a definer call (§6.1) on a persistent flag set whose `name` argument is a constant not
+  in {`json`, `verbose`, `config`, `log-format`}. A persistent flag set is either:
+  - the direct result of calling `PersistentFlags()` on a value satisfying `cobraident.IsCommand`;
+    or
+  - a local variable whose only assignment in the enclosing function is such a call.
+- **Ignores:**
+  - non-constant names;
+  - flag sets passed to another function or stored in a field (not decidable per function; GS-20
+    stays PARTIAL for this, §9.4);
+  - `_test.go`.
 - **Reports at:** the `name` argument.
-- **Message:** `persistent flag <q-name> is not a global concern; define it with cmd.Flags() (go-standards §6)`.
-- **Config:** the forbidigo pattern `^cobra\.Command\.PersistentFlags$` and its `msg` are removed
-  from `config/golangci.yml` in the same commit. GS-20 moves from PARTIAL to ENFORCED.
+- **Message:** `persistent flag <q> is not a global concern; define it with cmd.Flags() (go-standards §6)`.
+- **Config:** the same commit removes the forbidigo entry (pattern
+  `^cobra\.Command\.PersistentFlags$` and its `msg`) from `config/golangci.yml`.
 
 ### 6.3 `cobrahelp` (GS-23; go-standards §6.2)
-- **Flags**, on cobra.Command composite literals:
-  1. `Short` is a constant string ending in `.`: `Short ends with a period; drop it (go-standards §6.2)`, at the value.
-  2. `Short` is a constant string whose first rune is a lower-case letter: `Short starts lower-case; use sentence case (go-standards §6.2)`, at the value.
-  3. The literal has a `Run` or `RunE` key, is not `Hidden: true` (constant), and `Long` or
-     `Example` is missing or a constant `""`: `runnable command without <Long | Example | Long and Example>; add them, agents read them (go-standards §6.2)`, at the literal.
-- **Ignores:** non-constant values; commands built by assignment instead of a literal; Title
-  Case inside `Short` (not decidable); `_test.go`.
+- **Flags**, on composite literals satisfying `cobraident.IsCommand`:
+  1. `Short` is a constant string ending in `.`.
+     - **At** the value: `Short ends with a period; drop it (go-standards §6.2)`.
+  2. `Short` is a constant string whose first rune is a lower-case letter.
+     - **At** the value: `Short starts lower-case; use sentence case (go-standards §6.2)`.
+  3. The literal has a `Run` or `RunE` key and no `Hidden` key set to constant `true`, and `Long` or
+     `Example` is missing or a constant `""`.
+     - **At** the literal: `runnable command without <X>; add them, agents read them (go-standards §6.2)`,
+       where `<X>` is `Long`, `Example` or `Long and Example`.
+- **Ignores:**
+  - non-constant values;
+  - commands configured by assignment instead of a literal;
+  - Title Case inside `Short` (not decidable);
+  - `_test.go`.
 
 ### 6.4 `cobraout` (SR-6; go-standards §6, §6.3)
-- **Handler writes.** Inside each `cobraident.Handlers` body (including nested function
-  literals), report:
-  - a selector resolving to the `os.Stdout` or `os.Stderr` variable;
-  - a call to `fmt.Print`, `fmt.Printf` or `fmt.Println`;
-  - a call to the builtin `print` or `println`.
+**1. Handler writes.** Inside each `cobraident.Handlers` body, nested function literals included,
+the analyzer reports:
+- a selector resolving to the `os.Stdout` or `os.Stderr` variable of package `os`;
+- a call to `fmt.Print`, `fmt.Printf` or `fmt.Println`;
+- a call to the builtin `print` or `println`.
 
-  **At** the expression: `command handler writes to <os.Stdout | os.Stderr | fmt.Println | …>; use cmd.OutOrStdout() or cmd.ErrOrStderr() (go-standards §6)`.
-- **Root `SilenceUsage`.** A call to `Execute`, `ExecuteC`, `ExecuteContext` or
-  `ExecuteContextC` on a cobra command whose receiver is an identifier `r` that resolves, in the
-  same function, to either:
-  - a cobra.Command composite literal (`r := &cobra.Command{…}`), or
-  - a call to a same-package function whose every `return` returns a cobra.Command composite
-    literal or an identifier assigned from one.
+**At** the expression: `command handler writes to <X>; use cmd.OutOrStdout() or cmd.ErrOrStderr() (go-standards §6)`,
+where `<X>` is `os.Stdout`, `os.Stderr`, `fmt.Print`, `fmt.Printf`, `fmt.Println`, `print` or
+`println`.
 
-  It is reported when the literal has no `SilenceUsage` key set to constant `true` **and** neither
-  the calling function nor the constructor contains an assignment `<ident>.SilenceUsage = true`.
-  **At** the call: `root command runs without SilenceUsage; set SilenceUsage: true so runtime errors don't print usage (go-standards §6.3)`.
-  An unresolvable receiver (a parameter, a field, a cross-package constructor) is not reported.
-- **Ignores:** callees of handlers (only the handler bodies themselves); `_test.go`.
+**2. Root `SilenceUsage`.** A call to `Execute`, `ExecuteC`, `ExecuteContext` or
+`ExecuteContextC`, where the receiver `E` satisfies `cobraident.IsCommand`, in a function `C`.
+The analyzer resolves `E` to a set of literals and a constructor function `F`:
+- **`E` is a call to a same-package function `F`.** Every `return` statement in `F` (nested
+  function literals excluded) must return either a cobra.Command composite literal (`&` or not), or
+  an identifier whose defining `:=`/`=` assignment in `F` is such a literal. The literals are
+  those; otherwise `E` is unresolvable.
+- **`E` is an identifier defined in `C`** by `:=` or `=` from:
+  - such a literal: the literal set is that one literal, and `F` is `C`;
+  - a call to a same-package function: resolved as in the first case.
 
-### 6.5 `cobractx` (UP-54 cobra clause; Google Go style #contexts)
-- **Flags:** inside each `cobraident.Handlers` body (including nested function literals), a call
-  to `context.Background` or `context.TODO`.
+  Anything else is unresolvable.
+- **Unresolvable receivers** (a parameter, a field, a cross-package constructor) are **not
+  reported**.
+
+A resolved call is reported when some literal in the set has no `SilenceUsage` key set to constant
+`true`, **and** neither `C`'s body nor `F`'s body (nested function literals excluded) contains an
+assignment to a `.SilenceUsage` selector with the constant `true`.
+- **At** the call's method name: `root command runs without SilenceUsage; set SilenceUsage: true so runtime errors don't print usage (go-standards §6.3)`.
+
+This resolves diyddns's `rootCmd().Execute()` and `newRootCmd().ExecuteContext(ctx)`, and fleet-cli's
+`root.ExecuteContext`.
+
+**Ignores:** callees of handlers (only the handler bodies themselves); `_test.go`.
+
+### 6.5 `cobractx` (UP-54's cobra clause; Google Go style #contexts)
+- **Flags:** inside each `cobraident.Handlers` body, nested function literals included, a call to
+  `context.Background` or `context.TODO`.
 - **Reports at:** the call.
-- **Message:** `command handler calls context.<Background | TODO>; use cmd.Context() (Google Go style: contexts)`.
-- **Ignores:** `_test.go`; `main` outside handlers (go-standards §13.1's `main` legitimately
-  calls `Background`).
+- **Message:** `command handler calls context.<X>(); use cmd.Context() (Google Go style: contexts)`,
+  where `<X>` is `Background` or `TODO`.
+- **Ignores:**
+  - `_test.go`;
+  - `main` outside handlers (go-standards §13.1's `main` legitimately calls `Background`).
 
-## 7. Slice 3c analyzers
+## 7. Slice 3c
 
-All six look only at `_test.go` files.
+All six analyzers look only at `_test.go` files.
 
 ### 7.1 `integtag` (GS-28; go-standards §8.1)
-- **Flags:** a file whose base name ends in `_integration_test.go` and that has no `//go:build`
-  constraint, or whose constraint (parsed with `go/build/constraint`) evaluates to true when the
-  tag `integration` is unset and every other tag is set, meaning it does not require
-  `integration`.
-- **Note:** golangci-lint loads no build tags by default, so a correctly tagged file is never
-  loaded and never checked. Only an untagged file reaches the analyzer, which is exactly the
-  violation.
+- **Flags:** a file whose base name ends in `_integration_test.go` where either:
+  - it has no `//go:build` line before its package clause; or
+  - `requiresTag(expr, "integration")` is false.
+
+  `expr` is that line parsed with `go/build/constraint.Parse`.
+- **`requiresTag(expr, tag)`:**
+  - Let `others` be the other tags in `expr`.
+  - It returns true iff `expr` evaluates **false** for every assignment of true/false to `others`
+    when `tag` is false.
+  - If `len(others) > 12` it returns true (no report), to bound the 2^n evaluation.
+  - So `integration`, `integration && linux` and `integration && !windows` require the tag, while
+    `integration || e2e`, `!windows` and `!integration` do not.
+- **Why a truth table:** `config/golangci.yml:16-18` builds with `integration` and `e2e`, so tagged
+  files **are** loaded and checked (the gate verified this). Analysistest loads no tags.
+  `requiresTag` is therefore unit-tested directly with a table of those six expressions. Analysistest
+  covers an untagged `x_integration_test.go` (reported) and an untagged plain `_test.go`
+  (not reported). The `current/` fixture covers the tagged negative case under the real config.
 - **Reports at:** the package clause.
 - **Message:** `integration test file lacks a //go:build integration constraint; add it so go test ./... skips it (go-standards §8.1)`.
 
 ### 7.2 `testifymix` (GS-31; go-standards §8.2)
-- **Flags:** in a `_test.go` file that imports `github.com/stretchr/testify/assert` or
-  `github.com/stretchr/testify/require`, a call to `Error`, `Errorf`, `Fatal`, `Fatalf`, `Fail`
-  or `FailNow` whose receiver type is `*testing.T`, `*testing.B`, `*testing.F` or `testing.TB`.
+- **Flags:** in a file that imports `github.com/stretchr/testify/assert` or
+  `github.com/stretchr/testify/require`, a call to `Error`, `Errorf`, `Fatal`, `Fatalf`, `Fail` or
+  `FailNow` whose receiver type is `*testing.T`, `*testing.B`, `*testing.F` or `testing.TB`.
 - **Reports at:** the call.
-- **Message:** `stdlib assertion t.<M> in a file that uses testify; use assert/require throughout the file (go-standards §8.2)`.
+- **Message:** `stdlib assertion t.<M> in a file that uses testify; use assert or require throughout the file (go-standards §8.2)`.
 
 ### 7.3 `testrelpath` (GS-29; go-standards §8.1)
-- **Flags:** in a `_test.go` file, a path argument that is a constant string, or a
-  `filepath.Join`/`path.Join` call whose arguments are all constant strings, that is relative
-  (`!filepath.IsAbs`) and whose first path element is not `testdata`. The path arguments
-  checked are:
-  - the first argument of `os.WriteFile`, `os.Create`, `os.Mkdir`, `os.MkdirAll`, `os.OpenFile`,
-    `os.Remove` and `os.RemoveAll`;
+- **Path arguments checked:**
+  - the first argument of `os.WriteFile`, `os.Create`, `os.Mkdir`, `os.MkdirAll`, `os.Remove` and
+    `os.RemoveAll`;
+  - the first argument of `os.OpenFile`, only when its flag argument is a constant that includes
+    `os.O_WRONLY`, `os.O_RDWR`, `os.O_CREATE`, `os.O_APPEND` or `os.O_TRUNC`;
   - both arguments of `os.Rename`;
   - the second argument of `os.Symlink`.
-- **Ignores:** non-constant paths (anything built from `t.TempDir()`); `testdata/…` (golden
-  `-update`, §8.1).
+- **Flags:** a checked argument that is either a constant string, or a `filepath.Join`/`path.Join`
+  call whose arguments are all constant strings, when the resulting path, after
+  `filepath.Clean(filepath.FromSlash(p))`, is relative (`!filepath.IsAbs`) and its first element is
+  not `testdata`.
+- **Ignores:**
+  - non-constant paths (anything built from `t.TempDir()`, or a concatenation; GS-29 stays PARTIAL
+    for computed paths, §9.4);
+  - `os.OpenFile` with a non-constant flag;
+  - paths under `testdata/` (golden `-update`, §8.1).
 - **Reports at:** the path argument.
 - **Message:** `test writes to relative path <q>; use t.TempDir() (go-standards §8.1)`.
 
 ### 7.4 `assertreuse` (SR-11; go-standards §8.2)
-- **Flags:** a variable `v` assigned from `assert.New(x)` or `require.New(x)` (testify, by
-  package path), where `x` is a `*testing.T` parameter `P`, and then referenced inside a function
-  literal that is the second argument of a `Run` method call on a `*testing.T`, when that
-  literal's own first parameter is a `*testing.T` other than `P`.
+- **Flags:** all three of these hold:
+  - a variable `v` is assigned from `assert.New(x)` or `require.New(x)` (testify, matched by
+    package path), where `x` is a `*testing.T` parameter `P`;
+  - `v` is referenced inside a function literal that is the second argument of a `Run` call on a
+    `*testing.T`;
+  - that literal's first parameter is a `*testing.T` other than `P`.
 - **Reports at:** the first reference to `v` inside each such literal.
-- **Message:** `<v> is bound to the parent test; failures inside t.Run are reported against the parent and the subtest shows PASS, so call assert.New(t) inside the closure (samber testing)`.
+- **Messages:**
+  - `assert.New`: `<v> is bound to the parent test; failures inside this t.Run are reported against the parent and the subtest shows PASS, so call assert.New(t) inside the closure (samber testing)`.
+  - `require.New`: `<v> is bound to the parent test; FailNow inside this t.Run stops the parent, not the subtest, so call require.New(t) inside the closure (samber testing)`.
 
 ### 7.5 `fatalloop` (UP-117; D69)
 - **Flags:** a call to `Fatal`, `Fatalf` or `FailNow` with receiver type `*testing.T` or
-  `testing.TB` whose nearest enclosing loop (`for` or `range`) is reached before any enclosing
-  `*ast.FuncLit`. A function literal is a boundary: `t.Run` closures, goroutines and helpers are
-  not "in the loop".
-- **Exempt:** the call is a statement directly in the body of an `if` whose condition is
-  `<ident> != nil` and whose identifier has type `error` (the setup shape).
-- **Ignores:** `*testing.B` (benchmark loops); testify `require`; non-test files.
+  `testing.TB`, where walking outward from the call reaches a `for` or `range` statement before any
+  `*ast.FuncLit`. A function literal is a boundary: `t.Run` closures, goroutines and helpers are not
+  "in the loop".
+- **Exempt:** the setup shape. The call is a statement directly in the body of an `if` whose
+  condition is `<ident> != nil`, where `<ident>` has type `error`.
+- **Ignores:** `*testing.B` (benchmark loops); testify `require`.
 - **Reports at:** the call.
 - **Message:** `t.<M> in a loop stops at the first failing case; use t.Error and continue, or a t.Run subtest (Go test comments: keep going)`.
+- **Known false positive:** a poll loop that fails on timeout (`for { if time.Now().After(d) { t.Fatal("timeout") } }`).
+  Suppress it with `//nolint:tricorder // fatalloop: poll-loop timeout`.
 
 ### 7.6 `testpanic` (UP-48; D63)
-- **Flags:** a call to the builtin `panic` in a `_test.go` file.
-- **Exempt:** inside a `FuncDecl` or `FuncLit` whose body contains a call to the builtin
-  `recover` (re-panic in a deferred literal).
+- **Flags:** a call to the builtin `panic`.
+- **Exempt:** recovering functions, walked exactly as in `libpanic` (§5.6).
 - **Reports at:** the call.
 - **Message:** `panic in a test; use t.Fatal or t.FailNow (Uber Go style: don't panic)`.
+- **Known false positive:** a test that panics inside a handler to exercise recover middleware
+  (the `recover` lives in non-test code). Suppress it with
+  `//nolint:tricorder // testpanic: exercises recover middleware`.
 
-## 8. Slice 3d rules
+## 8. Slice 3d
 
-### 8.1 `optionstyle` (GS-14, GS-15, UP-83 value clause; go-standards §5.1; D68)
+### 8.1 `optionstyle` (GS-14, GS-15, UP-83's value clause; go-standards §5.1; D68)
 - **Option type:** a package-level named type whose underlying type is either:
-  - a func signature with exactly one parameter, of pointer-to-struct type, and no results or one
-    `error` result; or
+  - a func signature with exactly one parameter, of pointer-to-struct type, and either no results or
+    one `error` result; or
   - an interface whose method set is exactly one unexported method with one parameter of
     pointer-to-struct type.
-- **Option constructor:** an exported package-level `FuncDecl` with exactly one result, whose
-  type is an option type declared in the same package.
-- **Flags:**
-  1. the name does not match `^With[A-Z0-9]`. **At** the name: `option <name> is not named With<X>; <"Set" implies mutation after construction; " if it starts with Set>name it With<X> (go-standards §5.1)`;
-  2. a parameter whose type is a pointer whose element's underlying type is not a struct. **At**
-     the parameter: `option <name> takes a pointer to <elem>; take the value (go-standards §5.1)`;
-  3. zero parameters. **At** the name: `option <name> takes no value; take one, as in WithFailFast(bool) (Google Go style: option values)`.
-- **Ignores:** unexported constructors; option types from other packages; `_test.go`.
+- **Option constructor:** an exported package-level `FuncDecl` with exactly one result whose type is
+  an option type declared in the same package.
+- **Flags**, each reported separately:
+  1. **Naming.** The name does not match `^With[A-Z0-9]`. **At** the name:
+     - if the name starts with `Set`: `option <name> implies mutation after construction; name it With<rest> (go-standards §5.1)`,
+       where `<rest>` is the name without its `Set` prefix;
+     - otherwise: `option <name> is not named With…; name it With<name> (go-standards §5.1)`.
+  2. **Pointer parameter.** A parameter whose type is a pointer whose element's underlying type is
+     not a struct. **At** the parameter's name (or its type, if the parameter is unnamed):
+     `option <name> takes a pointer to <elem>; take the value (go-standards §5.1)`, where `<elem>`
+     is `types.TypeString` of the element, relative to the package.
+  3. **No value.** Zero parameters. **At** the name: `option <name> takes no value; take one, as in WithFailFast(bool) (Google Go style: option values)`.
+- **Ignores:**
+  - unexported constructors;
+  - option types from other packages;
+  - `_test.go`.
 
-### 8.2 revive `argument-limit` (UP-83 count clause; D61)
-Add to `config/golangci.yml` under `linters.settings.revive.rules`:
+### 8.2 revive `argument-limit` (UP-83's count clause; D61)
+Add this to `config/golangci.yml` under `linters.settings.revive.rules`:
 
 ```yaml
         # UP-83 (U#functional-options, GB#function-argument-lists; Phase 3 D61): 6+ parameters
@@ -403,103 +517,189 @@ Add to `config/golangci.yml` under `linters.settings.revive.rules`:
           arguments: [5]
 ```
 
-The `up083` fixture's `Connect` gains two parameters (`timeout time.Duration, tls bool`) so it
-has 6 and is reported; its `// UP-83:` comment is unchanged. `Connect`'s body uses them in its
-`fmt.Sprintf`, so `unparam` stays quiet.
+The `up083` fixture keeps `Connect`, with its 4 parameters and its `// UP-83:` comment: it is
+evidence of the declined 3–5 range and produces no line. The fixture gains a new function at the
+end of `up083/up083.go`, so no existing line moves:
 
-### 8.3 `versionvars` (GS-35; go-standards §9.2; D70)
-- **Flags:** a `package main` (non-test files) that lacks a package-level variable named
-  `version`, `commit` or `date`.
-- **Ignores:** packages whose import path has a path element `examples` (UP-68's exemption);
-  `_test.go`.
-- **Reports at:** the package clause of the file that declares `func main`, once per package.
-- **Message:** `main package lacks <version | commit | date | …> vars; declare version, commit and date for -ldflags -X injection (go-standards §9.2)`.
-- **go-tricorder itself:** `docs/proposed/snippets/cmd/server/main.go` gets
-  `//nolint:tricorder // versionvars: reference snippet, not a released binary` on its package
-  clause (D70).
+```go
+// ConnectAll returns a connection string with every setting spelled out.
+func ConnectAll(host string, port int, user string, retries int, timeout time.Duration, tls bool) string { // UP-83: 6 parameters (reported at the D61 threshold)
+	return fmt.Sprintf("%s@%s:%d?retries=%d&timeout=%s&tls=%t", user, host, port, retries, timeout, tls)
+}
+```
+
+The import block becomes `import ("fmt"; "time")`, grouped. That adds one line near the top, and
+the golden is regenerated, as always.
+
+### 8.3 `versionvars` (GS-35; go-standards §9.2; D70, D76)
+- **Flags:** a `package main` whose non-test files declare no package-level variable named
+  `version`, `commit` or `date`, or only some of them.
+- **Ignores:**
+  - packages whose import path has an element `examples` (UP-68's exemption);
+  - `_test.go`.
+- **Reports at:** the name of `func main`, once per package. Never the package clause, which
+  fixtures often annotate with a trailing comment (gate B3).
+- **Message:** `main package lacks <missing> (of version, commit, date); declare them for -ldflags -X injection (go-standards §9.2)`,
+  where `<missing>` lists the missing names in that order, joined by `, `.
+- **Config (D76):** add this exclusion to `config/golangci.yml`'s `linters.exclusions.rules`, with
+  the comment `# version vars live in main outside cmd/ too (go-standards §9.2; Phase 3 D76)`:
+
+  ```yaml
+      - linters:
+          - gochecknoglobals
+        text: ^(commit|date) is a global variable$
+  ```
+
+### 8.4 `buildererr` (the settled builders decision; go-standards §5.2)
+- **Builder:** a package-level named struct type `T` with a method named `Build` (value or pointer
+  receiver) and at least one other method whose **first** result is `T` or `*T` (a chain method).
+- **Flags:**
+  1. `T` has a field of type `error` or `[]error` (the sticky error), and `Build`'s last result is
+     not `error`.
+     - **At** `Build`'s name: `builder <T> records errors but Build does not return one; return (<R>, error) from Build (go-standards §5.2)`,
+       where `<R>` is `Build`'s current result list.
+  2. A chain method whose results are exactly (`T` or `*T`, `error`).
+     - **At** the method's name: `builder method <m> returns an error mid-chain; record it in the builder and return it from Build (go-standards §5.2)`.
+- **Ignores:**
+  - types without `Build`;
+  - a builder with no error field and no error-returning chain method (a chain that cannot fail
+    may return `T` alone);
+  - `_test.go`.
+- **Known gap:** a chain method that silently drops a failure, with no error field, is not
+  detectable. §9.4 records it.
 
 ## 9. RULES.md
 
 ### 9.1 Upstream evidence map (D66, D67)
-Only these new lines are evidence in `e2e/testdata/upstream/`. Every other new line is
-suppressed per D66.
+Only these new golden lines are evidence:
 
-| Row | Evidence (fixture line) | Status → | Enforced by (new cell) |
-|---|---|---|---|
-| UP-47 | `libpanic` at `up047.go` `Parse` and `check`; `MustParse` stays silent | GAP → ENFORCED | tricorder `libpanic` (Must*, recover-containing functions and init-time initializers exempt; a helper panic recovered by its caller needs a justified nolint) |
-| UP-48 | `testpanic` at `up048_test.go` | GAP → ENFORCED | tricorder `testpanic` |
-| UP-54 | `cobractx` at `cmd/up054.go` (the existing contextcheck and usetesting lines stay) | PARTIAL → ENFORCED | contextcheck; usetesting; tricorder `cobractx` |
-| UP-83 | revive `argument-limit` at `Connect`; `optionstyle` at `FailFast` (zero parameters) | GAP → ENFORCED | revive `argument-limit` (6+ parameters, D61); tricorder `optionstyle` |
-| UP-117 | `fatalloop` at `up117_test.go` | GAP → PARTIAL | tricorder `fatalloop` — missing: `if err != nil { t.Fatal }` inside an assertion loop, indistinguishable from setup statically (P5) |
+| Row | Evidence (new golden lines) | Status → | Phase → | Enforced by (new cell) |
+|---|---|---|---|---|
+| UP-19 | `libpanic` at `up019.go:10` (`ParseOrDie`); `MustParse` stays silent | GAP → PARTIAL | P5 | tricorder `libpanic` (a panicking function must be named `Must*`) — missing: `Must*` call sites only at init or in tests (P5; the §5.4 validate-at-first-use conflict is still open) |
+| UP-47 | `libpanic` at `up047.go` `Parse` and `check`; `MustParse` stays silent | GAP → ENFORCED | P3 | tricorder `libpanic` (`Must*` functions, recovering functions and package-level initializer expressions are exempt; panics in `init()` are reported, since `init` is banned (D26); a helper whose panic its caller recovers needs a justified nolint) |
+| UP-48 | `testpanic` at `up048_test.go` | GAP → ENFORCED | P3 | tricorder `testpanic` |
+| UP-54 | `cobractx` at `cmd/up054.go` (the contextcheck and usetesting lines stay) | PARTIAL → ENFORCED | P3 | contextcheck; usetesting; tricorder `cobractx` |
+| UP-83 | `optionstyle` **twice** at `up083.go`'s `FailFast` line (naming and no-value; the golden keeps both identical lines); revive `argument-limit` at `ConnectAll` | GAP → PARTIAL | — | revive `argument-limit` (6+ parameters, D61); tricorder `optionstyle` — missing: Uber's ≥ 3 threshold (declined, D61) |
+| UP-117 | `fatalloop` at `up117_test.go` | GAP → PARTIAL | P5 | tricorder `fatalloop` — missing: `if err != nil { t.Fatal }` inside an assertion loop, which is statically indistinguishable from setup (P5) |
 
-The Phase cell becomes `P3` for all five (the phase that enforced them), as Phase 2 kept `P2`
-on the rows it enforced. `TestUpstreamStatusMatchesEvidence` passes after each slice's last
-task.
+### 9.2 Predicted incidental lines and their suppressions (D66)
+These come from reading the fixtures, as the gate did. Each suppression goes on the reported line,
+appended as a trailing comment, in the analyzer's commit:
 
-### 9.2 GS, SR, EG and TR rows
+| Analyzer | Fixture line | Append |
+|---|---|---|
+| `libpanic` | `up039/up039.go:57`, `up066/up066.go:23`, `up066/up066.go:33` | ` //nolint:tricorder // libpanic: incidental, not UP-<n> evidence` (with `<n>` = 39 or 66) |
+| `enumtext` | `up077/up077.go:5` (a DECLINED row) | ` //nolint:tricorder // enumtext: incidental, not UP-77 evidence` |
+| `cobrahelp` | `up054/cmd/up054.go:12` (the `return &cobra.Command{` line) | ` //nolint:tricorder // cobrahelp: incidental, not UP-54 evidence` |
+| `versionvars` | the `func main` lines of `up028/mainform/main.go` (line 4), `up049/cmd/up049/main.go` (9), `up050/up050.go` (11), `up068/cmd/tool/main.go` (10) | ` //nolint:tricorder // versionvars: incidental, not UP-<n> evidence` |
 
-| Row | Status → | Enforced by / note | Slice |
-|---|---|---|---|
-| GS-6 | GAP → PARTIAL | tricorder `enumtext` — missing: unexported enums (not visible as serialized) | 3a |
-| GS-8 | GAP → ENFORCED | tricorder `strenumcodec`; the Stringer clause was removed by D21 | 3a |
-| GS-14, GS-15 | GAP → ENFORCED | tricorder `optionstyle` | 3d |
-| GS-19 | PARTIAL → ENFORCED | tricorder `cobravar` | 3a |
-| GS-20 | PARTIAL → ENFORCED | tricorder `persistflag` (replaces the forbidigo pattern) | 3b |
-| GS-21 | GAP → ENFORCED | tricorder `flagname`; pflag rejects multi-character shorthands at runtime | 3b |
-| GS-23 | GAP → PARTIAL | tricorder `cobrahelp` — missing: Title Case inside `Short` (not decidable) | 3b |
-| GS-27 | PARTIAL, Phase P3 → P5 | unchanged enforcement (D64) | 3a |
-| GS-28 | GAP → ENFORCED | tricorder `integtag` | 3c |
-| GS-29 | PARTIAL → ENFORCED, Phase unscheduled → P3 | usetesting; tricorder `testrelpath` (constant paths; computed relative paths are not statically knowable) | 3c |
-| GS-31 | GAP → ENFORCED | tricorder `testifymix` | 3c |
-| GS-34 | GAP → NOT-STATIC, Phase → — | goleak runs at test time; external test packages make it undecidable per package (D64) | 3a |
-| GS-35 | GAP → ENFORCED | tricorder `versionvars` | 3d |
-| GS-49 | GAP → NOT-STATIC, Phase → — | runtime goleak (§8.6) | 3a |
-| GS-52 | PARTIAL → ENFORCED | gosec G112/G114; tricorder `srvtimeout` | 3a |
-| SR-4 | PARTIAL (stays) | gosec G112; tricorder `srvtimeout` — missing: `MaxHeaderBytes` (not required by go-standards) | 3a |
-| SR-6 | GAP → PARTIAL | tricorder `cobraout` — missing: the 0/1/2 exit-code contract in `main` (P5) | 3b |
-| SR-11 | GAP → ENFORCED | tricorder `assertreuse` | 3c |
-| EG-ER6 | GAP → ENFORCED | tricorder `libpanic` | 3a |
+**Rules:**
+- **A predicted line that already ends in a comment.** The suppression replaces nothing. The
+  builder moves the existing comment's text after the nolint's `// ` explanation, so the line
+  reads `<code> //nolint:tricorder // <rule>: incidental; <original comment text>`. None of the
+  lines above ends in a comment today.
+- **An unpredicted incidental line** is handled the same way. The builder lists it in the report
+  with the exact text appended.
+- **A line that is evidence for its own row** (for example, a new rule firing in a directory whose
+  row the rule genuinely enforces) is never suppressed. The builder stops and reports it as a
+  design defect (§3's rule). This is not a ruling.
 
-Each new analyzer also gets a TR row with its anchor (`<a id="tr-<name>"></a>`), in alphabetical
-order in the analyzers table, in the same commit as the analyzer
-(`TestAnalyzerURLsHaveRulesAnchors`). The file's header line gains "and
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D72)". A new analyzer row reads
-`ENFORCED | P3` unless §9.2 says PARTIAL for its GS row, in which case the TR row carries the
-same missing-clause note.
+### 9.3 UP-83 between 3d tasks (gate B2)
+After 3d task 1 (`optionstyle`), UP-83 is `PARTIAL`, Phase `P3`, with Enforced by
+`tricorder \`optionstyle\` — missing: argument count (revive \`argument-limit\`, Phase 3 slice 3d task 2)`.
+After task 2 it takes its §9.1 cells.
 
-`buildererr` and `secretfield` have no GS row. They get TR rows only; the go-standards sections
-they enforce are named in the Source(s) cell.
+### 9.4 GS, SR and EG rows
 
-## 10. go-standards text (D72)
+| Row | Status → | Phase → | Enforced by / note | Task |
+|---|---|---|---|---|
+| GS-6 | GAP → PARTIAL | — | tricorder `enumtext` — missing: unexported enums (their serialization is not visible) | 3a-5 |
+| GS-8 | GAP → ENFORCED | P3 | tricorder `strenumcodec` | 3a-6 |
+| GS-14, GS-15 | GAP → ENFORCED | P3 | tricorder `optionstyle` | 3d-1 |
+| GS-19 | PARTIAL → ENFORCED | P3 | tricorder `cobravar` | 3a-4 |
+| GS-20 | PARTIAL (stays) | — | tricorder `persistflag` (replaces the forbidigo pattern) — missing: persistent flag sets passed to helpers or stored in fields (not decidable per function) | 3b-2 |
+| GS-21 | GAP → ENFORCED | P3 | tricorder `flagname` | 3b-1 |
+| GS-23 | GAP → PARTIAL | — | tricorder `cobrahelp` — missing: Title Case inside `Short` (not decidable) | 3b-3 |
+| GS-27 | PARTIAL (stays) | P3 → P5 | unchanged (D64) | 3a-3 |
+| GS-28 | GAP → ENFORCED | P3 | tricorder `integtag` | 3c-1 |
+| GS-29 | PARTIAL (stays) | unscheduled → — | usetesting; tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms) | 3c-3 |
+| GS-31 | GAP → ENFORCED | P3 | tricorder `testifymix` | 3c-2 |
+| GS-34 | GAP → NOT-STATIC | — | goleak runs at test time; external test packages make it undecidable per package (D64) | 3a-3 |
+| GS-35 | GAP → ENFORCED | P3 | tricorder `versionvars` | 3d-4 |
+| GS-49 | GAP (stays) | P3 → P5 | — (see UP-61's P5 heuristic; runtime goleak §8.6) | 3a-3 |
+| GS-52 | PARTIAL → ENFORCED | P3 | gosec G112/G114; tricorder `srvtimeout` (the graceful-shutdown sequence is not statically checkable: noted, not counted) | 3a-7 |
+| SR-4 | PARTIAL (stays) | P3 (`srvtimeout`) → — | gosec G112; tricorder `srvtimeout` — missing: `MaxHeaderBytes` (not required by go-standards; the 1 MB default is safe) | 3a-7 |
+| SR-6 | GAP → PARTIAL | P3 (`cobraout`) → P5 | tricorder `cobraout` — missing: the 0/1/2 exit-code contract decoded once in `main` (P5) | 3b-4 |
+| SR-11 | GAP → ENFORCED | P3 | tricorder `assertreuse` | 3c-4 |
+| EG-ER6 | GAP → ENFORCED | P3 | tricorder `libpanic` | 3a-9 |
 
-All edits land in `docs/proposed/go-standards.md`; snippet edits keep
-`TestSnippetsAppearVerbatimInProposedStandards` green (the snippet region and the document text
-change in the same commit). Wording below is final; the plan copies it.
+**Rule cells that change:**
+- GS-6's Rule becomes "Exported iota enum implements `encoding.TextMarshaler`/`TextUnmarshaler`
+  (its name in every encoding)".
+- GS-8's Rule becomes "String enum: no custom `MarshalText`/`MarshalJSON`/`UnmarshalJSON`;
+  `UnmarshalText` only to validate".
 
-### 10.1 §4.2 Iota enums (slice 3a)
+No other Rule or Source(s) cell changes.
+
+### 9.5 Who writes what
+- **Each analyzer task** writes three things:
+  - its TR row: `ENFORCED | P3` (D75), inserted alphabetically, with `<a id="tr-<name>"></a>`;
+  - its §9.1 and §9.4 rows;
+  - its §9.2 suppressions.
+
+  The TR Source(s) cell names the go-standards sections and the design section, e.g.
+  `go-standards §4.2; D62; Phase 3 design §5.2`.
+- **Task 3a-3** writes:
+  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D77)";
+  - GS-27, GS-34 and GS-49.
+- **`buildererr` and `secretfield`** have no GS row. They get TR rows only, with Source(s)
+  `go-standards §5.2; Phase 3 design §8.4` and `go-standards §15.2; D40, D60; Phase 3 design §5.5`.
+- **Closing tasks** touch no RULES.md row.
+
+## 10. go-standards and reference text (D72)
+
+All edits land in `docs/proposed/`. A snippet edit and the matching text in
+`docs/proposed/go-standards.md` change in the same commit, so
+`TestSnippetsAppearVerbatimInProposedStandards` stays green. Appendix code in the document uses the
+document's 4-space indentation; snippet files use gofmt tabs, and their pinned regions appear in the
+document as the test requires. The wording below is final.
+
+### 10.1 §4.2 Iota enums (3a-3)
 Replace the bullet "Implement `MarshalJSON` / `UnmarshalJSON` if the type appears in serialized
 output. JSON must use the string form, not the int." with:
 
 > - Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` /
->   `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair covers JSON, YAML, TOML, map
->   keys, flags and slog, so every encoding carries the name, never the int. Exported iota enums
->   always implement both (enforced by tricorder `enumtext`); `MarshalText` rejects values outside
->   the declared range, and `UnmarshalText` rejects unknown names.
+>   `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair covers JSON (and
+>   `sigs.k8s.io/yaml`, which goes through JSON), map keys, `flag.TextVar` and slog, so every
+>   encoding carries the name, never the int. Exported iota enums always implement both (enforced
+>   by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and
+>   `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
 
-### 10.2 §4.3 String enums (slice 3a)
-Replace the paragraph's second and third sentences and the first rule with:
+### 10.2 §4.3 String enums (3a-3)
+In the paragraph, replace the second sentence ("String enums marshal to JSON correctly by default —
+do not add custom `MarshalJSON` / `UnmarshalJSON` unless you need to reject unknown values on
+decode.") with:
 
 > String enums marshal correctly by default in every encoding — do not add `MarshalText` or
 > `MarshalJSON`. Add `UnmarshalText` only when decoding must reject unknown values.
->
-> **Rules for string enums:**
->
+
+Replace the first rule ("Do **not** implement `MarshalJSON` / `UnmarshalJSON` unless the type needs
+custom validation during deserialization.") with:
+
 > - Do **not** implement `MarshalText`, `MarshalJSON` or `UnmarshalJSON` (enforced by tricorder
 >   `strenumcodec`). Validate with `UnmarshalText`, which also covers YAML, flags and map keys.
 
-### 10.3 Appendix A (slice 3a)
-`import "context"` becomes `import ("context"; "fmt")` (a grouped import block), and each enum
-gains the pair after its `String` method. For `LifecycleStatus`:
+### 10.3 Appendix A (3a-3)
+Replace `import "context"` with:
+
+```go
+import (
+    "context"
+    "fmt"
+)
+```
+
+After `LifecycleStatus`'s `String` method, insert:
 
 ```go
 // MarshalText encodes the status as its name, so every encoding carries the
@@ -523,22 +723,118 @@ func (s *LifecycleStatus) UnmarshalText(text []byte) error {
 }
 ```
 
-`Mutability` gets the same pair (range `Mutable`…`Computed`, messages `invalid mutability %d` /
-`unknown mutability %q`). The shape was linted clean under `config/golangci.yml` during the
-brainstorm (recvcheck accepts the pointer-receiver `UnmarshalText`).
+After `Mutability`'s `String` method, insert:
 
-### 10.4 Appendix B and `snippets/core` (slice 3a)
-`ValidationIssueType` gains the pair (range `CyclicDependency`…`InvalidConfiguration`, messages
-`invalid validation issue type %d` / `unknown validation issue type %q`) in
-`docs/proposed/snippets/core/errors.go` and in Appendix B's text. `core/zz_stubs.go`'s
-`LifecycleStatus` stub gains the pair for its three constants (outside any doc region).
+```go
+// MarshalText encodes the mutability as its name (§4.2).
+func (m Mutability) MarshalText() ([]byte, error) {
+    if m < Mutable || m > Computed {
+        return nil, fmt.Errorf("invalid mutability %d", int(m))
+    }
+    return []byte(m.String()), nil
+}
 
-### 10.5 §13 health snippet (slice 3a)
-`health.State` gains the pair (range `Starting`…`Stopped`, messages `invalid state %d` /
-`unknown state %q`) in `docs/proposed/snippets/health/health.go` and in the matching §13 text.
+// UnmarshalText decodes a mutability name and rejects unknown names.
+func (m *Mutability) UnmarshalText(text []byte) error {
+    for c := range Computed + 1 {
+        if c.String() == string(text) {
+            *m = c
+            return nil
+        }
+    }
+    return fmt.Errorf("unknown mutability %q", text)
+}
+```
 
-### 10.6 §5.2 and Appendix D, sticky errors (slice 3a)
-§5.2's example becomes:
+The `LifecycleStatus` pair was linted clean under `config/golangci.yml` during the brainstorm, and
+again by the gate (recvcheck v0.3.1 exempts `*.UnmarshalText`).
+
+### 10.4 Appendix B and `snippets/core` (3a-3)
+In `docs/proposed/snippets/core/errors.go`, insert this directly before
+`// Error lists every issue, one per line when there is more than one.`, and make the same insertion
+in Appendix B's text:
+
+```go
+// MarshalText encodes the issue type as its name, so every encoding carries
+// the string form (§4.2).
+func (t ValidationIssueType) MarshalText() ([]byte, error) {
+	if t < CyclicDependency || t > InvalidConfiguration {
+		return nil, fmt.Errorf("invalid validation issue type %d", int(t))
+	}
+	return []byte(t.String()), nil
+}
+
+// UnmarshalText decodes an issue type name and rejects unknown names.
+func (t *ValidationIssueType) UnmarshalText(text []byte) error {
+	for c := range InvalidConfiguration + 1 {
+		if c.String() == string(text) {
+			*t = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown validation issue type %q", text)
+}
+```
+
+In `docs/proposed/snippets/core/zz_stubs.go`, which has no doc region:
+- insert `import "fmt"` after `package core`, with a blank line on each side;
+- append:
+
+```go
+// MarshalText encodes the status as its name.
+func (s LifecycleStatus) MarshalText() ([]byte, error) {
+	if s < StatusUnknown || s > Destroying {
+		return nil, fmt.Errorf("invalid lifecycle status %d", int(s))
+	}
+	return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a status name and rejects unknown names.
+func (s *LifecycleStatus) UnmarshalText(text []byte) error {
+	for c := range Destroying + 1 {
+		if c.String() == string(text) {
+			*s = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown lifecycle status %q", text)
+}
+```
+
+### 10.5 §13 health snippet (3a-3)
+In `docs/proposed/snippets/health/health.go`, insert this directly before
+`// Checker serves liveness and readiness probes from the current State.`, and make the same
+insertion in §13's text:
+
+```go
+// MarshalText encodes the state as its name, so every encoding carries the
+// string form (§4.2).
+func (s State) MarshalText() ([]byte, error) {
+	if s < Starting || s > Stopped {
+		return nil, fmt.Errorf("invalid state %d", int(s))
+	}
+	return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a state name and rejects unknown names.
+func (s *State) UnmarshalText(text []byte) error {
+	for c := range Stopped + 1 {
+		if c.String() == string(text) {
+			*s = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown state %q", text)
+}
+```
+
+§10.4 and §10.5 were applied to a scratch copy of the repo at `ef318a0` during the gate revision.
+`go build ./docs/...` passed. `bin/custom-gcl run -c config/golangci.yml ./docs/...` reported 0
+issues. A throwaway JSON round-trip test passed: `map[State]State{Ready: Draining}` encodes as
+`{"ready":"draining"}`, and `State(9)` and `"bogus"` are rejected.
+
+### 10.6 §5.2 and Appendix D, sticky errors (3d-3)
+Replace §5.2's example with:
 
 ```go
 deploy, err := workload.NewDeployment("myapp").
@@ -551,29 +847,109 @@ if err != nil {
 }
 ```
 
-§5.2's first rule becomes:
+Replace §5.2's first rule with these two:
 
-> - `New*` returns the builder; `Build()` returns the constructed value. Builders are one-shot —
->   do not reuse a builder after `Build()`.
-> - **Sticky errors.** Chain methods never return an error. A method that gets invalid input
->   records the first error in the builder, and `Build()` returns `(T, error)`, as §5.3's
->   `Build(stack)` does. A builder whose chain cannot fail may return `T` alone (enforced by
->   tricorder `buildererr`).
+> - `New*` returns the builder; `Build()` returns the constructed value. Builders are one-shot — do
+>   not reuse a builder after `Build()`.
+> - **Sticky errors.** Chain methods never return an error. A method that gets invalid input records
+>   the first error in the builder, and `Build()` returns `(T, error)`, as §5.3's `Build(stack)`
+>   does. A builder whose chain cannot fail may return `T` alone (enforced by tricorder
+>   `buildererr`).
 
-Appendix D's intro sentence becomes "This shows a deployment builder: `New*` returns the
-builder, method calls configure it and record the first invalid input, and `Build()` finalizes,
-returning that error." Its code is replaced by the version tested and linted clean during the
-brainstorm (package `workload`, imports `errors` and `fmt`; `Deployment` fields ordered
-`ports, name, image, replicas` for fieldalignment; `DeploymentBuilder{err error; d Deployment}`;
-`Image`, `Replicas` and `Port` validate and call `b.fail(err)`, which records only the first
-error; `Build() (Deployment, error)` wraps it as `build deployment %q: %w`). The plan carries
-that file verbatim.
+Appendix D's intro sentence becomes: "This shows a deployment builder: `New*` returns the builder,
+method calls configure it and record the first invalid input, and `Build()` finalizes, returning
+that error." Its code block is replaced with:
 
-### 10.7 §10 Viper pattern (slice 3a; D59)
-The sentence before the snippet becomes "Use a viper instance in `cmd/` —
-`viper.NewWithOptions(viper.ExperimentalBindStruct())` — never the global `viper.*` functions
+```go
+package workload
+
+import (
+    "errors"
+    "fmt"
+)
+
+// Deployment represents a container deployment specification.
+type Deployment struct {
+    name     string
+    image    string
+    replicas int
+    ports    map[string]int
+}
+
+// DeploymentBuilder constructs a Deployment via a fluent API. A chain method
+// that gets invalid input records the first error, and Build returns it
+// (sticky error, §5.2); the chain itself never returns an error.
+type DeploymentBuilder struct {
+    d   Deployment
+    err error
+}
+
+// NewDeployment starts building a deployment with the given name.
+func NewDeployment(name string) *DeploymentBuilder {
+    return &DeploymentBuilder{
+        d: Deployment{
+            name:     name,
+            replicas: 1,
+            ports:    make(map[string]int),
+        },
+    }
+}
+
+// Image sets the container image.
+func (b *DeploymentBuilder) Image(image string) *DeploymentBuilder {
+    if image == "" {
+        b.fail(errors.New("image must not be empty"))
+    }
+    b.d.image = image
+    return b
+}
+
+// Replicas sets the desired replica count.
+func (b *DeploymentBuilder) Replicas(n int) *DeploymentBuilder {
+    if n < 1 {
+        b.fail(fmt.Errorf("replicas must be at least 1, got %d", n))
+    }
+    b.d.replicas = n
+    return b
+}
+
+// Port adds a named port mapping.
+func (b *DeploymentBuilder) Port(name string, port int) *DeploymentBuilder {
+    if _, dup := b.d.ports[name]; dup {
+        b.fail(fmt.Errorf("port %q is already mapped", name))
+    }
+    b.d.ports[name] = port
+    return b
+}
+
+// fail records err unless an earlier error is already recorded.
+func (b *DeploymentBuilder) fail(err error) {
+    if b.err == nil {
+        b.err = err
+    }
+}
+
+// Build returns the constructed Deployment, or the first error the chain
+// recorded. The builder should not be reused.
+func (b *DeploymentBuilder) Build() (Deployment, error) {
+    if b.err != nil {
+        return Deployment{}, fmt.Errorf("build deployment %q: %w", b.d.name, b.err)
+    }
+    return b.d, nil
+}
+```
+
+This is the brainstorm's tested file, with tabs converted to 4 spaces and the original field order
+kept. `fieldalignment` is disabled (`config/golangci.yml:108-110`), so the order does not affect
+lint. The tabbed version, with a table test covering a valid chain and a `Replicas(0)` failure,
+passed `go test` and linted at 0 issues.
+
+### 10.7 §10 Viper pattern and the 12-factor mapping (3a-3; D59, D77)
+**go-standards §10.** The bold label "**Viper pattern (file + env).**" stays. The rest of the
+sentence becomes: "Use a viper instance in `cmd/`, created with
+`viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions
 (forbidigo), and pass the typed struct down:". In the snippet:
-- `v := viper.New()` becomes:
+- `v := viper.New()` becomes these three lines:
 
   ```go
   // ExperimentalBindStruct makes Unmarshal read every struct key from the environment, even
@@ -583,123 +959,210 @@ The sentence before the snippet becomes "Use a viper instance in `cmd/` —
 - The two `SetDefault` lines and their trailing comments become one line:
   `v.SetDefault("port", 8080) // defaults only for keys that have one`.
 
-After the snippet's closing fence, add: "`ExperimentalBindStruct` is marked experimental
-upstream. If a release renames or removes it, the build fails loudly; the `viper_bind_struct`
-build tag enables the same behaviour."
+After the snippet's closing fence, before "Precedence is flags, …", add the paragraph:
+"`ExperimentalBindStruct` is marked experimental upstream. If a release renames or removes it, the
+build fails loudly; the `viper_bind_struct` build tag enables the same behaviour."
 
-### 10.8 §4.5 and §15.2 (slice 3a)
-- §4.5 first bullet: after "Return errors instead." add "(enforced by tricorder `libpanic`; a
-  function that recovers the panic itself is exempt)".
-- §15.2 last paragraph: "(planned tricorder rule `secretfield`, which should also flag `%p` on a
-  `Secret`)" becomes "(tricorder `secretfield`, which also flags `%p` on a `Secret`, and a
+**`docs/proposed/12-factor-go-mapping.md`:**
+- The **III. Config** table row's third cell becomes: "A viper instance
+  (`viper.NewWithOptions(viper.ExperimentalBindStruct())`): `SetEnvPrefix()` +
+  `SetEnvKeyReplacer()` + `AutomaticEnv()`, a `SetDefault()` for keys that have a default, optional
+  config file, `Unmarshal()` → typed struct. Validate at startup, fail fast."
+- The **III. Config** bullet under "Requires deliberate pattern choices" becomes: "- **III.
+  Config** — Go has no built-in config framework. Use a Viper instance created with
+  `viper.NewWithOptions(viper.ExperimentalBindStruct())`, env-var binding and typed structs; with
+  BindStruct, `Unmarshal` reads every struct key from the environment even without a default
+  (plain `viper.New()` silently drops env-only keys; verified on v1.21.0). Validate all required
+  values at startup (§15.3) — a misconfigured service should never start."
+- In `LoadConfig`, `v := viper.New() // never the global viper.* functions` becomes
+  `v := viper.NewWithOptions(viper.ExperimentalBindStruct()) // never the global viper.* functions; BindStruct keeps env-only keys`.
+  The comment `// Every key needs a default (or BindEnv), or APP_* overrides are silently dropped.`
+  becomes `// Defaults only for keys that have one; BindStruct already reads env-only keys.`, and
+  the `SetDefault("database_url", "")` and `SetDefault("api_key", "")` lines are deleted. The
+  `port` and `log_level` defaults stay.
+
+**`config/golangci.yml`:** the global-viper forbidigo `msg` becomes
+`use a viper instance (viper.NewWithOptions), not global viper state (go-standards §10, D13)`.
+
+### 10.8 §4.5 and §15.2 (3a-3)
+- **§4.5, first bullet:** after "Return errors instead." add "(Enforced by tricorder `libpanic`; a
+  function that recovers the panic itself is exempt.)"
+- **§15.2, last paragraph:** replace "(planned tricorder rule `secretfield`, which should also flag
+  `%p` on a `Secret`)" with "(tricorder `secretfield`, which also flags `%p` on a `Secret`, and a
   `string` or `[]byte` field in a config struct — one with `mapstructure` tags — whose name says
   password, secret, token, API key, private key or credential)".
 
-### 10.9 §6 Cobra references (slice 3b)
-- "No global `var cmd = ...` declarations." → add " (tricorder `cobravar`)". (Written in 3b
-  with the other §6 references, although `cobravar` ships in 3a.)
-- The flag-scope bullet: add " (tricorder `persistflag`)" at its end.
-- The flag-names bullet: add " (tricorder `flagname`; pflag itself rejects multi-character
-  shorthands)".
-- "Handlers write through the command" bullet: add " (tricorder `cobraout`)".
-- New bullet after it: "- **Handlers take their context from `cmd.Context()`**, never
+### 10.9 §6 Cobra references (3b-6)
+- "No global `var cmd = ...` declarations." gains " (tricorder `cobravar`)". This is written in 3b
+  with the other §6 references, although `cobravar` ships in 3a.
+- The flag-scope bullet gains " (tricorder `persistflag`)" at its end.
+- The flag-names bullet gains " (tricorder `flagname`)" at its end.
+- The "Handlers write through the command" bullet gains " (tricorder `cobraout`)" at its end.
+- A new bullet follows it: "- **Handlers take their context from `cmd.Context()`**, never
   `context.Background()` (tricorder `cobractx`); `main` passes the root context with
   `ExecuteContext`."
-- §6.2: after the three bullets add "tricorder `cobrahelp` checks the `Short` form, and that every
-  runnable command sets `Long` and `Example`."
-- §6.3 first bullet: add " (tricorder `cobraout`)".
+- After §6.2's three bullets, add the sentence: "tricorder `cobrahelp` checks the `Short` form, and
+  that every runnable command sets `Long` and `Example`."
+- §6.3's first bullet gains " (tricorder `cobraout`)" at its end.
 
-### 10.10 §8 test references (slice 3c)
-- §8.1 integration bullet: add " (tricorder `integtag`)".
-- §8.1 `t.TempDir()` bullet: add " (tricorder `testrelpath` flags writes to literal relative
-  paths; `testdata/` is exempt for golden updates)".
-- New §8.1 bullets after the table-driven bullet:
-  - "- In a loop that is not a `t.Run` subtest, report with `t.Error` and `continue`; `t.Fatal`
-    is for setup (tricorder `fatalloop`)."
-  - "- Tests fail with `t.Fatal` / `t.FailNow`, never `panic` (tricorder `testpanic`)."
-- §8.2: add " (tricorder `testifymix`)" after "same test file.", then a new sentence: "Never use a
-  parent test's `assert.New(t)` / `require.New(t)` inside a `t.Run` closure: failures are
-  reported against the parent and the subtest shows PASS (tricorder `assertreuse`)."
-- §8.6 goroutine-leaks bullet: add "Not statically checkable (goleak often lives in an external
-  `_test` package), so reviewers check it."
+### 10.10 §8 test references (3c-7)
+- **§8.1:**
+  - The integration bullet gains " (tricorder `integtag`)" at its end.
+  - The `t.TempDir()` bullet gains " (tricorder `testrelpath` flags writes to literal relative
+    paths; `testdata/` is exempt for golden updates)" at its end.
+  - After the table-driven bullet, add two new bullets:
+    - "- In a loop that is not a `t.Run` subtest, report with `t.Error` and `continue`; `t.Fatal`
+      is for setup (tricorder `fatalloop`)."
+    - "- Tests fail with `t.Fatal` / `t.FailNow`, never `panic` (tricorder `testpanic`)."
+- **§8.2:** after "Do not mix testify and stdlib assertions in the same test file", add
+  " (tricorder `testifymix`)". Then add the sentence: "Never use a parent test's `assert.New(t)` /
+  `require.New(t)` inside a `t.Run` closure: failures are reported against the parent, or stop the
+  parent, instead of the subtest (tricorder `assertreuse`)."
+- **§8.6:** the goroutine-leaks bullet gains "Not statically checkable (goleak often lives in an
+  external `_test` package), so reviewers check it." at its end.
 
-### 10.11 §5.1 and §9.2 references (slice 3d)
-- §5.1 rules:
-  - "Options are named `WithFoo`, never `SetFoo` …" → add " (tricorder `optionstyle`)".
+### 10.11 §5.1 and §9.2 references (3d-5)
+- **§5.1 rules:**
+  - "Options are named `WithFoo`, never `SetFoo` (which implies post-construction mutation)." gains
+    " (tricorder `optionstyle`)".
   - "Options take values, not pointers, unless the value is meant to be shared/mutable." becomes
-    "Options take values, not pointers to basic, slice, map or func types; a pointer to a struct
-    (a shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`)."
-  - New: "- Every option takes a value — `WithFailFast(bool)`, not a presence-only
+    "Options take values, not pointers to basic, slice, map or func types; a pointer to a struct (a
+    shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`)."
+  - A new last rule: "- Every option takes a value — `WithFailFast(bool)`, not a presence-only
     `FailFast()` — so callers can pass a configured value straight through (tricorder
     `optionstyle`)."
-- §9.2: after "`main.go` declares:" and its snippet, add "(tricorder `versionvars`; programs
-  under `examples/` are exempt)."
+- **§9.2:** after the `var ( … )` snippet that follows "`main.go` declares:", add the sentence:
+  "tricorder `versionvars` checks that every `package main` declares all three; programs under
+  `examples/` are exempt."
+
+### 10.12 §13.1 server snippet (3d-4; D70)
+In `docs/proposed/snippets/cmd/server/main.go`, and in §13.1's text, the lines between
+`// doc:begin` and `func main() {` gain the var block, and `main`'s first statement is followed
+by a startup log line:
+
+```go
+// Set at build time with -ldflags -X (§9.2).
+var (
+	version = "dev"
+	commit  = "unknown"
+	date    = "unknown"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger.Info("starting", "version", version, "commit", commit, "date", date)
+```
+
+The rest of `main` is unchanged. This was applied to a scratch copy and built, and
+`bin/custom-gcl run -c config/golangci.yml ./docs/...` reported 0 issues.
 
 ## 11. Testing
 
 ### 11.1 Per analyzer (every task that adds one)
-1. **TDD.** The analysistest file (`<rule>_test.go`, `analysistest.Run`) with positive
-   (`// want`) and negative cases is written and run **red** first, then the analyzer.
-   Negative cases cover every "Ignores" and "Exempt" bullet of its spec.
-2. **Registry.** One import and one line in `All()` (alphabetical), per Phase 1 §4.1.
-3. **`current/` fixture.** A new file `e2e/testdata/current/<rule>.go` (or `_test.go`; for
-   `versionvars` a new package `e2e/testdata/current/cmd/tool/main.go`; for `integtag` a file
-   `e2e/testdata/current/x_integration_test.go`) that fires the rule at least once, and the
-   matching lines in `current/expected.txt`, which is hand-maintained and sorted. Incidental
-   hits of the new rule on existing `current/` files are **kept and listed** (that fixture's
-   golden lists everything tricorder reports). `TestCurrentFixtureMatchesExpected` requires every
-   `All()` rule to fire there.
-   - `current/go.mod` gains `github.com/stretchr/testify v1.12.1` in slice 3c (for
-     `testifymix` and `assertreuse`), with `go.sum` from `go mod tidy` inside that directory.
-   - The `go118/` fixture is untouched. Its gated files must stay byte-identical to
-     `current/`'s, and no new analyzer fires on `gated.go` / `gated_test.go`; the builder checks
-     this with the `go118` test.
-4. **Upstream golden.** `go test -tags e2e ./e2e -run TestUpstreamCatalogueMatchesExpected
-   -update`, then apply D66 to every new line not in §9.1 and re-run `-update`. The golden is
-   never hand-edited.
-5. **RULES.md** row(s) per §9 in the same commit, and `TestUpstreamStatusMatchesEvidence`
-   green.
-6. **go-tricorder self-lint** stays at 0 (`task lint`).
-7. **Churn** measured per §11.2 and recorded in the task report.
+1. **TDD.** Write the analysistest file (`<rule>_test.go`, `analysistest.Run`) first, with positive
+   (`// want`) and negative cases, and run it **red** before writing the analyzer. The negative
+   cases cover every Ignores and Exempt bullet in the rule's spec.
+2. **Registry.** Add one import and one line to `All()`, alphabetically (Phase 1 §4.1).
+3. **`current/` fixture.**
+   - Add `e2e/testdata/current/<rule>.go`, or `<rule>_test.go` for the 3c rules, that fires the
+     rule at least once, and add the matching lines to `current/expected.txt`. That file is
+     hand-maintained and sorted, and lists everything tricorder reports on the fixture.
+   - Exceptions: `versionvars` uses a new package, `e2e/testdata/current/cmd/tool/main.go`
+     (`package main` with `func main() {}` and no vars). `integtag` uses two files:
+     `x_integration_test.go`, untagged and reported, and `y_integration_test.go`, with
+     `//go:build integration` and not reported, because the config loads that tag.
+   - Incidental hits of the new rule on existing `current/` files are **kept and listed**.
+   - `TestCurrentFixtureMatchesExpected` requires every `All()` rule to fire there.
+   - Task 3c-2 adds `github.com/stretchr/testify v1.12.1` to `current/go.mod`, and runs
+     `go mod tidy` in that directory for `go.sum`.
+   - The `go118/` fixture is untouched. `TestVersionGateWithPositiveControl` checks only that the
+     three gated rules do not fire and the two controls do, so new rules cannot break it.
+4. **Upstream golden.**
+   - Run `go test -tags e2e ./e2e -run TestUpstreamCatalogueMatchesExpected -update`.
+   - Apply §9.2 to every new line that is not in §9.1, then run `-update` again.
+   - Check the line count against §4's Golden column.
+   - Never hand-edit the golden.
+5. **RULES.md.** Apply the task's rows (§9.5). `TestUpstreamStatusMatchesEvidence` must be green.
+6. **Self-lint.** go-tricorder stays at 0 findings (`task lint`). The gate verified the known
+   self-hits: `fatalloop`'s two e2e hits are both err-guarded, and there is no `panic` and no
+   constant-path test write.
+7. **Churn.** Measure per §11.2, and record it in the task report and the commit body.
 
 ### 11.2 Churn measurement (D58)
-Before a task's commit, for each corpus, the builder lints the copy with the worktree's freshly
-built `bin/custom-gcl` and `config/golangci.yml`, and reports the count of findings from the
-new rule (`jq '[.Issues[] | select(.FromLinter=="tricorder" and (.Text | startswith("<rule>: ")))] | length'`,
-or `FromLinter=="revive"` and `argument-limit: ` for D61). The copies are re-made fresh at the
-start of each run from the commits in D58.
+Make the copies once per run, at its start, in the session scratchpad:
+`git -C <repo> archive <commit> | tar -x -C <copy>`, using the D58 commits.
+
+For each corpus, lint the copy with the worktree's freshly built `bin/custom-gcl` and
+`config/golangci.yml`, using a fresh `GOLANGCI_LINT_CACHE`. Then report the count of the new
+rule's findings:
+
+```
+jq '[.Issues[] | select(.FromLinter=="tricorder" and (.Text | startswith("<rule>: ")))] | length'
+```
+
+For D61, select `FromLinter=="revive"` with the prefix `argument-limit: ` instead.
 
 ### 11.3 Done criteria (each slice)
-Shown with real command output:
+Show each with real command output:
 1. `task ci` passes on the merged result.
 2. `go test ./analyzers/... ./internal/...` passes.
-3. `go test -tags e2e -count=1 ./e2e` passes three times in a row.
-4. Every row §9 assigns to the slice has its new cells. After slice 3d, no row is left with
-   status GAP and Phase `P3`: `grep -E '\| GAP \| P3 \|' RULES.md` prints nothing.
+3. `go test -tags e2e -count=1 ./e2e` passes three times in a row, and `wc -l
+   e2e/testdata/upstream/expected.txt` matches §4's last Golden value for the slice.
+4. Every row §9 assigns to the slice has its new cells. After slice 3d,
+   `grep -E '\| GAP \| P3' RULES.md` prints nothing.
 5. `bin/custom-gcl config verify -c config/golangci.yml` passes, and `task floor:check` passes.
 
 ## 12. Roadmap and documentation
+- **Roadmap.** Each slice's closing task marks its items done under "Phase 3", with the design and
+  plan links. It also adds these items to Phase 5's list:
+  - 3a: the D59 note (viperdefault declined), GS-27 and GS-49;
+  - 3b: SR-6's exit-code clause;
+  - 3c: UP-117's err-guard clause.
 
-- **Roadmap:** each slice marks its items done in "Phase 3", with the design and plan links. Slice
-  3a adds the D59 note (viperdefault declined) and moves GS-27 to Phase 5's list; slice 3c
-  adds UP-117's err-guard clause to Phase 5's list; slice 3b adds SR-6's exit-code clause to
-  Phase 5's list. Slice 3d marks Phase 3 done.
-- **README:** "The ten tricorder rules" becomes the rule count after each slice (17 after 3a,
-  22 after 3b, 28 after 3c, 30 after 3d).
-- **Phase 1 design D42(1) note:** the amendment list names D65 and the two new packages, as D43
-  did.
+  3d marks Phase 3 done and adds UP-19's call-site clause to Phase 5.
+- **README.**
+  - The phrase "The ten tricorder rules" becomes the rule count after each slice: sixteen after 3a,
+    twenty-one after 3b, twenty-seven after 3c, thirty after 3d.
+  - Task 3a-3 adds `internal/enumident/` and `internal/cobraident/` to the layout list at
+    `README.md:40-42`, each with a one-line description.
+- **Phase 1 design.** The D42(1) amendment note names D65 and the two new packages, as D43 did
+  (task 3a-3).
 
 ## 13. Risks
 
 | Risk | Mitigation |
 |---|---|
-| A new analyzer fires on many upstream fixtures | D66 is mechanical: each non-evidence line gets a same-line nolint and the golden is regenerated. The builder lists every suppression in its report |
+| A new analyzer fires on unpredicted upstream fixtures | §9.2's rules are mechanical, the builder lists every suppression, and §4's Golden column exposes any surprise |
 | `ExperimentalBindStruct` changes semantics silently | §10.7 states the risk; a rename or removal fails the build. Revisit if viper ships v2 |
-| Heuristic rules (`secretfield` names, `fatalloop` err-guard, `cobraout` root resolution) mis-fire in consumers | Each has a justified-nolint escape and a stated known gap; churn on three corpora is measured before merge |
+| Heuristic rules mis-fire in consumers (`secretfield` names, `fatalloop` err-guard, `cobraout` root resolution) | Each has a justified-nolint escape and a stated known gap, and churn on three corpora is measured before merge |
 | Four runs drift from one design | Each plan is written against the merged `main` of the previous slice, carries this design as its `Spec:`, and has its own plan gate |
-| A corpus moves between slices | D58 pins the commits; copies are made from them |
+| A corpus moves between slices | D58 pins the commits, and `git archive` copies from them |
 
 ## 14. Run contract
 
-Asked once at the end of this design's approval and recorded here, verbatim, for all four plans.
-**Pending:** filled in after jacaudi answers the contract questions.
+Agreed with jacaudi on 2026-09-28 ("approved"). Copy it verbatim into each of the four plan headers,
+replacing `<x>` with the slice letter.
+
+- **Integration:** (a) merge locally into `main` when green, then remove the worktree.
+- **Base branch:** `main`. Each slice forks from `main` after the previous slice has merged (D57).
+- **Remote / forge:** none. `git remote get-url origin` prints "No such remote 'origin'", so there
+  is no push and no PR.
+- **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot for
+  option (a).
+- **Direct push to base branch:** never.
+- **Branch / worktree:** `feat/go-tricorder-phase3<x>` at `.worktrees/feat/go-tricorder-phase3<x>`.
+- **Sanctioned test command:** `task ci`. The detector's first match is `task test`; `ci` is the
+  full gate, as in Phase 2.
+- **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.53.1, git 2.50.1). There is no
+  `.devcontainer/`.
+- **New dependencies:** none in the root module. Test-only: `e2e/testdata/current/go.mod` gains
+  `github.com/stretchr/testify v1.12.1` in slice 3c (§11.1).
+- **Outside the worktree:** read-only churn copies of stormglass, fleet-cli and diyddns, made in the
+  session scratchpad from the D58 commits. Never write to those repos, and never run their tasks.
+  `~/.config/reference/` and `~/.claude/` are never written; D72 needs jacaudi's yes before any copy
+  to `~/.config/reference/`.
+- **Network:** allowed for `golangci-lint custom`, module downloads and `govulncheck`.
+- **Boundaries:** 8 h wall clock per run; dispatch cap 6 × tasks + 6; 2 h without a task
+  completing.
+- **Between slices:** each run ends with its handoff (the Rulings list and the D72 go-standards
+  diff). jacaudi starts the next slice's session.
