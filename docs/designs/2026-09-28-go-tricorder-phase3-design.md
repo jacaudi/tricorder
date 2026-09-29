@@ -552,7 +552,7 @@ Add this to `config/golangci.yml` under `linters.settings.revive.rules`:
 and this to `linters.exclusions.rules` (D82):
 
 ```yaml
-      # UP-83 targets APIs; wide test helpers are not flagged (Phase 3 D82).
+      # deviation: argument-limit targets APIs; wide test helpers are not flagged (UP-83, Phase 3 D82).
       - path: _test\.go
         linters:
           - revive
@@ -588,7 +588,9 @@ the golden is regenerated, as always.
 - **Message:** `main package lacks <missing> (of version, commit, date); declare them for -ldflags -X injection (go-standards §9.2)`,
   where `<missing>` lists the missing names in that order, joined by `, `.
 - **Config (D76):** add this exclusion to `config/golangci.yml`'s `linters.exclusions.rules`, with
-  the comment `# version vars live in main outside cmd/ too (go-standards §9.2; Phase 3 D76)`:
+  the head comment `# deviation: version vars live in main outside cmd/ too (go-standards §9.2; Phase 3 D76).`
+  (`task floor:check` item 10 requires every added exclusion's head comment to start with
+  `deviation:`):
 
   ```yaml
       - linters:
