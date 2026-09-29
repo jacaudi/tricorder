@@ -273,11 +273,11 @@ at the start of the phase that would lint them:
 
 | Conflict | go-standards | Established practice | Phase |
 |---|---|---|---|
-| Fluent and composable builders | §5.2, §5.3 bless method chains | Chains can't return errors mid-chain. Google best practices prefer option structs or functional options | P3 (options rules) |
+| Fluent and composable builders | §5.2, §5.3 bless method chains | Chains can't return errors mid-chain. Google best practices prefer option structs or functional options | **Settled 2026-09-28: keep builders; the first error is recorded inside the builder (sticky error) and `Build()` returns `(T, error)`.** §5.2 and Appendix D are amended in P3 to match §5.3; P3 lints that a builder's `Build` returns `error` when any chain method can fail |
 | Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast. Stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | P5 (`Must*` naming) |
-| iota enum JSON | §4.2: implement `MarshalJSON`/`UnmarshalJSON` | `encoding.TextMarshaler` also covers map keys, YAML, flags and slog | P3 (enum JSON rule) |
+| iota enum JSON | §4.2: implement `MarshalJSON`/`UnmarshalJSON` | `encoding.TextMarshaler` also covers map keys, YAML, flags and slog | **Settled 2026-09-28: `MarshalText`/`UnmarshalText`.** §4.2, §4.3 and Appendix A are reworded in P3; the P3 GS-6 rule checks for `encoding.TextMarshaler` |
 | `doc.go` always | §11.2: package docs live in `doc.go` | Go Doc Comments: any one file; `doc.go` is a convention for large packages | **Settled 2026-09-28: keep and enforce** (stricter than canon, not contrary); rule `pkgdocfile` in P5 |
-| No global Cobra command vars | §6: `newXxxCmd()` constructors | cobra-cli generates `var rootCmd` + `init()`. The Go canon on globals supports go-standards | P3 (Cobra rules) |
+| No global Cobra command vars | §6: `newXxxCmd()` constructors | cobra-cli generates `var rootCmd` + `init()`. The Go canon on globals supports go-standards | **Settled 2026-09-28: keep §6 and enforce it.** A P3 tricorder rule flags package-level `cobra.Command`/`*cobra.Command` vars (GS-19 → ENFORCED) |
 
 ## Maintenance (every phase)
 
