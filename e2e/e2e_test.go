@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -309,4 +310,111 @@ func TestUpstreamCatalogueMatchesExpected(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("upstream findings differ from the golden file; review, then rerun with -update\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+}
+
+// upstreamRow matches a RULES.md row for an upstream rule, UP-<n>.
+var upstreamRow = regexp.MustCompile(`^\| UP-(\d+) \|`)
+
+// upstreamStatuses reports, per status, whether the row needs golden
+// evidence in its fixture directory (design D46).
+var upstreamStatuses = map[string]bool{
+	"ENFORCED":   true,
+	"PARTIAL":    true,
+	"GAP":        false,
+	"DECLINED":   false,
+	"NOT-STATIC": false,
+}
+
+// upstreamRowStatuses maps each fixture directory (up001 …) to the Status
+// cell of its RULES.md row, the second-to-last cell, and reports duplicate rows.
+func upstreamRowStatuses(t *testing.T) (map[string]string, []string) {
+	t.Helper()
+	data, err := os.ReadFile(repoPath(t, "RULES.md"))
+	if err != nil {
+		t.Fatalf("read RULES.md: %v", err)
+	}
+	rows := map[string]string{}
+	var duplicates []string
+	for line := range strings.SplitSeq(string(data), "\n") {
+		m := upstreamRow.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		n, err := strconv.Atoi(m[1])
+		if err != nil {
+			t.Fatalf("parse %q: %v", m[0], err)
+		}
+		dir := fmt.Sprintf("up%03d", n)
+		if _, seen := rows[dir]; seen {
+			duplicates = append(duplicates, dir+": duplicate RULES.md row")
+		}
+		cells := strings.Split(line, " | ")
+		rows[dir] = cells[len(cells)-2]
+	}
+	return rows, duplicates
+}
+
+// upstreamEvidence counts golden lines per fixture directory.
+func upstreamEvidence(t *testing.T) map[string]int {
+	t.Helper()
+	data, err := os.ReadFile(repoPath(t, "e2e", "testdata", "upstream", "expected.txt"))
+	if err != nil {
+		t.Fatalf("read the golden file: %v", err)
+	}
+	counts := map[string]int{}
+	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
+		_, location, _ := strings.Cut(line, " ")
+		dir, _, _ := strings.Cut(location, "/")
+		counts[dir]++
+	}
+	return counts
+}
+
+// upstreamDirs lists the fixture directories under e2e/testdata/upstream.
+func upstreamDirs(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(repoPath(t, "e2e", "testdata", "upstream"))
+	if err != nil {
+		t.Fatalf("read the upstream fixture module: %v", err)
+	}
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), "up") {
+			dirs = append(dirs, e.Name())
+		}
+	}
+	return dirs
+}
+
+func TestUpstreamStatusMatchesEvidence(t *testing.T) {
+	rows, problems := upstreamRowStatuses(t)
+	evidence := upstreamEvidence(t)
+	dirs := upstreamDirs(t)
+	if len(rows) != 124 {
+		problems = append(problems, fmt.Sprintf("RULES.md has %d UP rows, want 124", len(rows)))
+	}
+	for _, dir := range dirs {
+		if _, ok := rows[dir]; !ok {
+			problems = append(problems, dir+": fixture directory has no RULES.md row")
+		}
+	}
+	for dir, status := range rows {
+		if !slices.Contains(dirs, dir) {
+			problems = append(problems, dir+": RULES.md row has no fixture directory")
+		}
+		needsEvidence, known := upstreamStatuses[status]
+		switch {
+		case !known:
+			problems = append(problems, fmt.Sprintf("%s: status %q is not one of ENFORCED, PARTIAL, GAP, DECLINED, NOT-STATIC", dir, status))
+		case needsEvidence && evidence[dir] == 0:
+			problems = append(problems, fmt.Sprintf("%s: %s but no golden line", dir, status))
+		case !needsEvidence && evidence[dir] > 0:
+			problems = append(problems, fmt.Sprintf("%s: %s but %d golden lines", dir, status, evidence[dir]))
+		}
+	}
+	slices.Sort(problems)
+	if len(problems) > 0 {
+		t.Errorf("RULES.md statuses disagree with the upstream evidence:\n%s", strings.Join(problems, "\n"))
+	}
+	t.Logf("checked %d UP rows against %d fixture directories", len(rows), len(dirs))
 }
