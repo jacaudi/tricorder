@@ -1,9 +1,12 @@
 # go-tricorder Phase 3: remaining go-standards gaps — Design
 
 **Date:** 2026-09-28
-**Status:** Revised after design gate 1 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)).
-Decisions D57–D77 were made with jacaudi in the brainstorming session, or are settled defaults that
-his approval of this design settles (§3 marks which). jacaudi's rule for this phase: **every call is
+**Status:** Approved by jacaudi on 2026-09-28. Revised after design gate 1
+([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
+canon audit his approval was conditional on
+([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
+Recommendations"). Decisions D57–D84 were made with jacaudi in the brainstorming session, or are
+settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
 **Builds on:** the Phase 1 design [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md)
@@ -65,13 +68,20 @@ approval of this design settles.
 | D68 | `optionstyle` details | Option constructors must start with `With`; a pointer parameter is allowed only to a struct; a zero-parameter option is reported (UP-83's value clause) | jacaudi (section 1). `With` is stricter than Google's `FailFast(bool)` but does not contradict it |
 | D69 | `fatalloop` details | Exempt `if <err> != nil { t.Fatal… }` (the setup shape). `*testing.B` receivers and testify `require` are out of scope | jacaudi (section 1). The exemption drops 86 of the 165 raw hits across the three corpora |
 | D70 | `versionvars` and the §13.1 snippet | The §13.1 reference server declares §9.2's three vars and logs them at startup (§10.12), so the standard's own example satisfies `versionvars` with no suppression | Default, revised during the gate fixes: a `//nolint` inside the standard's reference code would teach suppression. The revised snippet builds and lints at 0 issues (scratch copy; gochecknoglobals is excluded under `cmd/`) |
-| D71 | `strenumcodec` covers `UnmarshalJSON` | On a string enum, `MarshalJSON`, `MarshalText` and `UnmarshalJSON` are reported; only `UnmarshalText` is allowed (for validation) | Default. Follows settled decision 2 (`encoding.Text*` replaces the JSON pair) through to string enums: one `UnmarshalText` also validates YAML, flags and map keys |
+| D71 | `strenumcodec` covers `UnmarshalJSON` | On a string enum, `MarshalJSON`, `MarshalText` and `UnmarshalJSON` are reported; only `UnmarshalText` is allowed (for validation) | Default. Follows settled decision 2 (`encoding.Text*` replaces the JSON pair) through to string enums: `encoding/json`, Viper's `TextUnmarshallerHookFunc` (already in §10's DecodeHook) and `flag.TextVar` all call one `UnmarshalText` (canon audit item 23) |
 | D72 | go-standards text flow (D8) | The exact wording is in §10 and is approved with this design. Each slice writes its own part into `docs/proposed/` (§10 names the slice). After each slice merges, its handoff shows the `docs/proposed/` diff since the last apply. Nothing is copied to `~/.config/reference/` except on jacaudi's explicit yes, in a later attended message | jacaudi's D8 flow. A run never writes `~/.config/reference/` |
 | D73 | Commit granularity | **Every task is exactly one commit.** An analyzer task's commit carries the analyzer, its registry line, its analysistest data, its `current/` fixture and golden lines, its D66 suppressions, the regenerated upstream golden, and its RULES.md rows. The commit body records the churn per corpus. A config setting over 20 findings on any corpus is its own task, and so its own commit | Default (gate S11). The invariant and `TestAnalyzerURLsHaveRulesAnchors` need the pieces together. D47's "own commit" is met because every rule is its own task |
 | D74 | RULES.md Phase cell | An ENFORCED row's Phase is the phase that completed it (`P3` here). A PARTIAL row's Phase is the phase planned for its missing clause, or `—` when that clause is declined or not statically decidable. A GAP row's Phase is its planned phase. NOT-STATIC and DECLINED rows get `—` | Default (gate S1). Matches Phase 2's usage (`UP-1 PARTIAL \| P5`) |
 | D75 | TR rows | Each new analyzer's TR row reads `ENFORCED \| P3`: it describes that analyzer's own rule, which the analyzer fully checks. Missing clauses live on the GS/SR/UP rows | Default (gate S10). Matches the ten Phase 1 TR rows |
 | D76 | gochecknoglobals and version vars | `config/golangci.yml` gains an exclusion `{linters: [gochecknoglobals], text: "^(commit\|date) is a global variable$"}` in slice 3d. gochecknoglobals already allows `version` | Default (gate minor). Outside `cmd/` (fleet-cli's root `main.go`) the vars `versionvars` requires would otherwise be flagged |
 | D77 | Twelve-factor mapping | `docs/proposed/12-factor-go-mapping.md` follows §10's Viper change (§10.7), and the forbidigo global-viper message changes to `use a viper instance (viper.NewWithOptions), not global viper state (go-standards §10, D13)` | Default (gate S4). Phase 1 kept the two documents in sync. No test pins the message, and the golden carries no message text (D45) |
+| D78 | `enumtext`: out-of-range `MarshalText` | Keep **erroring** on values outside the declared range. §4.2 gains a wire-format migration note (§10.1) | jacaudi (canon audit call 1). Precedent is split: `time.Time` errors; `slog.Level` and enumer never error. Failing loudly matches §4.2's rule that a value never silently reads as a real state. Accepted cost: one bad value fails the whole `json.Marshal`, and slog prints `!ERROR` for that attribute |
+| D79 | `libpanic` vs GB#when-to-panic | Keep strict: invariant and API-misuse panics are reported and need `//nolint:tricorder // libpanic: invariant <why>`. **Panics inside `init()` are exempt**, because gochecknoinits already reports every `init`. §4.5 names the divergence (§10.8) | jacaudi (call 2). Google's best practices bless `panic("unreachable")`-style invariants; go-standards §4.5 (D36) does not |
+| D80 | `persistflag` allowlist | Keep the fixed four (`json`, `verbose`, `config`, `log-format`); no plugin setting | jacaudi (call 3). kubectl, docker and gh use more global flags, but the three corpora have 0 violations: there is no present need (YAGNI) |
+| D81 | `versionvars` and build info | Keep the rule. Also exempt `main` packages whose import path has an element `tools`, `hack` or `internal` (plus `examples`). §9.2 gains a `debug.ReadBuildInfo` fallback (§10.11) | jacaudi (call 4). goreleaser's default ldflags use exactly `main.version/commit/date`; Go 1.24 stamps `Main.Version` from VCS tags, so `go install mod@vX` builds report a real version through the fallback |
+| D82 | `argument-limit` in tests | Excluded in `_test.go` with `{path: _test\.go, linters: [revive], text: "^argument-limit: "}` | jacaudi (call 5). Google scopes the advice to exported APIs. Churn becomes 5 / 10 / 26 / 0 |
+| D83 | `srvtimeout` and streaming or uploads | Keep all four timeouts. A streaming or large-upload handler extends its own deadline with `http.NewResponseController(w).SetWriteDeadline(time.Time{})` or `SetReadDeadline`; go-standards §13.1 says so (§10.8), and no suppression is needed | jacaudi (call 6). net/http notes most users prefer `ReadHeaderTimeout` over `ReadTimeout`; per-handler deadlines (Go 1.20) cover the exceptions |
+| D84 | gosec G117 and `Secret` | go-standards §15.2 documents that G117 reports an exported `Secret` field when its struct is marshaled, although `Secret.MarshalJSON` redacts it, and gives the suppression `//nolint:gosec // G117: Secret redacts itself` on the marshal call (§10.8) | jacaudi (call 7). G117 checks for a marshaler only on the outer type (gosec v2.29.0 `rules/secret_serialization.go`); disabling G117 would lose its real value |
 
 ## 4. Slices and task order
 
@@ -126,7 +136,7 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 | # | Task | Kind | Est. churn | Golden |
 |---|---|---|---|---|
 | 1 | `optionstyle` (§8.1) | new | 0 | 222 |
-| 2 | revive `argument-limit [5]` (§8.2); the `up083` fixture gains `ConnectAll` | config | 5/13/42/0 | 223 |
+| 2 | revive `argument-limit [5]` with its `_test.go` exclusion (§8.2, D82); the `up083` fixture gains `ConnectAll` | config | 5/10/26/0 | 223 |
 | 3 | `buildererr` (§8.4), with the §10.6 text (§5.2 and Appendix D) | new + docs | ~0 | 223 |
 | 4 | `versionvars` (§8.3), with the D70 snippet change (§10.12) and the D76 exclusion | new + config + docs | 1/1/2/0 | 223 |
 | 5 | 3d closing: §10.11 text, roadmap Phase 3 done, README rule count | docs | — | 223 |
@@ -218,14 +228,16 @@ handler functions, for the analyzers that check them"):
 - **Reports at:** the method's name.
 - **Messages:**
   - `MarshalJSON`/`MarshalText`: `string enum <T> declares <M>; a string enum already marshals as its value, so delete it (go-standards §4.3)`.
-  - `UnmarshalJSON`: `string enum <T> declares UnmarshalJSON; validate in UnmarshalText, which also covers YAML, flags and map keys (go-standards §4.3)`.
+  - `UnmarshalJSON`: `string enum <T> declares UnmarshalJSON; validate in UnmarshalText, which encoding/json, viper's TextUnmarshallerHookFunc and flag.TextVar all call (go-standards §4.3)`.
 
 ### 5.4 `srvtimeout` (GS-52, SR-4; go-standards §13.1)
 - **Flags:** a keyed composite literal of type `net/http.Server` (value or `&`) where any of
   `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout` and `IdleTimeout` is missing or set to a
   constant ≤ 0.
 - **Reports** (the D42(6) shape, as `httptimeout` does):
-  - each key set to a constant ≤ 0, at the key: `<Field> <= 0 disables the timeout; set a positive duration (go-standards §13.1)`;
+  - each key set to a constant ≤ 0, at the key: `<Field> <= 0 leaves it unset (0 falls back to ReadTimeout or no limit; negative disables it); set a positive duration (go-standards §13.1)`.
+    The wording is exact for all four fields: a zero `ReadHeaderTimeout` or `IdleTimeout` falls
+    back to `ReadTimeout` (`net/http/server.go:3072-3091`, canon audit correction 3);
   - the missing keys, once, at the literal: `http.Server without <missing>; set ReadHeaderTimeout, ReadTimeout, WriteTimeout and IdleTimeout (go-standards §13.1)`.
     `<missing>` lists the missing keys in that order, joined by `, `.
 - **Ignores:**
@@ -233,10 +245,12 @@ handler functions, for the analyzers that check them"):
   - positional literals (vet `composites` reports them);
   - `_test.go` (httptest servers);
   - assignments after construction.
-- **Known overlap:** gosec G112 also reports a missing `ReadHeaderTimeout`. Both findings are
-  accepted, as with `tlsfloor` and G402.
-- **Known false positive:** a streaming (SSE) server needs `WriteTimeout: 0`. Suppress it with
-  `//nolint:tricorder // srvtimeout: streaming responses; per-request deadlines via http.ResponseController`.
+- **Known overlap:** gosec G112 reports only when neither `ReadHeaderTimeout` nor `ReadTimeout`
+  is keyed. Where both fire, both findings are accepted, as with `tlsfloor` and G402.
+- **Streaming and large uploads (D83):** not a false positive. The server keeps all four
+  timeouts, and the handler extends its own deadline with
+  `http.NewResponseController(w).SetWriteDeadline(time.Time{})` (or `SetReadDeadline` for an
+  upload), as go-standards §13.1 says (§10.8). No suppression is needed.
 
 ### 5.5 `secretfield` (go-standards §15.2; D40, D60)
 - **Secret type:** a named type whose name is exactly `Secret` and whose underlying type is `string`
@@ -286,9 +300,13 @@ handler functions, for the analyzers that check them"):
     panic-to-error pattern and log-then-re-panic in a deferred literal.
   - **Package-level initializer expressions.** A call enclosed by no `FuncDecl` and no `FuncLit`
     runs at init time, which UP-47 allows.
+  - **`init()` functions (D79).** A call whose enclosing `FuncDecl` is a package-level `init`
+    function. gochecknoinits already reports every `init`, so a second report would be noise.
 - **Reported, deliberately:**
-  - panics inside `init()` (go-standards bans `init`, D26);
-  - panics in a `FuncLit` assigned to a package-level var (it runs when called, not at init).
+  - panics in a `FuncLit` assigned to a package-level var (it runs when called, not at init);
+  - invariant and API-misuse panics (`panic("unreachable")`), which Google's GB#when-to-panic
+    allows and go-standards §4.5 does not (D79). Suppress a genuine invariant with
+    `//nolint:tricorder // libpanic: invariant <why>`.
 - **Reports at:** the `panic` call.
 - **Message:** `panic in library code; return an error, or move it into a Must* function (go-standards §4.5)`.
 - **Known strictness:** Effective Go's `regexp` pattern panics in an internal helper and recovers in
@@ -308,8 +326,9 @@ handler functions, for the analyzers that check them"):
 - **Flags:**
   1. The `name` argument is a constant string that doesn't match `^[a-z0-9]+(-[a-z0-9]+)*$`.
      - **At** the argument: `flag name <q> is not kebab-case; use lower-case words joined by '-' (go-standards §6)`.
-  2. The signature has a `shorthand` parameter, and its argument is a constant string of more than
-     one rune.
+  2. The signature has a `shorthand` parameter, and its argument is a constant string whose
+     length in **bytes** is more than one (`len(s) > 1`, pflag's own check, `flag.go:889-892`;
+     a single non-ASCII rune also panics).
      - **At** the argument: `flag shorthand <q> is longer than one character; pflag panics on it at startup (go-standards §6)`.
 
   `<q>` is the Go-quoted value.
@@ -357,9 +376,12 @@ the analyzer reports:
 - a call to `fmt.Print`, `fmt.Printf` or `fmt.Println`;
 - a call to the builtin `print` or `println`.
 
-**At** the expression: `command handler writes to <X>; use cmd.OutOrStdout() or cmd.ErrOrStderr() (go-standards §6)`,
+**At** the expression: `command handler writes to <X>; write to cmd.OutOrStdout() or cmd.ErrOrStderr(), not cmd.Print*, which goes to stderr (go-standards §6)`,
 where `<X>` is `os.Stdout`, `os.Stderr`, `fmt.Print`, `fmt.Printf`, `fmt.Println`, `print` or
 `println`.
+
+**Exempt:** an `os.Stdout`/`os.Stderr` selector that is the receiver of a `.Fd()` call (a TTY
+check such as `term.IsTerminal(int(os.Stdout.Fd()))`, canon audit correction 13).
 
 **2. Root `SilenceUsage`.** A call to `Execute`, `ExecuteC`, `ExecuteContext` or
 `ExecuteContextC`, where the receiver `E` satisfies `cobraident.IsCommand`, in a function `C`.
@@ -441,6 +463,9 @@ All six analyzers look only at `_test.go` files.
   `filepath.Clean(filepath.FromSlash(p))`, is relative (`!filepath.IsAbs`) and its first element is
   not `testdata`.
 - **Ignores:**
+  - any call inside a `FuncDecl` whose body calls `Chdir` on a `*testing.T`, `*testing.B`,
+    `*testing.F` or `testing.TB` (Go 1.24's `t.Chdir` makes relative writes land in a directory
+    the test owns, canon audit correction 11);
   - non-constant paths (anything built from `t.TempDir()`, or a concatenation; GS-29 stays PARTIAL
     for computed paths, §9.4);
   - `os.OpenFile` with a non-constant flag;
@@ -458,7 +483,9 @@ All six analyzers look only at `_test.go` files.
 - **Reports at:** the first reference to `v` inside each such literal.
 - **Messages:**
   - `assert.New`: `<v> is bound to the parent test; failures inside this t.Run are reported against the parent and the subtest shows PASS, so call assert.New(t) inside the closure (samber testing)`.
-  - `require.New`: `<v> is bound to the parent test; FailNow inside this t.Run stops the parent, not the subtest, so call require.New(t) inside the closure (samber testing)`.
+  - `require.New`: `<v> is bound to the parent test; a failure inside this t.Run stops the subtest and the rest of the parent, and is reported against the parent, so call require.New(t) inside the closure (samber testing)`.
+    Verified by the canon audit: the subtest fails with "subtest may have called FailNow on a
+    parent test", and the parent's remaining code and later subtests never run.
 
 ### 7.5 `fatalloop` (UP-117; D69)
 - **Flags:** a call to `Fatal`, `Fatalf` or `FailNow` with receiver type `*testing.T` or
@@ -478,9 +505,11 @@ All six analyzers look only at `_test.go` files.
 - **Exempt:** recovering functions, walked exactly as in `libpanic` (§5.6).
 - **Reports at:** the call.
 - **Message:** `panic in a test; use t.Fatal or t.FailNow (Uber Go style: don't panic)`.
-- **Known false positive:** a test that panics inside a handler to exercise recover middleware
-  (the `recover` lives in non-test code). Suppress it with
-  `//nolint:tricorder // testpanic: exercises recover middleware`.
+- **Known false positives:**
+  - a test that panics inside a handler to exercise recover middleware (the `recover` lives in
+    non-test code): `//nolint:tricorder // testpanic: exercises recover middleware`;
+  - a hand-written fake whose unused methods `panic("not implemented")`:
+    `//nolint:tricorder // testpanic: fake method never called`.
 
 ## 8. Slice 3d
 
@@ -501,7 +530,10 @@ All six analyzers look only at `_test.go` files.
      not a struct. **At** the parameter's name (or its type, if the parameter is unnamed):
      `option <name> takes a pointer to <elem>; take the value (go-standards §5.1)`, where `<elem>`
      is `types.TypeString` of the element, relative to the package.
-  3. **No value.** Zero parameters. **At** the name: `option <name> takes no value; take one, as in WithFailFast(bool) (Google Go style: option values)`.
+  3. **No value.** Zero parameters. **At** the name: `option <name> takes no value; take one, as in WithFailFast(enable bool) (Google Go style: variadic options)`.
+     The source is GB#variadic-options (`rpc.FailFast(enable bool)` over `rpc.EnableFailFast()`).
+     Known false positive: a preset bundle in the style of zap's `Development()`; suppress it with
+     `//nolint:tricorder // optionstyle: preset bundle`.
 - **Ignores:**
   - unexported constructors;
   - option types from other packages;
@@ -516,6 +548,19 @@ Add this to `config/golangci.yml` under `linters.settings.revive.rules`:
         - name: argument-limit
           arguments: [5]
 ```
+
+and this to `linters.exclusions.rules` (D82):
+
+```yaml
+      # UP-83 targets APIs; wide test helpers are not flagged (Phase 3 D82).
+      - path: _test\.go
+        linters:
+          - revive
+        text: "^argument-limit: "
+```
+
+revive counts parameter **names** in `FuncDecl`s only, unexported functions included (revive
+v1.17.0 `rule/argument_limit.go`), so an unnamed parameter counts as 0.
 
 The `up083` fixture keeps `Connect`, with its 4 parameters and its `// UP-83:` comment: it is
 evidence of the declined 3–5 range and produces no line. The fixture gains a new function at the
@@ -535,7 +580,8 @@ the golden is regenerated, as always.
 - **Flags:** a `package main` whose non-test files declare no package-level variable named
   `version`, `commit` or `date`, or only some of them.
 - **Ignores:**
-  - packages whose import path has an element `examples` (UP-68's exemption);
+  - packages whose import path has an element `examples` (UP-68's exemption), `tools`, `hack` or
+    `internal` (generators and helper programs, not released binaries; D81);
   - `_test.go`.
 - **Reports at:** the name of `func main`, once per package. Never the package clause, which
   fixtures often annotate with a trailing comment (gate B3).
@@ -576,10 +622,10 @@ Only these new golden lines are evidence:
 | Row | Evidence (new golden lines) | Status → | Phase → | Enforced by (new cell) |
 |---|---|---|---|---|
 | UP-19 | `libpanic` at `up019.go:10` (`ParseOrDie`); `MustParse` stays silent | GAP → PARTIAL | P5 | tricorder `libpanic` (a panicking function must be named `Must*`) — missing: `Must*` call sites only at init or in tests (P5; the §5.4 validate-at-first-use conflict is still open) |
-| UP-47 | `libpanic` at `up047.go` `Parse` and `check`; `MustParse` stays silent | GAP → ENFORCED | P3 | tricorder `libpanic` (`Must*` functions, recovering functions and package-level initializer expressions are exempt; panics in `init()` are reported, since `init` is banned (D26); a helper whose panic its caller recovers needs a justified nolint) |
+| UP-47 | `libpanic` at `up047.go` `Parse` and `check`; `MustParse` stays silent | GAP → ENFORCED | P3 | tricorder `libpanic` (`Must*` functions, recovering functions, `init()` functions (gochecknoinits reports those) and package-level initializer expressions are exempt; a helper whose panic its caller recovers needs a justified nolint) |
 | UP-48 | `testpanic` at `up048_test.go` | GAP → ENFORCED | P3 | tricorder `testpanic` |
 | UP-54 | `cobractx` at `cmd/up054.go` (the contextcheck and usetesting lines stay) | PARTIAL → ENFORCED | P3 | contextcheck; usetesting; tricorder `cobractx` |
-| UP-83 | `optionstyle` **twice** at `up083.go`'s `FailFast` line (naming and no-value; the golden keeps both identical lines); revive `argument-limit` at `ConnectAll` | GAP → PARTIAL | — | revive `argument-limit` (6+ parameters, D61); tricorder `optionstyle` — missing: Uber's ≥ 3 threshold (declined, D61) |
+| UP-83 | `optionstyle` **twice** at `up083.go`'s `FailFast` line (naming and no-value; the golden keeps both identical lines); revive `argument-limit` at `ConnectAll` | GAP → PARTIAL | — | revive `argument-limit` (6+ parameters outside tests, D61, D82); tricorder `optionstyle` — missing: Uber's heuristic of reaching for options at 3+ arguments (not adopted, D61) |
 | UP-117 | `fatalloop` at `up117_test.go` | GAP → PARTIAL | P5 | tricorder `fatalloop` — missing: `if err != nil { t.Fatal }` inside an assertion loop, which is statically indistinguishable from setup (P5) |
 
 ### 9.2 Predicted incidental lines and their suppressions (D66)
@@ -588,7 +634,7 @@ appended as a trailing comment, in the analyzer's commit:
 
 | Analyzer | Fixture line | Append |
 |---|---|---|
-| `libpanic` | `up039/up039.go:57`, `up066/up066.go:23`, `up066/up066.go:33` | ` //nolint:tricorder // libpanic: incidental, not UP-<n> evidence` (with `<n>` = 39 or 66) |
+| `libpanic` | `up039/up039.go:57` (`up066`'s two panics are inside `init()` and exempt, D79) | ` //nolint:tricorder // libpanic: incidental, not UP-39 evidence` |
 | `enumtext` | `up077/up077.go:5` (a DECLINED row) | ` //nolint:tricorder // enumtext: incidental, not UP-77 evidence` |
 | `cobrahelp` | `up054/cmd/up054.go:12` (the `return &cobra.Command{` line) | ` //nolint:tricorder // cobrahelp: incidental, not UP-54 evidence` |
 | `versionvars` | the `func main` lines of `up028/mainform/main.go` (line 4), `up049/cmd/up049/main.go` (9), `up050/up050.go` (11), `up068/cmd/tool/main.go` (10) | ` //nolint:tricorder // versionvars: incidental, not UP-<n> evidence` |
@@ -650,7 +696,7 @@ No other Rule or Source(s) cell changes.
   The TR Source(s) cell names the go-standards sections and the design section, e.g.
   `go-standards §4.2; D62; Phase 3 design §5.2`.
 - **Task 3a-3** writes:
-  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D77)";
+  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D84)";
   - GS-27, GS-34 and GS-49.
 - **`buildererr` and `secretfield`** have no GS row. They get TR rows only, with Source(s)
   `go-standards §5.2; Phase 3 design §8.4` and `go-standards §15.2; D40, D60; Phase 3 design §5.5`.
@@ -669,11 +715,16 @@ Replace the bullet "Implement `MarshalJSON` / `UnmarshalJSON` if the type appear
 output. JSON must use the string form, not the int." with:
 
 > - Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` /
->   `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair covers JSON (and
->   `sigs.k8s.io/yaml`, which goes through JSON), map keys, `flag.TextVar` and slog, so every
->   encoding carries the name, never the int. Exported iota enums always implement both (enforced
->   by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and
->   `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
+>   `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair is used by `encoding/json`
+>   for values and map keys (so also by `sigs.k8s.io/yaml`, which goes through JSON), by both slog
+>   handlers, by `flag.TextVar` / `pflag.TextVar`, and by Viper through §10's
+>   `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota
+>   enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values
+>   outside the declared range, and `UnmarshalText` rejects unknown names; see
+>   [Appendix A](#appendix-a-iota-enum-reference).
+> - Adding the pair to an enum that is already serialized changes its wire format from the int to
+>   the name. Data stored as ints needs a migration, during which `UnmarshalText` may also accept
+>   the decimal form.
 
 ### 10.2 §4.3 String enums (3a-3)
 In the paragraph, replace the second sentence ("String enums marshal to JSON correctly by default —
@@ -687,7 +738,8 @@ Replace the first rule ("Do **not** implement `MarshalJSON` / `UnmarshalJSON` un
 custom validation during deserialization.") with:
 
 > - Do **not** implement `MarshalText`, `MarshalJSON` or `UnmarshalJSON` (enforced by tricorder
->   `strenumcodec`). Validate with `UnmarshalText`, which also covers YAML, flags and map keys.
+>   `strenumcodec`). Validate with `UnmarshalText`, which `encoding/json`, Viper's
+>   `TextUnmarshallerHookFunc` (§10) and `flag.TextVar` all call.
 
 ### 10.3 Appendix A (3a-3)
 Replace `import "context"` with:
@@ -960,8 +1012,11 @@ sentence becomes: "Use a viper instance in `cmd/`, created with
   `v.SetDefault("port", 8080) // defaults only for keys that have one`.
 
 After the snippet's closing fence, before "Precedence is flags, …", add the paragraph:
-"`ExperimentalBindStruct` is marked experimental upstream. If a release renames or removes it, the
-build fails loudly; the `viper_bind_struct` build tag enables the same behaviour."
+"`ExperimentalBindStruct` is marked experimental upstream (introduced in v1.18, a runtime option
+since v1.20). If a release renames or removes it, the build fails loudly; the
+`viper_bind_struct` build tag enables the same behaviour. Keep one config test that sets an
+env-only nested key (no default, no config file) and asserts it decodes, so a change in
+behaviour also fails loudly."
 
 **`docs/proposed/12-factor-go-mapping.md`:**
 - The **III. Config** table row's third cell becomes: "A viper instance
@@ -986,17 +1041,32 @@ build fails loudly; the `viper_bind_struct` build tag enables the same behaviour
 
 ### 10.8 §4.5 and §15.2 (3a-3)
 - **§4.5, first bullet:** after "Return errors instead." add "(Enforced by tricorder `libpanic`; a
-  function that recovers the panic itself is exempt.)"
+  function that recovers the panic itself is exempt.) Google's best practices also allow panics
+  for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt
+  them automatically. Mark a genuine invariant with
+  `//nolint:tricorder // libpanic: invariant <why>`."
+- **§13.1:** directly after the reference implementation's closing ```` ``` ```` fence (the one
+  before "### 13.2 Health check state machine"), add a new paragraph: "Keep all four timeouts on every `http.Server` (tricorder
+  `srvtimeout`). A handler that streams, or accepts a large upload, extends its own deadline with
+  `http.NewResponseController(w).SetWriteDeadline(time.Time{})` or `SetReadDeadline`, instead of
+  the server dropping the timeout for everyone."
 - **§15.2, last paragraph:** replace "(planned tricorder rule `secretfield`, which should also flag
   `%p` on a `Secret`)" with "(tricorder `secretfield`, which also flags `%p` on a `Secret`, and a
   `string` or `[]byte` field in a config struct — one with `mapstructure` tags — whose name says
-  password, secret, token, API key, private key or credential)".
+  password, secret, token, API key, private key or credential)". Then add a new paragraph: "gosec
+  G117 reports an exported `Secret` field when its struct is JSON- or YAML-marshaled, even though
+  `Secret.MarshalJSON` redacts it, because G117 checks for a marshaler only on the outer type.
+  Suppress it on the marshal call: `//nolint:gosec // G117: Secret redacts itself`."
 
 ### 10.9 §6 Cobra references (3b-6)
-- "No global `var cmd = ...` declarations." gains " (tricorder `cobravar`)". This is written in 3b
-  with the other §6 references, although `cobravar` ships in 3a.
+- "No global `var cmd = ...` declarations." gains " (tricorder `cobravar`; this deliberately
+  departs from cobra-cli's `var rootCmd` + `init()` scaffold, following Uber's avoid-mutable-globals
+  and avoid-`init()` rules and kubectl, gh and docker practice)". This is written in 3b with the
+  other §6 references, although `cobravar` ships in 3a.
 - The flag-scope bullet gains " (tricorder `persistflag`)" at its end.
-- The flag-names bullet gains " (tricorder `flagname`)" at its end.
+- The flag-names bullet gains " (tricorder `flagname`; cobra follows the getopt convention, per
+  Google's best practices on complex CLIs, so Google's snake_case `flag` guidance does not apply)"
+  at its end.
 - The "Handlers write through the command" bullet gains " (tricorder `cobraout`)" at its end.
 - A new bullet follows it: "- **Handlers take their context from `cmd.Context()`**, never
   `context.Background()` (tricorder `cobractx`); `main` passes the root context with
@@ -1031,9 +1101,28 @@ build fails loudly; the `viper_bind_struct` build tag enables the same behaviour
   - A new last rule: "- Every option takes a value — `WithFailFast(bool)`, not a presence-only
     `FailFast()` — so callers can pass a configured value straight through (tricorder
     `optionstyle`)."
-- **§9.2:** after the `var ( … )` snippet that follows "`main.go` declares:", add the sentence:
-  "tricorder `versionvars` checks that every `package main` declares all three; programs under
-  `examples/` are exempt."
+- **§9.2:** after the `var ( … )` snippet that follows "`main.go` declares:", add:
+
+  > tricorder `versionvars` checks that every `package main` declares all three; programs under
+  > `examples/`, `tools/`, `hack/` and `internal/` are exempt. A binary built without `-ldflags`
+  > (`go install module@vX`, or a plain `go build`, which stamps the VCS tag since Go 1.24) falls
+  > back to its build info:
+  >
+  > ```go
+  > // buildVersion returns the -ldflags version, or the module version from the build info.
+  > func buildVersion() string {
+  >     if version != "dev" {
+  >         return version
+  >     }
+  >     if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+  >         return info.Main.Version
+  >     }
+  >     return version
+  > }
+  > ```
+  >
+  > The build info's `vcs.revision` and `vcs.time` settings carry the commit and date in the same
+  > way.
 
 ### 10.12 §13.1 server snippet (3d-4; D70)
 In `docs/proposed/snippets/cmd/server/main.go`, and in §13.1's text, the lines between
