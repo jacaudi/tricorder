@@ -45,8 +45,9 @@ vet, but that hasn't been proven.
 **Result** (design `docs/designs/2026-09-28-go-tricorder-phase2-design.md`, evidence
 `docs/research/upstream-probe.md`): the 124 UP rows are 37 ENFORCED, 35 PARTIAL, 38 GAP,
 13 DECLINED and 1 NOT-STATIC, each pinned by `e2e/testdata/upstream/` and
-`TestUpstreamStatusMatchesEvidence`. The GAP rows and missing PARTIAL clauses are listed in
-Phases 3, 5 and 6 below.
+`TestUpstreamStatusMatchesEvidence`. The open GAP rows and missing PARTIAL clauses are listed
+in Phases 3, 5 and 6 below; the three PARTIAL rows whose missing clauses were declined (UP-23,
+UP-102, UP-112) stay at P2.
 
 0. **First, as its own task with its own critic** (user decision 2026-09-28): amend D42 to allow
    a shared `internal/typeident` package (`types.Unalias` plus named-type identity), and replace
@@ -115,7 +116,7 @@ These come from `coverage.md`'s GAP and PARTIAL rows.
 - **From the Phase 2 mapping** (RULES.md rows with Phase `P3`):
   - UP-47: library panics (the `libpanic` item above);
   - UP-48: no `panic` in tests; use `t.Fatal`/`t.FailNow`;
-  - UP-117: `t.Fatal` inside a range loop that is not inside `t.Run`;
+  - UP-117: `t.Fatal` inside a loop that is not inside `t.Run`;
   - UP-54: cobra `RunE` uses `cmd.Context()`, not `context.Background()` (with the Cobra rules;
     go-standards §13.1's `main` legitimately calls `Background`);
   - UP-83: argument count and option values (open conflict: builders vs option structs).

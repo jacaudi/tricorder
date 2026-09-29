@@ -10,8 +10,8 @@ Maintenance).
 **Status values:** `ENFORCED` (every statically checkable clause is reported; clauses no static
 check can judge are noted, not counted) · `PARTIAL` (what is missing is noted) · `GAP` (no enforcement yet;
 the phase column says when) · `NOT-STATIC` (not checkable by go/analysis; standards text, CI, or
-the repo-structure checker) · `DECLINED` (deliberately not enforced; decision cited) ·
-`UNMAPPED` (upstream rule not yet proven against the baseline; Phase 2).
+the repo-structure checker) · `DECLINED` (deliberately not enforced; decision cited). Phase 2
+retired `UNMAPPED`; `TestUpstreamStatusMatchesEvidence` rejects it.
 
 **ID prefixes:** `TR-` go-tricorder analyzers · `GS-` go-standards and modern-Go rows
 (`coverage.md` order) · `SR-` samber-review additions (`samber-review.md` §3 `#`) · `EG-` Effective

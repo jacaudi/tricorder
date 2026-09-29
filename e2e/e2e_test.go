@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -307,8 +308,8 @@ func TestUpstreamCatalogueMatchesExpected(t *testing.T) {
 		t.Fatalf("read the golden file (create it with -update): %v", err)
 	}
 	want := strings.Split(strings.TrimSpace(string(data)), "\n")
-	if !slices.Equal(got, want) {
-		t.Errorf("upstream findings differ from the golden file; review, then rerun with -update\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	if missing, extra := lineDiff(got, want); len(missing)+len(extra) > 0 {
+		t.Errorf("upstream findings differ from the golden file; review, then rerun with -update\nin the golden, not reported:\n%s\nreported, not in the golden:\n%s", strings.Join(missing, "\n"), strings.Join(extra, "\n"))
 	}
 }
 
@@ -325,33 +326,71 @@ var upstreamStatuses = map[string]bool{
 	"NOT-STATIC": false,
 }
 
-// upstreamRowStatuses maps each fixture directory (up001 …) to the Status
-// cell of its RULES.md row, the second-to-last cell, and reports duplicate rows.
+// upstreamRowCells is the cell count of a RULES.md UP row:
+// ID | Rule | Source(s) | Enforced by | Status | Phase.
+const upstreamRowCells = 6
+
+// upstreamRowStatuses reads RULES.md and returns parseUpstreamRows' result.
 func upstreamRowStatuses(t *testing.T) (map[string]string, []string) {
 	t.Helper()
 	data, err := os.ReadFile(repoPath(t, "RULES.md"))
 	if err != nil {
 		t.Fatalf("read RULES.md: %v", err)
 	}
+	return parseUpstreamRows(string(data))
+}
+
+// parseUpstreamRows maps each fixture directory (up001 …) to the Status cell
+// of its RULES.md row, the second-to-last cell. Duplicate and malformed rows
+// are reported as problems instead of stopping the test.
+func parseUpstreamRows(text string) (map[string]string, []string) {
 	rows := map[string]string{}
-	var duplicates []string
-	for line := range strings.SplitSeq(string(data), "\n") {
+	var problems []string
+	for line := range strings.SplitSeq(text, "\n") {
 		m := upstreamRow.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
 		n, err := strconv.Atoi(m[1])
 		if err != nil {
-			t.Fatalf("parse %q: %v", m[0], err)
+			problems = append(problems, fmt.Sprintf("%s: unparseable row number: %v", m[0], err))
+			continue
 		}
 		dir := fmt.Sprintf("up%03d", n)
-		if _, seen := rows[dir]; seen {
-			duplicates = append(duplicates, dir+": duplicate RULES.md row")
-		}
 		cells := strings.Split(line, " | ")
+		if len(cells) < upstreamRowCells {
+			problems = append(problems, fmt.Sprintf("%s: malformed RULES.md row (%d cells, want %d)", dir, len(cells), upstreamRowCells))
+			continue
+		}
+		if _, seen := rows[dir]; seen {
+			problems = append(problems, dir+": duplicate RULES.md row")
+		}
 		rows[dir] = cells[len(cells)-2]
 	}
-	return rows, duplicates
+	return rows, problems
+}
+
+// lineDiff returns the lines of want missing from got and the lines of got
+// not in want, counting duplicates, each in got/want order.
+func lineDiff(got, want []string) (missing, extra []string) {
+	remaining := map[string]int{}
+	for _, l := range want {
+		remaining[l]++
+	}
+	for _, l := range got {
+		if remaining[l] > 0 {
+			remaining[l]--
+			continue
+		}
+		extra = append(extra, l)
+	}
+	for _, l := range want {
+		if remaining[l] > 0 {
+			remaining[l]--
+			missing = append(missing, l)
+		}
+	}
+	return missing, extra
 }
 
 // upstreamEvidence counts golden lines per fixture directory.
@@ -417,4 +456,49 @@ func TestUpstreamStatusMatchesEvidence(t *testing.T) {
 		t.Errorf("RULES.md statuses disagree with the upstream evidence:\n%s", strings.Join(problems, "\n"))
 	}
 	t.Logf("checked %d UP rows against %d fixture directories", len(rows), len(dirs))
+}
+
+func TestParseUpstreamRows(t *testing.T) {
+	text := strings.Join([]string{
+		"| ID | Rule | Source(s) | Enforced by | Status | Phase |",
+		"| UP-1 | Receiver names | CRC#receiver-names | staticcheck `ST1006` | PARTIAL | P5 |",
+		"| UP-5 | truncated",
+		"| UP-7 | One-method interfaces | EG#interface-names | — (gap) | GAP | P5 |",
+		"| UP-7 | One-method interfaces | EG#interface-names | — (gap) | GAP | P5 |",
+		"| UP-9 | Package names | EG#package-names | revive | enforced | P2 |",
+	}, "\n")
+	rows, problems := parseUpstreamRows(text)
+	wantRows := map[string]string{"up001": "PARTIAL", "up007": "GAP", "up009": "enforced"}
+	if !maps.Equal(rows, wantRows) {
+		t.Errorf("parseUpstreamRows rows = %v, want %v", rows, wantRows)
+	}
+	wantProblems := []string{
+		"up005: malformed RULES.md row (2 cells, want 6)",
+		"up007: duplicate RULES.md row",
+	}
+	if !slices.Equal(problems, wantProblems) {
+		t.Errorf("parseUpstreamRows problems = %q, want %q", problems, wantProblems)
+	}
+}
+
+func TestLineDiff(t *testing.T) {
+	tests := []struct {
+		name        string
+		got, want   []string
+		wantMissing []string
+		wantExtra   []string
+	}{
+		{name: "identical", got: []string{"a", "b"}, want: []string{"a", "b"}},
+		{name: "added", got: []string{"a", "b", "c"}, want: []string{"a", "b"}, wantExtra: []string{"c"}},
+		{name: "removed", got: []string{"a"}, want: []string{"a", "b"}, wantMissing: []string{"b"}},
+		{name: "duplicate_count", got: []string{"a", "a", "b"}, want: []string{"a", "b", "b"}, wantMissing: []string{"b"}, wantExtra: []string{"a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			missing, extra := lineDiff(tt.got, tt.want)
+			if !slices.Equal(missing, tt.wantMissing) || !slices.Equal(extra, tt.wantExtra) {
+				t.Errorf("lineDiff(%q, %q) = missing %q, extra %q; want missing %q, extra %q", tt.got, tt.want, missing, extra, tt.wantMissing, tt.wantExtra)
+			}
+		})
+	}
 }
