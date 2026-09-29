@@ -43,7 +43,7 @@ Most of the upstream catalogue is probably already covered by revive, staticchec
 vet, but that hasn't been proven.
 
 **Result** (design `docs/designs/2026-09-28-go-tricorder-phase2-design.md`, evidence
-`docs/research/upstream-probe.md`): the 124 UP rows are 38 ENFORCED, 34 PARTIAL, 38 GAP,
+`docs/research/upstream-probe.md`): the 124 UP rows are 37 ENFORCED, 35 PARTIAL, 38 GAP,
 13 DECLINED and 1 NOT-STATIC, each pinned by `e2e/testdata/upstream/` and
 `TestUpstreamStatusMatchesEvidence`. The GAP rows and missing PARTIAL clauses are listed in
 Phases 3, 5 and 6 below.
@@ -152,7 +152,9 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
   `NewT` → `New` (UP-13); names that repeat a receiver, param, result or variable type
   (UP-14, UP-15); a package named like a common variable (UP-17); `Must*` naming and call
   sites (UP-19; open conflict: validate at first use); value-returning printf wrappers ending
-  in `f` (UP-20); receiver `me` and abbreviation (UP-1); the `k` constant prefix (UP-4).
+  in `f` (UP-20); receiver `me` and abbreviation (UP-1); the `k` constant prefix (UP-4);
+  `DDoS` and the unexported `iOS`/`gRPC` initialism forms (UP-5; revive's `var-naming`
+  canonicalises initialisms to one case, D56).
 - **Imports:** alias consistency across files and the `pkg` suffix on collisions (UP-21);
   aliases with no collision (UP-22); commented blank imports in libraries (UP-24).
 - **Doc comments:** "reports whether" without "or not" (UP-29); `@deprecated` and mid-paragraph

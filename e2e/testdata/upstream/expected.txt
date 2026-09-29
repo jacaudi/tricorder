@@ -165,7 +165,6 @@ revive/var-naming up003/up003.go:6
 revive/var-naming up004/up004.go:5
 revive/var-naming up005/up005.go:11
 revive/var-naming up005/up005.go:14
-revive/var-naming up005/up005.go:17
 revive/var-naming up005/up005.go:20
 revive/var-naming up005/up005.go:23
 revive/var-naming up005/up005.go:5

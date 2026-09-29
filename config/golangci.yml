@@ -151,11 +151,12 @@ linters:
     revive:
       rules:
         # fleet floor
-        # UP-5 (GD#initialisms): DDoS, iOS and gRPC keep one case, plus DB (Phase 2 D48).
+        # UP-5 (GD#initialisms): iOS and gRPC keep one case, plus DB (Phase 2 D48). DDOS is not
+        # listed: revive would then suggest DDOS, which GD calls incorrect for DDoS (D56).
         - name: var-naming
           arguments:
             - []
-            - [DB, DDOS, IOS, GRPC]
+            - [DB, IOS, GRPC]
         - name: package-comments
         - name: exported
         - name: error-return

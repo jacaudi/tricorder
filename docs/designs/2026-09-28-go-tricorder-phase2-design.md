@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-28
 **Status:** Revised after design gate 1 (`docs/research/phase2-design-gate-1.md`).
-Decisions D43–D55 were made with jacaudi in the brainstorming session.
+Decisions D43–D55 were made with jacaudi in the brainstorming session; D56 is a controller ruling from the final integration review.
 **Builds on:** [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md), the
 Phase 1 design (D1–D42). Every Phase 1 decision stands; this design amends only D42(1) (D43).
 **Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 2 items 0–4.
@@ -62,6 +62,7 @@ and P6.
 | D53 | `.project/ISSUES.md` absorbed | Two items. (1) M2: the four `new(expr)`/`fmt.Appendf`/`b.Loop` rows become PARTIAL, with the cells in §5.3. (2) A root test ties each analyzer's `URL` fragment to a `RULES.md` anchor. Everything else stays parked | jacaudi. Both are the "claims drift" problem this phase exists to fix. ("M2" was the Phase 1 final review's minor finding 2, recorded in the untracked run record; this row is its tracked definition) |
 | D54 | revive `string-format` | **Not used.** UP-34 (`?`), UP-106 (other receivers) stay PARTIAL; UP-41, UP-115 and UP-121 are GAP P5 | jacaudi, after design gate 1. `StringFormatRule.Apply` (revive v1.17.0 `rule/string_format.go:28`) writes a shared callback while revive lints files concurrently. Findings are dropped or reported at the wrong file:line (reproduced: 2 of 15 and 4 of 25 runs), and golangci-lint's issue cache can replay a bad run. Unfixed upstream. A lint gate must be deterministic |
 | D55 | Where the suite is linted | The e2e test copies the fixture module into `t.TempDir()` (`os.CopyFS`) and lints the copy. Every e2e lint run uses a fresh `GOLANGCI_LINT_CACHE` under `t.TempDir()` | revive `package-directory-mismatch` skips paths matching `testdata` (verified: UP-12 reports nothing in place), and depguard `!**/cmd/**` globs match absolute paths. A temporary copy lints what a consumer's code would produce. A fresh cache means no stale or bad cached result can pass |
+| D56 | UP-5 initialisms (final-review fix; amends D48) | revive `var-naming` extra initialisms are DB, IOS, GRPC, not DDOS. UP-5 becomes PARTIAL; `DDoS` and the unexported `iOS`/`gRPC` forms go to P5 | Final integration review S1: revive canonicalises a listed initialism to one case, so listing DDOS made it suggest `BlockDDOS`, which GD's table calls incorrect, and accept `DDOS`. Not enforcing beats enforcing the wrong form. The golden loses one line (215 → 214) |
 
 ## 4. Item 0: `internal/typeident` (Task 1)
 
@@ -243,6 +244,7 @@ Both tests run in `task e2e`, which `task ci` already calls (D42(5)).
 | Baseline (probe at `049b913`) | 28 | 33 | 52 | 10 | 1 |
 | After Task 3 (decision-only rows final) | 28 | 33 | 49 | 13 | 1 |
 | After Task 4 (the Phase 2 config) | 38 | 34 | 38 | 13 | 1 |
+| After the final-review fix (D56) | 37 | 35 | 38 | 13 | 1 |
 
 Golden sizes (temporary copy, including the `up124/` line) were **163 after Task 2** and
 **215 after Task 4**, and were byte-identical across three fresh-cache runs each. The D46
@@ -258,7 +260,7 @@ Settings that equal the linter's defaults are not written. All values were verif
 
 - **`linters.enable` +=** `importas`, `embeddedstructfieldcheck`, `perfsprint`, `godot`.
 - **revive `var-naming`**, a floor rule, so only its arguments change (`floor:check` item 2
-  compares names only): `arguments: [[], [DB, DDOS, IOS, GRPC]]` (UP-5).
+  compares names only): `arguments: [[], [DB, IOS, GRPC]]` (UP-5; `DDOS` dropped by D56).
 - **revive `rules` +=**
   ```yaml
   - name: receiver-naming
@@ -362,7 +364,7 @@ Each is shown with real command output:
 2. `go test ./internal/typeident/... ./analyzers/...` passes, including the alias/pointer
    cases and the benchloop alias case.
 3. `go test -tags e2e -count=1 ./e2e -run 'TestUpstream'` passes three times in a row.
-   `expected.txt` has 215 lines, and the invariant reports 124 rows.
+   `expected.txt` has 214 lines (215 before D56), and the invariant reports 124 rows.
 4. `grep -c 'UNMAPPED' RULES.md` prints `1`: only the status-definition line.
 5. `bin/custom-gcl config verify` passes for `config/golangci.yml`, and `task floor:check`
    passes all 10 items.

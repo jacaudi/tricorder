@@ -78,10 +78,11 @@ than `fmt.Sprintf`), UP-115 and UP-121.
 | Baseline at `049b913` | 28 | 33 | 52 | 10 | 1 |
 | After Task 3 (decision-only rows final) | 28 | 33 | 49 | 13 | 1 |
 | After Task 4 (the Phase 2 config) | 38 | 34 | 38 | 13 | 1 |
+| After the final-review fix (D56: UP-5 → PARTIAL) | 37 | 35 | 38 | 13 | 1 |
 
 Goldens from the temporary copy, with the `up124/` line included:
 - Task 3 (baseline config): **163 lines**.
-- After Task 4: **215 lines**.
+- After Task 4: **215 lines**; after the final-review fix (D56): **214 lines**.
 
 The D46 invariant holds for both.
 
@@ -112,7 +113,7 @@ three cells: `Enforced by | Status | Phase`.
 | UP-2 | staticcheck `ST1016`; revive `receiver-naming` | ENFORCED | P2 |
 | UP-3 | revive `var-naming`; staticcheck `ST1003` | ENFORCED | P2 |
 | UP-4 | revive `var-naming`; staticcheck `ST1003` — missing: `k` prefix (P5) | PARTIAL | P5 |
-| UP-5 | revive `var-naming` (extra initialisms DB, DDOS, IOS, GRPC); staticcheck `ST1003` | ENFORCED | P2 |
+| UP-5 | revive `var-naming` (extra initialisms DB, IOS, GRPC); staticcheck `ST1003` — missing: `DDoS` (revive canonicalises initialisms to one case, so it would suggest the GD-incorrect `DDOS`); unexported `iOS`/`gRPC` forms (P5) | PARTIAL | P5 |
 | UP-6 | — (getters without `Get`) | GAP | P5 |
 | UP-7 | — (one-method interfaces named with `-er`) | GAP | P5 |
 | UP-8 | — (canonical method names and signatures; vet `stdmethods` skips them) | GAP | P5 |
@@ -271,7 +272,7 @@ the Task 3 table is complete). UP-2, UP-9 and UP-111 change only in "Enforced by
 | Candidate | Rows | stormglass | go-tricorder | Outcome |
 |---|---|---|---|---|
 | revive `receiver-naming {max-length: 2}` | UP-1 | +0 | +0 | enabled (D48) |
-| revive `var-naming [[], [DB, DDOS, IOS, GRPC]]` | UP-5 | +0 | +0 | enabled (D48) |
+| revive `var-naming [[], [DB, DDOS, IOS, GRPC]]` | UP-5 | +0 | +0 | enabled (D48); `DDOS` removed by D56 (its fix hint contradicts GD's `DDoS`) |
 | staticcheck `initialisms` (full list + DDOS, IOS, GRPC) | UP-5 | +0 | +0 | not used: the whole default list must be restated |
 | revive `package-naming {check-extra-bad-name, user-defined-bad-names}` | UP-10 | +0 | +0 | enabled (D48) |
 | revive `import-alias-naming` | UP-21 | +2 | +0 | enabled (D48) |

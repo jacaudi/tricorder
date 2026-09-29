@@ -2,7 +2,8 @@
 
 The codified standard: every rule go-tricorder's lint setup knows about, where it comes from, what
 enforces it, and its status. Generated on 2026-09-27 from the verified research in
-`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D41).
+`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42)
+and `docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
@@ -300,7 +301,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-2 | Receiver name is the same across all methods of a type | CRC#receiver-names, GD#receiver-names, DC#func | staticcheck `ST1016`; revive `receiver-naming` | ENFORCED | P2 |
 | UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | revive `var-naming`; staticcheck `ST1003` | ENFORCED | P2 |
 | UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; staticcheck `ST1003` — missing: `k` prefix (P5) | PARTIAL | P5 |
-| UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, DDOS, IOS, GRPC); staticcheck `ST1003` | ENFORCED | P2 |
+| UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, IOS, GRPC); staticcheck `ST1003` — missing: `DDoS` (revive canonicalises initialisms to one case, so it would suggest the GD-incorrect `DDOS`); unexported `iOS`/`gRPC` forms (P5) | PARTIAL | P5 |
 | UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | — (getters without `Get`) | GAP | P5 |
 | UP-7 | One-method interfaces named with `-er` | EG#interface-names | — (one-method interfaces named with `-er`) | GAP | P5 |
 | UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | — (canonical method names and signatures; vet `stdmethods` skips them) | GAP | P5 |
