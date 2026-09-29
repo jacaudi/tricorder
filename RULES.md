@@ -296,16 +296,16 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
-| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | staticcheck `ST1006` — missing: `me`; 1–2 letters; abbreviates the type (P5) | PARTIAL | P5 |
-| UP-2 | Receiver name is the same across all methods of a type | CRC#receiver-names, GD#receiver-names, DC#func | staticcheck `ST1016` | ENFORCED | P2 |
+| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | staticcheck `ST1006`; revive `receiver-naming` (max-length 2) — missing: `me`; abbreviates the type (P5) | PARTIAL | P5 |
+| UP-2 | Receiver name is the same across all methods of a type | CRC#receiver-names, GD#receiver-names, DC#func | staticcheck `ST1016`; revive `receiver-naming` | ENFORCED | P2 |
 | UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | revive `var-naming`; staticcheck `ST1003` | ENFORCED | P2 |
 | UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; staticcheck `ST1003` — missing: `k` prefix (P5) | PARTIAL | P5 |
-| UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming`; staticcheck `ST1003` — missing: DDoS, iOS, gRPC (P5) | PARTIAL | P5 |
+| UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, DDOS, IOS, GRPC); staticcheck `ST1003` | ENFORCED | P2 |
 | UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | — (getters without `Get`) | GAP | P5 |
 | UP-7 | One-method interfaces named with `-er` | EG#interface-names | — (one-method interfaces named with `-er`) | GAP | P5 |
 | UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | — (canonical method names and signatures; vet `stdmethods` skips them) | GAP | P5 |
-| UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | staticcheck `ST1003` | ENFORCED | P2 |
-| UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | — (uninformative package names) | GAP | P5 |
+| UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | staticcheck `ST1003`; revive `package-naming` | ENFORCED | P2 |
+| UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | revive `package-naming` (extra bad names) | ENFORCED | P2 |
 | UP-11 | Package name not plural | U#package-names | — (plural package names) | GAP | P5 |
 | UP-12 | Package name equals the last import-path element (and the directory) | EG#package-names, U#import-aliasing | revive `package-directory-mismatch` | ENFORCED | P2 |
 | UP-13 | No stutter with the package name (`chubby.ChubbyFile`, `widget.NewWidget` → `New`) | CRC#package-names, EG#package-names, GD#repetitive-with-package, GB#avoid-repetition | revive `exported` (stutter) — missing: `NewWidget` → `New` (P5) | PARTIAL | P5 |
@@ -316,13 +316,13 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-18 | Error variables prefixed `Err`/`err`; error types end in `Error` | U#error-naming | errname; revive `error-naming`; staticcheck `ST1012` | ENFORCED | P2 |
 | UP-19 | Functions that stop the program on error are named `Must*`, and are called only at package init or in tests | GD#must-functions | — (`Must*` naming and call sites; open conflict: validate at first use) | GAP | P5 |
 | UP-20 | Printf-style wrappers have names ending in `f` | U#naming-printf-style-functions | goprintffuncname — missing: value-returning wrappers (P5) | PARTIAL | P5 |
-| UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | — (import alias naming, consistency, `pb` and `pkg` suffixes) | GAP | P5 |
-| UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | — (aliases only for collisions) | GAP | P5 |
+| UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | revive `import-alias-naming`; importas (`pb` alias) — missing: consistency across files; `pkg` suffix on collisions (P5) | PARTIAL | P5 |
+| UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | revive `redundant-import-alias` — missing: alias with no collision (P5) | PARTIAL | P5 |
 | UP-23 | Import groups separated by blank lines, stdlib first (Uber: 2 groups; Google: std / other / proto / side-effect) | CRC#imports, U#import-group-ordering, GD#import-grouping | goimports — missing: stdlib first when groups are already separated (declined: `gci`, C03, D50) | PARTIAL | P2 |
 | UP-24 | Blank imports only in `package main` or tests (exception: `embed` with `//go:embed`) | CRC#import-blank, GD#import-blank-import-_, EG#blank_import | revive `blank-imports` — missing: a commented blank import in a library (P5) | PARTIAL | P5 |
 | UP-25 | No dot imports | CRC#import-dot, EG#package-names, GD#import-dot-import- | revive `dot-imports`; staticcheck `ST1001` | ENFORCED | P2 |
 | UP-26 | Every exported top-level name has a doc comment | CRC#doc-comments, GD#doc-comments, DC (intro) | revive `exported`; godoclint | ENFORCED | P2 |
-| UP-27 | Doc comment begins with the symbol name, is a full sentence, and ends with a period | CRC#comment-sentences, GD#doc-comments, GD#comment-sentences, DC#type, DC#func | revive `exported`; staticcheck `ST1020`; godoclint — missing: final period (P5) | PARTIAL | P5 |
+| UP-27 | Doc comment begins with the symbol name, is a full sentence, and ends with a period | CRC#comment-sentences, GD#doc-comments, GD#comment-sentences, DC#type, DC#func | revive `exported`; staticcheck `ST1020`; godoclint; godot | ENFORCED | P2 |
 | UP-28 | Package comment: exactly one file has it, adjacent to the `package` clause, starts with "Package <name>"; for `main` it starts with the capitalized command name | CRC#package-comments, GD#package-comments, DC#package, DC#cmd | godoclint; revive `package-comments`; staticcheck `ST1000` — missing: command-form comment for `package main` (P5) | PARTIAL | P5 |
 | UP-29 | Functions returning bool are documented with "reports whether", without "or not" | DC#func | — ("reports whether", no "or not") | GAP | P5 |
 | UP-30 | Deprecation notice is a paragraph starting exactly `Deprecated: ` | DC#deprecations | gocritic `deprecatedComment`; godoclint — missing: `@deprecated`; notice mid-paragraph (P5) | PARTIAL | P5 |
@@ -352,37 +352,37 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-54 | No `context.Background()` mid-callchain in libraries; tests use `t.Context()`; cobra uses `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces | contextcheck; usetesting — missing: cobra `cmd.Context()` (P3) | PARTIAL | P3 |
 | UP-55 | A func taking ctx should usually return `error` | GD#returning-errors | — (ctx param without an `error` result) | GAP | P5 |
 | UP-56 | Channel buffer size is 0 or 1 | U#channel-size-is-one-or-none | — (C17) | DECLINED | — |
-| UP-57 | Don't embed `sync.Mutex`/`RWMutex` (even in unexported types); no `*sync.Mutex` fields | U#zero-value-mutexes-are-valid, U#embedding-in-structs | gocritic `exposedSyncMutex` — missing: unexported and RW mutex embedding; `*sync.Mutex` field (P5) | PARTIAL | P5 |
+| UP-57 | Don't embed `sync.Mutex`/`RWMutex` (even in unexported types); no `*sync.Mutex` fields | U#zero-value-mutexes-are-valid, U#embedding-in-structs | gocritic `exposedSyncMutex`; embeddedstructfieldcheck (`forbid-mutex`) — missing: `*sync.Mutex` field (P5) | PARTIAL | P5 |
 | UP-58 | Don't copy locks, or values whose methods are on `*T` (e.g. `bytes.Buffer`) | CRC#copying, GD#copying | govet `copylocks` — missing: copying values with pointer-only methods (P5) | PARTIAL | P5 |
 | UP-59 | Pointer receiver when the struct has a mutex or the method mutates it; no pointer receivers on map/func/chan types; don't mix pointer and value receivers | CRC#receiver-type, GD#receiver-type | govet `copylocks`; staticcheck `SA4005`; recvcheck — missing: pointer receiver on a map type (P5) | PARTIAL | P5 |
 | UP-60 | No goroutines in `init()` | U#no-goroutines-in-init | gochecknoinits (C13) | ENFORCED | P2 |
 | UP-61 | Every goroutine has an obvious exit and a way to wait (WaitGroup, done chan, ctx); prefer synchronous APIs | CRC#goroutine-lifetimes, GD#goroutine-lifetimes, U#dont-fire-and-forget-goroutines, CRC#synchronous-functions | — (fire-and-forget goroutines outside constructors) | GAP | P5 |
 | UP-62 | No `t.Fatal`/`FailNow` from spawned goroutines | GB#dont-call-tfatal-from-separate-goroutines | govet `testinggoroutine`; staticcheck `SA2002` — missing: `t.Fatal` inside `wg.Go`/`errgroup.Go` closures (P5) | PARTIAL | P5 |
 | UP-63 | Specify channel direction on parameters | GB#channel-direction | tricorder `chandir` | ENFORCED | P2 |
-| UP-64 | Typed atomics instead of raw `atomic.AddInt32`-style calls on plain ints | U#use-gouberorgatomic | modernize `atomictypes` — missing: exported fields (P5) | PARTIAL | P5 |
+| UP-64 | Typed atomics instead of raw `atomic.AddInt32`-style calls on plain ints | U#use-gouberorgatomic | modernize `atomictypes`; forbidigo (raw atomic functions) | ENFORCED | P2 |
 | UP-65 | `defer` for cleanup (Unlock, Close) | U#defer-to-clean-up | — (`Lock()` without `defer Unlock()`; `Close` follows D38) | GAP | P5 |
 | UP-66 | Avoid `init()`; when used, keep it deterministic: no env, I/O, `os.Args` or working directory | U#avoid-init | gochecknoinits (C13) | ENFORCED | P2 |
 | UP-67 | Avoid mutable globals (including func vars); libraries shouldn't export behaviour-controlling package vars | U#avoid-mutable-globals, GB#global-state | gochecknoglobals | ENFORCED | P2 |
-| UP-68 | Flags defined only in `package main` | GD#flags | — (flags defined outside `package main`) | GAP | P5 |
-| UP-69 | Top-level `var`: omit the type when it matches the expression | U#top-level-variable-declarations | — (top-level `var` type matches the expression) | GAP | P5 |
+| UP-68 | Flags defined only in `package main` | GD#flags | depguard (`flag`, `pflag` outside `cmd/`, `examples/`, tests) | ENFORCED | P2 |
+| UP-69 | Top-level `var`: omit the type when it matches the expression | U#top-level-variable-declarations | revive `var-declaration` | ENFORCED | P2 |
 | UP-70 | Unexported globals prefixed `_` (conflicts with GD#underscores) | U#prefix-unexported-globals-with-_ | — (C01) | DECLINED | — |
 | UP-71 | No pointers to interfaces; don't pass `*string` just to save bytes | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values | gocritic `ptrToRefParam` — missing: `*string` param only dereferenced (P5) | PARTIAL | P5 |
 | UP-72 | Interface assertion `var _ I = (*T)(nil)` uses a zero-value RHS | U#verify-interface-compliance | — (zero-value RHS in `var _ I = …`) | GAP | P5 |
 | UP-73 | Accept interfaces, return concrete types; no producer-side interfaces "for mocking"; don't export test doubles | CRC#interfaces, GD#interfaces, GB#avoid-unnecessary-interfaces, GB#designing-effective-interfaces | ireturn; iface — missing: exported test doubles outside `<pkg>test` (P5) | PARTIAL | P5 |
 | UP-74 | Keep interfaces small, and unexported if only used internally | GD#interfaces, GB#interface-ownership-and-visibility | interfacebloat — missing: exported interface used only internally (P6) | PARTIAL | P6 |
 | UP-75 | Don't embed types in exported structs | U#avoid-embedding-types-in-public-structs | — (D39) | DECLINED | — |
-| UP-76 | Embedded fields first, followed by a blank line | U#embedding-in-structs | — (embedded fields first, then a blank line) | GAP | P5 |
+| UP-76 | Embedded fields first, followed by a blank line | U#embedding-in-structs | embeddedstructfieldcheck | ENFORCED | P2 |
 | UP-77 | Enums start at `iota + 1` unless zero is the meaningful default | U#start-enums-at-one | — (design §5, D15) | DECLINED | — |
-| UP-78 | Use `time.Duration`/`time.Time` for time; if an int is unavoidable, put the unit in the name | U#use-time-to-handle-time | — (time units in names) | GAP | P5 |
-| UP-79 | Tag fields of marshaled structs | U#use-field-tags-in-marshaled-structs | musttag — missing: `sigs.k8s.io/yaml` (P5) | PARTIAL | P5 |
+| UP-78 | Use `time.Duration`/`time.Time` for time; if an int is unavoidable, put the unit in the name | U#use-time-to-handle-time | revive `epoch-naming` — missing: int durations; unit-less time names (P5) | PARTIAL | P5 |
+| UP-79 | Tag fields of marshaled structs | U#use-field-tags-in-marshaled-structs | musttag (with `sigs.k8s.io/yaml` entries) | ENFORCED | P2 |
 | UP-80 | Use `any`, not `interface{}` | GD#use-any | revive `use-any`; modernize `any` | ENFORCED | P2 |
 | UP-81 | Type aliases only for migration | GD#type-aliases | — (type aliases outside migration) | GAP | P5 |
 | UP-82 | Don't write generics with only one instantiation | GD#generics | — (single instantiation needs a whole-program view) | NOT-STATIC | P6 |
 | UP-83 | Many params → option struct or functional options (Uber: ≥3 args); options take a value (`FailFast(bool)`) | U#functional-options, GB#function-argument-lists, GB#variadic-options | — (argument count, option values; open conflict: builders vs option structs) | GAP | P3 |
 | UP-84 | Copy slices/maps at API boundaries | U#copy-slices-and-maps-at-boundaries | — (copying slices and maps at API boundaries) | GAP | P5 |
 | UP-85 | `:=` for explicit non-zero initialization in funcs | U#local-variable-declarations, GB#initialization | — (`var x = v` inside a func; `gofumpt` not added, D50) | GAP | P5 |
-| UP-86 | Zero values via `var x T`, not `x := T{}` / `[]T{}` (JSON `[]` exception) | CRC#declaring-empty-slices, U#use-var-for-zero-value-structs, GB#declaring-variables-with-zero-values, GD#nil-slices | — (zero values via `var`) | GAP | P5 |
-| UP-87 | Return `nil`, not `[]T{}`; test emptiness with `len(s) == 0`, not `s == nil` | U#nil-is-a-valid-slice, GD#nil-slices | — (return `nil` slices; `len(s) == 0`) | GAP | P5 |
+| UP-86 | Zero values via `var x T`, not `x := T{}` / `[]T{}` (JSON `[]` exception) | CRC#declaring-empty-slices, U#use-var-for-zero-value-structs, GB#declaring-variables-with-zero-values, GD#nil-slices | revive `enforce-slice-style` — missing: `x := T{}` for structs (P5) | PARTIAL | P5 |
+| UP-87 | Return `nil`, not `[]T{}`; test emptiness with `len(s) == 0`, not `s == nil` | U#nil-is-a-valid-slice, GD#nil-slices | revive `enforce-slice-style` — missing: `s == nil` emptiness tests (P5) | PARTIAL | P5 |
 | UP-88 | `&T{}` rather than `new(T)`; `make` for empty maps | U#initializing-struct-references, U#initializing-maps | — (C08) | DECLINED | — |
 | UP-89 | Keyed struct literals (Google: required for types from other packages) | GD#field-names, U#use-field-names-to-initialize-structs, GB#use-field-names-in-struct-literals | govet `composites` (other packages' types; local types not required, C16) | ENFORCED | P2 |
 | UP-90 | Omit zero-value fields in keyed literals (test tables excepted) | U#omit-zero-value-fields-in-structs, GD#zero-value-fields | — (zero-value fields in keyed literals) | GAP | P5 |
@@ -398,16 +398,16 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-100 | Naked returns only in short funcs; don't name results just for naked returns or when the name repeats the type | CRC#named-result-parameters, CRC#naked-returns, GD#named-result-parameters | nakedret — missing: result name repeats its type (P5); "named only for naked returns" is intent (`bare-return`, D37) | PARTIAL | P5 |
 | UP-101 | Naked bool arguments are unclear (see conflicts for the fix) | U#avoid-naked-parameters | — (C07) | DECLINED | — |
 | UP-102 | File order: types/const/var, then exported funcs; constructor after its type; methods grouped by receiver | U#function-grouping-and-ordering | gocritic `typeDefFirst` — missing: Uber file ordering (declined: `funcorder`, D49) | PARTIAL | P2 |
-| UP-103 | Limit nesting depth | U#reduce-nesting | — (nesting depth) | GAP | P5 |
+| UP-103 | Limit nesting depth | U#reduce-nesting | revive `max-control-nesting` (5) | ENFORCED | P2 |
 | UP-104 | gofmt-clean | GG#formatting, CRC#gofmt, EG#formatting | gofmt; goimports | ENFORCED | P2 |
 | UP-105 | Line length (Uber: soft limit 99) | U#avoid-overly-long-lines | — (C02) | DECLINED | — |
 | UP-106 | Use `%q` rather than `'%s'` or `"\"%s\""` | GD#use-q | gocritic `sprintfQuotedString` — missing: `'%s'` and `\"%s\"` outside `fmt.Sprintf` (P5) | PARTIAL | P5 |
 | UP-107 | Format strings are constants | U#format-strings-outside-printf | govet `printf`; staticcheck `SA1006` — missing: format held in a non-const variable (P5) | PARTIAL | P5 |
-| UP-108 | Use the non-`f` variant when there's nothing to format | GD#logging | staticcheck `S1039` — missing: `Fprintf` with nothing to format (P5); the `Errorf` clause is C08 | PARTIAL | P5 |
-| UP-109 | `strconv` over `fmt` for primitive conversions | U#prefer-strconv-over-fmt | — (`strconv` over `fmt`) | GAP | P5 |
+| UP-108 | Use the non-`f` variant when there's nothing to format | GD#logging | staticcheck `S1039`; perfsprint — missing: `Fprintf` with nothing to format (P5); the `Errorf` clause is C08 | PARTIAL | P5 |
+| UP-109 | `strconv` over `fmt` for primitive conversions | U#prefer-strconv-over-fmt | perfsprint (`errorf: false`, C08) | ENFORCED | P2 |
 | UP-110 | Don't repeat `[]byte("const")` conversions in loops | U#avoid-repeated-string-to-byte-conversions | — (`[]byte("const")` inside loops) | GAP | P5 |
-| UP-111 | `strings.Builder` for piecemeal building; `fmt.Fprintf` to writers | GB#prefer-stringsbuilder-for-constructing-a-string-piecemeal, GB#prefer-fmtsprintf-when-formatting | modernize `stringsbuilder`; gocritic `preferFprint`; staticcheck `QF1012` | ENFORCED | P2 |
-| UP-112 | Capacity hints for `make` | U#prefer-specifying-container-capacity, GB#size-hints | prealloc (slices) — missing: map size hints (declined: C09, D14) | PARTIAL | P2 |
+| UP-111 | `strings.Builder` for piecemeal building; `fmt.Fprintf` to writers | GB#prefer-stringsbuilder-for-constructing-a-string-piecemeal, GB#prefer-fmtsprintf-when-formatting | modernize `stringsbuilder`; gocritic `preferFprint`; staticcheck `QF1012`; perfsprint | ENFORCED | P2 |
+| UP-112 | Capacity hints for `make` | U#prefer-specifying-container-capacity, GB#size-hints | prealloc (slices); revive `enforce-slice-style` — missing: map size hints (declined: C09, D14) | PARTIAL | P2 |
 | UP-113 | `crypto/rand`, not `math/rand` (or `/v2`), for keys | CRC#crypto-rand, GD#cryptorand | gosec `G404`; depguard (`math/rand`) | ENFORCED | P2 |
 | UP-114 | No assertion libraries or third-party test frameworks | TC#assert-libraries, GD#assertion-libraries, GD#use-package-testing | — (C11, D23) | DECLINED | — |
 | UP-115 | Failure message: got before want, using "got/want" (not expected/actual), and name the function: `F(%v) = %v, want %v` | CRC#useful-test-failures, TC#got-before-want, TC#identify-the-function, GD#got-before-want, GD#identify-the-function | — (got before want, got/want wording, name the function) | GAP | P5 |

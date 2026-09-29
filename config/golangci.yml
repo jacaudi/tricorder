@@ -82,6 +82,13 @@ linters:
     - musttag
     # banned calls (§7, §10, §15.1; D13, D37)
     - forbidigo
+    # upstream catalogue (Phase 2 D48, D49): importas UP-21 (GB#protocol-buffer-messages-and-stubs),
+    # embeddedstructfieldcheck UP-57/UP-76 (U#embedding-in-structs), perfsprint UP-109
+    # (U#prefer-strconv-over-fmt), godot UP-27 (CRC#comment-sentences; defaults: period only).
+    - importas
+    - embeddedstructfieldcheck
+    - perfsprint
+    - godot
     # go-tricorder's own analyzers
     - tricorder
 
@@ -144,7 +151,11 @@ linters:
     revive:
       rules:
         # fleet floor
+        # UP-5 (GD#initialisms): DDoS, iOS and gRPC keep one case, plus DB (Phase 2 D48).
         - name: var-naming
+          arguments:
+            - []
+            - [DB, DDOS, IOS, GRPC]
         - name: package-comments
         - name: exported
         - name: error-return
@@ -171,6 +182,32 @@ linters:
         - name: defer
         - name: package-directory-mismatch
         - name: blank-imports
+        # upstream catalogue (Phase 2 D48); the RULES.md UP row is named on each rule.
+        # UP-1 (CRC#receiver-names): receiver names are one or two letters.
+        - name: receiver-naming
+          arguments:
+            - max-length: 2
+        # UP-10 (GD#package-names): no uninformative package names.
+        - name: package-naming
+          arguments:
+            - check-extra-bad-name: true
+              user-defined-bad-names: [utility, helper, lib, model, testhelper]
+        # UP-21 (GD#import-renaming): import aliases follow package-name rules.
+        - name: import-alias-naming
+        # UP-22 (CRC#imports): no alias that repeats the package name.
+        - name: redundant-import-alias
+        # UP-69 (U#top-level-variable-declarations): omit a type the expression already has.
+        - name: var-declaration
+        # UP-78 (U#use-time-to-handle-time): Unix-time variables name their unit.
+        - name: epoch-naming
+        # UP-86, UP-87 (GD#nil-slices): nil slices, not []T{} or make([]T, 0).
+        - name: enforce-slice-style
+          arguments:
+            - nil
+        # UP-103 (U#reduce-nesting): at most five nested control blocks.
+        - name: max-control-nesting
+          arguments:
+            - 5
 
     # go-standards §11.2: every exported symbol and package documented.
     godoclint:
@@ -246,6 +283,14 @@ linters:
         - name: (*github.com/spf13/viper.Viper).UnmarshalKey
           tag: mapstructure
           arg-pos: 1
+        # UP-79 (U#use-field-tags-in-marshaled-structs): the next two entries cover the YAML
+        # library go-standards §10 names, which reads json tags.
+        - name: sigs.k8s.io/yaml.Marshal
+          tag: json
+          arg-pos: 0
+        - name: sigs.k8s.io/yaml.Unmarshal
+          tag: json
+          arg-pos: 1
 
     # go-standards §7, §9.3, §10, §16; samber review bans (design §8).
     depguard:
@@ -319,6 +364,17 @@ linters:
               desc: config is loaded in cmd/ and passed down (go-standards §6, D13)
             - pkg: github.com/spf13/cobra
               desc: commands live in cmd/ (go-standards §6)
+        # UP-68 (GD#flags): flags are defined only in package main; examples/ holds package main programs (D24).
+        flags-in-main-only:
+          files:
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/examples/**"
+          deny:
+            - pkg: flag$
+              desc: flags are defined only in package main (GD#flags)
+            - pkg: github.com/spf13/pflag
+              desc: flags are defined only in package main (GD#flags)
 
     # go-standards §6, §7, §10, §15.1; Effective Go (D37). analyze-types resolves import aliases.
     forbidigo:
@@ -342,6 +398,23 @@ linters:
           msg: "use errors.Is(err, fs.ErrNotExist) etc. (Effective Go #blank_assign)"
         - pattern: ^http\.(Handle|HandleFunc)$
           msg: "use an explicit http.ServeMux (Effective Go #web_server)"
+        # UP-64 (U#use-gouberorgatomic): modernize atomictypes skips exported fields; this catches the calls.
+        - pattern: ^atomic\.(Add|And|Or|Load|Store|Swap|CompareAndSwap)(Int32|Int64|Uint32|Uint64|Uintptr)$
+          msg: use the typed atomics such as atomic.Int64 (U#use-gouberorgatomic)
+
+    # UP-21 (GB#protocol-buffer-messages-and-stubs): proto packages keep their pb suffix as the alias.
+    importas:
+      alias:
+        - pkg: ^(.*/)?(\w+pb)$
+          alias: ${2}
+
+    # UP-57 (U#zero-value-mutexes-are-valid): no embedded mutexes; the default empty-line check covers UP-76.
+    embeddedstructfieldcheck:
+      forbid-mutex: true
+
+    # UP-109 (U#prefer-strconv-over-fmt); errorf is off because verb-free fmt.Errorf is allowed (C08).
+    perfsprint:
+      errorf: false
 
   exclusions:
     generated: lax
