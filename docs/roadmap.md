@@ -25,7 +25,7 @@ Research inputs, verified 2026-09-27:
 
 ---
 
-## Phase 1: Foundation plus first batch (designed; next up)
+## Phase 1: Foundation plus first batch (done 2026-09-28)
 
 - **Build:** the repo skeleton, the `tricorder` plugin (including the `disable` setting),
   `internal/gover`, the baseline `config/golangci.yml`, `config/custom-gcl.yml`, the e2e harness,
@@ -37,10 +37,16 @@ Research inputs, verified 2026-09-27:
 
 **Exit:** the spec §10 done criteria, shown with real output.
 
-## Phase 2: Map the upstream catalogue
+## Phase 2: Map the upstream catalogue (done 2026-09-28)
 
 Most of the upstream catalogue is probably already covered by revive, staticcheck, gocritic and
 vet, but that hasn't been proven.
+
+**Result** (design `docs/designs/2026-09-28-go-tricorder-phase2-design.md`, evidence
+`docs/research/upstream-probe.md`): the 124 UP rows are 38 ENFORCED, 34 PARTIAL, 38 GAP,
+13 DECLINED and 1 NOT-STATIC, each pinned by `e2e/testdata/upstream/` and
+`TestUpstreamStatusMatchesEvidence`. The GAP rows and missing PARTIAL clauses are listed in
+Phases 3, 5 and 6 below.
 
 0. **First, as its own task with its own critic** (user decision 2026-09-28): amend D42 to allow
    a shared `internal/typeident` package (`types.Unalias` plus named-type identity), and replace
@@ -55,10 +61,9 @@ vet, but that hasn't been proven.
    flags upstream drift on every golangci-lint bump; GAP and PARTIAL fixtures become P5's
    analyzer testdata.
 2. Record ENFORCED / PARTIAL / GAP with evidence.
-3. Enable or tune any existing linter settings that close gaps. Examples: the revive rules
-   `receiver-naming`, `error-strings` and `bare-return` (`var-naming`, `indent-error-flow` and
-   `unexported-return` are already on via the fleet floor); staticcheck ST1003/ST1016; gocritic
-   checkers. **Churn rule** (user decision 2026-09-28): before enabling a setting, run it on
+3. Enable or tune any existing linter settings that close gaps. The settings enabled are in
+   the Phase 2 design (D48, D49); revive `bare-return` stays off (D37), and revive
+   `string-format` is not used (D54). **Churn rule** (user decision 2026-09-28): before enabling a setting, run it on
    go-tricorder and one fleet repo and record the new finding counts in the task report. A
    setting with more than 20 new findings in the fleet repo ships in its own clearly labelled
    commit, so consumers can see what changed their CI.
@@ -107,6 +112,13 @@ These come from `coverage.md`'s GAP and PARTIAL rows.
   decide in this phase's brainstorm).
 - **Panics:** `libpanic`: no `panic` in non-main, non-test code outside `Must*` functions and
   panic-to-error functions (design D36; Effective Go #panic).
+- **From the Phase 2 mapping** (RULES.md rows with Phase `P3`):
+  - UP-47: library panics (the `libpanic` item above);
+  - UP-48: no `panic` in tests; use `t.Fatal`/`t.FailNow`;
+  - UP-117: `t.Fatal` inside a range loop that is not inside `t.Run`;
+  - UP-54: cobra `RunE` uses `cmd.Context()`, not `context.Background()` (with the Cobra rules;
+    go-standards §13.1's `main` legitimately calls `Background`);
+  - UP-83: argument count and option values (open conflict: builders vs option structs).
 
 ## Phase 4: Modern-idiom gaps
 
@@ -122,19 +134,56 @@ version-gated.
 - `slices.Collect(maps.Keys(m))` / `slices.Sorted` instead of append loops (1.23)
 - Candidate: `slices.Clone` / `bytes.Clone`, no auto-fix, because the upstream fix isn't
   nil-preserving. Decide in this phase's brainstorm.
+- Missing forms of the Phase 1 idiom rules (RULES.md GS-63, GS-83, GS-86, EG-D2; Phase 2
+  D53): spread-argument `fmt.Sprint*(format, args...)` for `fmt.Appendf`; benchmarks where
+  `b.N` also appears outside the loop; `new(expr)` for non-constant values and other `&tmp`
+  forms.
 
 Before each one, re-check that the current x/tools modernize suite (at the golangci-lint pin)
 hasn't added it. If it has, mark it ENFORCED instead of writing it.
 
 ## Phase 5: Upstream-catalogue gaps
 
-These are the GAP rows produced by Phase 2. Likely candidates, to confirm in P2:
-- no `Get` prefix on getters;
-- `Must*` naming;
-- subtest names without spaces;
-- got-before-want in failure messages;
-- `%q` instead of `'%s'`;
-- flags defined only in `main`;
+These are the gaps confirmed by the Phase 2 probe: every RULES.md UP row with Phase `P5`,
+grouped by theme (GAP rows and the missing clauses of PARTIAL rows). Revive `string-format`
+could have covered several of them but races (Phase 2 D54), so they need analyzers.
+- **Naming:** getters without `Get` (UP-6); one-method interfaces named `-er` (UP-7);
+  canonical method names and signatures (UP-8); plural package names (UP-11); constructor
+  `NewT` → `New` (UP-13); names that repeat a receiver, param, result or variable type
+  (UP-14, UP-15); a package named like a common variable (UP-17); `Must*` naming and call
+  sites (UP-19; open conflict: validate at first use); value-returning printf wrappers ending
+  in `f` (UP-20); receiver `me` and abbreviation (UP-1); the `k` constant prefix (UP-4).
+- **Imports:** alias consistency across files and the `pkg` suffix on collisions (UP-21);
+  aliases with no collision (UP-22); commented blank imports in libraries (UP-24).
+- **Doc comments:** "reports whether" without "or not" (UP-29); `@deprecated` and mid-paragraph
+  deprecation notices (UP-30); `MARKER(uid):` notes (UP-31); command-form `package main`
+  comments (UP-28); `Example*` in non-test files (UP-33).
+- **Errors:** trailing `?` in error strings (UP-34); concrete error result types (UP-38, with
+  `typednilerr` below); in-band `-1`/`""` sentinels (UP-40); "failed to"/"error" filler
+  (UP-41); `%w` at the end except for sentinel categories (UP-42); errors compared by string
+  (UP-43); log and return (UP-44, `logandreturn` below); exit once in `main` (UP-49).
+- **Context and concurrency:** custom context types (UP-53); a ctx param without an `error`
+  result (UP-55); `*sync.Mutex` fields (UP-57); copying values with pointer-only methods
+  (UP-58); pointer receivers on map types (UP-59); fire-and-forget goroutines (UP-61);
+  `t.Fatal` inside `wg.Go`/`errgroup.Go` closures (UP-62); `Lock()` without `defer Unlock()`
+  (UP-65).
+- **Types and API shape:** `*string` params only dereferenced (UP-71); zero-value RHS in
+  `var _ I = …` (UP-72); exported test doubles outside `<pkg>test` (UP-73); int durations and
+  unit-less time names (UP-78); type aliases outside migration (UP-81); copying slices and maps
+  at boundaries (UP-84).
+- **Declarations and control flow:** `var x = v` inside funcs (UP-85); `x := T{}` for structs
+  (UP-86); `s == nil` emptiness tests (UP-87); zero-value fields in keyed literals (UP-90);
+  brace placement (UP-91); const/var/type grouping (UP-93); the same variable assigned in both
+  branches (UP-94); scope reducible with if-init (UP-95); raw strings to avoid escapes
+  (UP-96); a named constant on the left of `==` (UP-97); line-broken signatures, conditions and
+  case lists (UP-98); a result name that repeats its type (UP-100).
+- **Strings and fmt:** `%q` instead of `'%s'` outside `fmt.Sprintf` (UP-106); a format held in
+  a non-const variable (UP-107); `Fprintf` with nothing to format (UP-108); `[]byte("const")`
+  inside loops (UP-110).
+- **Tests:** got before want, got/want wording, name the function (UP-115); table rows
+  identified by index (UP-116); whole-struct comparison (UP-120, low priority); subtest names
+  without spaces, slashes or escapes (UP-121); branching bools or func fields in test tables
+  (UP-123).
 - `typednilerr`: never return a typed-nil pointer as an `error`. No existing linter catches it
   (confirmed: staticcheck, nilnil, nilnesserr, nilerr and vet nilness all miss it);
 - `logandreturn`: don't log an error and also return it (upstream-rules.md);
@@ -155,15 +204,17 @@ These are the GAP rows produced by Phase 2. Likely candidates, to confirm in P2:
   package doc; this rule adds only the file-name check (RULES.md GS-39).
 
 (Removed from this list because existing linters cover them: printf wrappers ending in `f`
-(`goprintffuncname`), test helpers calling `t.Helper()` (`thelper`), exiting with pending defers
-(gocritic `exitAfterDefer`), and goroutines in `init()` (`gochecknoinits`).)
+(`goprintffuncname`, for wrappers without results), test helpers calling `t.Helper()`
+(`thelper`), exiting with pending defers (gocritic `exitAfterDefer`), goroutines in `init()`
+(`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`, Phase 2).)
 
 ## Phase 6: Module-wide analysis
 
 - An exported interface with only one implementation in the module (§12). This needs analysis
   facts across packages; the `iface` linter only sees one package.
 - Revisit any other rule that needs a whole-program view (for example, generics with a single
-  instantiation, from Google's decisions). Low priority.
+  instantiation, from Google's decisions: RULES.md UP-82). Low priority.
+- An exported interface used only inside its own package (RULES.md UP-74's missing clause).
 
 ## Separate sub-project: repo-structure checker
 
@@ -231,3 +282,11 @@ at the start of the phase that would lint them:
   `x/tools` pin, and the pin-test constants together. Then re-run the modernize-overlap check
   (P4) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer.
+- **Upstream golden:** after a golangci-lint bump or a config change, run
+  `go test -tags e2e ./e2e -run TestUpstreamCatalogueMatchesExpected -update` and review the
+  `e2e/testdata/upstream/expected.txt` diff. A removed line under an ENFORCED row re-statuses
+  that row in the same commit (Phase 2 D46). Keep each package-name fixture directory
+  (`up009/*`, `up010/*`, `up012/foo`) to a single `.go` file: revive `package-naming` reports
+  once per directory, on whichever file it reaches first.
+- **revive `string-format`:** do not enable it while its data race is unfixed upstream
+  (`rule/string_format.go`, Phase 2 D54).
