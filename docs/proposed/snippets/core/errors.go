@@ -82,6 +82,26 @@ func (t ValidationIssueType) String() string {
 	}
 }
 
+// MarshalText encodes the issue type as its name, so every encoding carries
+// the string form (§4.2).
+func (t ValidationIssueType) MarshalText() ([]byte, error) {
+	if t < CyclicDependency || t > InvalidConfiguration {
+		return nil, fmt.Errorf("invalid validation issue type %d", int(t))
+	}
+	return []byte(t.String()), nil
+}
+
+// UnmarshalText decodes an issue type name and rejects unknown names.
+func (t *ValidationIssueType) UnmarshalText(text []byte) error {
+	for c := range InvalidConfiguration + 1 {
+		if c.String() == string(text) {
+			*t = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown validation issue type %q", text)
+}
+
 // Error lists every issue, one per line when there is more than one.
 func (e *ValidationError) Error() string {
 	if len(e.Issues) == 0 {

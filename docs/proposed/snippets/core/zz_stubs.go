@@ -1,5 +1,7 @@
 package core
 
+import "fmt"
+
 // ResourceRef is Appendix A's reference to a resource by type and name,
 // stubbed here so Appendix B compiles.
 type ResourceRef struct {
@@ -34,4 +36,23 @@ func (s LifecycleStatus) String() string {
 	default:
 		return "unknown"
 	}
+}
+
+// MarshalText encodes the status as its name.
+func (s LifecycleStatus) MarshalText() ([]byte, error) {
+	if s < StatusUnknown || s > Destroying {
+		return nil, fmt.Errorf("invalid lifecycle status %d", int(s))
+	}
+	return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a status name and rejects unknown names.
+func (s *LifecycleStatus) UnmarshalText(text []byte) error {
+	for c := range Destroying + 1 {
+		if c.String() == string(text) {
+			*s = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown lifecycle status %q", text)
 }

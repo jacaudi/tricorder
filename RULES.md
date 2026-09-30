@@ -2,8 +2,9 @@
 
 The codified standard: every rule go-tricorder's lint setup knows about, where it comes from, what
 enforces it, and its status. Generated on 2026-09-27 from the verified research in
-`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42)
-and `docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56).
+`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42),
+`docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56) and
+`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
@@ -66,14 +67,14 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-24 | `--json` mode, 2-space indent, `message` field | go-standards §6.1 | — | NOT-STATIC | — |
 | GS-25 | No logrus/zerolog/echo/gin/mattn-sqlite/yaml.v*/gomock | go-standards §7, 9.3, 10 | depguard deny list | ENFORCED | P1 (baseline) |
 | GS-26 | No package-level loggers | go-standards §7 | sloglint `no-global:all`, gochecknoglobals | ENFORCED | P1 (baseline) |
-| GS-27 | Library code doesn't log at Info or above | go-standards §7 | forbidigo `^slog\.(Info\\|Warn\\|Error)(Context)?$` and `^slog\.Logger\.…`, with `cmd/` excluded | PARTIAL | P3 |
+| GS-27 | Library code doesn't log at Info or above | go-standards §7 | forbidigo `^slog\.(Info\\|Warn\\|Error)(Context)?$` and `^slog\.Logger\.…`, with `cmd/` excluded | PARTIAL | P5 |
 | GS-28 | `*_integration_test.go` has `//go:build integration` | go-standards §8.1 | — | GAP | P3 |
 | GS-29 | `t.TempDir`; never write to the repo from tests | go-standards §8.1 | usetesting (MkdirTemp, CreateTemp, Chdir) | PARTIAL | unscheduled |
 | GS-30 | Test file next to code, same package | go-standards §8.1 | — | GAP | unscheduled |
 | GS-31 | Don't mix testify and stdlib asserts in one file | go-standards §8.2 | — (testifylint only checks testify usage) | GAP | P3 |
 | GS-32 | Fakes over mock libraries; one mock library | go-standards §8.4 | depguard | PARTIAL | unscheduled |
 | GS-33 | `//nolint` must name a linter and explain why | go-standards §8.5, 15 | nolintlint `require-explanation`/`require-specific` | ENFORCED | P1 (baseline) |
-| GS-34 | goleak in packages that start goroutines | go-standards §8.6 | — | GAP | P3 |
+| GS-34 | goleak in packages that start goroutines | go-standards §8.6 | goleak runs at test time; external test packages make it undecidable per package (D64) | NOT-STATIC | — |
 | GS-35 | `version`/`commit`/`date` vars in main | go-standards §9.2 | — | GAP | P3 |
 | GS-36 | No cgo (`import "C"`) | go-standards §9.3 | repo-structure checker (`go list -f '{{.CgoFiles}}'`) | NOT-STATIC | repo checker |
 | GS-37 | Every exported symbol has a doc comment | go-standards §11.2 | revive `exported`, godoclint `require-doc` | ENFORCED | P1 (baseline) |
@@ -88,7 +89,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-46 | No context stored in a struct | go-standards §13 | containedctx | ENFORCED | P1 (baseline) |
 | GS-47 | Pass ctx down; respect cancellation | go-standards §13 | contextcheck, noctx, fatcontext (`ctx.Err()` in loops is not checked) | PARTIAL | unscheduled |
 | GS-48 | `context.Value` not used for parameters | go-standards §13 | revive `context-keys-type`/SA1029 (key type only) | PARTIAL | unscheduled |
-| GS-49 | Every goroutine can be shut down | go-standards §13 | goleak at runtime (§8.6) | GAP | P3 |
+| GS-49 | Every goroutine can be shut down | go-standards §13 | — (see UP-61's P5 heuristic; runtime goleak §8.6) | GAP | P5 |
 | GS-50 | Channel direction in signatures | go-standards §13 | tricorder `chandir` | ENFORCED | P1 |
 | GS-51 | No goroutines in `New*` constructors | go-standards §13 | tricorder `nogoinctor` | ENFORCED | P1 |
 | GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; `srvtimeout` planned | PARTIAL | P3 |

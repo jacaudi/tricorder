@@ -38,6 +38,26 @@ func (s State) String() string {
 	}
 }
 
+// MarshalText encodes the state as its name, so every encoding carries the
+// string form (§4.2).
+func (s State) MarshalText() ([]byte, error) {
+	if s < Starting || s > Stopped {
+		return nil, fmt.Errorf("invalid state %d", int(s))
+	}
+	return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a state name and rejects unknown names.
+func (s *State) UnmarshalText(text []byte) error {
+	for c := range Stopped + 1 {
+		if c.String() == string(text) {
+			*s = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown state %q", text)
+}
+
 // Checker serves liveness and readiness probes from the current State.
 type Checker struct {
 	state atomic.Int64

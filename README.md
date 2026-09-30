@@ -36,16 +36,18 @@ findings in `e2e/testdata/current/expected.txt`. The corrected go-standards code
 
 ```
 go-tricorder/
-  analyzers/<rule>/   one go/analysis analyzer per rule
-  internal/gover/     Go-version gate for idiom rules
-  internal/scope/     which files a rule inspects (generated files never; tests per rule)
-  internal/typeident/ named-type identity through aliases
-  tricorder.go        All(): the registry; Select(): All minus disabled rules
-  plugin/             golangci-lint module plugin "tricorder"
-  config/             golangci.yml baseline, custom-gcl.yml template, fleet-floor snapshot
-  e2e/                end-to-end tests through the real custom binary
-  RULES.md            every rule: source, enforcer, status
-  docs/               design, roadmap, research, proposed reference-doc corrections
+  analyzers/<rule>/    one go/analysis analyzer per rule
+  internal/gover/      Go-version gate for idiom rules
+  internal/scope/      which files a rule inspects (generated files never; tests per rule)
+  internal/typeident/  named-type identity through aliases
+  internal/enumident/  sequential iota enum detection (design D30)
+  internal/cobraident/ cobra command and handler identification
+  tricorder.go         All(): the registry; Select(): All minus disabled rules
+  plugin/              golangci-lint module plugin "tricorder"
+  config/              golangci.yml baseline, custom-gcl.yml template, fleet-floor snapshot
+  e2e/                 end-to-end tests through the real custom binary
+  RULES.md             every rule: source, enforcer, status
+  docs/                design, roadmap, research, proposed reference-doc corrections
 ```
 
 The baseline enables maintained linters for the rules they already enforce and adds the

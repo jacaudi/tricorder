@@ -148,17 +148,18 @@ func (s LifecycleStatus) String() string { ... }  // always implement Stringer
 
 - **The zero value is a meaningful default or an explicit `Unknown`.** A zero struct field must never silently read as a real state: `var e Entry` should not mean `Active`.
 - Implement `fmt.Stringer` (enforced by tricorder `enumstringer` for sequential iota groups).
-- Implement `MarshalJSON` / `UnmarshalJSON` if the type appears in serialized output. JSON must use the string form, not the int.
+- Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` / `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair is used by `encoding/json` for values and map keys (so also by `sigs.k8s.io/yaml`, which goes through JSON), by both slog handlers, by `flag.TextVar` / `pflag.TextVar`, and by Viper through §10's `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
+- Adding the pair to an enum that is already serialized changes its wire format from the int to the name. Data stored as ints needs a migration, during which `UnmarshalText` may also accept the decimal form.
 - Group related constants in a single `const ( ... )` block with the type declared on the first entry.
 - Computed units are not sequential enums; write them without a bare `iota` line so `iotamixing` accepts them: `KB ByteSize = 1 << (10 * (iota + 1))`.
 
 ### 4.3 String enums
 
-Use a named `string` type (§4.1) when the underlying value is meaningful and stable (API identifiers, config keys, wire-format values). String enums marshal to JSON correctly by default — do not add custom `MarshalJSON` / `UnmarshalJSON` unless you need to reject unknown values on decode.
+Use a named `string` type (§4.1) when the underlying value is meaningful and stable (API identifiers, config keys, wire-format values). String enums marshal correctly by default in every encoding — do not add `MarshalText` or `MarshalJSON`. Add `UnmarshalText` only when decoding must reject unknown values.
 
 **Rules for string enums:**
 
-- Do **not** implement `MarshalJSON` / `UnmarshalJSON` unless the type needs custom validation during deserialization.
+- Do **not** implement `MarshalText`, `MarshalJSON` or `UnmarshalJSON` (enforced by tricorder `strenumcodec`). Validate with `UnmarshalText`, which `encoding/json`, Viper's `TextUnmarshallerHookFunc` (§10) and `flag.TextVar` all call.
 - Group related constants in a single `const ( ... )` block, same as iota enums.
 
 ### 4.4 Errors
@@ -183,7 +184,7 @@ return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d 
 
 ### 4.5 Panics and recover
 
-- **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization or in tests. Return errors instead. (Effective Go #panic agrees that "real library functions should avoid panic".)
+- **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization or in tests. Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
 - **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind; Google's guide calls net/http's handler recovery "a historical mistake". Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic.
 - **Re-panic with the original value**: `pe, ok := e.(Error); if !ok { panic(e) }`, not an unchecked type assertion (forcetypeassert).
 - Effective Go #recover shows a server recovering failed goroutines; this standard deliberately does not (D20, D36).
@@ -480,15 +481,16 @@ Dependencies blessed for projects (use these before introducing alternatives):
 | API docs renderer | [Scalar](https://scalar.com/) (dark theme) — built in to Huma; use `scalar-go` for non-Huma services |
 | K8s client | `k8s.io/client-go` |
 
-**Viper pattern (file + env).** Use a `viper.New()` instance in `cmd/`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
+**Viper pattern (file + env).** Use a viper instance in `cmd/`, created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
 
 ```go
-v := viper.New()
+// ExperimentalBindStruct makes Unmarshal read every struct key from the environment, even
+// one with no default; plain viper.New() silently drops env-only keys (verified, v1.21.0).
+v := viper.NewWithOptions(viper.ExperimentalBindStruct())
 v.SetEnvPrefix("APP")
 v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // APP_DB_HOST overrides db.host
 v.AutomaticEnv()
-v.SetDefault("port", 8080)       // every key needs a default or BindEnv:
-v.SetDefault("db.host", "")      // AutomaticEnv + Unmarshal silently drops unknown keys
+v.SetDefault("port", 8080) // defaults only for keys that have one
 v.SetConfigName("config")
 v.AddConfigPath(".")
 if err := v.ReadInConfig(); err != nil {
@@ -509,6 +511,8 @@ if err := v.Unmarshal(&cfg, hook); err != nil {
 }
 return &cfg, cfg.Validate() // report every problem at once with errors.Join (§15.3)
 ```
+
+`ExperimentalBindStruct` is marked experimental upstream (introduced in v1.18, a runtime option since v1.20). If a release renames or removes it, the build fails loudly; the `viper_bind_struct` build tag enables the same behaviour. Keep one config test that sets an env-only nested key (no default, no config file) and asserts it decodes, so a change in behaviour also fails loudly.
 
 Precedence is flags, then environment, then the config file, then defaults.
 
@@ -677,6 +681,8 @@ func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context
 }
 ```
 
+Keep all four timeouts on every `http.Server` (tricorder `srvtimeout`). A handler that streams, or accepts a large upload, extends its own deadline with `http.NewResponseController(w).SetWriteDeadline(time.Time{})` or `SetReadDeadline`, instead of the server dropping the timeout for everyone.
+
 ### 13.2 Health check state machine
 
 For Kubernetes deployments, readiness transitions to "not ready" before draining begins, giving load balancers time to deregister:
@@ -710,6 +716,26 @@ func (s State) String() string {
 	default:
 		return "unknown"
 	}
+}
+
+// MarshalText encodes the state as its name, so every encoding carries the
+// string form (§4.2).
+func (s State) MarshalText() ([]byte, error) {
+	if s < Starting || s > Stopped {
+		return nil, fmt.Errorf("invalid state %d", int(s))
+	}
+	return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a state name and rejects unknown names.
+func (s *State) UnmarshalText(text []byte) error {
+	for c := range Stopped + 1 {
+		if c.String() == string(text) {
+			*s = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown state %q", text)
 }
 
 // Checker serves liveness and readiness probes from the current State.
@@ -867,7 +893,9 @@ func (s Secret) MarshalText() ([]byte, error) { return []byte("****"), nil }
 func (s Secret) Expose() string { return string(s) }
 ```
 
-`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb except `%p`, and `LogValue` covers slog. Two gaps remain that no method on `Secret` can close. **`%p` bypasses `Format`:** fmt handles the verb before calling any method and prints `%!p(main.Secret=hunter2)` (verified), and `go vet` stays silent because `Secret` implements `fmt.Formatter`, so never format a `Secret` with `%p`. **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (planned tricorder rule `secretfield`, which should also flag `%p` on a `Secret`).
+`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb except `%p`, and `LogValue` covers slog. Two gaps remain that no method on `Secret` can close. **`%p` bypasses `Format`:** fmt handles the verb before calling any method and prints `%!p(main.Secret=hunter2)` (verified), and `go vet` stays silent because `Secret` implements `fmt.Formatter`, so never format a `Secret` with `%p`. **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (tricorder `secretfield`, which also flags `%p` on a `Secret`, and a `string` or `[]byte` field in a config struct — one with `mapstructure` tags — whose name says password, secret, token, API key, private key or credential).
+
+gosec G117 reports an exported `Secret` field when its struct is JSON- or YAML-marshaled, even though `Secret.MarshalJSON` redacts it, because G117 checks for a marshaler only on the outer type. Suppress it on the marshal call: `//nolint:gosec // G117: Secret redacts itself`.
 
 Use `Expose()` only when passing the value to an API client or TLS config. The name is intentional — it is grep-able in code review.
 
@@ -928,7 +956,10 @@ This shows the core types for a resource management library: interfaces, iota en
 ```go
 package core
 
-import "context"
+import (
+    "context"
+    "fmt"
+)
 
 // Resource is the base interface for all managed resources.
 type Resource interface {
@@ -994,6 +1025,26 @@ func (s LifecycleStatus) String() string {
     }
 }
 
+// MarshalText encodes the status as its name, so every encoding carries the
+// string form (§4.2).
+func (s LifecycleStatus) MarshalText() ([]byte, error) {
+    if s < StatusUnknown || s > Tainted {
+        return nil, fmt.Errorf("invalid lifecycle status %d", int(s))
+    }
+    return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a status name and rejects unknown names.
+func (s *LifecycleStatus) UnmarshalText(text []byte) error {
+    for c := range Tainted + 1 {
+        if c.String() == string(text) {
+            *s = c
+            return nil
+        }
+    }
+    return fmt.Errorf("unknown lifecycle status %q", text)
+}
+
 // Mutability describes how a field can be changed after creation.
 type Mutability int
 
@@ -1018,6 +1069,25 @@ func (m Mutability) String() string {
     default:
         return "unknown"
     }
+}
+
+// MarshalText encodes the mutability as its name (§4.2).
+func (m Mutability) MarshalText() ([]byte, error) {
+    if m < Mutable || m > Computed {
+        return nil, fmt.Errorf("invalid mutability %d", int(m))
+    }
+    return []byte(m.String()), nil
+}
+
+// UnmarshalText decodes a mutability name and rejects unknown names.
+func (m *Mutability) UnmarshalText(text []byte) error {
+    for c := range Computed + 1 {
+        if c.String() == string(text) {
+            *m = c
+            return nil
+        }
+    }
+    return fmt.Errorf("unknown mutability %q", text)
 }
 
 // ResourceRef is a reference to a resource by type and name.
@@ -1145,6 +1215,26 @@ func (t ValidationIssueType) String() string {
 	default:
 		return "unknown"
 	}
+}
+
+// MarshalText encodes the issue type as its name, so every encoding carries
+// the string form (§4.2).
+func (t ValidationIssueType) MarshalText() ([]byte, error) {
+	if t < CyclicDependency || t > InvalidConfiguration {
+		return nil, fmt.Errorf("invalid validation issue type %d", int(t))
+	}
+	return []byte(t.String()), nil
+}
+
+// UnmarshalText decodes an issue type name and rejects unknown names.
+func (t *ValidationIssueType) UnmarshalText(text []byte) error {
+	for c := range InvalidConfiguration + 1 {
+		if c.String() == string(text) {
+			*t = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown validation issue type %q", text)
 }
 
 // Error lists every issue, one per line when there is more than one.

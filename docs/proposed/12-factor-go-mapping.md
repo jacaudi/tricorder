@@ -12,7 +12,7 @@ This maps each factor to its idiomatic Go implementation using the blessed toolc
 |--------|-----------|-------------------|---------------------|
 | **I. Codebase** | One codebase tracked in VCS | `go.mod` defines the module; monorepo or single-repo both work | §3 (Modules) |
 | **II. Dependencies** | Explicitly declare and isolate | `go.mod` + `go.sum` — deterministic, reproducible, vendorable | §3, §10 (Dependencies) |
-| **III. Config** | Store config in the environment | A `viper.New()` instance: `SetEnvPrefix()` + `SetEnvKeyReplacer()` + `AutomaticEnv()`, a `SetDefault()` for **every** key, optional config file, `Unmarshal()` → typed struct. Validate at startup, fail fast. | §10 (Viper), §15.3 |
+| **III. Config** | Store config in the environment | A viper instance (`viper.NewWithOptions(viper.ExperimentalBindStruct())`): `SetEnvPrefix()` + `SetEnvKeyReplacer()` + `AutomaticEnv()`, a `SetDefault()` for keys that have a default, optional config file, `Unmarshal()` → typed struct. Validate at startup, fail fast. | §10 (Viper), §15.3 |
 | **IV. Backing Services** | Treat as attached resources | Define an interface (`type Store interface{...}`), inject via constructor. Connection string from env var (`DATABASE_URL`). | §12 (Interfaces), §5 (Constructors) |
 | **V. Build/Release/Run** | Strictly separate stages | Multi-stage Dockerfile: `go build` → scratch/distroless. `-ldflags` version injection. | §9 (Build & Release), Appendix G |
 | **VI. Processes** | Execute as stateless processes | No in-process session state. Use Redis/DB for shared state. Go's value semantics help — no hidden mutable globals. | §5.4 (no global singletons) |
@@ -37,7 +37,7 @@ This maps each factor to its idiomatic Go implementation using the blessed toolc
 
 **Requires deliberate pattern choices:**
 
-- **III. Config** — Go has no built-in config framework. Use a Viper instance with env-var binding and typed structs, and give every key a `SetDefault` (or `BindEnv`): `AutomaticEnv` + `Unmarshal` silently drops env-only keys Viper does not already know (verified on v1.21.0). Validate all required values at startup (§15.3) — a misconfigured service should never start.
+- **III. Config** — Go has no built-in config framework. Use a Viper instance created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, env-var binding and typed structs; with BindStruct, `Unmarshal` reads every struct key from the environment even without a default (plain `viper.New()` silently drops env-only keys; verified on v1.21.0). Validate all required values at startup (§15.3) — a misconfigured service should never start.
 - **IV. Backing Services** — Define interfaces at the consumer site (§12). Accept connection strings from environment. Swap implementations without code changes.
 - **IX. Disposability** — Requires explicit signal handling and ordered shutdown (§13.1). Go does not provide this automatically.
 
@@ -59,15 +59,13 @@ type Config struct {
 }
 
 func LoadConfig() (*Config, error) {
-    v := viper.New() // never the global viper.* functions
+    v := viper.NewWithOptions(viper.ExperimentalBindStruct()) // never the global viper.* functions; BindStruct keeps env-only keys
     v.SetEnvPrefix("APP")
     v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
     v.AutomaticEnv()
 
-    // Every key needs a default (or BindEnv), or APP_* overrides are silently dropped.
+    // Defaults only for keys that have one; BindStruct already reads env-only keys.
     v.SetDefault("port", 8080)
-    v.SetDefault("database_url", "")
-    v.SetDefault("api_key", "")
     v.SetDefault("log_level", "info")
 
     v.SetConfigName("config")
