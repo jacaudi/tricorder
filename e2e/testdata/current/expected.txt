@@ -11,4 +11,5 @@ httptimeout: net.go:9
 newval: gated.go:7
 nogoinctor: ctor.go:8
 sprintfbytes: gated.go:11
+strenumcodec: strenumcodec.go:12
 tlsfloor: net.go:10
