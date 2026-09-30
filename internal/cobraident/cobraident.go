@@ -1,0 +1,129 @@
+package cobraident
+
+import (
+	"go/ast"
+	"go/types"
+
+	"golang.org/x/tools/go/analysis"
+
+	"github.com/jacaudi/tricorder/internal/typeident"
+)
+
+// IsCommand reports whether t is cobra.Command or *cobra.Command.
+func IsCommand(t types.Type) bool {
+	return typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")
+}
+
+// IsHandlerField reports whether name is a cobra.Command field that holds a
+// handler function.
+func IsHandlerField(name string) bool {
+	switch name {
+	case "Run", "RunE",
+		"PreRun", "PreRunE",
+		"PostRun", "PostRunE",
+		"PersistentPreRun", "PersistentPreRunE",
+		"PersistentPostRun", "PersistentPostRunE":
+		return true
+	default:
+		return false
+	}
+}
+
+// Handlers returns the bodies of the handler functions set on cobra commands
+// in files, each once, in the order they are found. A handler is a function
+// literal, or a function or method declared in files, assigned to a handler
+// field in a cobra.Command literal or by x.<Field> = v. Handlers declared in
+// other packages are skipped.
+func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt {
+	decls := funcDecls(pass, files)
+	seen := map[*ast.BlockStmt]bool{}
+	var bodies []*ast.BlockStmt
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			for _, v := range handlerValues(pass, n) {
+				body := handlerBody(pass, decls, v)
+				if body != nil && !seen[body] {
+					seen[body] = true
+					bodies = append(bodies, body)
+				}
+			}
+			return true
+		})
+	}
+	return bodies
+}
+
+// funcDecls maps each function and method declared in files to its
+// declaration.
+func funcDecls(pass *analysis.Pass, files []*ast.File) map[*types.Func]*ast.FuncDecl {
+	decls := map[*types.Func]*ast.FuncDecl{}
+	for _, f := range files {
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil {
+				continue
+			}
+			if fn, ok := pass.TypesInfo.Defs[fd.Name].(*types.Func); ok {
+				decls[fn] = fd
+			}
+		}
+	}
+	return decls
+}
+
+// handlerValues returns the values n assigns to cobra.Command handler
+// fields: the handler keys of a command literal, or the right-hand sides of
+// x.<Field> = v assignments to a command.
+func handlerValues(pass *analysis.Pass, n ast.Node) []ast.Expr {
+	var values []ast.Expr
+	switch n := n.(type) {
+	case *ast.CompositeLit:
+		if !IsCommand(pass.TypesInfo.TypeOf(n)) {
+			return nil
+		}
+		for _, elt := range n.Elts {
+			kv, ok := elt.(*ast.KeyValueExpr)
+			if !ok {
+				continue
+			}
+			if key, ok := kv.Key.(*ast.Ident); ok && IsHandlerField(key.Name) {
+				values = append(values, kv.Value)
+			}
+		}
+	case *ast.AssignStmt:
+		if len(n.Lhs) != len(n.Rhs) {
+			return nil
+		}
+		for i, lhs := range n.Lhs {
+			sel, ok := lhs.(*ast.SelectorExpr)
+			if ok && IsHandlerField(sel.Sel.Name) && IsCommand(pass.TypesInfo.TypeOf(sel.X)) {
+				values = append(values, n.Rhs[i])
+			}
+		}
+	}
+	return values
+}
+
+// handlerBody returns the body of the function v denotes, or nil when v is
+// not a function literal or a function declared in decls.
+func handlerBody(pass *analysis.Pass, decls map[*types.Func]*ast.FuncDecl, v ast.Expr) *ast.BlockStmt {
+	var id *ast.Ident
+	switch v := ast.Unparen(v).(type) {
+	case *ast.FuncLit:
+		return v.Body
+	case *ast.Ident:
+		id = v
+	case *ast.SelectorExpr:
+		id = v.Sel
+	default:
+		return nil
+	}
+	fn, ok := pass.TypesInfo.Uses[id].(*types.Func)
+	if !ok {
+		return nil
+	}
+	if fd, ok := decls[fn.Origin()]; ok {
+		return fd.Body
+	}
+	return nil
+}

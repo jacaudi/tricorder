@@ -2,12 +2,11 @@ package cobrarune
 
 import (
 	"go/ast"
-	"go/types"
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/scope"
-	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 const message = "Run swallows errors; use RunE and return the error (go-standards §6)"
@@ -36,7 +35,7 @@ func run(pass *analysis.Pass) (any, error) {
 }
 
 func checkLiteral(pass *analysis.Pass, lit *ast.CompositeLit) {
-	if !isCommand(pass.TypesInfo.TypeOf(lit)) {
+	if !cobraident.IsCommand(pass.TypesInfo.TypeOf(lit)) {
 		return
 	}
 	for _, elt := range lit.Elts {
@@ -56,13 +55,8 @@ func checkAssign(pass *analysis.Pass, as *ast.AssignStmt) {
 		if !ok || sel.Sel.Name != "Run" {
 			continue
 		}
-		if isCommand(pass.TypesInfo.TypeOf(sel.X)) {
+		if cobraident.IsCommand(pass.TypesInfo.TypeOf(sel.X)) {
 			pass.Reportf(sel.Pos(), message)
 		}
 	}
-}
-
-// isCommand reports whether t is cobra.Command or *cobra.Command.
-func isCommand(t types.Type) bool {
-	return typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")
 }
