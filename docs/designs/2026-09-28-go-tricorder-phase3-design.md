@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), and after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"). Decisions D57–D88 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), and after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority). Decisions D57–D91 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -86,6 +86,9 @@ approval of this design settles.
 | D86 | `enumtext` in `package main` | Skipped. Nothing can import `package main`, so "exported" (D62's proxy for "may be serialized elsewhere") says nothing there | jacaudi. stormglass's only hit was `Mode` in `cmd/stormglass/main.go`, a never-serialized flag enum |
 | D87 | `libpanic` in test-support packages | Still reported. A non-`_test.go` helper package such as `internal/oidc/oidctest` (or stdlib's `httptest`) is importable, shipped code; exempting by a `*test` name suffix has no canon behind it. The commit body names such hits | jacaudi. Two of diyddns's three hits are in `internal/oidc/oidctest` |
 | D88 | Shared recover walk (for slice 3c) | `testpanic` (§7.6) reuses `libpanic`'s recover walk "exactly": one named algorithm, so slice 3c moves it into a new `internal/panicident` (amends D65's helper list), which both analyzers call. Slice 3a is unchanged | Default (jacaudi: "all rec"). DRY tier A, unify on sight |
+| D89 | UP-19's Phase 5 roadmap entry | Slice 3a's closing task rewrites Phase 5's "`Must*` naming and call sites (UP-19)" to the call-site clause alone, because `libpanic` enforces the naming clause from slice 3a on. §12's "3d adds UP-19's call-site clause to Phase 5" is therefore already done, and slice 3d does nothing for UP-19 | Default (slice-3a plan gate 2, S5). The entry already existed; only its wording changes |
+| D90 | D59 note placement | The "viperdefault declined" note goes on Phase 3's `viperdefault` item, not in Phase 5's list: a declined item is recorded where it was proposed, and Phase 5 lists future gaps | Default (slice-3a plan gate 2, S5). Keeps §12's intent, which is that the roadmap records the decline |
+| D91 | analysistest layout | The in-tree convention, not §5's "GOPATH layout" wording: stdlib-only analyzers use a module-layout `testdata/a/go.mod` with `"./..."` (as `enumstringer` and `httptimeout` do); analyzers with third-party stubs use GOPATH `testdata/src/...` (as `cobrarune` does). New test files sit in the package they test, as `gover`, `typeident` and the root tests do; analyzer tests keep their existing external `<rule>_test` packages | Default (slice-3a plan gate 2, S5, S6). Neither layout needs a version gate |
 
 ## 4. Slices and task order
 
@@ -704,7 +707,7 @@ No other Rule or Source(s) cell changes.
   The TR Source(s) cell names the go-standards sections and the design section, e.g.
   `go-standards §4.2; D62; Phase 3 design §5.2`.
 - **Task 3a-3** writes:
-  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D88)";
+  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91)";
   - GS-27, GS-34 and GS-49.
 - **`buildererr` and `secretfield`** have no GS row. They get TR rows only, with Source(s)
   `go-standards §5.2; Phase 3 design §8.4` and `go-standards §15.2; D40, D60; Phase 3 design §5.5`.
