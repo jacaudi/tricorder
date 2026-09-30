@@ -37,6 +37,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
+| <a id="tr-srvtimeout"></a>TR-srvtimeout | `http.Server` literal without all four timeouts, or with one set ≤ 0 | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | String enum declares `MarshalJSON`, `MarshalText` or `UnmarshalJSON` | go-standards §4.3; D71; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |
 | <a id="tr-tlsfloor"></a>TR-tlsfloor | `tls.Config` `MinVersion` missing or below TLS 1.3 | go-standards §15.1; D22; design §6.5 | tricorder `tlsfloor` | ENFORCED | P1 |
 
@@ -95,7 +96,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-49 | Every goroutine can be shut down | go-standards §13 | — (see UP-61's P5 heuristic; runtime goleak §8.6) | GAP | P5 |
 | GS-50 | Channel direction in signatures | go-standards §13 | tricorder `chandir` | ENFORCED | P1 |
 | GS-51 | No goroutines in `New*` constructors | go-standards §13 | tricorder `nogoinctor` | ENFORCED | P1 |
-| GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; `srvtimeout` planned | PARTIAL | P3 |
+| GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; tricorder `srvtimeout` (the graceful-shutdown sequence is not statically checkable: noted, not counted) | ENFORCED | P3 |
 | GS-53 | `slog.*Context` wherever ctx is in scope | go-standards §14.2 | sloglint `context: scope` | ENFORCED | P1 (baseline) |
 | GS-54 | No hard-coded secrets | go-standards §15 | gosec G101 | PARTIAL | unscheduled |
 | GS-55 | TLS for all network traffic | go-standards §15 | gosec G402, revive `unsecure-url-scheme` | PARTIAL | unscheduled |
@@ -140,7 +141,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | SR-1 | Close response bodies and `sql.Rows`/`Stmt`; check `rows.Err()`; never return nil when `err != nil`; flag ineffectual assignments | samber/cc-skills-golang `security SKILL.md:125; database SKILL.md:43,162; lint assets` | `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `nilerr`, `ineffassign` (baseline, design §8) | ENFORCED | P1 (baseline) |
 | SR-2 | Formatting is checked at all | samber/cc-skills-golang `lint assets `formatters:`` | formatters `gofmt` + `goimports` (fleet floor, kept in the baseline) | ENFORCED | P1 (baseline) |
 | SR-3 | Test helpers call `t.Helper()`; printf wrappers end in `f` | samber/cc-skills-golang `lint assets (`thelper`); naming functions-methods.md:37` | `thelper`, `goprintffuncname` (baseline) | ENFORCED | P1 (baseline) |
-| SR-4 | HTTP servers set `ReadHeaderTimeout`, Read, Write, Idle timeouts and `MaxHeaderBytes` | samber/cc-skills-golang `security network.md:97; perf io-networking.md:64` | gosec G112 (read side); `srvtimeout` planned for Write/Idle; go-standards §13.1 snippet sets all timeouts | PARTIAL | P3 (`srvtimeout`) |
+| SR-4 | HTTP servers set `ReadHeaderTimeout`, Read, Write, Idle timeouts and `MaxHeaderBytes` | samber/cc-skills-golang `security network.md:97; perf io-networking.md:64` | gosec G112; tricorder `srvtimeout` — missing: `MaxHeaderBytes` (not required by go-standards; the 1 MB default is safe) | PARTIAL | — |
 | SR-5 | Never return a typed-nil pointer as `error` | samber/cc-skills-golang `safety SKILL.md:12; common-go-bugs.md:67` | — (`typednilerr` planned) | GAP | P5 (`typednilerr`) |
 | SR-6 | Cobra handlers write through `cmd.OutOrStdout()`/`ErrOrStderr()`; root sets `SilenceUsage`; exit-code contract 0/1/2 via a typed error decoded once in `main` | samber/cc-skills-golang `cobra SKILL.md:74,130; cli SKILL.md:151` | — (`cobraout` planned); go-standards §6, §6.3 (proposed) | GAP | P3 (`cobraout`) |
 | SR-7 | `go test -race` in the `test` task and in CI | samber/cc-skills-golang `testing SKILL.md:36; CI test.yml:45` | `.taskfiles/go.yml` `test` runs `go test ./... -race`; go-standards §9.3 cgo exception (D19) | NOT-STATIC | taskfile `test` (`-race`) |
