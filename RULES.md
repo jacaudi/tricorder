@@ -29,6 +29,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
 | <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
 | <a id="tr-cobrarune"></a>TR-cobrarune | `cobra.Command` sets `Run` instead of `RunE` | go-standards §6; design §6.1 | tricorder `cobrarune` | ENFORCED | P1 |
+| <a id="tr-cobravar"></a>TR-cobravar | Package-level `cobra.Command` / `*cobra.Command` var → build it in a `newXxxCmd()` constructor | go-standards §6; Phase 3 design §5.1 | tricorder `cobravar` | ENFORCED | P3 |
 | <a id="tr-ctxname"></a>TR-ctxname | `context.Context` parameter not named `ctx` | go-standards §13; design §6.2 | tricorder `ctxname` | ENFORCED | P1 |
 | <a id="tr-enumstringer"></a>TR-enumstringer | Sequential iota enum type without `String()` | go-standards §4.2; D21, D30; design §6.6 | tricorder `enumstringer` | ENFORCED | P1 |
 | <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
@@ -59,7 +60,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | — | GAP | unscheduled |
 | GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect` outside tests and `cmd/` | PARTIAL | unscheduled |
 | GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals, gochecknoinits | ENFORCED | P1 (baseline) |
-| GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | gochecknoglobals (lost if `cmd/` is excluded) | PARTIAL | P3 |
+| GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | tricorder `cobravar` | ENFORCED | P3 |
 | GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | forbidigo `^cobra\.Command\.PersistentFlags$` | PARTIAL | P3 |
 | GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | — | GAP | P3 |
 | GS-22 | `RunE`, never `Run` | go-standards §6 | tricorder `cobrarune` | ENFORCED | P1 |

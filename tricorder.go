@@ -10,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/benchloop"
 	"github.com/jacaudi/tricorder/analyzers/chandir"
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
+	"github.com/jacaudi/tricorder/analyzers/cobravar"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
@@ -26,6 +27,7 @@ func All() []*analysis.Analyzer {
 		benchloop.Analyzer,
 		chandir.Analyzer,
 		cobrarune.Analyzer,
+		cobravar.Analyzer,
 		ctxname.Analyzer,
 		enumstringer.Analyzer,
 		httptimeout.Analyzer,
