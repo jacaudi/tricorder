@@ -13,6 +13,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/cobravar"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/enumstringer"
+	"github.com/jacaudi/tricorder/analyzers/enumtext"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
@@ -30,6 +31,7 @@ func All() []*analysis.Analyzer {
 		cobravar.Analyzer,
 		ctxname.Analyzer,
 		enumstringer.Analyzer,
+		enumtext.Analyzer,
 		httptimeout.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,

@@ -5,6 +5,8 @@ cobravar: cobravar.go:5
 ctxname: ctx.go:5
 ctxname: ctx.go:9
 enumstringer: enum.go:4
+enumtext: enum.go:4
+enumtext: enumtext.go:4
 httptimeout: net.go:9
 newval: gated.go:7
 nogoinctor: ctor.go:8

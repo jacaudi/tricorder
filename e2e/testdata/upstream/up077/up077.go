@@ -2,7 +2,7 @@
 package up077
 
 // Color is a paint color.
-type Color int
+type Color int //nolint:tricorder // enumtext: incidental, not UP-77 evidence
 
 // Colors.
 const (
