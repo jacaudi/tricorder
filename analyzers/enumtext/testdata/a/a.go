@@ -78,3 +78,14 @@ const (
 	KB ByteSize = 1 << (10 * (iota + 1))
 	MB
 )
+
+type Variadic int // want `iota enum Variadic lacks UnmarshalText;`
+
+const (
+	VarA Variadic = iota
+	VarB
+)
+
+func (v Variadic) MarshalText() ([]byte, error) { return []byte("variadic"), nil }
+
+func (v *Variadic) UnmarshalText(b ...byte) error { return nil }

@@ -79,9 +79,11 @@ func isMarshalText(sig *types.Signature) bool {
 		isByteSlice(sig.Results().At(0).Type()) && isError(sig.Results().At(1).Type())
 }
 
-// isUnmarshalText reports whether sig is func([]byte) error.
+// isUnmarshalText reports whether sig is func([]byte) error. A variadic
+// UnmarshalText(...byte) has the same parameter type in go/types but does not
+// implement encoding.TextUnmarshaler.
 func isUnmarshalText(sig *types.Signature) bool {
-	return sig.Params().Len() == 1 && sig.Results().Len() == 1 &&
+	return sig.Params().Len() == 1 && !sig.Variadic() && sig.Results().Len() == 1 &&
 		isByteSlice(sig.Params().At(0).Type()) && isError(sig.Results().At(0).Type())
 }
 
