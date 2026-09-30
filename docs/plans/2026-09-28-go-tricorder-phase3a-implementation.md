@@ -281,7 +281,7 @@ one, the golden reached 217, and churn matched. Its findings, and what this revi
 | S3: missing negative cases | Added: `cobravar` struct field, map and func; `enumtext` computed unit and a `package main` enum (D86), with the single-method wants anchored on `;`; `strenumcodec` codec in a `_test.go`; `srvtimeout` assignment after construction; `secretfield` suffixes `hash`/`sealed`/`ref`/`uri`/`path`/`endpoint`/`env`, `%*p`, a non-constant format, a `*Secret` field and an embedded config field; `enumident` alias and `var` declarations |
 | S4: undocumented divergences | Recorded under Plan-level rulings: `enumident` verbatim move and test form, test layout, D59 note placement, the churn scratch path. GS-34/GS-49 cells now match design §9.4 verbatim. `secretfield` now checks embedded fields, as design §5.5 says ("each of its fields") |
 | S5: churn surprises unexplained | stormglass's `enumtext` hit is gone (D86: `package main` skipped). The `oidctest` `libpanic` hits are kept (D87) and named in Task 9's commit body |
-| Minors | `churn.sh` extracts to a temp directory and moves it into place, with its cache under the scratch root; `EnumType`'s redundant guard is removed (a verbatim move); the README layout block is realigned for `internal/cobraident/`; the RULES header reads "A (…), B (…) and C (…)"; `srvtimeout` drops its unreachable positional branch; `looksSecret` uses `slices.ContainsFunc`; the shared recover walk for slice 3c is D88 |
+| Minors | `churn.sh` extracts to a temp directory and moves it into place, with its cache under the scratch root; `EnumType`'s redundant guard is removed (a verbatim move); the README layout block is realigned for `internal/cobraident/`; the RULES header reads "A (…), B (…) and C (…)"; `srvtimeout` drops its unreachable positional branch and keeps its four field names in one place (`timeoutFields`); `looksSecret` uses `slices.ContainsFunc`; the shared recover walk for slice 3c is D88 |
 
 Re-verified after the revision, on the scratch copy: all ten tasks applied, `task ci` exit 0,
 golden 217, churn equal to every `Expected:`.
@@ -2666,6 +2666,7 @@ package srvtimeout
 import (
 	"go/ast"
 	"go/constant"
+	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
@@ -2713,7 +2714,7 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 			continue
 		}
 		set[key.Name] = true
-		if !isTimeoutField(key.Name) {
+		if !slices.Contains(timeoutFields(), key.Name) {
 			continue
 		}
 		if v := pass.TypesInfo.Types[kv.Value].Value; v != nil && constant.Sign(v) <= 0 {
@@ -2728,16 +2729,6 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 	}
 	if len(missing) > 0 {
 		pass.Reportf(lit.Pos(), "http.Server without %s; set ReadHeaderTimeout, ReadTimeout, WriteTimeout and IdleTimeout (go-standards §13.1)", strings.Join(missing, ", "))
-	}
-}
-
-// isTimeoutField reports whether name is one of timeoutFields.
-func isTimeoutField(name string) bool {
-	switch name {
-	case "ReadHeaderTimeout", "ReadTimeout", "WriteTimeout", "IdleTimeout":
-		return true
-	default:
-		return false
 	}
 }
 ```
