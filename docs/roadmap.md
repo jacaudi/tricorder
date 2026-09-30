@@ -77,9 +77,17 @@ UP-102, UP-112) stay at P2.
 
 These come from `coverage.md`'s GAP and PARTIAL rows.
 
+**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91) and
+run as four slices, 3a–3d, each with its own plan and local merge.
+- **Slice 3a done** (`docs/plans/2026-09-28-go-tricorder-phase3a-implementation.md`):
+  `internal/enumident` and `internal/cobraident`; the analyzers `cobravar`, `enumtext`,
+  `strenumcodec`, `srvtimeout`, `secretfield` and `libpanic`; the go-standards §4.2, §4.3,
+  §4.5, §10, §13 and §15.2 text and the 12-factor mapping's Viper pattern.
+
 - **Enums:**
-  - iota enums in serialized types implement JSON marshaling to the string form (§4.2);
-  - string enums don't implement custom Marshal/UnmarshalJSON unless validating (§4.3).
+  - exported iota enums implement `MarshalText`/`UnmarshalText` (§4.2; D62, D78, D86);
+  - string enums declare no `MarshalText`/`MarshalJSON`/`UnmarshalJSON`, only `UnmarshalText`
+    to validate (§4.3; D71).
 - **Options (§5.1):** options are named `WithX`, never `SetX`, and option parameters take
   values, not pointers.
 - **Cobra:**
@@ -106,11 +114,13 @@ These come from `coverage.md`'s GAP and PARTIAL rows.
   via `Unmarshal` into a struct has a `SetDefault` or `BindEnv`, because otherwise env-only
   overrides are silently dropped (confirmed on v1.21.0). Decide in the brainstorm whether
   static analysis can match struct `mapstructure` tags to defaults reliably.
+  **Declined (Phase 3 D59):** go-standards §10 creates the instance with
+  `viper.NewWithOptions(viper.ExperimentalBindStruct())`, which keeps env-only keys by
+  construction.
 - **Build:** `package main` declares the `version`/`commit`/`date` vars (§9.2).
 - **Security:** `secretfield`: a struct holding a `Secret` in an unexported field must
-  implement `String`, `GoString` and `LogValue` (design D40; the leak was verified). Also
-  consider flagging string fields named like secrets that aren't `Secret` (low confidence;
-  decide in this phase's brainstorm).
+  implement `Format` and `LogValue` (design D40); `%p` on a string `Secret`; and secret-named
+  `string`/`[]byte` fields in `mapstructure` config structs (D60).
 - **Panics:** `libpanic`: no `panic` in non-main, non-test code outside `Must*` functions and
   panic-to-error functions (design D36; Effective Go #panic).
 - **From the Phase 2 mapping** (RULES.md rows with Phase `P3`):
@@ -151,8 +161,9 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
 - **Naming:** getters without `Get` (UP-6); one-method interfaces named `-er` (UP-7);
   canonical method names and signatures (UP-8); plural package names (UP-11); constructor
   `NewT` → `New` (UP-13); names that repeat a receiver, param, result or variable type
-  (UP-14, UP-15); a package named like a common variable (UP-17); `Must*` naming and call
-  sites (UP-19; open conflict: validate at first use); value-returning printf wrappers ending
+  (UP-14, UP-15); a package named like a common variable (UP-17); `Must*` call sites
+  (UP-19; the naming clause is enforced by `libpanic` since Phase 3; open conflict: validate
+  at first use); value-returning printf wrappers ending
   in `f` (UP-20); receiver `me` and abbreviation (UP-1); the `k` constant prefix (UP-4);
   `DDoS` and the unexported `iOS`/`gRPC` initialism forms (UP-5; revive's `var-naming`
   canonicalises initialisms to one case, D56).
@@ -167,7 +178,8 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
   (UP-43); log and return (UP-44, `logandreturn` below); exit once in `main` (UP-49).
 - **Context and concurrency:** custom context types (UP-53); a ctx param without an `error`
   result (UP-55); `*sync.Mutex` fields (UP-57); copying values with pointer-only methods
-  (UP-58); pointer receivers on map types (UP-59); fire-and-forget goroutines (UP-61);
+  (UP-58); pointer receivers on map types (UP-59); fire-and-forget goroutines (UP-61, which
+  also covers GS-49's goroutine exits);
   `t.Fatal` inside `wg.Go`/`errgroup.Go` closures (UP-62); `Lock()` without `defer Unlock()`
   (UP-65).
 - **Types and API shape:** `*string` params only dereferenced (UP-71); zero-value RHS in
@@ -187,6 +199,8 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
   identified by index (UP-116); whole-struct comparison (UP-120, low priority); subtest names
   without spaces, slashes or escapes (UP-121); branching bools or func fields in test tables
   (UP-123).
+- **Logging:** library code that logs at Info or above, beyond what forbidigo's slog patterns
+  already catch (GS-27; Phase 3 D64).
 - `typednilerr`: never return a typed-nil pointer as an `error`. No existing linter catches it
   (confirmed: staticcheck, nilnil, nilnesserr, nilerr and vet nilness all miss it);
 - `logandreturn`: don't log an error and also return it (upstream-rules.md);
