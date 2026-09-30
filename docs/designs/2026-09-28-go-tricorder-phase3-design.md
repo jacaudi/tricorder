@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"). Decisions D57–D84 were made with jacaudi in the brainstorming session, or are
+Recommendations"), and after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"). Decisions D57–D88 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -82,6 +82,10 @@ approval of this design settles.
 | D82 | `argument-limit` in tests | Excluded in `_test.go` with `{path: _test\.go, linters: [revive], text: "^argument-limit: "}` | jacaudi (call 5). Google scopes the advice to exported APIs. Churn becomes 5 / 10 / 26 / 0 |
 | D83 | `srvtimeout` and streaming or uploads | Keep all four timeouts. A streaming or large-upload handler extends its own deadline with `http.NewResponseController(w).SetWriteDeadline(time.Time{})` or `SetReadDeadline`; go-standards §13.1 says so (§10.8), and no suppression is needed | jacaudi (call 6). net/http notes most users prefer `ReadHeaderTimeout` over `ReadTimeout`; per-handler deadlines (Go 1.20) cover the exceptions |
 | D84 | gosec G117 and `Secret` | go-standards §15.2 documents that G117 reports an exported `Secret` field when its struct is marshaled, although `Secret.MarshalJSON` redacts it, and gives the suppression `//nolint:gosec // G117: Secret redacts itself` on the marshal call (§10.8) | jacaudi (call 7). G117 checks for a marshaler only on the outer type (gosec v2.29.0 `rules/secret_serialization.go`); disabling G117 would lose its real value |
+| D85 | `libpanic` package-level exemption (slice-3a plan gate B2) | **Dropped.** `panic` has no value, so it can never appear outside a function body; the case the exemption meant, a panicking IIFE in a package-level `var`, is reported like any other function. The fix is `regexp.MustCompile` or a `mustX` helper, both exempt by name | jacaudi ("all rec"). The exemption was unreachable code with a misleading RULES.md claim |
+| D86 | `enumtext` in `package main` | Skipped. Nothing can import `package main`, so "exported" (D62's proxy for "may be serialized elsewhere") says nothing there | jacaudi. stormglass's only hit was `Mode` in `cmd/stormglass/main.go`, a never-serialized flag enum |
+| D87 | `libpanic` in test-support packages | Still reported. A non-`_test.go` helper package such as `internal/oidc/oidctest` (or stdlib's `httptest`) is importable, shipped code; exempting by a `*test` name suffix has no canon behind it. The commit body names such hits | jacaudi. Two of diyddns's three hits are in `internal/oidc/oidctest` |
+| D88 | Shared recover walk (for slice 3c) | `testpanic` (§7.6) reuses `libpanic`'s recover walk "exactly": one named algorithm, so slice 3c moves it into a new `internal/panicident` (amends D65's helper list), which both analyzers call. Slice 3a is unchanged | Default (jacaudi: "all rec"). DRY tier A, unify on sight |
 
 ## 4. Slices and task order
 
@@ -210,7 +214,8 @@ handler functions, for the analyzers that check them"):
   signature):
   - `MarshalText() ([]byte, error)` in the **value** method set;
   - `UnmarshalText([]byte) error` in the **pointer** method set.
-- **Ignores:** unexported enum types; bitmasks and computed units (D30); `_test.go`.
+- **Ignores:** unexported enum types; `package main` (D86); bitmasks and computed units (D30);
+  `_test.go`.
 - **Reports at:** the type spec's name, once per type. This is the same position as
   `enumstringer`, so one `//nolint:tricorder` covers both rules. That is intended: both describe
   the same enum.
@@ -298,12 +303,12 @@ handler functions, for the analyzers that check them"):
     including the enclosing `FuncDecl`. The call is exempt if any of those functions' bodies
     contains a call to the builtin `recover` anywhere, nested literals included. This covers the
     panic-to-error pattern and log-then-re-panic in a deferred literal.
-  - **Package-level initializer expressions.** A call enclosed by no `FuncDecl` and no `FuncLit`
-    runs at init time, which UP-47 allows.
   - **`init()` functions (D79).** A call whose enclosing `FuncDecl` is a package-level `init`
     function. gochecknoinits already reports every `init`, so a second report would be noise.
 - **Reported, deliberately:**
-  - panics in a `FuncLit` assigned to a package-level var (it runs when called, not at init);
+  - panics in any `FuncLit` assigned to a package-level var, including an immediately invoked one
+    that runs at init time (D85): write `regexp.MustCompile(…)` or a `mustX` helper instead;
+  - panics in test-support packages that are not `_test.go` files, such as `oidctest` (D87);
   - invariant and API-misuse panics (`panic("unreachable")`), which Google's GB#when-to-panic
     allows and go-standards §4.5 does not (D79). Suppress a genuine invariant with
     `//nolint:tricorder // libpanic: invariant <why>`.
@@ -502,7 +507,8 @@ All six analyzers look only at `_test.go` files.
 
 ### 7.6 `testpanic` (UP-48; D63)
 - **Flags:** a call to the builtin `panic`.
-- **Exempt:** recovering functions, walked exactly as in `libpanic` (§5.6).
+- **Exempt:** recovering functions, walked exactly as in `libpanic` (§5.6), through the shared
+  `internal/panicident` that slice 3c extracts from `libpanic` (D88).
 - **Reports at:** the call.
 - **Message:** `panic in a test; use t.Fatal or t.FailNow (Uber Go style: don't panic)`.
 - **Known false positives:**
@@ -624,7 +630,7 @@ Only these new golden lines are evidence:
 | Row | Evidence (new golden lines) | Status → | Phase → | Enforced by (new cell) |
 |---|---|---|---|---|
 | UP-19 | `libpanic` at `up019.go:10` (`ParseOrDie`); `MustParse` stays silent | GAP → PARTIAL | P5 | tricorder `libpanic` (a panicking function must be named `Must*`) — missing: `Must*` call sites only at init or in tests (P5; the §5.4 validate-at-first-use conflict is still open) |
-| UP-47 | `libpanic` at `up047.go` `Parse` and `check`; `MustParse` stays silent | GAP → ENFORCED | P3 | tricorder `libpanic` (`Must*` functions, recovering functions, `init()` functions (gochecknoinits reports those) and package-level initializer expressions are exempt; a helper whose panic its caller recovers needs a justified nolint) |
+| UP-47 | `libpanic` at `up047.go` `Parse` and `check`; `MustParse` stays silent | GAP → ENFORCED | P3 | tricorder `libpanic` (`Must*` functions, recovering functions and `init()` functions (gochecknoinits reports those) are exempt; a helper whose panic its caller recovers needs a justified nolint) |
 | UP-48 | `testpanic` at `up048_test.go` | GAP → ENFORCED | P3 | tricorder `testpanic` |
 | UP-54 | `cobractx` at `cmd/up054.go` (the contextcheck and usetesting lines stay) | PARTIAL → ENFORCED | P3 | contextcheck; usetesting; tricorder `cobractx` |
 | UP-83 | `optionstyle` **twice** at `up083.go`'s `FailFast` line (naming and no-value; the golden keeps both identical lines); revive `argument-limit` at `ConnectAll` | GAP → PARTIAL | — | revive `argument-limit` (6+ parameters outside tests, D61, D82); tricorder `optionstyle` — missing: Uber's heuristic of reaching for options at 3+ arguments (not adopted, D61) |
@@ -698,7 +704,7 @@ No other Rule or Source(s) cell changes.
   The TR Source(s) cell names the go-standards sections and the design section, e.g.
   `go-standards §4.2; D62; Phase 3 design §5.2`.
 - **Task 3a-3** writes:
-  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D84)";
+  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D88)";
   - GS-27, GS-34 and GS-49.
 - **`buildererr` and `secretfield`** have no GS row. They get TR rows only, with Source(s)
   `go-standards §5.2; Phase 3 design §8.4` and `go-standards §15.2; D40, D60; Phase 3 design §5.5`.
