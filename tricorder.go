@@ -15,6 +15,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/enumtext"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/libpanic"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
@@ -36,6 +37,7 @@ func All() []*analysis.Analyzer {
 		enumstringer.Analyzer,
 		enumtext.Analyzer,
 		httptimeout.Analyzer,
+		libpanic.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
 		secretfield.Analyzer,

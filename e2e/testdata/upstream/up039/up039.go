@@ -54,7 +54,7 @@ done:
 // Describe formats n, which must not be negative.
 func Describe(n int) string {
 	if n < 0 {
-		panic("up039: negative input")
+		panic("up039: negative input") //nolint:tricorder // libpanic: incidental, not UP-39 evidence
 	} else { // UP-39: else after panic
 		n *= 2
 	}

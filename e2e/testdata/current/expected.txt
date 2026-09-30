@@ -8,6 +8,7 @@ enumstringer: enum.go:4
 enumtext: enum.go:4
 enumtext: enumtext.go:4
 httptimeout: net.go:9
+libpanic: libpanic.go:5
 newval: gated.go:7
 nogoinctor: ctor.go:8
 secretfield: secretfield.go:6

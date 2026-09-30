@@ -34,6 +34,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-enumstringer"></a>TR-enumstringer | Sequential iota enum type without `String()` | go-standards §4.2; D21, D30; design §6.6 | tricorder `enumstringer` | ENFORCED | P1 |
 | <a id="tr-enumtext"></a>TR-enumtext | Exported sequential iota enum outside `package main` without `MarshalText` / `UnmarshalText` | go-standards §4.2; D62, D78, D86; Phase 3 design §5.2 | tricorder `enumtext` | ENFORCED | P3 |
 | <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
+| <a id="tr-libpanic"></a>TR-libpanic | `panic` in library code outside `Must*`, `init` and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
 | <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
 | <a id="tr-secretfield"></a>TR-secretfield | `Secret` in an unexported field of a struct without `Format`/`LogValue`; `%p` on a string `Secret`; secret-named plain field in a `mapstructure` config struct | go-standards §15.2; D40, D60; Phase 3 design §5.5 | tricorder `secretfield` | ENFORCED | P3 |
@@ -279,7 +280,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-ER3 | Expose wrapped Err (Unwrap) | Effective Go #errors | GAP #3 | GAP | P5 |
 | EG-ER4 | Error strings name their origin | Effective Go #errors | §4.4 "actionable"; heuristic only | NOT-STATIC | — |
 | EG-ER5 | Inspect errors by assertion | Effective Go #errors | errorlint enforces errors.As/Is | DECLINED | — |
-| EG-ER6 | Libraries avoid panic | Effective Go #panic | go-standards §4.5 (proposed, D36); `libpanic` analyzer planned | GAP | P3 |
+| EG-ER6 | Libraries avoid panic | Effective Go #panic | tricorder `libpanic` | ENFORCED | P3 |
 | EG-ER7 | Panic in init if setup fails | Effective Go #panic | #1 | DECLINED | — |
 | EG-ER8 | Recover in server goroutines | Effective Go #recover | #4 | DECLINED | — |
 | EG-ER9 | recover only works in a defer | Effective Go #recover | revive `defer` (D37) | ENFORCED | P1 (baseline) |
@@ -321,7 +322,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-16 | Don't shadow predeclared identifiers (`len`, `error`, `new`, `string`, …) | U#avoid-using-built-in-names | gocritic `builtinShadow`, `builtinShadowDecl` | ENFORCED | P2 |
 | UP-17 | Local variables don't shadow imported package names (`url`, `path`); package names avoid common variable names | GB#shadowing, GD#package-names | revive `import-shadowing`; gocritic `importShadow` — missing: package named like a common variable (P5) | PARTIAL | P5 |
 | UP-18 | Error variables prefixed `Err`/`err`; error types end in `Error` | U#error-naming | errname; revive `error-naming`; staticcheck `ST1012` | ENFORCED | P2 |
-| UP-19 | Functions that stop the program on error are named `Must*`, and are called only at package init or in tests | GD#must-functions | — (`Must*` naming and call sites; open conflict: validate at first use) | GAP | P5 |
+| UP-19 | Functions that stop the program on error are named `Must*`, and are called only at package init or in tests | GD#must-functions | tricorder `libpanic` (a panicking function must be named `Must*`) — missing: `Must*` call sites only at init or in tests (P5; the §5.4 validate-at-first-use conflict is still open) | PARTIAL | P5 |
 | UP-20 | Printf-style wrappers have names ending in `f` | U#naming-printf-style-functions | goprintffuncname — missing: value-returning wrappers (P5) | PARTIAL | P5 |
 | UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | revive `import-alias-naming`; importas (`pb` alias) — missing: consistency across files; `pkg` suffix on collisions (P5) | PARTIAL | P5 |
 | UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | revive `redundant-import-alias` — missing: alias with no collision (P5) | PARTIAL | P5 |
@@ -349,7 +350,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-44 | Handle an error once: don't log and also return it | U#handle-errors-once, GB#logging-errors | — (log and return: `logandreturn`) | GAP | P5 |
 | UP-45 | Static message → `errors.New`, not `fmt.Errorf` without verbs | U#error-types | — (C08) | DECLINED | — |
 | UP-46 | Use comma-ok type assertions | U#handle-type-assertion-failures | forcetypeassert | ENFORCED | P2 |
-| UP-47 | No panic for normal error handling or in libraries (init / `Must*` / internal panic-recover excepted); panics must not escape the package | CRC#dont-panic, GD#dont-panic, EG#panic, EG#recover, U#dont-panic, GB#when-to-panic | — (library panics: `libpanic`, D36) | GAP | P3 |
+| UP-47 | No panic for normal error handling or in libraries (init / `Must*` / internal panic-recover excepted); panics must not escape the package | CRC#dont-panic, GD#dont-panic, EG#panic, EG#recover, U#dont-panic, GB#when-to-panic | tricorder `libpanic` (`Must*` functions, recovering functions and `init()` functions (gochecknoinits reports those) are exempt; a helper whose panic its caller recovers needs a justified nolint) | ENFORCED | P3 |
 | UP-48 | In tests, use `t.Fatal`/`t.FailNow`, not panic | U#dont-panic | — (panic in tests) | GAP | P3 |
 | UP-49 | `os.Exit` / `log.Fatal*` only in `main()`, and at most once there (the `run()` pattern) | U#exit-in-main, U#exit-once | revive `deep-exit` — missing: exit once in `main` (P5) | PARTIAL | P5 |
 | UP-50 | Don't exit in a function that has pending defers (they are skipped) | U#exit-in-main, GB#cleanup (cites GoTip #110) | gocritic `exitAfterDefer` | ENFORCED | P2 |
