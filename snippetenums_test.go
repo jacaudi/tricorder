@@ -2,6 +2,9 @@ package tricorder
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/jacaudi/tricorder/docs/proposed/snippets/core"
@@ -35,34 +38,102 @@ func TestSnippetEnumsMarshalAsNames(t *testing.T) {
 	}
 }
 
-// TestSnippetEnumsRejectBadText proves the snippets' text methods reject an
-// out-of-range value and an unknown name (go-standards §4.2).
-func TestSnippetEnumsRejectBadText(t *testing.T) {
+// TestSnippetEnumsUnmarshalNames proves the snippets' UnmarshalText decodes
+// each name, as a value and as a map key (go-standards §4.2).
+func TestSnippetEnumsUnmarshalNames(t *testing.T) {
 	tests := []struct {
-		name string
-		run  func() error
+		name  string
+		check func() error
 	}{
-		{name: "marshal_out_of_range_state", run: func() error {
-			_, err := json.Marshal(health.State(99))
-			return err
-		}},
-		{name: "marshal_out_of_range_issue_type", run: func() error {
-			_, err := json.Marshal(core.ValidationIssueType(99))
-			return err
-		}},
-		{name: "unmarshal_unknown_state", run: func() error {
+		{name: "health_state", check: func() error {
 			var s health.State
-			return json.Unmarshal([]byte(`"bogus"`), &s)
+			if err := json.Unmarshal([]byte(`"draining"`), &s); err != nil {
+				return err
+			}
+			if s != health.Draining {
+				return fmt.Errorf("decoded %v, want %v", s, health.Draining)
+			}
+			return nil
 		}},
-		{name: "unmarshal_unknown_issue_type", run: func() error {
+		{name: "validation_issue_type", check: func() error {
 			var v core.ValidationIssueType
-			return json.Unmarshal([]byte(`"bogus"`), &v)
+			if err := json.Unmarshal([]byte(`"missing_dependency"`), &v); err != nil {
+				return err
+			}
+			if v != core.MissingDependency {
+				return fmt.Errorf("decoded %v, want %v", v, core.MissingDependency)
+			}
+			return nil
+		}},
+		{name: "lifecycle_status_stub", check: func() error {
+			var s core.LifecycleStatus
+			if err := json.Unmarshal([]byte(`"destroying"`), &s); err != nil {
+				return err
+			}
+			if s != core.Destroying {
+				return fmt.Errorf("decoded %v, want %v", s, core.Destroying)
+			}
+			return nil
+		}},
+		{name: "map_key", check: func() error {
+			var m map[health.State]health.State
+			if err := json.Unmarshal([]byte(`{"ready":"draining"}`), &m); err != nil {
+				return err
+			}
+			if want := map[health.State]health.State{health.Ready: health.Draining}; !maps.Equal(m, want) {
+				return fmt.Errorf("decoded %v, want %v", m, want)
+			}
+			return nil
 		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := tt.run(); err == nil {
-				t.Errorf("%s: error = nil, want an error", tt.name)
+			if err := tt.check(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// TestSnippetEnumsRejectBadText proves the snippets' text methods reject an
+// out-of-range value and an unknown name with their own errors (go-standards
+// §4.2), not a generic encoding/json type error.
+func TestSnippetEnumsRejectBadText(t *testing.T) {
+	tests := []struct {
+		name    string
+		run     func() error
+		wantErr string
+	}{
+		{name: "marshal_out_of_range_state", run: func() error {
+			_, err := json.Marshal(health.State(99))
+			return err
+		}, wantErr: "invalid state 99"},
+		{name: "marshal_out_of_range_issue_type", run: func() error {
+			_, err := json.Marshal(core.ValidationIssueType(99))
+			return err
+		}, wantErr: "invalid validation issue type 99"},
+		{name: "marshal_out_of_range_stub", run: func() error {
+			_, err := json.Marshal(core.LifecycleStatus(99))
+			return err
+		}, wantErr: "invalid lifecycle status 99"},
+		{name: "unmarshal_unknown_state", run: func() error {
+			var s health.State
+			return s.UnmarshalText([]byte("bogus"))
+		}, wantErr: `unknown state "bogus"`},
+		{name: "unmarshal_unknown_issue_type", run: func() error {
+			var v core.ValidationIssueType
+			return v.UnmarshalText([]byte("bogus"))
+		}, wantErr: `unknown validation issue type "bogus"`},
+		{name: "unmarshal_unknown_stub", run: func() error {
+			var s core.LifecycleStatus
+			return s.UnmarshalText([]byte("bogus"))
+		}, wantErr: `unknown lifecycle status "bogus"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.run()
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("error = %v, want one containing %q", err, tt.wantErr)
 			}
 		})
 	}
