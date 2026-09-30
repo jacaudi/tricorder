@@ -36,6 +36,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
 | <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
+| <a id="tr-secretfield"></a>TR-secretfield | `Secret` in an unexported field of a struct without `Format`/`LogValue`; `%p` on a string `Secret`; secret-named plain field in a `mapstructure` config struct | go-standards §15.2; D40, D60; Phase 3 design §5.5 | tricorder `secretfield` | ENFORCED | P3 |
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | `http.Server` literal without all four timeouts, or with one set ≤ 0 | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | String enum declares `MarshalJSON`, `MarshalText` or `UnmarshalJSON` | go-standards §4.3; D71; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |

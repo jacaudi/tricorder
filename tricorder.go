@@ -17,6 +17,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/analyzers/secretfield"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
 	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
 	"github.com/jacaudi/tricorder/analyzers/strenumcodec"
@@ -37,6 +38,7 @@ func All() []*analysis.Analyzer {
 		httptimeout.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
+		secretfield.Analyzer,
 		sprintfbytes.Analyzer,
 		srvtimeout.Analyzer,
 		strenumcodec.Analyzer,

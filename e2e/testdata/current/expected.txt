@@ -10,6 +10,7 @@ enumtext: enumtext.go:4
 httptimeout: net.go:9
 newval: gated.go:7
 nogoinctor: ctor.go:8
+secretfield: secretfield.go:6
 sprintfbytes: gated.go:11
 srvtimeout: srvtimeout.go:5
 strenumcodec: strenumcodec.go:12
