@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), and after the slice-3b planning (D94, jacaudi). Decisions D57–D94 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), and after the slice-3b planning (D94, D95, jacaudi). Decisions D57–D95 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -92,6 +92,7 @@ approval of this design settles.
 | D92 | `strenumcodec` and `Secret` (slice-3a final review S1) | A type named exactly `Secret` is never a string enum for `strenumcodec`, whatever its constants. Matched by name, as `secretfield` (§5.5) identifies `Secret`. Lands in slice 3b as task 0 (§4.2) | jacaudi (2026-09-30, option 1 of 3). Without it, a redacting `Secret` with two or more constants is told to delete its `MarshalJSON`/`MarshalText`, which would leak the value. 0 hits on the three corpora |
 | D93 | Slice-3a doc follow-ups (slice-3a final review minors) | Four wording fixes, none changing an analyzer. (1) go-standards §4.5 names `libpanic`'s `init()` exemption. (2) §4.5 shows the `// libpanic: recovered in <Caller>` nolint for the regexp helper pattern. (3) §4.2's short example starts at `StatusUnknown` and shows the text pair, as Appendix A does. The wording of 1–3 is §10.13, written by task 3b-6. (4) §5's intro states the D91 analysistest layout instead of "GOPATH layout"; applied with this decision | jacaudi (2026-09-30, the recommended option on each of four). Each makes a document match settled behaviour: D79 (1), §5.6's known strictness (2), D62 and §4.2's own zero-value rule (3), D91 (4). No new canon call |
 | D94 | Slice-3b shared helpers (amends D65) | Two new internal packages (§6.0). **`internal/flagident`** holds §6.1's definer rule (`Definer`); task 3b-1 creates it, for `flagname` and `persistflag`. **`internal/varident`** holds the only-assignment lookup (`SoleValue`); task 3b-2 creates it, for `persistflag` and `cobraout`. Analyzers may depend on these two as well as on D65's list. Task 3b-6 adds both to the README layout list and to the Phase 1 design's D42(1) note | jacaudi (2026-09-30, option 1 of 3; the others were widening `cobraident`, and copying the code into each analyzer). DRY tier A: each is one named algorithm with two consumers, as D88's `panicident` is. Canon: x/tools v0.50.0 keeps helpers its analyzers share in an internal package, `internal/analysis/analyzerutil` ("implementation helpers for analyzers"; the `printf` pass imports it) |
+| D95 | 12-factor mapping's admin-process example | The example's root command gains `SilenceUsage: true` (§10.14, written by task 3b-6) | jacaudi (2026-09-30, option 1 of 3). go-standards §6.3 already requires it, and `cobraout` (§6.4) would report the example as written. Same principle as D70: the standard's own reference code never needs a suppression |
 
 ## 4. Slices and task order
 
@@ -128,7 +129,7 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 | 3 | `cobrahelp` (§6.3) | new | 0/≤ 27/7/0 | 217 |
 | 4 | `cobraout` (§6.4) | new | ~0, plus the `Execute` check (unmeasured) | 217 |
 | 5 | `cobractx` (§6.5) | new | 0/0/1/0 | 218 |
-| 6 | 3b closing: §10.9 and §10.13 text, roadmap, README rule count and internal-package list (§12) | docs | — | 218 |
+| 6 | 3b closing: §10.9, §10.13 and §10.14 text, roadmap, README rule count and internal-package list (§12) | docs | — | 218 |
 
 ### 4.3 Slice 3c — tests (7 tasks)
 
@@ -1211,6 +1212,12 @@ The rest of `main` is unchanged. This was applied to a scratch copy and built, a
 - **§4.5, second bullet:** append, after "and log-then-re-panic.": " In the first, the helper that
   panics is reported by `libpanic`, because the `recover` is in its caller; mark it
   `//nolint:tricorder // libpanic: recovered in <Caller>`."
+
+### 10.14 12-factor mapping: admin-process example (3b-6; D95)
+In `docs/proposed/12-factor-go-mapping.md`, under "Quick Reference: Admin Process Pattern", the
+line `root := &cobra.Command{Use: "myservice"}` becomes
+`root := &cobra.Command{Use: "myservice", SilenceUsage: true}`. Nothing else in the example
+changes.
 
 ## 11. Testing
 
