@@ -7,6 +7,7 @@ ctxname: ctx.go:9
 enumstringer: enum.go:4
 enumtext: enum.go:4
 enumtext: enumtext.go:4
+flagname: flagname.go:7
 httptimeout: net.go:9
 libpanic: libpanic.go:5
 newval: gated.go:7

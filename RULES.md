@@ -33,6 +33,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-ctxname"></a>TR-ctxname | `context.Context` parameter not named `ctx` | go-standards §13; design §6.2 | tricorder `ctxname` | ENFORCED | P1 |
 | <a id="tr-enumstringer"></a>TR-enumstringer | Sequential iota enum type without `String()` | go-standards §4.2; D21, D30; design §6.6 | tricorder `enumstringer` | ENFORCED | P1 |
 | <a id="tr-enumtext"></a>TR-enumtext | Exported sequential iota enum outside `package main` without `MarshalText` / `UnmarshalText` | go-standards §4.2; D62, D78, D86; Phase 3 design §5.2 | tricorder `enumtext` | ENFORCED | P3 |
+| <a id="tr-flagname"></a>TR-flagname | pflag flag whose name is not kebab-case, or whose shorthand is longer than one character | go-standards §6; Phase 3 design §6.1 | tricorder `flagname` | ENFORCED | P3 |
 | <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
 | <a id="tr-libpanic"></a>TR-libpanic | `panic` in library code outside `Must*`, `init` and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
 | <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
@@ -67,7 +68,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals, gochecknoinits | ENFORCED | P1 (baseline) |
 | GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | tricorder `cobravar` | ENFORCED | P3 |
 | GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | forbidigo `^cobra\.Command\.PersistentFlags$` | PARTIAL | P3 |
-| GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | — | GAP | P3 |
+| GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | tricorder `flagname` | ENFORCED | P3 |
 | GS-22 | `RunE`, never `Run` | go-standards §6 | tricorder `cobrarune` | ENFORCED | P1 |
 | GS-23 | Cobra `Short`/`Long`/`Example` format | go-standards §6.2 | — | GAP | P3 |
 | GS-24 | `--json` mode, 2-space indent, `message` field | go-standards §6.1 | — | NOT-STATIC | — |
