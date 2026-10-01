@@ -28,6 +28,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 |---|---|---|---|---|---|
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
 | <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
+| <a id="tr-cobrahelp"></a>TR-cobrahelp | `cobra.Command` `Short` that ends with a period or starts lower-case; runnable command without `Long` and `Example` | go-standards §6.2; Phase 3 design §6.3 | tricorder `cobrahelp` | ENFORCED | P3 |
 | <a id="tr-cobrarune"></a>TR-cobrarune | `cobra.Command` sets `Run` instead of `RunE` | go-standards §6; design §6.1 | tricorder `cobrarune` | ENFORCED | P1 |
 | <a id="tr-cobravar"></a>TR-cobravar | Package-level `cobra.Command` / `*cobra.Command` var → build it in a `newXxxCmd()` constructor | go-standards §6; Phase 3 design §5.1 | tricorder `cobravar` | ENFORCED | P3 |
 | <a id="tr-ctxname"></a>TR-ctxname | `context.Context` parameter not named `ctx` | go-standards §13; design §6.2 | tricorder `ctxname` | ENFORCED | P1 |
@@ -71,7 +72,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | tricorder `persistflag` (replaces the forbidigo pattern) — missing: persistent flag sets passed to helpers or stored in fields (not decidable per function) | PARTIAL | — |
 | GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | tricorder `flagname` | ENFORCED | P3 |
 | GS-22 | `RunE`, never `Run` | go-standards §6 | tricorder `cobrarune` | ENFORCED | P1 |
-| GS-23 | Cobra `Short`/`Long`/`Example` format | go-standards §6.2 | — | GAP | P3 |
+| GS-23 | Cobra `Short`/`Long`/`Example` format | go-standards §6.2 | tricorder `cobrahelp` — missing: Title Case inside `Short` (not decidable) | PARTIAL | — |
 | GS-24 | `--json` mode, 2-space indent, `message` field | go-standards §6.1 | — | NOT-STATIC | — |
 | GS-25 | No logrus/zerolog/echo/gin/mattn-sqlite/yaml.v*/gomock | go-standards §7, 9.3, 10 | depguard deny list | ENFORCED | P1 (baseline) |
 | GS-26 | No package-level loggers | go-standards §7 | sloglint `no-global:all`, gochecknoglobals | ENFORCED | P1 (baseline) |
