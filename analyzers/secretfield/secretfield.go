@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports Secret leaks through fmt and slog, and config fields that
@@ -53,7 +54,7 @@ func run(pass *analysis.Pass) (any, error) {
 // type is string or []byte.
 func isSecret(t types.Type) bool {
 	named, ok := types.Unalias(t).(*types.Named)
-	return ok && named.Obj().Name() == "Secret" && (isString(named) || isByteSlice(named))
+	return ok && named.Obj().Name() == typeident.SecretName && (isString(named) || isByteSlice(named))
 }
 
 // isString reports whether t's underlying type is string.

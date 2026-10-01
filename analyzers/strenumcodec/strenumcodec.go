@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports custom JSON and text codecs declared on string enums.
@@ -43,7 +44,9 @@ func run(pass *analysis.Pass) (any, error) {
 }
 
 // stringEnums returns the package-local named string types with at least two
-// package-level constants in files.
+// package-level constants in files. A type named Secret is never one,
+// whatever its constants: its MarshalJSON and MarshalText redact the value
+// (go-standards §15.2, design D92).
 func stringEnums(pass *analysis.Pass, files []*ast.File) map[*types.TypeName]bool {
 	counts := map[*types.TypeName]int{}
 	for _, f := range files {
@@ -67,7 +70,7 @@ func stringEnums(pass *analysis.Pass, files []*ast.File) map[*types.TypeName]boo
 	}
 	enums := map[*types.TypeName]bool{}
 	for tn, n := range counts {
-		if n >= 2 {
+		if n >= 2 && tn.Name() != typeident.SecretName {
 			enums[tn] = true
 		}
 	}
