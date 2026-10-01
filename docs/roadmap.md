@@ -77,12 +77,17 @@ UP-102, UP-112) stay at P2.
 
 These come from `coverage.md`'s GAP and PARTIAL rows.
 
-**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91) and
+**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D102) and
 run as four slices, 3a–3d, each with its own plan and local merge.
 - **Slice 3a done** (`docs/plans/2026-09-28-go-tricorder-phase3a-implementation.md`):
   `internal/enumident` and `internal/cobraident`; the analyzers `cobravar`, `enumtext`,
   `strenumcodec`, `srvtimeout`, `secretfield` and `libpanic`; the go-standards §4.2, §4.3,
   §4.5, §10, §13 and §15.2 text and the 12-factor mapping's Viper pattern.
+- **Slice 3b done** (`docs/plans/2026-09-30-go-tricorder-phase3b-implementation.md`):
+  `internal/flagident`, `internal/varident` and `internal/constident`; the analyzers `flagname`,
+  `persistflag`, `cobrahelp`, `cobraout` and `cobractx`; `strenumcodec` skips a type named
+  `Secret` (D92); `cobraident.Handlers` returns outermost handler bodies (D97); the go-standards
+  §4.2, §4.5 and §6 text and the 12-factor mapping's admin-process example.
 
 - **Enums:**
   - exported iota enums implement `MarshalText`/`UnmarshalText` (§4.2; D62, D78, D86);
@@ -175,7 +180,9 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
 - **Errors:** trailing `?` in error strings (UP-34); concrete error result types (UP-38, with
   `typednilerr` below); in-band `-1`/`""` sentinels (UP-40); "failed to"/"error" filler
   (UP-41); `%w` at the end except for sentinel categories (UP-42); errors compared by string
-  (UP-43); log and return (UP-44, `logandreturn` below); exit once in `main` (UP-49).
+  (UP-43); log and return (UP-44, `logandreturn` below); exit once in `main` (UP-49); the 0/1/2
+  exit-code contract decoded once in `main` (SR-6's missing clause; `cobraout` enforces the rest
+  since Phase 3).
 - **Context and concurrency:** custom context types (UP-53); a ctx param without an `error`
   result (UP-55); `*sync.Mutex` fields (UP-57); copying values with pointer-only methods
   (UP-58); pointer receivers on map types (UP-59); fire-and-forget goroutines (UP-61, which

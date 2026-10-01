@@ -135,13 +135,16 @@ Use `iota` with a named `int` type when values are opaque identifiers with no me
 type LifecycleStatus int
 
 const (
-    Active LifecycleStatus = iota
+    StatusUnknown LifecycleStatus = iota // zero value: unset is never a real state
+    Active
     Destroying
     Abandoned
     Tainted
 )
 
-func (s LifecycleStatus) String() string { ... }  // always implement Stringer
+func (s LifecycleStatus) String() string { ... }                // always implement Stringer
+func (s LifecycleStatus) MarshalText() ([]byte, error) { ... }  // and the text pair (enumtext)
+func (s *LifecycleStatus) UnmarshalText(text []byte) error { ... }
 ```
 
 **Rules for iota enums:**
@@ -184,8 +187,8 @@ return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d 
 
 ### 4.5 Panics and recover
 
-- **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization or in tests. Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
-- **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind; Google's guide calls net/http's handler recovery "a historical mistake". Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic.
+- **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization or in tests. Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
+- **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind; Google's guide calls net/http's handler recovery "a historical mistake". Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic. In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
 - **Re-panic with the original value**: `pe, ok := e.(Error); if !ok { panic(e) }`, not an unchecked type assertion (forcetypeassert).
 - Effective Go #recover shows a server recovering failed goroutines; this standard deliberately does not (D20, D36).
 
@@ -292,12 +295,13 @@ _, err := eks.NewCluster("my-cluster").
 All CLIs use [Cobra](https://github.com/spf13/cobra). Conventions:
 
 - **Root command** lives in `cmd/<binary>/main.go`. Subcommand definitions live in sibling files (`plan.go`, `apply.go`).
-- **Each subcommand is built by a `newXxxCmd()` function** returning `*cobra.Command`. No global `var cmd = ...` declarations.
-- **Flag scope**: prefer per-command `cmd.Flags()` over `PersistentFlags()`. Only use persistent flags for truly global concerns (`--json`, `--verbose`, `--config`, `--log-format`).
-- **Flag names**: long form is kebab-case (`--dry-run`), short form is single character only when the meaning is obvious (`-v` for verbose, `-h` for help).
+- **Each subcommand is built by a `newXxxCmd()` function** returning `*cobra.Command`. No global `var cmd = ...` declarations (tricorder `cobravar`; this deliberately departs from cobra-cli's `var rootCmd` + `init()` scaffold, following Uber's avoid-mutable-globals and avoid-`init()` rules and kubectl, gh and docker practice).
+- **Flag scope**: prefer per-command `cmd.Flags()` over `PersistentFlags()`. Only use persistent flags for truly global concerns (`--json`, `--verbose`, `--config`, `--log-format`) (tricorder `persistflag`).
+- **Flag names**: long form is kebab-case (`--dry-run`), short form is single character only when the meaning is obvious (`-v` for verbose, `-h` for help) (tricorder `flagname`; cobra follows the getopt convention, per Google's best practices on complex CLIs, so Google's snake_case `flag` guidance does not apply).
 - **Required flags** use `cmd.MarkFlagRequired("name")`. Don't manually validate "required" flags in `RunE`.
 - **`RunE`, never `Run`.** Return errors (tricorder `cobrarune`).
-- **Handlers write through the command:** `cmd.OutOrStdout()` / `cmd.ErrOrStderr()`, never `os.Stdout`/`os.Stderr`, so tests capture output with `SetOut`/`SetErr`.
+- **Handlers write through the command:** `cmd.OutOrStdout()` / `cmd.ErrOrStderr()`, never `os.Stdout`/`os.Stderr`, so tests capture output with `SetOut`/`SetErr` (tricorder `cobraout`).
+- **Handlers take their context from `cmd.Context()`**, never `context.Background()` (tricorder `cobractx`); `main` passes the root context with `ExecuteContext`.
 - **`main.go` is wiring only**: parse config, build the logger, construct dependencies, run, translate the top-level error into an exit code. Business logic lives in `internal/`.
 - **Subcommands, reconcilers and code generators are idempotent**: running one twice with the same input leaves the same state, with no accumulating side effects.
 
@@ -324,6 +328,8 @@ if jsonOutput {
 - `Long` is a full paragraph, includes 1–2 example invocations.
 - `Example` is a multiline block with realistic usage. Agents read this.
 
+tricorder `cobrahelp` checks the `Short` form, and that every runnable command sets `Long` and `Example`.
+
 ```go
 &cobra.Command{
     Use:   "apply",
@@ -335,7 +341,7 @@ if jsonOutput {
 
 ### 6.3 Errors and exit codes
 
-- The root command sets `SilenceUsage: true`: a runtime error is not a usage error.
+- The root command sets `SilenceUsage: true`: a runtime error is not a usage error (tricorder `cobraout`).
 - With `--json`, also set `SilenceErrors: true` and have `main` print the error exactly once, as JSON, so agents get one machine-readable failure.
 - `main` maps the returned error to the process exit code (0 success, 1 failure, 2 usage error) with one `errors.Is`/`errors.As` switch (§4.4).
 

@@ -113,7 +113,7 @@ The reference implementation is go-standards §13.1 (compiled and lint-checked i
 ```go
 // cmd/myservice/main.go
 func main() {
-    root := &cobra.Command{Use: "myservice"}
+    root := &cobra.Command{Use: "myservice", SilenceUsage: true}
     root.AddCommand(serveCmd())
     root.AddCommand(migrateCmd()) // same binary, different entry point
     if err := root.Execute(); err != nil {

@@ -42,6 +42,9 @@ go-tricorder/
   internal/typeident/  named-type identity through aliases
   internal/enumident/  sequential iota enum detection (design D30)
   internal/cobraident/ cobra command and handler identification
+  internal/flagident/  pflag flag-definer identification
+  internal/varident/   the one value a local variable is assigned
+  internal/constident/ constant values of expressions
   tricorder.go         All(): the registry; Select(): All minus disabled rules
   plugin/              golangci-lint module plugin "tricorder"
   config/              golangci.yml baseline, custom-gcl.yml template, fleet-floor snapshot
@@ -56,7 +59,7 @@ The baseline enables maintained linters for the rules they already enforce and a
 
 ## Rules and suppression
 
-The sixteen tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
+The twenty-one tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
 reports all of them as the linter `tricorder`, with the rule ID as a message prefix:
 
 ```
