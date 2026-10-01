@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), and after the slice-3a final review (D92, jacaudi). Decisions D57–D92 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), and after the slice-3a doc follow-ups (D93, jacaudi). Decisions D57–D93 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -90,6 +90,7 @@ approval of this design settles.
 | D90 | D59 note placement | The "viperdefault declined" note goes on Phase 3's `viperdefault` item, not in Phase 5's list: a declined item is recorded where it was proposed, and Phase 5 lists future gaps | Default (slice-3a plan gate 2, S5). Keeps §12's intent, which is that the roadmap records the decline |
 | D91 | analysistest layout | The in-tree convention, not §5's "GOPATH layout" wording: stdlib-only analyzers use a module-layout `testdata/a/go.mod` with `"./..."` (as `enumstringer` and `httptimeout` do); analyzers with third-party stubs use GOPATH `testdata/src/...` (as `cobrarune` does). New test files sit in the package they test, as `gover`, `typeident` and the root tests do; analyzer tests keep their existing external `<rule>_test` packages | Default (slice-3a plan gate 2, S5, S6). Neither layout needs a version gate |
 | D92 | `strenumcodec` and `Secret` (slice-3a final review S1) | A type named exactly `Secret` is never a string enum for `strenumcodec`, whatever its constants. Matched by name, as `secretfield` (§5.5) identifies `Secret`. Lands in slice 3b as task 0 (§4.2) | jacaudi (2026-09-30, option 1 of 3). Without it, a redacting `Secret` with two or more constants is told to delete its `MarshalJSON`/`MarshalText`, which would leak the value. 0 hits on the three corpora |
+| D93 | Slice-3a doc follow-ups (slice-3a final review minors) | Four wording fixes, none changing an analyzer. (1) go-standards §4.5 names `libpanic`'s `init()` exemption. (2) §4.5 shows the `// libpanic: recovered in <Caller>` nolint for the regexp helper pattern. (3) §4.2's short example starts at `StatusUnknown` and shows the text pair, as Appendix A does. The wording of 1–3 is §10.13, written by task 3b-6. (4) §5's intro states the D91 analysistest layout instead of "GOPATH layout"; applied with this decision | jacaudi (2026-09-30, the recommended option on each of four). Each makes a document match settled behaviour: D79 (1), §5.6's known strictness (2), D62 and §4.2's own zero-value rule (3), D91 (4). No new canon call |
 
 ## 4. Slices and task order
 
@@ -126,7 +127,7 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 | 3 | `cobrahelp` (§6.3) | new | 0/≤ 27/7/0 | 217 |
 | 4 | `cobraout` (§6.4) | new | ~0, plus the `Execute` check (unmeasured) | 217 |
 | 5 | `cobractx` (§6.5) | new | 0/0/1/0 | 218 |
-| 6 | 3b closing: §10.9 text, roadmap, README rule count | docs | — | 218 |
+| 6 | 3b closing: §10.9 and §10.13 text, roadmap, README rule count | docs | — | 218 |
 
 ### 4.3 Slice 3c — tests (7 tasks)
 
@@ -159,8 +160,9 @@ These points apply to every analyzer in this design (Phase 1 §4.2):
 - The rule ID is `Analyzer.Name`, and the message has the form `"<what is wrong>; <what to do> (<source ref>)"`.
 - Generated files are skipped via `scope.Files`.
 - `URL` is `https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-<name>`.
-- No analyzer has a version gate, so analysistest uses the GOPATH layout (`testdata/src/<pkg>/…`),
-  with minimal stubs for third-party packages under `testdata/src/github.com/…`, as `cobrarune`'s
+- No analyzer has a version gate. analysistest follows D91: stdlib-only analyzers use a
+  module-layout `testdata/a/go.mod`; analyzers with third-party stubs use GOPATH
+  `testdata/src/<pkg>/…` with minimal stubs under `testdata/src/github.com/…`, as `cobrarune`'s
   cobra stub does.
 - Types are always resolved through `go/types` (`typeident`, `cobraident`), never by identifier text.
 - No analyzer offers a fix.
@@ -1158,6 +1160,31 @@ func main() {
 
 The rest of `main` is unchanged. This was applied to a scratch copy and built, and
 `bin/custom-gcl run -c config/golangci.yml ./docs/...` reported 0 issues.
+
+### 10.13 Slice-3a doc follow-ups: §4.2 and §4.5 (3b-6; D93)
+- **§4.2 short example:** replace the code block that follows the section's first paragraph with:
+
+  ```go
+  type LifecycleStatus int
+
+  const (
+      StatusUnknown LifecycleStatus = iota // zero value: unset is never a real state
+      Active
+      Destroying
+      Abandoned
+      Tainted
+  )
+
+  func (s LifecycleStatus) String() string { ... }                // always implement Stringer
+  func (s LifecycleStatus) MarshalText() ([]byte, error) { ... }  // and the text pair (enumtext)
+  func (s *LifecycleStatus) UnmarshalText(text []byte) error { ... }
+  ```
+- **§4.5, first bullet:** "(Enforced by tricorder `libpanic`; a function that recovers the panic
+  itself is exempt.)" becomes "(Enforced by tricorder `libpanic`; a function that recovers the
+  panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.)"
+- **§4.5, second bullet:** append, after "and log-then-re-panic.": " In the first, the helper that
+  panics is reported by `libpanic`, because the `recover` is in its caller; mark it
+  `//nolint:tricorder // libpanic: recovered in <Caller>`."
 
 ## 11. Testing
 
