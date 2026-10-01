@@ -1,5 +1,6 @@
 benchloop: gated_test.go:6
 chandir: chan.go:3
+cobractx: cobractx.go:15
 cobrahelp: cobra.go:6
 cobrahelp: cobrahelp.go:8
 cobraout: cobraout.go:15

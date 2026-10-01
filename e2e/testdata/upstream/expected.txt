@@ -210,6 +210,7 @@ staticcheck/ST1020 up027/up027.go:4
 thelper up118/up118_test.go:7
 tricorder/chandir up063/up063.go:10
 tricorder/chandir up063/up063.go:5
+tricorder/cobractx up054/cmd/up054.go:15
 tricorder/libpanic up019/up019.go:10
 tricorder/libpanic up047/up047.go:10
 tricorder/libpanic up047/up047.go:22

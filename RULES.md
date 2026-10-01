@@ -28,6 +28,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 |---|---|---|---|---|---|
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
 | <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
+| <a id="tr-cobractx"></a>TR-cobractx | Cobra handler that calls `context.Background()` or `context.TODO()` → use `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces; go-standards §6; Phase 3 design §6.5 | tricorder `cobractx` | ENFORCED | P3 |
 | <a id="tr-cobrahelp"></a>TR-cobrahelp | `cobra.Command` `Short` that ends with a period or starts lower-case; runnable command without `Long` and `Example` | go-standards §6.2; Phase 3 design §6.3 | tricorder `cobrahelp` | ENFORCED | P3 |
 | <a id="tr-cobraout"></a>TR-cobraout | Cobra handler that writes to `os.Stdout`, `os.Stderr`, `fmt.Print*` or `print`; root command executed without `SilenceUsage: true` | go-standards §6, §6.3; D18; Phase 3 design §6.4 | tricorder `cobraout` | ENFORCED | P3 |
 | <a id="tr-cobrarune"></a>TR-cobrarune | `cobra.Command` sets `Run` instead of `RunE` | go-standards §6; design §6.1 | tricorder `cobrarune` | ENFORCED | P1 |
@@ -361,7 +362,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-51 | `ctx context.Context` is the first parameter; test helpers use ctx, then t, then the rest | CRC#contexts, GD#contexts, GD#test-helpers | revive `context-as-argument` | ENFORCED | P2 |
 | UP-52 | No `context.Context` struct fields, including option structs (exemption: signature forced by an interface) | CRC#contexts, GD#contexts, GB#option-structure | containedctx | ENFORCED | P2 |
 | UP-53 | No custom context types, and no interfaces other than `context.Context` in signatures | CRC#contexts, GD#custom-contexts | containedctx — missing: custom context interface; custom context type in a signature (P5) | PARTIAL | P5 |
-| UP-54 | No `context.Background()` mid-callchain in libraries; tests use `t.Context()`; cobra uses `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces | contextcheck; usetesting — missing: cobra `cmd.Context()` (P3) | PARTIAL | P3 |
+| UP-54 | No `context.Background()` mid-callchain in libraries; tests use `t.Context()`; cobra uses `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces | contextcheck; usetesting; tricorder `cobractx` | ENFORCED | P3 |
 | UP-55 | A func taking ctx should usually return `error` | GD#returning-errors | — (ctx param without an `error` result) | GAP | P5 |
 | UP-56 | Channel buffer size is 0 or 1 | U#channel-size-is-one-or-none | — (C17) | DECLINED | — |
 | UP-57 | Don't embed `sync.Mutex`/`RWMutex` (even in unexported types); no `*sync.Mutex` fields | U#zero-value-mutexes-are-valid, U#embedding-in-structs | gocritic `exposedSyncMutex`; embeddedstructfieldcheck (`forbid-mutex`) — missing: `*sync.Mutex` field (P5) | PARTIAL | P5 |
