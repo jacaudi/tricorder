@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), and after the slice-3a doc follow-ups (D93, jacaudi). Decisions D57–D93 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), and after the slice-3b planning (D94, jacaudi). Decisions D57–D94 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -91,6 +91,7 @@ approval of this design settles.
 | D91 | analysistest layout | The in-tree convention, not §5's "GOPATH layout" wording: stdlib-only analyzers use a module-layout `testdata/a/go.mod` with `"./..."` (as `enumstringer` and `httptimeout` do); analyzers with third-party stubs use GOPATH `testdata/src/...` (as `cobrarune` does). New test files sit in the package they test, as `gover`, `typeident` and the root tests do; analyzer tests keep their existing external `<rule>_test` packages | Default (slice-3a plan gate 2, S5, S6). Neither layout needs a version gate |
 | D92 | `strenumcodec` and `Secret` (slice-3a final review S1) | A type named exactly `Secret` is never a string enum for `strenumcodec`, whatever its constants. Matched by name, as `secretfield` (§5.5) identifies `Secret`. Lands in slice 3b as task 0 (§4.2) | jacaudi (2026-09-30, option 1 of 3). Without it, a redacting `Secret` with two or more constants is told to delete its `MarshalJSON`/`MarshalText`, which would leak the value. 0 hits on the three corpora |
 | D93 | Slice-3a doc follow-ups (slice-3a final review minors) | Four wording fixes, none changing an analyzer. (1) go-standards §4.5 names `libpanic`'s `init()` exemption. (2) §4.5 shows the `// libpanic: recovered in <Caller>` nolint for the regexp helper pattern. (3) §4.2's short example starts at `StatusUnknown` and shows the text pair, as Appendix A does. The wording of 1–3 is §10.13, written by task 3b-6. (4) §5's intro states the D91 analysistest layout instead of "GOPATH layout"; applied with this decision | jacaudi (2026-09-30, the recommended option on each of four). Each makes a document match settled behaviour: D79 (1), §5.6's known strictness (2), D62 and §4.2's own zero-value rule (3), D91 (4). No new canon call |
+| D94 | Slice-3b shared helpers (amends D65) | Two new internal packages (§6.0). **`internal/flagident`** holds §6.1's definer rule (`Definer`); task 3b-1 creates it, for `flagname` and `persistflag`. **`internal/varident`** holds the only-assignment lookup (`SoleValue`); task 3b-2 creates it, for `persistflag` and `cobraout`. Analyzers may depend on these two as well as on D65's list. Task 3b-6 adds both to the README layout list and to the Phase 1 design's D42(1) note | jacaudi (2026-09-30, option 1 of 3; the others were widening `cobraident`, and copying the code into each analyzer). DRY tier A: each is one named algorithm with two consumers, as D88's `panicident` is. Canon: x/tools v0.50.0 keeps helpers its analyzers share in an internal package, `internal/analysis/analyzerutil` ("implementation helpers for analyzers"; the `printf` pass imports it) |
 
 ## 4. Slices and task order
 
@@ -122,12 +123,12 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 | # | Task | Kind | Est. churn | Golden |
 |---|---|---|---|---|
 | 0 | `strenumcodec` skips a type named `Secret` (D92; §5.3): one guard, a fixture with a two-constant redacting `Secret` (no report), RULES.md TR-strenumcodec Source cell gains D92 | fix | 0 | 217 |
-| 1 | `flagname` (§6.1) | new | 0 | 217 |
-| 2 | `persistflag` (§6.2), and removal of the forbidigo `^cobra\.Command\.PersistentFlags$` pattern | new + config | 0 | 217 |
+| 1 | `internal/flagident` (§6.0, D94) and `flagname` (§6.1) | new | 0 | 217 |
+| 2 | `internal/varident` (§6.0, D94) and `persistflag` (§6.2), and removal of the forbidigo `^cobra\.Command\.PersistentFlags$` pattern | new + config | 0 | 217 |
 | 3 | `cobrahelp` (§6.3) | new | 0/≤ 27/7/0 | 217 |
 | 4 | `cobraout` (§6.4) | new | ~0, plus the `Execute` check (unmeasured) | 217 |
 | 5 | `cobractx` (§6.5) | new | 0/0/1/0 | 218 |
-| 6 | 3b closing: §10.9 and §10.13 text, roadmap, README rule count | docs | — | 218 |
+| 6 | 3b closing: §10.9 and §10.13 text, roadmap, README rule count and internal-package list (§12) | docs | — | 218 |
 
 ### 4.3 Slice 3c — tests (7 tasks)
 
@@ -328,8 +329,33 @@ handler functions, for the analyzers that check them"):
 
 ## 6. Slice 3b
 
+### 6.0 Shared helpers (D94)
+
+**`internal/flagident`** (package doc: "Package flagident identifies the calls that define a pflag
+flag, for the analyzers that check them"):
+- `func Definer(pass *analysis.Pass, call *ast.CallExpr) (name, shorthand ast.Expr, ok bool)`
+  implements §6.1's definer rule. It returns the call's `name` argument and its `shorthand`
+  argument, which is nil when the definer has no `shorthand` parameter. A call whose argument count
+  differs from the callee's parameter count is not a definer.
+- Task 3b-1 creates it. Its consumers are `flagname` and `persistflag`.
+- Tests use an analysistest-style fixture over a pflag stub, covering: method and package-level
+  definers; a value receiver and an alias receiver; the non-definers `Lookup`, `Set`, `GetString`,
+  `MarkDeprecated` and `MarkHidden`; a method value called through a variable (not a definer);
+  stdlib `flag`; and a same-named method on a local type.
+
+**`internal/varident`** (package doc: "Package varident resolves a local variable to the one value
+assigned to it, for the analyzers that follow a value through a variable"):
+- `func SoleValue(info *types.Info, body *ast.BlockStmt, v *types.Var) ast.Expr` returns the
+  expression assigned to `v` by the only assignment to `v` in `body`, nested function literals
+  included. It returns nil when `body` assigns `v` more than once or never, and when the one
+  assignment gives `v` no expression of its own: a multi-value call, a range clause, `++`/`--` or
+  an op-assignment such as `+=`. `:=`, `=` and `var x = e` are assignments; `var x T` is not.
+- Task 3b-2 creates it. Its consumers are `persistflag` (§6.2's "local variable whose only
+  assignment in the enclosing function is such a call") and `cobraout` (§6.4's identifier cases).
+- Tests use an analysistest fixture with one case per shape above.
+
 ### 6.1 `flagname` (GS-21; go-standards §6)
-- **Definer:** a call to either:
+- **Definer** (`flagident.Definer`, §6.0): a call to either:
   - a method whose receiver type is `github.com/spf13/pflag.FlagSet` or a pointer to it; or
   - a package-level function of package `github.com/spf13/pflag`;
 
@@ -1254,9 +1280,10 @@ Show each with real command output:
   - The phrase "The ten tricorder rules" becomes the rule count after each slice: sixteen after 3a,
     twenty-one after 3b, twenty-seven after 3c, thirty after 3d.
   - Task 3a-3 adds `internal/enumident/` and `internal/cobraident/` to the layout list at
-    `README.md:40-42`, each with a one-line description.
+    `README.md:40-42`, each with a one-line description. Task 3b-6 adds `internal/flagident/` and
+    `internal/varident/` the same way (D94).
 - **Phase 1 design.** The D42(1) amendment note names D65 and the two new packages, as D43 did
-  (task 3a-3).
+  (task 3a-3). Task 3b-6 extends it with D94 and its two packages.
 
 ## 13. Risks
 
