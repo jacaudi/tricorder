@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), and after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority). Decisions D57–D91 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), and after the slice-3a final review (D92, jacaudi). Decisions D57–D92 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -89,6 +89,7 @@ approval of this design settles.
 | D89 | UP-19's Phase 5 roadmap entry | Slice 3a's closing task rewrites Phase 5's "`Must*` naming and call sites (UP-19)" to the call-site clause alone, because `libpanic` enforces the naming clause from slice 3a on. §12's "3d adds UP-19's call-site clause to Phase 5" is therefore already done, and slice 3d does nothing for UP-19 | Default (slice-3a plan gate 2, S5). The entry already existed; only its wording changes |
 | D90 | D59 note placement | The "viperdefault declined" note goes on Phase 3's `viperdefault` item, not in Phase 5's list: a declined item is recorded where it was proposed, and Phase 5 lists future gaps | Default (slice-3a plan gate 2, S5). Keeps §12's intent, which is that the roadmap records the decline |
 | D91 | analysistest layout | The in-tree convention, not §5's "GOPATH layout" wording: stdlib-only analyzers use a module-layout `testdata/a/go.mod` with `"./..."` (as `enumstringer` and `httptimeout` do); analyzers with third-party stubs use GOPATH `testdata/src/...` (as `cobrarune` does). New test files sit in the package they test, as `gover`, `typeident` and the root tests do; analyzer tests keep their existing external `<rule>_test` packages | Default (slice-3a plan gate 2, S5, S6). Neither layout needs a version gate |
+| D92 | `strenumcodec` and `Secret` (slice-3a final review S1) | A type named exactly `Secret` is never a string enum for `strenumcodec`, whatever its constants. Matched by name, as `secretfield` (§5.5) identifies `Secret`. Lands in slice 3b as task 0 (§4.2) | jacaudi (2026-09-30, option 1 of 3). Without it, a redacting `Secret` with two or more constants is told to delete its `MarshalJSON`/`MarshalText`, which would leak the value. 0 hits on the three corpora |
 
 ## 4. Slices and task order
 
@@ -115,10 +116,11 @@ evidence nor a §9.2 suppression, and the builder investigates it; it never forc
 
 Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that analyzer lands.
 
-### 4.2 Slice 3b — Cobra (6 tasks)
+### 4.2 Slice 3b — Cobra (7 tasks)
 
 | # | Task | Kind | Est. churn | Golden |
 |---|---|---|---|---|
+| 0 | `strenumcodec` skips a type named `Secret` (D92; §5.3): one guard, a fixture with a two-constant redacting `Secret` (no report), RULES.md TR-strenumcodec Source cell gains D92 | fix | 0 | 217 |
 | 1 | `flagname` (§6.1) | new | 0 | 217 |
 | 2 | `persistflag` (§6.2), and removal of the forbidigo `^cobra\.Command\.PersistentFlags$` pattern | new + config | 0 | 217 |
 | 3 | `cobrahelp` (§6.3) | new | 0/≤ 27/7/0 | 217 |
@@ -232,7 +234,8 @@ handler functions, for the analyzers that check them"):
   enum.
 - **Flags:** a method declared on the type (value or pointer receiver) named `MarshalJSON`,
   `MarshalText` or `UnmarshalJSON`.
-- **Ignores:** `UnmarshalText` (validation, §4.3); `_test.go`.
+- **Ignores:** `UnmarshalText` (validation, §4.3); a type named exactly `Secret` (D92, from slice 3b: its
+  `MarshalJSON`/`MarshalText` redact, §15.2); `_test.go`.
 - **Reports at:** the method's name.
 - **Messages:**
   - `MarshalJSON`/`MarshalText`: `string enum <T> declares <M>; a string enum already marshals as its value, so delete it (go-standards §4.3)`.
