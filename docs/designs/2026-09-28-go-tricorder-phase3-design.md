@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), and after slice-3b plan gate 1 (D96–D99, jacaudi). Decisions D57–D99 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), and after plan gate 2 (D100–D102, jacaudi). Decisions D57–D102 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -97,6 +97,9 @@ approval of this design settles.
 | D97 | `cobraident.Handlers` returns outermost bodies (amends §5.0) | A handler body nested inside another returned body is not returned separately: walking the outer body, nested function literals included, already covers it. Task 3b-4, the first consumer, changes `Handlers` and its fixture. `cobraout` and `cobractx` walk each returned body with no skip logic of their own | jacaudi (plan gate 1, S4; option 1 of 2). Otherwise each consumer must encode the same fact about `Handlers`' output to report a nested handler once |
 | D98 | The `Secret` type name is single-sourced | `internal/typeident` gains `const SecretName = "Secret"`. `secretfield` (§5.5) and `strenumcodec`'s D92 guard (§5.3) both use it. Lands in task 3b-0 | jacaudi (plan gate 1, S4; option 1 of 2). D92 matches the name "as `secretfield` identifies `Secret`"; one constant makes that true in code |
 | D99 | Two readings of §6.2 and §6.4 | (1) `cobraout`: §6.4's function `C` is the innermost function around the `Execute` call, a declaration or a literal, so a root variable defined outside it is unresolvable. (2) `persistflag`: §6.2's "enclosing function" is the enclosing function declaration; in a package-level initializer only the direct `x.PersistentFlags().<definer>(…)` form is decided | jacaudi (plan gate 1, S2; "approve both"). Both are the conservative reading: they report less, never more. The costs are an `Execute` call inside a closure on an outer variable, and a persistent flag set held in a variable inside a package-level initializer, both unreported |
+| D100 | `varident.SoleValue` follows only a variable declared in `body` (§6.0) | It returns nil for any variable that `body` does not declare: a parameter, a named result, a variable of an enclosing function, or a package-level variable. Their values come from outside the function, so one assignment inside it does not make them known | jacaudi (2026-09-30, slice-3b plan gate 2, B1). §6.2 says "a local variable", §6.4 and D99 say a parameter or an outer variable is unresolvable; without this a parameter reassigned once in the function was followed |
+| D101 | Members are resolved through `go/types` in three places | (1) `persistflag` counts a `PersistentFlags()` call whose callee is `cobra.Command`'s method, so a call through a struct that embeds a command counts (§6.2). (2) `cobraout`'s constructor `F` may be a method as well as a function (§6.4). (3) `cobraout` recognises a `.SilenceUsage` assignment by the field object, through an embedding struct too; a same-named field of another type does not count (§6.4) | jacaudi (plan gate 2, S3; "approve all three"). §5 says types are resolved through `go/types`, never by identifier text. (1) and (2) report slightly more than the literal wording of §6.2 and §6.4 |
+| D102 | `cobrahelp` judges a literal by its own keys (§6.3) | A literal with `Run` or `RunE` whose `Long` and `Example` are assigned afterwards (`cmd.Long = …`) is reported. It is a known false positive, suppressed with `//nolint:tricorder // cobrahelp: Long and Example set below` | jacaudi (plan gate 2, S4; option 1 of 2). Following the variable to its assignments is more code for a shape none of the three corpora contains (YAGNI) |
 
 ## 4. Slices and task order
 
@@ -356,7 +359,8 @@ assigned to it, for the analyzers that follow a value through a variable"):
   included. It returns nil when `body` assigns `v` more than once or never, and when the one
   assignment gives `v` no expression of its own: a multi-value call, a range clause, `++`/`--` or
   an op-assignment such as `+=`. `:=`, `=` and `var x = e` are assignments; `var x T` is not.
-  It also returns nil for a package-level variable, which other functions may assign.
+  It follows only a variable that `body` itself declares (D100): for a parameter, a named result, a
+  variable of an enclosing function or a package-level variable it returns nil.
 - Task 3b-2 creates it. Its consumers are `persistflag` (§6.2's "local variable whose only
   assignment in the enclosing function is such a call") and `cobraout` (§6.4's identifier cases).
 - Tests use an analysistest fixture with one case per shape above.
@@ -395,8 +399,9 @@ expression, for the analyzers that check constant arguments and fields"):
 ### 6.2 `persistflag` (GS-20; go-standards §6, §7)
 - **Flags:** a definer call (§6.1) on a persistent flag set whose `name` argument is a constant not
   in {`json`, `verbose`, `config`, `log-format`}. A persistent flag set is either:
-  - the direct result of calling `PersistentFlags()` on a value satisfying `cobraident.IsCommand`;
-    or
+  - the direct result of calling `PersistentFlags()` on a value satisfying `cobraident.IsCommand`.
+    The callee is resolved through `go/types`, so a call through a struct that embeds a command
+    counts (D101); or
   - a local variable whose only assignment in the enclosing function is such a call. The enclosing
     function is the enclosing function declaration; in a package-level initializer only the direct
     form above is decided (D99).
@@ -420,9 +425,12 @@ expression, for the analyzers that check constant arguments and fields"):
      `Example` is missing or a constant `""`.
      - **At** the literal: `runnable command without <X>; add them, agents read them (go-standards §6.2)`,
        where `<X>` is `Long`, `Example` or `Long and Example`.
+- **Known false positive (D102):** a literal with `Run` or `RunE` whose `Long` and `Example` are
+  assigned afterwards. The literal is judged by its own keys. Suppress it with
+  `//nolint:tricorder // cobrahelp: Long and Example set below`.
 - **Ignores:**
   - non-constant values;
-  - commands configured by assignment instead of a literal;
+  - commands configured by assignment instead of a literal (their assigned fields are not checked);
   - Title Case inside `Short` (not decidable);
   - `_test.go`.
 
@@ -444,7 +452,7 @@ check such as `term.IsTerminal(int(os.Stdout.Fd()))`, canon audit correction 13)
 `ExecuteContextC`, where the receiver `E` satisfies `cobraident.IsCommand`, in a function `C`.
 `C` is the innermost function around the call, a declaration or a literal (D99).
 The analyzer resolves `E` to a set of literals and a constructor function `F`:
-- **`E` is a call to a same-package function `F`.** Every `return` statement in `F` (nested
+- **`E` is a call to a same-package function or method `F` (D101).** Every `return` statement in `F` (nested
   function literals excluded) must return either a cobra.Command composite literal (`&` or not), or
   an identifier whose defining `:=`/`=` assignment in `F` is such a literal. The literals are
   those; otherwise `E` is unresolvable.
@@ -458,7 +466,8 @@ The analyzer resolves `E` to a set of literals and a constructor function `F`:
 
 A resolved call is reported when some literal in the set has no `SilenceUsage` key set to constant
 `true`, **and** neither `C`'s body nor `F`'s body (nested function literals excluded) contains an
-assignment to a `.SilenceUsage` selector with the constant `true`.
+assignment to a `.SilenceUsage` selector with the constant `true`. The selector is matched by the
+field object, `cobra.Command`'s `SilenceUsage`, however it is reached (D101).
 - **At** the call's method name: `root command runs without SilenceUsage; set SilenceUsage: true so runtime errors don't print usage (go-standards §6.3)`.
 
 This resolves diyddns's `rootCmd().Execute()` and `newRootCmd().ExecuteContext(ctx)`, and fleet-cli's
