@@ -57,7 +57,7 @@ the go-standards text they need, and the RULES.md rows that prove them.
 > - For Task 6, also paste **Slice done criteria**. The controller runs those criteria itself after
 >   Task 6's review is clean; the builder does not.
 > - **The final whole-branch review (owner's instruction, 2026-09-30).** In addition to the usual
->   integration review, instruct the reviewer to verify every decision (design D92–D99 and this
+>   integration review, instruct the reviewer to verify every decision (design D92–D102 and this
 >   plan's rulings) and every factual claim in the branch against Go best practice and industry
 >   standards, with sources, and to list what it could not verify.
 > - At the handoff, show jacaudi the D72 go-standards diff: run
@@ -127,7 +127,8 @@ These apply to every task. The per-task briefs repeat none of them, so read this
     This line wins over any attribution your own harness suggests; do not add a second one, and
     add no other trailer.
   - No `https://claude.ai/code/session_` link anywhere in a commit message.
-- **Tests first.** Every task shows its failing test before the implementation (TDD).
+- **Tests first.** Every task that changes behaviour shows its failing test before the
+  implementation (TDD). Task 6 is documentation only; its Test note says what proves it.
 - **Golden files.**
   - `e2e/testdata/upstream/expected.txt` is only ever written by
     `go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update`.
@@ -145,7 +146,7 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 - **Go style.** The code in this plan already follows the Go 1.26 modern-Go guidelines and lints
   clean under `config/golangci.yml`. Type it exactly; change it only where a step tells you to.
 - **Done.** Every task ends with `task ci` passing: `fmt:check`, `tidy:check`, `lint`, `vuln`,
-  `test`, `floor:check` and `e2e`.
+  `test`, `floor:check` and `e2e`. Tasks 0–5 also run the self-lint once more on a fresh cache.
 - **Churn (design D58, §11.2).** The run contract's "session scratchpad" for this run is the
   fixed directory `/tmp/go-tricorder-phase3b/churn/`, because a builder has no access to
   the planning session's scratchpad path.
@@ -217,8 +218,8 @@ done
     where `<n>` is the fixture directory's number without leading zeros. Then re-run
     `rtk proxy task go:gcl:build` and
     `rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update`
-    (each as its own line in a Run block that starts with `# raw output` and `cd $WT`), and list
-    the line in your report. A new line that looks like genuine evidence for its own row
+    (each as its own line in a Run block that starts with `# raw output` and `cd $WT`), add that
+    fixture file to the task's `git add` line, and list the line in your report. A new line that looks like genuine evidence for its own row
     is a design defect: report it, never suppress it.
   - **A reported line that already ends in a comment.** Appending a nolint after an existing
     `// …` comment makes it part of that comment, and it suppresses nothing. Instead, move the
@@ -250,7 +251,8 @@ done
 
 **Plan-level rulings.** These are recorded here so that no builder has to decide them. Each one
 that reads the design's wording one particular way says so; the slice handoff lists them for jacaudi.
-The behaviour questions plan gate 1 raised are design decisions now (D96–D99), not rulings.
+The behaviour questions the two plan gates raised are design decisions now (D96–D102), not
+rulings.
 - **The helpers land with their first consumer** (design D94, D96). `internal/constident` and
   `internal/flagident` are built in Task 1 and `internal/varident` in Task 2, each with its own
   red and green step before the analyzer's. The slice keeps design §4.2's seven tasks, and each
@@ -272,20 +274,12 @@ The behaviour questions plan gate 1 raised are design decisions now (D96–D99),
 - **`flagname`'s pattern is a package-level `regexp` variable.** It is design §6.1's pattern,
   quoted. gochecknoglobals accepts a variable initialised by `regexp.MustCompile`, so it needs no
   exclusion (the plan gate confirmed lint stays at 0 issues).
-- **`persistflag` resolves `PersistentFlags()` through `go/types`.** The call counts when its
-  callee is `cobra.Command`'s method (the method's receiver satisfies `cobraident.IsCommand`).
-  That includes a call through a struct that embeds a command: the embedded command is the value
-  design §6.2 means, and design §5 says types are resolved through `go/types`, never by
-  identifier text.
-- **`cobraout`'s constructor `F`** is a function or method declared in the package's non-test
-  files. Each of its return statements returns exactly one expression. `var x = e` counts as a
-  defining assignment, as `:=` and `=` do (design §6.0, `SoleValue`).
+- **`cobraout`'s constructor `F`** is declared in the package's non-test files (a function or a
+  method, design D101). Each of its return statements returns exactly one expression. `var x = e`
+  counts as a defining assignment, as `:=` and `=` do (design §6.0, `SoleValue`).
 - **`cobraout` treats a literal that is called directly as unresolvable**
   (`(&cobra.Command{…}).Execute()`): design §6.4 resolves a call or an identifier, and "anything
   else is unresolvable".
-- **`cobraout` recognises a `.SilenceUsage` assignment by the field object** (`go/types`, design
-  §5): any selector that resolves to `cobra.Command`'s `SilenceUsage` field counts, through an
-  embedding struct too; a same-named field of another type does not.
 - **`cobrahelp` reports "at the literal" as `lit.Pos()`**, as `httptimeout` and `srvtimeout` do.
   A `Short` that both ends with a period and starts lower-case gets both reports.
 - **Generic handlers (carried from the slice-3a final review).** `cobraident.Handlers` skips an
@@ -299,7 +293,7 @@ The behaviour questions plan gate 1 raised are design decisions now (D96–D99),
   forbidigo message cites go-standards §6.
 - **Design §10.9's "gains … at its end"** is applied before the bullet's final period, as §6's
   existing `cobrarune` bullet reads ("Return errors (tricorder `cobrarune`).").
-- **The RULES.md header and the roadmap's status line say `D57–D99`** after Task 6, the design's
+- **The RULES.md header and the roadmap's status line say `D57–D102`** after Task 6, the design's
   current decision range. Design §9.5's "closing tasks touch no RULES.md row" still holds: the
   header is not a row.
 - **TR Source cells** follow design §9.5's form. `cobractx`'s names Google's guides, which are
@@ -312,14 +306,15 @@ The behaviour questions plan gate 1 raised are design decisions now (D96–D99),
   differ, report them; the controller rules on it, and the commit body then carries the measured
   numbers. `cobrahelp` measures 0 / 14 / 5 against the design's estimate of 0 / ≤ 27 / 7.
 - **Verified before writing.** Every file in this plan was built in a scratch copy of `main` at
-  `6992f57`, which is also the branch base. With all seven tasks applied, `task ci` passed
+  `653814a`, which is also the branch base. With all seven tasks applied, `task ci` passed
   there, the upstream golden had 218 lines, and the churn numbers below were measured. The plan
   text was then generated from those files and replayed, step by step, on a second clean clone;
   the replayed tree is identical to the scratch copy.
 
 ## Plan gate 1 dispositions
 
-Plan gate 1 (sr-eng-review, on `da6ee78`) reproduced all seven tasks in its own clone: every red
+Plan gate 1 (sr-eng-review, on the plan's first revision) reproduced all seven tasks in its own
+clone: every red
 step failed as stated, `task ci` passed after each task, the golden went 217 → 218, churn
 matched, and all 21 insert and replace anchors were unique. Its findings, and what this revision
 did:
@@ -334,8 +329,24 @@ did:
 | S4: duplicated code | jacaudi decided: design D96 (`internal/constident`), D97 (`cobraident.Handlers` returns outermost bodies) and D98 (`typeident.SecretName`) |
 | Minors | TR-cobractx's Source cell names go-standards §6; Task 6 says to overwrite the script if present; the controller note says who runs the done criteria; the pflag `Lookup` and cobra `ValidArgsFunction` stubs mirror the real signatures; `stdStream`'s unreachable `IsField` check and `returnedLits`' discarded appends are gone; the `h[T]` godoc claim has a fixture; `cobraout`'s `current/` fixture fires both checks; Task 3 follows design §11.1(4)'s order. The hand-synced README rule count is parked below |
 
-Re-verified after the revision: all seven tasks replayed on a clean clone at `6992f57`,
-`task ci` exit 0 after each, golden 218, churn equal to every `Expected:`.
+## Plan gate 2 dispositions
+
+Plan gate 2 (sr-eng-review, on the gate-1 revision) replayed all seven tasks again from the plan
+text: every `Expected:` matched, all 34 anchors were unique, and its tree was identical to the
+author's. It verified every gate-1 disposition, ran about 150 mutants, and found:
+
+| Finding | Disposition |
+|---|---|
+| B1: `varident.SoleValue` followed a parameter, or a variable of an enclosing function, that the body reassigns once | Design D100: `SoleValue` follows only a variable declared in the body it searches. Fixtures: `assignedParam`, `namedResult` and the `inner` literal parameter in `varident`; `addTo` in `persistflag`; `reassignedParameter` and `reassignedOuterVariable` in `cobraout` |
+| S1: `task lint` reuses a cache keyed on package sources, so a new analyzer may not run on unchanged packages | Tasks 0–5 and the done criteria run the self-lint again on a fresh `GOLANGCI_LINT_CACHE`; it prints `0 issues.` |
+| S2: nine surviving mutants | One fixture each: `os/exec`'s `child.Stdout` and `os.Stdout.WriteString` in `cobraout`'s `writes`; `atInit`, `loudWithHandler` and a two-line `ExecuteContext` in `silence`; `valued` and `accumulated` in `varident`; `hiddenShort` and `lookalike` in `cobrahelp`; multi-line definers in `flagname` and `persistflag`. Each mutant now fails |
+| S3: two type-resolved readings were new and unseen | jacaudi approved them, with the method constructor: design D101 |
+| S4: `cobrahelp` on a literal whose `Long` and `Example` are assigned afterwards | jacaudi decided: design D102 (reported; a documented false positive with a nolint escape). Fixture: `lateHelp` |
+| Minors | The TDD constraint names the documentation-only exception; the done criteria say who runs them; the stale commit reference is gone; the failure rule adds the fixture to `git add`; Task 3's last block has its `Run:` label. The rest are parked below |
+
+Re-verified after this revision: all seven tasks replayed on a clean clone at `653814a`,
+`task ci` exit 0 after each, a fresh-cache self-lint at `0 issues.`, golden 218, churn equal to
+every `Expected:`.
 
 ---
 
@@ -510,9 +521,12 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
-Expected: `217 e2e/testdata/upstream/expected.txt`. The guard only removes findings, and no upstream fixture has a `Secret` string enum, so the golden is unchanged.
+Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
+package sources, so only a fresh one proves the new code runs on every package), then
+`217 e2e/testdata/upstream/expected.txt`. The guard only removes findings, and no upstream fixture has a `Secret` string enum, so the golden is unchanged.
 
 - [ ] **Step 7: Measure churn.** Write the churn script (Global Constraints), then:
 
@@ -1046,6 +1060,11 @@ func define(fs *pflag.FlagSet, dynamic string) {
 	fs.BoolP("ünicode", "é", false, "usage")        // want `flag name "ünicode" is not kebab-case` `flag shorthand "é" is longer than one character`
 	pflag.BoolP("Quiet_Mode", "qq", false, "usage") // want `flag name "Quiet_Mode" is not kebab-case` `flag shorthand "qq" is longer than one character`
 
+	fs.BoolP(
+		"Multi_Line", // want `flag name "Multi_Line" is not kebab-case`
+		"ml",         // want `flag shorthand "ml" is longer than one character`
+		false, "usage")
+
 	fs.Bool("dry-run", false, "usage")
 	fs.Bool("v2", false, "usage")
 	fs.Bool("2fa", false, "usage")
@@ -1242,9 +1261,12 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
-Expected: `217 e2e/testdata/upstream/expected.txt`. `flagname` fires on no upstream fixture (`up068`'s flag is named `verbose`), so the golden is unchanged. If `task ci` fails in `TestUpstreamCatalogueMatchesExpected`, apply the Global Constraints' failure rule.
+Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
+package sources, so only a fresh one proves the new code runs on every package), then
+`217 e2e/testdata/upstream/expected.txt`. `flagname` fires on no upstream fixture (`up068`'s flag is named `verbose`), so the golden is unchanged. If `task ci` fails in `TestUpstreamCatalogueMatchesExpected`, apply the Global Constraints' failure rule.
 
 - [ ] **Step 15: Measure churn.** Write the churn script (Global Constraints), then:
 
@@ -1274,7 +1296,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 ---
 
-### Task 2: `internal/varident` and `persistflag` (design §6.0, §6.2; GS-20; D80, D94, D99)
+### Task 2: `internal/varident` and `persistflag` (design §6.0, §6.2; GS-20; D80, D94, D99–D101)
 
 **Files:**
 - Create: `internal/varident/doc.go`, `internal/varident/varident.go`, `internal/varident/varident_test.go`, `internal/varident/testdata/a/go.mod`, `internal/varident/testdata/a/a.go`, `analyzers/persistflag/doc.go`, `analyzers/persistflag/persistflag.go`, `analyzers/persistflag/persistflag_test.go`, `analyzers/persistflag/testdata/src/a/a.go`, `analyzers/persistflag/testdata/src/a/a_test.go`, `analyzers/persistflag/testdata/src/github.com/spf13/cobra/cobra.go`, `analyzers/persistflag/testdata/src/github.com/spf13/pflag/pflag.go`, `e2e/testdata/current/persistflag.go`
@@ -1287,8 +1309,9 @@ If the subject is a different commit's, the commit failed: read the `git commit`
   - in package `github.com/jacaudi/tricorder/internal/varident`:
     `varident.SoleValue(info *types.Info, body *ast.BlockStmt, v *types.Var) ast.Expr`. It returns
     the expression assigned to the local variable `v` by the only assignment to `v` in `body`,
-    nested function literals included, and nil otherwise. It returns nil for a package-level
-    variable. Task 4's `cobraout` uses it too.
+    nested function literals included, and nil otherwise. It returns nil for a variable that
+    `body` does not declare: a parameter, a named result, a variable of an enclosing function or
+    a package-level variable (design D100). Task 4's `cobraout` uses it too.
   - `persistflag.Analyzer` (name `persistflag`).
 
 - [ ] **Step 1: Write the helper's failing test.**
@@ -1443,10 +1466,35 @@ func cases(param int, list []int) {
 	var unset int
 	probe(unset) // want `no sole value`
 
+	valued := 1
+	for _, valued = range list {
+	}
+	probe(valued) // want `no sole value`
+
+	var accumulated int
+	accumulated += 2
+	probe(accumulated) // want `no sole value`
+
 	probe(param) // want `no sole value`
 
 	global = 2
 	probe(global) // want `no sole value`
+
+	func(inner int) {
+		inner = 3
+		probe(inner) // want `no sole value`
+	}(0)
+}
+
+func assignedParam(param int) {
+	param = 9
+	probe(param) // want `no sole value`
+}
+
+func namedResult() (result int) {
+	result = 1
+	probe(result) // want `no sole value`
+	return result
 }
 ```
 
@@ -1482,30 +1530,32 @@ import (
 )
 
 // SoleValue returns the expression assigned to the local variable v by the
-// only assignment to v in body, nested function literals included. It
-// returns nil when body assigns v more than once or never (a parameter, or a
-// variable declared without a value and never set), and when the one
-// assignment has no expression of its own for v: a multi-value call, a range
-// clause, an increment or an op-assignment such as +=. It also returns nil
-// for a package-level variable, which other functions may assign.
+// only assignment to v in body, nested function literals included.
+//
+// It returns nil when body does not declare v: the value of a parameter, a
+// named result, a variable of an enclosing function or a package-level
+// variable comes from outside body, so one assignment inside it does not
+// make the value known (design D100). It also returns nil when body assigns
+// v more than once or never, and when the one assignment has no expression
+// of its own for v: a multi-value call, a range clause, an increment or an
+// op-assignment such as +=.
 func SoleValue(info *types.Info, body *ast.BlockStmt, v *types.Var) ast.Expr {
-	if v.Pkg() != nil && v.Parent() == v.Pkg().Scope() {
-		return nil
-	}
 	c := &counter{info: info, v: v}
 	ast.Inspect(body, c.visit)
-	if c.assignments != 1 {
+	if !c.declared || c.assignments != 1 {
 		return nil
 	}
 	return c.value
 }
 
-// counter counts the assignments to v and keeps the last assigned value.
+// counter records whether the walked code declares v, counts the assignments
+// to v and keeps the last assigned value.
 type counter struct {
 	info        *types.Info
 	v           *types.Var
 	value       ast.Expr
 	assignments int
+	declared    bool
 }
 
 func (c *counter) visit(n ast.Node) bool {
@@ -1521,8 +1571,10 @@ func (c *counter) visit(n ast.Node) bool {
 		}
 	case *ast.ValueSpec:
 		for i, name := range n.Names {
-			if len(n.Values) > 0 { // var x T declares x without assigning it
+			if len(n.Values) > 0 {
 				c.assign(name, paired(n.Values, len(n.Names), i))
+			} else if c.info.Defs[name] == c.v {
+				c.declared = true // var x T declares x without assigning it
 			}
 		}
 	case *ast.RangeStmt:
@@ -1534,13 +1586,19 @@ func (c *counter) visit(n ast.Node) bool {
 	return true
 }
 
-// assign records an assignment of value to lhs when lhs names v. lhs may be
-// nil: a range clause can omit its key or value.
+// assign records an assignment of value to lhs when lhs names v, and notes
+// when that assignment is also v's declaration. lhs may be nil: a range
+// clause can omit its key or value.
 func (c *counter) assign(lhs, value ast.Expr) {
 	id, ok := ast.Unparen(lhs).(*ast.Ident)
-	if !ok || (c.info.Defs[id] != c.v && c.info.Uses[id] != c.v) {
+	if !ok {
 		return
 	}
+	declares := c.info.Defs[id] == c.v
+	if !declares && c.info.Uses[id] != c.v {
+		return
+	}
+	c.declared = c.declared || declares
 	c.assignments++
 	c.value = value
 }
@@ -1665,6 +1723,10 @@ func newRootCmd(dynamic string) *cobra.Command {
 		pf.Bool("nested", false, "usage") // want `persistent flag "nested" is not a global concern`
 	}()
 
+	cmd.PersistentFlags().Bool(
+		"multi-line", // want `persistent flag "multi-line" is not a global concern`
+		false, "usage")
+
 	var declared = cmd.PersistentFlags()
 	declared.Bool("declared", false, "usage") // want `persistent flag "declared" is not a global concern`
 
@@ -1709,6 +1771,13 @@ func newRootCmd(dynamic string) *cobra.Command {
 
 func addFlags(fs *pflag.FlagSet) {
 	fs.Bool("in-helper", false, "usage")
+}
+
+func addTo(cmd *cobra.Command, fs *pflag.FlagSet, global bool) {
+	if global {
+		fs = cmd.PersistentFlags()
+	}
+	fs.Bool("reassigned-parameter", false, "usage")
 }
 
 var registered = func() bool {
@@ -1971,10 +2040,13 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
 rtk proxy grep -c PersistentFlags config/golangci.yml
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
-Expected: `0`, then `217 e2e/testdata/upstream/expected.txt`. (`grep -c` exits 1 when it counts
+Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
+package sources, so only a fresh one proves the new code runs on every package);
+then `0`, then `217 e2e/testdata/upstream/expected.txt`. (`grep -c` exits 1 when it counts
 nothing; that is the expected result here.) No upstream fixture defines a
 persistent flag, and no golden line came from the removed forbidigo pattern, so the golden is
 unchanged. If `task ci` fails in `TestUpstreamCatalogueMatchesExpected`, apply the Global
@@ -2008,7 +2080,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 ---
 
-### Task 3: `cobrahelp` (design §6.3; GS-23)
+### Task 3: `cobrahelp` (design §6.3; GS-23; D102)
 
 **Files:**
 - Create: `analyzers/cobrahelp/doc.go`, `analyzers/cobrahelp/cobrahelp.go`, `analyzers/cobrahelp/cobrahelp_test.go`, `analyzers/cobrahelp/testdata/src/a/a.go`, `analyzers/cobrahelp/testdata/src/a/a_test.go`, `analyzers/cobrahelp/testdata/src/github.com/spf13/cobra/cobra.go`, `e2e/testdata/current/cobrahelp.go`
@@ -2070,6 +2142,11 @@ const (
 	empty      = ""
 )
 
+type lookalike struct {
+	Short string
+	RunE  func(cmd *cobra.Command, args []string) error
+}
+
 func run(cmd *cobra.Command, args []string) error { return nil }
 
 func describe() string { return "built at run time." }
@@ -2118,6 +2195,19 @@ func commands(dynamic string, hide bool) []*cobra.Command {
 		Hidden: hide,
 		RunE:   run,
 	}
+	hiddenShort := &cobra.Command{
+		Use:    "hidden-short",
+		Hidden: true,
+		Short:  "Apply a plan.", // want `Short ends with a period`
+		RunE:   run,
+	}
+	lateHelp := &cobra.Command{ // want `runnable command without Long and Example`
+		Use:  "late-help",
+		RunE: run,
+	}
+	lateHelp.Long = "Set by assignment: the literal is judged by its own keys (design D102)."
+	lateHelp.Example = "  tool late-help"
+	_ = lookalike{Short: "not a command.", RunE: run}
 	elided := []*cobra.Command{
 		{Use: "elided", RunE: run}, // want `runnable command without Long and Example`
 	}
@@ -2166,7 +2256,7 @@ func commands(dynamic string, hide bool) []*cobra.Command {
 	assigned.Short = "set by assignment."
 	assigned.RunE = run
 
-	return append(elided, period, lower, &both, noHelp, noLong, noExample, emptyHelp, notHidden, maybeHidden,
+	return append(elided, hiddenShort, lateHelp, period, lower, &both, noHelp, noLong, noExample, emptyHelp, notHidden, maybeHidden,
 		complete, group, isHidden, hiddenConst, computed, digit, titleCase, blank, assigned)
 }
 ```
@@ -2244,6 +2334,8 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
+// check judges a command literal by its own keys. Fields assigned after the
+// literal are not seen (design D102).
 func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 	fields := map[string]ast.Expr{}
 	for _, elt := range lit.Elts {
@@ -2422,7 +2514,7 @@ Suppress it. In `e2e/testdata/upstream/up054/cmd/up054.go`, line 12 reads
 	return &cobra.Command{ //nolint:tricorder // cobrahelp: incidental, not UP-54 evidence
 ```
 
-Regenerate again (only a fixture changed, so the binary needs no rebuild):
+Regenerate again (only a fixture changed, so the binary needs no rebuild). Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
@@ -2442,6 +2534,15 @@ cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
+
+Then run:
+```bash
+# raw output
+cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+```
+Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
+package sources, so only a fresh one proves the new code runs on every package).
 
 - [ ] **Step 8: Measure churn.** Write the churn script (Global Constraints), then:
 
@@ -2471,7 +2572,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 ---
 
-### Task 4: `cobraout`, and `cobraident.Handlers` returns outermost bodies (design §6.4, §5.0; SR-6; D18, D97, D99)
+### Task 4: `cobraout`, and `cobraident.Handlers` returns outermost bodies (design §6.4, §5.0; SR-6; D18, D97, D99–D101)
 
 **Files:**
 - Create: `analyzers/cobraout/doc.go`, `analyzers/cobraout/cobraout.go`, `analyzers/cobraout/writes.go`, `analyzers/cobraout/silence.go`, `analyzers/cobraout/cobraout_test.go`, `analyzers/cobraout/testdata/src/writes/writes.go`, `analyzers/cobraout/testdata/src/writes/writes_test.go`, `analyzers/cobraout/testdata/src/silence/silence.go`, `analyzers/cobraout/testdata/src/silence/silence_test.go`, `analyzers/cobraout/testdata/src/helpers/helpers.go`, `analyzers/cobraout/testdata/src/github.com/spf13/cobra/cobra.go`, `e2e/testdata/current/cobraout.go`
@@ -2679,6 +2780,7 @@ package writes
 import (
 	"fmt"
 	"os"
+	"os/exec"
 
 	"github.com/spf13/cobra"
 )
@@ -2703,8 +2805,13 @@ func handler(cmd *cobra.Command, args []string) error {
 		fmt.Println("nested") // want `command handler writes to fmt.Println;`
 	}()
 
+	os.Stdout.WriteString("done") // want `command handler writes to os.Stdout;`
+
 	fmt.Fprintln(cmd.OutOrStdout(), "ok")
 	fmt.Fprintln(cmd.ErrOrStderr(), "ok")
+	child := exec.Command("true")
+	child.Stdout = cmd.OutOrStdout()
+	child.Stderr = cmd.ErrOrStderr()
 	cmd.Println("ok")
 	if isTerminal(os.Stdout.Fd()) || isTerminal((os.Stderr).Fd()) {
 		return nil
@@ -2831,6 +2938,13 @@ func loudBranch(json bool) *cobra.Command {
 	return &cobra.Command{Use: "text"}
 }
 
+func loudWithHandler() *cobra.Command {
+	return &cobra.Command{
+		Use:  "loud-with-handler",
+		RunE: func(cmd *cobra.Command, args []string) error { return nil },
+	}
+}
+
 func silenced() *cobra.Command {
 	return &cobra.Command{Use: "silenced", SilenceUsage: true}
 }
@@ -2877,6 +2991,9 @@ func reported(ctx context.Context, a app) {
 	_ = silencedInLiteral().Execute()  // want `root command runs without SilenceUsage`
 	_ = a.rootCmd().Execute()          // want `root command runs without SilenceUsage`
 	_ = (loud()).Execute()             // want `root command runs without SilenceUsage`
+	_ = loudWithHandler().Execute()    // want `root command runs without SilenceUsage`
+	_ = loud().
+		ExecuteContext(ctx) // want `root command runs without SilenceUsage`
 
 	fromCall := loud()
 	_ = fromCall.Execute() // want `root command runs without SilenceUsage`
@@ -2944,6 +3061,27 @@ func setFalse() {
 	root.SilenceUsage = false
 	_ = root.Execute() // want `root command runs without SilenceUsage`
 }
+
+func reassignedParameter(root *cobra.Command) error {
+	if root == nil {
+		root = loud()
+	}
+	return root.Execute()
+}
+
+func reassignedOuterVariable(debug bool) error {
+	root := silenced()
+	return func() error {
+		if debug {
+			root = loud()
+		}
+		return root.Execute()
+	}()
+}
+
+var atInit = func() error {
+	return loud().Execute() // want `root command runs without SilenceUsage`
+}()
 
 func setInLiteral() {
 	root := loud()
@@ -3442,9 +3580,12 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
-Expected: `217 e2e/testdata/upstream/expected.txt`. `cobraout` fires on no upstream fixture: `up054`'s handler writes nothing, and no fixture calls `Execute`. If `task ci` fails in `TestUpstreamCatalogueMatchesExpected`, apply the Global Constraints' failure rule.
+Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
+package sources, so only a fresh one proves the new code runs on every package), then
+`217 e2e/testdata/upstream/expected.txt`. `cobraout` fires on no upstream fixture: `up054`'s handler writes nothing, and no fixture calls `Execute`. If `task ci` fails in `TestUpstreamCatalogueMatchesExpected`, apply the Global Constraints' failure rule.
 
 - [ ] **Step 11: Measure churn.** Write the churn script (Global Constraints), then:
 
@@ -3831,6 +3972,15 @@ rtk proxy task ci
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line. `TestUpstreamStatusMatchesEvidence` passes: UP-54 is
 ENFORCED and has golden lines.
 
+Then run:
+```bash
+# raw output
+cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+```
+Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
+package sources, so only a fresh one proves the new code runs on every package).
+
 - [ ] **Step 7: Measure churn.** Write the churn script (Global Constraints), then:
 
 Run:
@@ -3969,7 +4119,7 @@ edit("docs/proposed/12-factor-go-mapping.md",
 RM = "docs/roadmap.md"
 edit(RM,
 "`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91) and\n",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D99) and\n")
+"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D102) and\n")
 edit(RM,
 "  §4.5, §10, §13 and §15.2 text and the 12-factor mapping's Viper pattern.\n",
 "  §4.5, §10, §13 and §15.2 text and the 12-factor mapping's Viper pattern.\n"
@@ -4013,7 +4163,7 @@ edit(P1,
 # The RULES.md header names the design's current decision range.
 edit("RULES.md",
 "`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91).\n",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D99).\n")
+"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D102).\n")
 
 if errors:
     print("\n".join(errors), file=sys.stderr)
@@ -4070,16 +4220,19 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 ## Slice done criteria (design §11.3)
 
-Run after Task 6, on the branch. Criterion 1 is repeated on the merged result in the main
-checkout during finishing (run contract (a)).
+The controller runs these on the branch after Task 6's review is clean; Task 6's builder does
+not. Criterion 1 is repeated on the merged result in the main checkout during finishing (run
+contract (a)).
 
 1. **Gate.**
    ```bash
    # raw output
    cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
    rtk proxy task ci
+   rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
    ```
-   Expected: exit 0, and no `task: Failed to run task` line.
+   Expected: `task ci` exits 0 with no `task: Failed to run task` line; then `0 issues.` from the
+   self-lint on a fresh cache.
 2. **Unit tests.**
    ```bash
    # raw output
@@ -4120,9 +4273,19 @@ checkout during finishing (run contract (a)).
 
 ## Parked gate findings
 
-Minor findings from plan gate 1, deliberately not changed:
+Minor findings from the two plan gates, deliberately not changed:
 - **The README rule count is hand-synced.** No test pins "twenty-one"; Task 6's script changes it,
   as slice 3a's did.
+- **TR-cobractx cites go-standards §6 one commit before Task 6 adds the bullet.** The row is
+  written once, with its analyzer (design §9.5).
+- **Two duplications outside this slice's scope, carried to the slice-3c plan** with D88's
+  shared-helper work: `analyzers/secretfield/percentp.go` keeps its own constant-string read
+  (D96 names four consumers), and the "static callee is in package P" guard now has five copies
+  (`sprintfbytes`, `secretfield`, `cobraout`, `cobractx`, `flagident`).
+- **The churn copies are reused** from the planning session rather than made at the start of the
+  run. They are `git archive` copies of the pinned commits either way.
+- **Churn totals drift by a few findings between runs** with identical per-rule counts; the plan
+  compares per-rule counts only.
 
 The gate could not verify these, and they stay open questions for the run itself:
 - SSH commit signing, the `gpgsig` check and the commit steps' `Expected:` lines (the gate made
