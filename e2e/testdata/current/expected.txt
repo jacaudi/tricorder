@@ -12,6 +12,7 @@ httptimeout: net.go:9
 libpanic: libpanic.go:5
 newval: gated.go:7
 nogoinctor: ctor.go:8
+persistflag: persistflag.go:7
 secretfield: secretfield.go:6
 sprintfbytes: gated.go:11
 srvtimeout: srvtimeout.go:5

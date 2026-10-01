@@ -19,6 +19,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/analyzers/persistflag"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
 	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
@@ -42,6 +43,7 @@ func All() []*analysis.Analyzer {
 		libpanic.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
+		persistflag.Analyzer,
 		secretfield.Analyzer,
 		sprintfbytes.Analyzer,
 		srvtimeout.Analyzer,

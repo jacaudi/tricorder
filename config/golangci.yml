@@ -377,7 +377,7 @@ linters:
             - pkg: github.com/spf13/pflag
               desc: flags are defined only in package main (GD#flags)
 
-    # go-standards §6, §7, §10, §15.1; Effective Go (D37). analyze-types resolves import aliases.
+    # go-standards §7, §10, §15.1; Effective Go (D37). analyze-types resolves import aliases.
     forbidigo:
       analyze-types: true
       forbid:
@@ -389,8 +389,6 @@ linters:
           msg: library code must not log at Info+ (go-standards §7)
         - pattern: ^slog\.Logger\.(Info|Warn|Error)(Context)?$
           msg: library code must not log at Info+ (go-standards §7)
-        - pattern: ^cobra\.Command\.PersistentFlags$
-          msg: prefer cmd.Flags(); persistent only for --json, --verbose, --config, --log-format (go-standards §6, §7)
         - pattern: ^viper\.(AddConfigPath|AddRemoteProvider|AddSecureRemoteProvider|AllKeys|AllowEmptyEnv|AllSettings|AutomaticEnv|BindEnv|BindFlagValue|BindFlagValues|BindPFlag|BindPFlags|ConfigFileUsed|Debug|DebugTo|Get|GetBool|GetDuration|GetEnvPrefix|GetFloat64|GetInt|GetInt32|GetInt64|GetIntSlice|GetSizeInBytes|GetString|GetStringMap|GetStringMapString|GetStringMapStringSlice|GetStringSlice|GetTime|GetUint|GetUint16|GetUint32|GetUint64|GetUint8|GetViper|InConfig|IsSet|MergeConfig|MergeConfigMap|MergeInConfig|MustBindEnv|OnConfigChange|ReadConfig|ReadInConfig|ReadRemoteConfig|RegisterAlias|Reset|SafeWriteConfig|SafeWriteConfigAs|Set|SetConfigFile|SetConfigName|SetConfigPermissions|SetConfigType|SetDefault|SetEnvKeyReplacer|SetEnvPrefix|SetFs|SetOptions|SetTypeByDefaultValue|Sub|Unmarshal|UnmarshalExact|UnmarshalKey|WatchConfig|WatchRemoteConfig|WriteConfig|WriteConfigAs|WriteConfigTo)$
           msg: use a viper instance (viper.NewWithOptions), not global viper state (go-standards §10, D13)
         - pattern: ^runtime\.NumCPU$
