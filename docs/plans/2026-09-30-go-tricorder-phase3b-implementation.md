@@ -87,8 +87,8 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   - Every relative path in this plan is relative to `$WT`.
   - When you create or edit a file with an editing tool, give it the absolute path under `$WT`.
   - Write only inside `$WT`. The one exception is the scratch directory
-    `/tmp/go-tricorder-phase3b/`, for the edit script, the churn script and the churn
-    copies.
+    `/tmp/go-tricorder-phase3b/`, for the edit script, the churn script, the churn
+    copies and the fresh lint caches.
 - **How every shell command is written.** Your shell does not start in `$WT`, and shell state
   (the directory, variables) does not survive between separate commands.
   - Every `Run:` block starts with the two lines `# raw output` and `cd <absolute $WT>`, then puts
@@ -146,7 +146,10 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 - **Go style.** The code in this plan already follows the Go 1.26 modern-Go guidelines and lints
   clean under `config/golangci.yml`. Type it exactly; change it only where a step tells you to.
 - **Done.** Every task ends with `task ci` passing: `fmt:check`, `tidy:check`, `lint`, `vuln`,
-  `test`, `floor:check` and `e2e`. Tasks 0–5 also run the self-lint once more on a fresh cache.
+  `test`, `floor:check` and `e2e`. Tasks 0–5 also run the self-lint once more on a fresh cache,
+  and so does a fix round that changes Go code:
+  `rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"`,
+  which must print `0 issues.`.
 - **Churn (design D58, §11.2).** The run contract's "session scratchpad" for this run is the
   fixed directory `/tmp/go-tricorder-phase3b/churn/`, because a builder has no access to
   the planning session's scratchpad path.
@@ -218,8 +221,10 @@ done
     where `<n>` is the fixture directory's number without leading zeros. Then re-run
     `rtk proxy task go:gcl:build` and
     `rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update`
-    (each as its own line in a Run block that starts with `# raw output` and `cd $WT`), add that
-    fixture file to the task's `git add` line, and list the line in your report. A new line that looks like genuine evidence for its own row
+    (each as its own line in a Run block that starts with `# raw output` and `cd $WT`), and run
+    `rtk proxy task ci` again. Add the edited fixture file, which is
+    `e2e/testdata/upstream/<the path in the golden line>`, to the task's `git add` line, and list
+    the line in your report. A new line that looks like genuine evidence for its own row
     is a design defect: report it, never suppress it.
   - **A reported line that already ends in a comment.** Appending a nolint after an existing
     `// …` comment makes it part of that comment, and it suppresses nothing. Instead, move the
@@ -274,6 +279,9 @@ rulings.
 - **`flagname`'s pattern is a package-level `regexp` variable.** It is design §6.1's pattern,
   quoted. gochecknoglobals accepts a variable initialised by `regexp.MustCompile`, so it needs no
   exclusion (the plan gate confirmed lint stays at 0 issues).
+- **`varident.SoleValue` gives up on a variable whose address is taken** (`&v`) in the body: a
+  write through the pointer is an assignment the walk cannot see. Design §6.0 is silent on it;
+  this is the conservative reading (it reports less, never more), found by plan gate 3.
 - **`cobraout`'s constructor `F`** is declared in the package's non-test files (a function or a
   method, design D101). Each of its return statements returns exactly one expression. `var x = e`
   counts as a defining assignment, as `:=` and `=` do (design §6.0, `SoleValue`).
@@ -343,6 +351,20 @@ author's. It verified every gate-1 disposition, ran about 150 mutants, and found
 | S3: two type-resolved readings were new and unseen | jacaudi approved them, with the method constructor: design D101 |
 | S4: `cobrahelp` on a literal whose `Long` and `Example` are assigned afterwards | jacaudi decided: design D102 (reported; a documented false positive with a nolint escape). Fixture: `lateHelp` |
 | Minors | The TDD constraint names the documentation-only exception; the done criteria say who runs them; the stale commit reference is gone; the failure rule adds the fixture to `git add`; Task 3's last block has its `Run:` label. The rest are parked below |
+
+## Plan gate 3 dispositions
+
+Plan gate 3 (sr-eng-review, scoped to the gate-2 revision) found no Blocking issue: 26 mutants
+and 60 adversarial inputs against `SoleValue` and its two consumers held, every gate-2 disposition
+was verified, and the plan's 56 `Create` blocks were byte-identical to the verified files. jacaudi
+had said to proceed after this gate. Its findings, and what this revision did:
+
+| Finding | Disposition |
+|---|---|
+| S1: `varident`'s own test did not pin D100's "variable of an enclosing function" shape | The test analyzer also checks `probeIn(x)` against the body of the function literal around it; fixture `outerVariable` |
+| S2: `cobraout`'s `returnedLit` had no named-result or bare-return case | Fixtures `namedBare` and `namedExplicit` (not reported) |
+| S3: three non-equivalent mutants from gate 2's suite still survived | Fixtures `asRunner` (an `Execute` on a non-command interface), `setByTupleAssignment` and the bodyless `implementedElsewhere` |
+| Minors | The fresh lint cache goes under the scratch directory, and the Done constraint quotes the command; done criterion 1 runs the lint in its own block; the failure rule names the fixture path and re-runs `task ci`; `(pf).Bool`, `(fromCall).Execute()` and `return (cmd)` have fixtures; `persistflag`'s dead nil guard is gone; `SoleValue` gives up on a variable whose address is taken (fixture `addressTaken`); Task 2's and Task 4's commit bodies cite D100 and D101 |
 
 Re-verified after this revision: all seven tasks replayed on a clean clone at `653814a`,
 `task ci` exit 0 after each, a fresh-cache self-lint at `0 issues.`, golden 218, churn equal to
@@ -521,7 +543,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
@@ -1261,7 +1283,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
@@ -1332,8 +1354,9 @@ import (
 )
 
 // reportSoleValues reports, at the argument of every probe(x) call, the
-// expression SoleValue finds for x in the enclosing function declaration, so
-// analysistest can check it.
+// expression SoleValue finds for x in the enclosing function declaration's
+// body, and at the argument of every probeIn(x) call, what it finds in the
+// body of the function literal around the call. analysistest checks both.
 var reportSoleValues = &analysis.Analyzer{
 	Name: "reportsolevalues",
 	Doc:  "reports the value varident.SoleValue finds for each probed variable",
@@ -1344,26 +1367,10 @@ var reportSoleValues = &analysis.Analyzer{
 				if !ok || fd.Body == nil {
 					continue
 				}
+				reportProbes(pass, fd.Body, "probe")
 				ast.Inspect(fd.Body, func(n ast.Node) bool {
-					call, ok := n.(*ast.CallExpr)
-					if !ok || len(call.Args) != 1 {
-						return true
-					}
-					if fun, ok := call.Fun.(*ast.Ident); !ok || fun.Name != "probe" {
-						return true
-					}
-					id, ok := call.Args[0].(*ast.Ident)
-					if !ok {
-						return true
-					}
-					v, ok := pass.TypesInfo.Uses[id].(*types.Var)
-					if !ok {
-						return true
-					}
-					if value := SoleValue(pass.TypesInfo, fd.Body, v); value != nil {
-						pass.Reportf(id.Pos(), "value %s", types.ExprString(value))
-					} else {
-						pass.Reportf(id.Pos(), "no sole value")
+					if lit, ok := n.(*ast.FuncLit); ok {
+						reportProbes(pass, lit.Body, "probeIn")
 					}
 					return true
 				})
@@ -1371,6 +1378,34 @@ var reportSoleValues = &analysis.Analyzer{
 		}
 		return nil, nil
 	},
+}
+
+// reportProbes reports what SoleValue finds in body for the argument of each
+// call under body to the function called name.
+func reportProbes(pass *analysis.Pass, body *ast.BlockStmt, name string) {
+	ast.Inspect(body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) != 1 {
+			return true
+		}
+		if fun, ok := call.Fun.(*ast.Ident); !ok || fun.Name != name {
+			return true
+		}
+		id, ok := call.Args[0].(*ast.Ident)
+		if !ok {
+			return true
+		}
+		v, ok := pass.TypesInfo.Uses[id].(*types.Var)
+		if !ok {
+			return true
+		}
+		if value := SoleValue(pass.TypesInfo, body, v); value != nil {
+			pass.Reportf(id.Pos(), "value %s", types.ExprString(value))
+		} else {
+			pass.Reportf(id.Pos(), "no sole value")
+		}
+		return true
+	})
 }
 
 func TestSoleValue(t *testing.T) {
@@ -1394,6 +1429,8 @@ package a
 var global = 1
 
 func probe(int) {}
+
+func probeIn(int) {}
 
 func pair() (int, int) { return 1, 2 }
 
@@ -1486,6 +1523,23 @@ func cases(param int, list []int) {
 	}(0)
 }
 
+func outerVariable() {
+	outer := 1
+	func() {
+		outer = 2
+		probeIn(outer) // want `no sole value`
+		inside := 3
+		probeIn(inside) // want `value 3`
+	}()
+}
+
+func addressTaken() {
+	addressed := 1
+	pointer := &addressed
+	*pointer = 2
+	probe(addressed) // want `no sole value`
+}
+
 func assignedParam(param int) {
 	param = 9
 	probe(param) // want `no sole value`
@@ -1536,26 +1590,28 @@ import (
 // named result, a variable of an enclosing function or a package-level
 // variable comes from outside body, so one assignment inside it does not
 // make the value known (design D100). It also returns nil when body assigns
-// v more than once or never, and when the one assignment has no expression
-// of its own for v: a multi-value call, a range clause, an increment or an
-// op-assignment such as +=.
+// v more than once or never, when the one assignment has no expression of
+// its own for v (a multi-value call, a range clause, an increment or an
+// op-assignment such as +=), and when body takes v's address, because a
+// write through the pointer is an assignment this walk cannot see.
 func SoleValue(info *types.Info, body *ast.BlockStmt, v *types.Var) ast.Expr {
 	c := &counter{info: info, v: v}
 	ast.Inspect(body, c.visit)
-	if !c.declared || c.assignments != 1 {
+	if !c.declared || c.addressed || c.assignments != 1 {
 		return nil
 	}
 	return c.value
 }
 
-// counter records whether the walked code declares v, counts the assignments
-// to v and keeps the last assigned value.
+// counter records whether the walked code declares v or takes its address,
+// counts the assignments to v and keeps the last assigned value.
 type counter struct {
 	info        *types.Info
 	v           *types.Var
 	value       ast.Expr
 	assignments int
 	declared    bool
+	addressed   bool
 }
 
 func (c *counter) visit(n ast.Node) bool {
@@ -1582,6 +1638,10 @@ func (c *counter) visit(n ast.Node) bool {
 		c.assign(n.Value, nil)
 	case *ast.IncDecStmt:
 		c.assign(n.X, nil)
+	case *ast.UnaryExpr:
+		if id, ok := ast.Unparen(n.X).(*ast.Ident); ok && n.Op == token.AND && c.info.Uses[id] == c.v {
+			c.addressed = true
+		}
 	}
 	return true
 }
@@ -1718,7 +1778,8 @@ func newRootCmd(dynamic string) *cobra.Command {
 	cmd.PersistentFlags().Bool(constName, false, "usage")            // want `persistent flag "region" is not a global concern`
 
 	pf := cmd.PersistentFlags()
-	pf.Bool("force", false, "usage") // want `persistent flag "force" is not a global concern`
+	pf.Bool("force", false, "usage")    // want `persistent flag "force" is not a global concern`
+	(pf).Bool("parens", false, "usage") // want `persistent flag "parens" is not a global concern`
 	func() {
 		pf.Bool("nested", false, "usage") // want `persistent flag "nested" is not a global concern`
 	}()
@@ -1908,10 +1969,7 @@ func isPersistent(pass *analysis.Pass, body *ast.BlockStmt, flagSet ast.Expr) bo
 		if !isVar || body == nil {
 			return false
 		}
-		flagSet = varident.SoleValue(pass.TypesInfo, body, v)
-		if flagSet == nil {
-			return false
-		}
+		flagSet = varident.SoleValue(pass.TypesInfo, body, v) // nil when v's value is not known
 	}
 	call, ok := ast.Unparen(flagSet).(*ast.CallExpr)
 	if !ok {
@@ -2040,7 +2098,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy grep -c PersistentFlags config/golangci.yml
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -2069,7 +2127,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
 rtk proxy git add internal/varident analyzers/persistflag tricorder.go config/golangci.yml e2e/testdata/current/persistflag.go e2e/testdata/current/expected.txt RULES.md
-rtk proxy git commit -m "feat(persistflag): report persistent flags that are not global concerns" -m "Phase 3 design §6.2, D80 and D99, with internal/varident (§6.0, D94), which follows a flag set or a root command through a local variable for persistflag and cobraout. The blunt forbidigo PersistentFlags pattern is removed; GS-20 stays PARTIAL for flag sets passed to helpers. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(persistflag): report persistent flags that are not global concerns" -m "Phase 3 design §6.2, D80, D99 and D101, with internal/varident (§6.0, D94, D100), which follows a flag set or a root command through a variable declared in the function, for persistflag and cobraout. The blunt forbidigo PersistentFlags pattern is removed; GS-20 stays PARTIAL for flag sets passed to helpers. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -2539,7 +2597,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
 package sources, so only a fresh one proves the new code runs on every package).
@@ -2913,6 +2971,10 @@ type lookalike struct {
 	SilenceUsage bool
 }
 
+type runner interface {
+	Execute() error
+}
+
 type template struct{}
 
 func (template) Execute() error { return nil }
@@ -2967,6 +3029,27 @@ func silencedInLiteral() *cobra.Command {
 
 func opaque() *cobra.Command { return helpers.New() }
 
+func asRunner() runner { return &cobra.Command{Use: "runner"} }
+
+func namedBare() (cmd *cobra.Command) {
+	cmd = &cobra.Command{Use: "named-bare"}
+	return
+}
+
+func namedExplicit() (cmd *cobra.Command) {
+	cmd = &cobra.Command{Use: "named-explicit"}
+	return cmd
+}
+
+func loudParens() *cobra.Command {
+	cmd := &cobra.Command{Use: "loud-parens"}
+	return (cmd)
+}
+
+func twoBools() (bool, bool) { return true, true }
+
+func implementedElsewhere() *cobra.Command
+
 func mixed(remote bool) *cobra.Command {
 	if remote {
 		return helpers.New()
@@ -2992,11 +3075,13 @@ func reported(ctx context.Context, a app) {
 	_ = a.rootCmd().Execute()          // want `root command runs without SilenceUsage`
 	_ = (loud()).Execute()             // want `root command runs without SilenceUsage`
 	_ = loudWithHandler().Execute()    // want `root command runs without SilenceUsage`
+	_ = loudParens().Execute()         // want `root command runs without SilenceUsage`
 	_ = loud().
 		ExecuteContext(ctx) // want `root command runs without SilenceUsage`
 
 	fromCall := loud()
-	_ = fromCall.Execute() // want `root command runs without SilenceUsage`
+	_ = fromCall.Execute()   // want `root command runs without SilenceUsage`
+	_ = (fromCall).Execute() // want `root command runs without SilenceUsage`
 
 	fromLiteral := &cobra.Command{Use: "inline"}
 	_ = fromLiteral.Execute() // want `root command runs without SilenceUsage`
@@ -3023,6 +3108,10 @@ func notReported(ctx context.Context, a app, param *cobra.Command) {
 	_ = helpers.New().Execute()
 	_ = opaque().Execute()
 	_ = mixed(true).Execute()
+	_ = namedBare().Execute()
+	_ = namedExplicit().Execute()
+	_ = asRunner().Execute()
+	_ = implementedElsewhere().Execute()
 	_ = reassigned().Execute()
 	_ = (&cobra.Command{Use: "direct"}).Execute()
 
@@ -3082,6 +3171,12 @@ func reassignedOuterVariable(debug bool) error {
 var atInit = func() error {
 	return loud().Execute() // want `root command runs without SilenceUsage`
 }()
+
+func setByTupleAssignment() {
+	root := loud()
+	_, root.SilenceUsage = twoBools()
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+}
 
 func setInLiteral() {
 	root := loud()
@@ -3580,7 +3675,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
@@ -3604,7 +3699,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
 rtk proxy git add analyzers/cobraout internal/cobraident tricorder.go e2e/testdata/current/cobraout.go e2e/testdata/current/expected.txt RULES.md
-rtk proxy git commit -m "feat(cobraout): report handler stdout writes and unsilenced root commands" -m "Phase 3 design §6.4 and D99: a handler that writes to os.Stdout, os.Stderr, fmt.Print* or print, and an Execute call on a root command that never sets SilenceUsage. cobraident.Handlers now returns outermost handler bodies only (D97), so a nested handler is walked once, and its godoc names the values it skips. SR-6 now PARTIAL; its exit-code clause moves to P5. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(cobraout): report handler stdout writes and unsilenced root commands" -m "Phase 3 design §6.4, D99 and D101: a handler that writes to os.Stdout, os.Stderr, fmt.Print* or print, and an Execute call on a root command that never sets SilenceUsage. cobraident.Handlers now returns outermost handler bodies only (D97), so a nested handler is walked once, and its godoc names the values it skips. SR-6 now PARTIAL; its exit-code clause moves to P5. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -3976,7 +4071,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
 package sources, so only a fresh one proves the new code runs on every package).
@@ -4229,10 +4324,14 @@ contract (a)).
    # raw output
    cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
    rtk proxy task ci
-   rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d) bin/custom-gcl run"
    ```
-   Expected: `task ci` exits 0 with no `task: Failed to run task` line; then `0 issues.` from the
-   self-lint on a fresh cache.
+   Expected: exit 0, and no `task: Failed to run task` line. Then, as its own block:
+   ```bash
+   # raw output
+   cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
+   rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3b/lint-cache.XXXXXX) bin/custom-gcl run"
+   ```
+   Expected: `0 issues.` (the self-lint on a fresh cache).
 2. **Unit tests.**
    ```bash
    # raw output
@@ -4286,6 +4385,13 @@ Minor findings from the two plan gates, deliberately not changed:
   run. They are `git archive` copies of the pinned commits either way.
 - **Churn totals drift by a few findings between runs** with identical per-rule counts; the plan
   compares per-rule counts only.
+- **Eleven mutants from gate 2's suite still survive** and look equivalent or exotic (the gates'
+  labels F5, H12, P12, P13, S21, S23, S24, S25, S28, S31, S32); gate 3 reasoned about them and did
+  not prove equivalence.
+- **`cobrahelp`'s `lateHelp` fixture is documentary:** it records design D102 and kills no mutant
+  that `noHelp` does not.
+- **Gate 3 did not reproduce the stale-lint-cache result** that gate 2 reported; the fresh-cache
+  step costs about six seconds per task either way.
 
 The gate could not verify these, and they stay open questions for the run itself:
 - SSH commit signing, the `gpgsig` check and the commit steps' `Expected:` lines (the gate made
