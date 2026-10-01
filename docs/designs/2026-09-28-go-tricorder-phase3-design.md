@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), and after the slice-3b planning (D94, D95, jacaudi). Decisions D57–D95 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), and after slice-3b plan gate 1 (D96–D99, jacaudi). Decisions D57–D99 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -93,6 +93,10 @@ approval of this design settles.
 | D93 | Slice-3a doc follow-ups (slice-3a final review minors) | Four wording fixes, none changing an analyzer. (1) go-standards §4.5 names `libpanic`'s `init()` exemption. (2) §4.5 shows the `// libpanic: recovered in <Caller>` nolint for the regexp helper pattern. (3) §4.2's short example starts at `StatusUnknown` and shows the text pair, as Appendix A does. The wording of 1–3 is §10.13, written by task 3b-6. (4) §5's intro states the D91 analysistest layout instead of "GOPATH layout"; applied with this decision | jacaudi (2026-09-30, the recommended option on each of four). Each makes a document match settled behaviour: D79 (1), §5.6's known strictness (2), D62 and §4.2's own zero-value rule (3), D91 (4). No new canon call |
 | D94 | Slice-3b shared helpers (amends D65) | Two new internal packages (§6.0). **`internal/flagident`** holds §6.1's definer rule (`Definer`); task 3b-1 creates it, for `flagname` and `persistflag`. **`internal/varident`** holds the only-assignment lookup (`SoleValue`); task 3b-2 creates it, for `persistflag` and `cobraout`. Analyzers may depend on these two as well as on D65's list. Task 3b-6 adds both to the README layout list and to the Phase 1 design's D42(1) note | jacaudi (2026-09-30, option 1 of 3; the others were widening `cobraident`, and copying the code into each analyzer). DRY tier A: each is one named algorithm with two consumers, as D88's `panicident` is. Canon: x/tools v0.50.0 keeps helpers its analyzers share in an internal package, `internal/analysis/analyzerutil` ("implementation helpers for analyzers"; the `printf` pass imports it) |
 | D95 | 12-factor mapping's admin-process example | The example's root command gains `SilenceUsage: true` (§10.14, written by task 3b-6) | jacaudi (2026-09-30, option 1 of 3). go-standards §6.3 already requires it, and `cobraout` (§6.4) would report the example as written. Same principle as D70: the standard's own reference code never needs a suppression |
+| D96 | Constant reads (amends D65, D94) | A third slice-3b helper, `internal/constident` (§6.0): `String` returns the value of a constant string expression, and `IsTrue` reports the constant `true`. Task 3b-1 creates it; its consumers are `flagname`, `persistflag`, `cobrahelp` and `cobraout`. Analyzers may depend on it. Task 3b-6 lists it with D94's packages | jacaudi (2026-09-30, slice-3b plan gate 1, S4; option 1 of 2). `isTrue` was byte-identical in two analyzers and the constant-string read appeared four times: DRY tier A |
+| D97 | `cobraident.Handlers` returns outermost bodies (amends §5.0) | A handler body nested inside another returned body is not returned separately: walking the outer body, nested function literals included, already covers it. Task 3b-4, the first consumer, changes `Handlers` and its fixture. `cobraout` and `cobractx` walk each returned body with no skip logic of their own | jacaudi (plan gate 1, S4; option 1 of 2). Otherwise each consumer must encode the same fact about `Handlers`' output to report a nested handler once |
+| D98 | The `Secret` type name is single-sourced | `internal/typeident` gains `const SecretName = "Secret"`. `secretfield` (§5.5) and `strenumcodec`'s D92 guard (§5.3) both use it. Lands in task 3b-0 | jacaudi (plan gate 1, S4; option 1 of 2). D92 matches the name "as `secretfield` identifies `Secret`"; one constant makes that true in code |
+| D99 | Two readings of §6.2 and §6.4 | (1) `cobraout`: §6.4's function `C` is the innermost function around the `Execute` call, a declaration or a literal, so a root variable defined outside it is unresolvable. (2) `persistflag`: §6.2's "enclosing function" is the enclosing function declaration; in a package-level initializer only the direct `x.PersistentFlags().<definer>(…)` form is decided | jacaudi (plan gate 1, S2; "approve both"). Both are the conservative reading: they report less, never more. The costs are an `Execute` call inside a closure on an outer variable, and a persistent flag set held in a variable inside a package-level initializer, both unreported |
 
 ## 4. Slices and task order
 
@@ -123,11 +127,11 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 
 | # | Task | Kind | Est. churn | Golden |
 |---|---|---|---|---|
-| 0 | `strenumcodec` skips a type named `Secret` (D92; §5.3): one guard, a fixture with a two-constant redacting `Secret` (no report), RULES.md TR-strenumcodec Source cell gains D92 | fix | 0 | 217 |
-| 1 | `internal/flagident` (§6.0, D94) and `flagname` (§6.1) | new | 0 | 217 |
+| 0 | `strenumcodec` skips a type named `Secret` (D92; §5.3): one guard, a fixture with a two-constant redacting `Secret` (no report), RULES.md TR-strenumcodec Source cell gains D92. The name becomes `typeident.SecretName`, which `secretfield` uses too (D98) | fix | 0 | 217 |
+| 1 | `internal/constident` (§6.0, D96), `internal/flagident` (§6.0, D94) and `flagname` (§6.1) | new | 0 | 217 |
 | 2 | `internal/varident` (§6.0, D94) and `persistflag` (§6.2), and removal of the forbidigo `^cobra\.Command\.PersistentFlags$` pattern | new + config | 0 | 217 |
 | 3 | `cobrahelp` (§6.3) | new | 0/≤ 27/7/0 | 217 |
-| 4 | `cobraout` (§6.4) | new | ~0, plus the `Execute` check (unmeasured) | 217 |
+| 4 | `cobraout` (§6.4), with `cobraident.Handlers` returning outermost bodies (D97) | new | ~0, plus the `Execute` check (unmeasured) | 217 |
 | 5 | `cobractx` (§6.5) | new | 0/0/1/0 | 218 |
 | 6 | 3b closing: §10.9, §10.13 and §10.14 text, roadmap, README rule count and internal-package list (§12) | docs | — | 218 |
 
@@ -190,7 +194,8 @@ handler functions, for the analyzers that check them"):
   `PersistentPostRunE`. It is a function, not a global slice, because gochecknoglobals only
   exempts `Analyzer` under `analyzers/` (`config/golangci.yml:454-458`).
 - `func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt` returns every handler
-  body found in `files`, deduplicated, in source order. A handler is:
+  body found in `files`, deduplicated, in source order. From slice 3b on (D97) a body nested inside
+  another returned body is left out, because walking the outer body covers it. A handler is:
   - a key `k` with `IsHandlerField(k)` in a composite literal whose type satisfies `IsCommand`; or
   - an assignment `x.<k> = v` where `IsCommand(type of x)` and `IsHandlerField(k)`.
 
@@ -268,8 +273,8 @@ handler functions, for the analyzers that check them"):
   upload), as go-standards §13.1 says (§10.8). No suppression is needed.
 
 ### 5.5 `secretfield` (go-standards §15.2; D40, D60)
-- **Secret type:** a named type whose name is exactly `Secret` and whose underlying type is `string`
-  or `[]byte`, from any package.
+- **Secret type:** a named type whose name is exactly `Secret` (`typeident.SecretName` from slice
+  3b on, D98) and whose underlying type is `string` or `[]byte`, from any package.
 - **Flags:**
   1. **Unexported Secret field.** A package-level named struct type with an unexported field of
      type `Secret` or `*Secret`, whose **value** method set lacks `Format(fmt.State, rune)` or
@@ -330,7 +335,7 @@ handler functions, for the analyzers that check them"):
 
 ## 6. Slice 3b
 
-### 6.0 Shared helpers (D94)
+### 6.0 Shared helpers (D94, D96)
 
 **`internal/flagident`** (package doc: "Package flagident identifies the calls that define a pflag
 flag, for the analyzers that check them"):
@@ -351,9 +356,19 @@ assigned to it, for the analyzers that follow a value through a variable"):
   included. It returns nil when `body` assigns `v` more than once or never, and when the one
   assignment gives `v` no expression of its own: a multi-value call, a range clause, `++`/`--` or
   an op-assignment such as `+=`. `:=`, `=` and `var x = e` are assignments; `var x T` is not.
+  It also returns nil for a package-level variable, which other functions may assign.
 - Task 3b-2 creates it. Its consumers are `persistflag` (§6.2's "local variable whose only
   assignment in the enclosing function is such a call") and `cobraout` (§6.4's identifier cases).
 - Tests use an analysistest fixture with one case per shape above.
+
+**`internal/constident`** (D96; package doc: "Package constident reads the constant value of an
+expression, for the analyzers that check constant arguments and fields"):
+- `func String(info *types.Info, e ast.Expr) (string, bool)` returns `e`'s value when `e` is a
+  constant string expression. A nil `e` is not one.
+- `func IsTrue(info *types.Info, e ast.Expr) bool` reports whether `e` is the constant `true`.
+- Task 3b-1 creates it. Its consumers are `flagname`, `persistflag`, `cobrahelp` and `cobraout`.
+- Tests use an analysistest fixture covering literals, named and typed constants, constant
+  expressions, and non-constant and non-string values.
 
 ### 6.1 `flagname` (GS-21; go-standards §6)
 - **Definer** (`flagident.Definer`, §6.0): a call to either:
@@ -382,7 +397,9 @@ assigned to it, for the analyzers that follow a value through a variable"):
   in {`json`, `verbose`, `config`, `log-format`}. A persistent flag set is either:
   - the direct result of calling `PersistentFlags()` on a value satisfying `cobraident.IsCommand`;
     or
-  - a local variable whose only assignment in the enclosing function is such a call.
+  - a local variable whose only assignment in the enclosing function is such a call. The enclosing
+    function is the enclosing function declaration; in a package-level initializer only the direct
+    form above is decided (D99).
 - **Ignores:**
   - non-constant names;
   - flag sets passed to another function or stored in a field (not decidable per function; GS-20
@@ -425,6 +442,7 @@ check such as `term.IsTerminal(int(os.Stdout.Fd()))`, canon audit correction 13)
 
 **2. Root `SilenceUsage`.** A call to `Execute`, `ExecuteC`, `ExecuteContext` or
 `ExecuteContextC`, where the receiver `E` satisfies `cobraident.IsCommand`, in a function `C`.
+`C` is the innermost function around the call, a declaration or a literal (D99).
 The analyzer resolves `E` to a set of literals and a constructor function `F`:
 - **`E` is a call to a same-package function `F`.** Every `return` statement in `F` (nested
   function literals excluded) must return either a cobra.Command composite literal (`&` or not), or
@@ -1287,10 +1305,10 @@ Show each with real command output:
   - The phrase "The ten tricorder rules" becomes the rule count after each slice: sixteen after 3a,
     twenty-one after 3b, twenty-seven after 3c, thirty after 3d.
   - Task 3a-3 adds `internal/enumident/` and `internal/cobraident/` to the layout list at
-    `README.md:40-42`, each with a one-line description. Task 3b-6 adds `internal/flagident/` and
-    `internal/varident/` the same way (D94).
+    `README.md:40-42`, each with a one-line description. Task 3b-6 adds `internal/flagident/`,
+    `internal/varident/` and `internal/constident/` the same way (D94, D96).
 - **Phase 1 design.** The D42(1) amendment note names D65 and the two new packages, as D43 did
-  (task 3a-3). Task 3b-6 extends it with D94 and its two packages.
+  (task 3a-3). Task 3b-6 extends it with D94 and D96 and their three packages.
 
 ## 13. Risks
 
