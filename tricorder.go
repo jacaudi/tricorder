@@ -10,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/benchloop"
 	"github.com/jacaudi/tricorder/analyzers/chandir"
 	"github.com/jacaudi/tricorder/analyzers/cobrahelp"
+	"github.com/jacaudi/tricorder/analyzers/cobraout"
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/cobravar"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
@@ -35,6 +36,7 @@ func All() []*analysis.Analyzer {
 		benchloop.Analyzer,
 		chandir.Analyzer,
 		cobrahelp.Analyzer,
+		cobraout.Analyzer,
 		cobrarune.Analyzer,
 		cobravar.Analyzer,
 		ctxname.Analyzer,

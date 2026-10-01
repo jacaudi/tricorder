@@ -3,6 +3,7 @@ package cobraident
 import (
 	"go/ast"
 	"go/types"
+	"slices"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -33,7 +34,12 @@ func IsHandlerField(name string) bool {
 // in files, each once, in the order they are found. A handler is a function
 // literal, or a function or method declared in files, assigned to a handler
 // field in a cobra.Command literal or by x.<Field> = v. Handlers declared in
-// other packages are skipped.
+// other packages are skipped, and so is any other value: a variable, a call
+// result, or an explicitly instantiated generic function (RunE: h[T]).
+//
+// A handler nested inside another handler's body is not returned on its own:
+// walking the outer body, function literals included, already covers it, so
+// a caller that walks every returned body sees each statement once.
 func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt {
 	decls := funcDecls(pass, files)
 	seen := map[*ast.BlockStmt]bool{}
@@ -50,7 +56,21 @@ func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt {
 			return true
 		})
 	}
-	return bodies
+	return outermost(bodies)
+}
+
+// outermost returns bodies without the ones nested inside another of them.
+func outermost(bodies []*ast.BlockStmt) []*ast.BlockStmt {
+	var outer []*ast.BlockStmt
+	for _, body := range bodies {
+		nested := slices.ContainsFunc(bodies, func(other *ast.BlockStmt) bool {
+			return other != body && other.Pos() <= body.Pos() && body.End() <= other.End()
+		})
+		if !nested {
+			outer = append(outer, body)
+		}
+	}
+	return outer
 }
 
 // funcDecls maps each function and method declared in files to its
