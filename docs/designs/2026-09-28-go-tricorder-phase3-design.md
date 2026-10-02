@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), after the slice-3b final review (D103, jacaudi), and after the slice-3c planning (D104–D112, jacaudi). Decisions D57–D112 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), after the slice-3b final review (D103, jacaudi), after the slice-3c planning (D104–D112, jacaudi), and after slice-3c plan gate 1 (D113–D118, jacaudi). Decisions D57–D118 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -110,6 +110,12 @@ approval of this design settles.
 | D110 | `internal/testident` (amends D65) | A new helper (§7.0) for the four test rules that ask "is this call method M of package `testing` on a `testing.T`, `B`, `F` or `TB`". The method is resolved through go/types: the value may be reached through a struct that embeds one of those types, an interface that embeds `testing.TB`, or a type parameter constrained by it. It also holds testify's two assertion package paths. Analyzers may depend on it. Task 3c-4, its first consumer, creates it | jacaudi (2026-10-02, option 1 of 3; the others were the static type of the receiver expression only, and no shared package). `t.Fatal` and `b.Fatal` resolve to the same method of the unexported `testing.common`, so the callee cannot tell `T` from `B`, and `fatalloop` must ignore `B`. The same principle as D101; the narrower reading misses a wrapper struct in three rules |
 | D111 | `testpanic` in `Must*` helpers and `init()` | Reported. §7.6 exempts recovering functions only; `libpanic`'s `Must*` and `init()` exemptions (§5.6, D79) do not apply in test files | jacaudi (2026-10-02, option 1 of 3). Uber: "Even in tests, prefer t.Fatal or t.FailNow over panics"; a test helper takes `t`. Accepted cost: a panicking `init()` in a test file is reported twice, by gochecknoinits and by `testpanic`. Exempting both would remove one corpus hit (stormglass `mustTime`) |
 | D112 | Readings of §7.1–§7.5, and two corrections | (1) `integtag`: only a `//go:build` line before the package clause counts, a legacy `// +build` line does not, and a line that fails to parse is not reported; one more analysistest run sets the `integration` tag. (2) `testifymix`: any import form counts, and helpers and subtests in the file are checked. (3) `testrelpath`: package-level `os` functions only; flags are tested against the analyzed program's `os` constants; `t.Chdir` exempts its whole function declaration; the message quotes the path as written. (4) `assertreuse`: the variable is a local with exactly one assignment, from `New` on a `*testing.T` parameter; only function declarations are walked; a position is reported once. (5) `fatalloop`: the setup shape is exactly `if <ident> != nil`, with the call directly in that body. The wording is in §7.1–§7.5. Corrections: GS-29's cell keeps `usetesting (MkdirTemp, CreateTemp, Chdir)` (§9.4), and `internal/panicident` exports only the recover walk (§7.0) | jacaudi (2026-10-02, "approve all"). Each reading is the conservative one, which reports less, except the `// +build` case: that follows §7.1's text, and gofmt has written the `//go:build` line since Go 1.17. All were found by building the six analyzers in a scratch copy before the plan was written |
+| D113 | `scope.TestFiles` (slice-3c plan gate 1, principles review B1) | `internal/scope` gains `func TestFiles(pass *analysis.Pass) []*ast.File`: the pass's `_test.go` files, generated files excluded (§7). The six test rules and `benchloop` range over it. Task 3c-3 adds it and switches `benchloop` | jacaudi (2026-10-02, option 1 of 3; the others were the new rules only, and leaving the copies). The selection was written into five new analyzers and already existed in `benchloop`: six copies of one rule, past DRY tier A and the Rule of Three. No new package, and no finding changes |
+| D114 | `testident.IsPtr` replaces `IsT` (principles review S1; amends D110 and §7.0) | `func IsPtr(t types.Type, recv Receiver) bool` reports whether `t` is a pointer to the testing type `recv` names. `assertreuse` asks for `T`. `benchloop`, whose own copy of the check goes, asks for `B`; task 3c-4 switches it | jacaudi (2026-10-02, option 1 of 2; the other was keeping `IsT` and recording `benchloop` as out of scope). `IsT` had one caller and a twin in `benchloop`, so the `testing` import path had two homes |
+| D115 | `testident.Method` uses the static receiver type (principles review S2; amends D110) | The testing type is decided from the static type of the receiver expression, not by walking embedded fields. A struct that embeds `*testing.T`, `B` or `F` is not recognised. An alias, a method expression, an interface that embeds `testing.TB`, a type parameter constrained by it and a struct that embeds `testing.TB` still are. Known gap: a test harness that wraps `*testing.T` in a struct is unchecked by `testifymix`, `assertreuse` and `fatalloop` | jacaudi (2026-10-02, option 1 of 2; it reverses D110's reading on new evidence). None of the 264 `_test.go` files in the three corpora embeds a testing type in a struct, and the walk cost 26 lines: YAGNI, as D102 declined a shape "none of the three corpora contains" |
+| D116 | D105 covers only the variable passed directly (slice-3c plan gate 1, S1) | A root command that reaches a callee indirectly is still followed and reported: inside a composite literal (`setup(app{root: root})`), through another variable (`alias := root; configure(alias)`), or in a slice. §6.4 lists it as a known false positive with its nolint text | jacaudi (2026-10-02, option 1 of 2; the other was treating any bare use of the variable as an escape). None of the three corpora has these shapes (YAGNI, as D102 and D115), and the wider rule would leave more roots unchecked |
+| D117 | `fatalloop`: `else if err != nil` is the setup shape (plan gate 1, S2) | `else if <ident> != nil { t.Fatal… }` is exempt: an `else if` is an `if` with that condition. A plain `else` branch is reported (§7.5) | jacaudi (2026-10-02, option 1 of 2). §7.5's Exempt bullet already covers it, and it reports less; the Readings bullet's "an `else` branch" meant a plain `else` |
+| D118 | "The type is exactly `error`" stays at two copies (plan gate 1, S4) | `enumtext.isError` and one line in `fatalloop` are left as they are. A third copy extracts it | jacaudi (2026-10-02, option 1 of 2; the other was `typeident.IsError`). It is one line of go/types idiom, shared shape rather than knowledge that changes; the Rule of Three allows a second copy |
 
 ## 4. Slices and task order
 
@@ -154,8 +160,8 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 |---|---|---|---|---|
 | 1 | `internal/objident` (§7.0, D106): `enumident`, `libpanic`, `sprintfbytes`, `chandir`, `cobraout`, `cobractx` and `secretfield` switch to it; `cobraident.FuncDecls` replaces `cobraout.declOf`; `secretfield`'s `%p` check reads its format with `constident.String` | refactor (A/B on the rewritten files) | 0 (no finding changes) | 218 |
 | 2 | Cobra follow-ups: `cobraout` exempts `Stat()` (D104) and gives up on a root passed to a call (D105); the three message wordings (D108); `cobrahelp`'s `Short` edge cases (D109) | fix | 0 | 218 |
-| 3 | `integtag` (§7.1) | new | ≤ 2/0/0/0 | 218 |
-| 4 | `internal/testident` (§7.0, D110) and `testifymix` (§7.2), and testify added to `e2e/testdata/current/go.mod` | new | 0 | 218 |
+| 3 | `scope.TestFiles` (§7, D113; `benchloop` switches to it) and `integtag` (§7.1) | new | ≤ 2/0/0/0 | 218 |
+| 4 | `internal/testident` (§7.0, D110, D114, D115; `benchloop` switches to `IsPtr`) and `testifymix` (§7.2), and testify added to `e2e/testdata/current/go.mod` | new | 0 | 218 |
 | 5 | `testrelpath` (§7.3) | new | low, unmeasured | 218 |
 | 6 | `assertreuse` (§7.4) | new | 0 | 218 |
 | 7 | `fatalloop` (§7.5) | new | 17/29/33/0 | 219 |
@@ -495,6 +501,10 @@ The analyzer resolves `E` to a set of literals and a constructor function `F`:
   in the same function body, `E` is unresolvable: the callee may set `SilenceUsage`. Calls in
   nested function literals, conversions and builtin calls count. A method call on the variable
   (`root.AddCommand(…)`) does not.
+- **Known false positive (D116).** Only the variable itself, passed directly, is covered. A root
+  that reaches the callee inside a composite literal (`setup(app{root: root})`), through another
+  variable (`alias := root; configure(alias)`) or in a slice is still followed and reported.
+  Suppress it with `//nolint:tricorder // cobraout: SilenceUsage set in <helper>`.
 
 A resolved call is reported when some literal in the set has no `SilenceUsage` key set to constant
 `true`, **and** neither `C`'s body nor `F`'s body (nested function literals excluded) contains an
@@ -519,10 +529,13 @@ This resolves diyddns's `rootCmd().Execute()` and `newRootCmd().ExecuteContext(c
 
 ## 7. Slice 3c
 
-All six analyzers look only at `_test.go` files. Tasks 3c-1 and 3c-2 come first (D107): the D106
-refactor (§7.0) and the cobra follow-ups (§6.1, §6.3–§6.5).
+All six analyzers look only at `_test.go` files: each ranges over `scope.TestFiles(pass)`, the
+pass's `_test.go` files with generated files excluded (D113). Task 3c-3 adds that function to
+`internal/scope` and switches `benchloop`, which held the one earlier copy of the selection.
+Tasks 3c-1 and 3c-2 come first (D107): the D106 refactor (§7.0) and the cobra follow-ups (§6.1,
+§6.3–§6.5).
 
-### 7.0 Shared helpers (D88, D106, D110)
+### 7.0 Shared helpers (D88, D106, D110, D114, D115)
 
 **`internal/objident`** (D106; package doc: "Package objident identifies the object an expression
 or a call denotes, for the analyzers that match predeclared identifiers and package-level
@@ -558,25 +571,27 @@ map[*types.Func]*ast.FuncDecl` maps each function and method declared with a bod
 its declaration. It is `Handlers`' existing lookup, exported; `cobraout` uses it to find its
 constructor `F` (§6.4), in place of its own `declOf`.
 
-**`internal/testident`** (D110; package doc: "Package testident identifies calls on the testing
+**`internal/testident`** (D110, D114, D115; package doc: "Package testident identifies calls on the testing
 package's types and names testify's assertion packages, for the analyzers that check tests"):
 - `func Method(info *types.Info, call *ast.CallExpr) (recv Receiver, name string)` returns the
   testing type `call`'s method is called on and the method's name, when `call` invokes a method of
   package `testing` on a `testing.T`, `testing.B`, `testing.F` or `testing.TB` value. Otherwise
   `recv` is `""`. `Receiver` is a string type with the constants `T`, `B`, `F` and `TB`.
-  - The method is resolved through go/types (`types.Info.Selections`). The first of `testing.T`,
-    `B` and `F` on the path from the receiver through embedded fields decides `recv`; when there
-    is none, a method whose own receiver is `testing.TB` gives `TB`.
-  - So these count: a struct that embeds `*testing.T`, at any depth; an interface that embeds
-    `testing.TB`; a type parameter constrained by `testing.TB`; an alias; a method expression
-    `(*testing.T).Fatal(t, …)`.
-  - These do not: a method value called through a variable (`fail := t.Fatal; fail()`), a
-    same-named method of another type, and `testing.M` and `testing.PB` methods.
-- `func IsT(t types.Type) bool` reports whether `t` is `*testing.T`.
+  - The method is resolved through go/types (`types.Info.Selections`). The static type of the
+    receiver expression decides `recv` when it is, or points to, `testing.T`, `B` or `F`;
+    otherwise a method whose own receiver is `testing.TB` gives `TB` (D115).
+  - So these count: an alias; a method expression `(*testing.T).Fatal(t, …)`; an interface that
+    embeds `testing.TB`; a type parameter constrained by `testing.TB`; a struct that embeds
+    `testing.TB`.
+  - These do not: a struct that embeds `*testing.T`, `B` or `F` (D115; a known gap, since no
+    corpus has one); a method value called through a variable (`fail := t.Fatal; fail()`); a
+    same-named method of another type; `testing.M` and `testing.PB` methods.
+- `func IsPtr(t types.Type, recv Receiver) bool` reports whether `t` is a pointer to the testing
+  type `recv` names (D114). `assertreuse` asks for `T`, and `benchloop` for `B`.
 - `AssertPath` and `RequirePath` are the import paths `github.com/stretchr/testify/assert` and
   `github.com/stretchr/testify/require`.
-- Task 3c-4 creates it. Its consumers are `testifymix`, `testrelpath`, `assertreuse` and
-  `fatalloop`.
+- Task 3c-4 creates it. Its consumers are `testifymix`, `testrelpath`, `assertreuse`,
+  `fatalloop` and `benchloop` (`IsPtr` only, D114).
 - Tests use a module-layout analysistest fixture with a probe analyzer, with one case per shape
   above.
 
@@ -681,7 +696,7 @@ recover a panic, for the analyzers that report panics"):
 - **Readings (D110, D112):**
   - `v` is a local variable whose only assignment in the enclosing function declaration's body is
     the `New` call (`varident.SoleValue`, D100); a variable assigned again is not followed;
-  - `x` is an identifier that denotes a parameter of type `*testing.T` (`testident.IsT`); a local
+  - `x` is an identifier that denotes a parameter of type `*testing.T` (`testident.IsPtr`); a local
     copy of it, and a `testing.TB` parameter, are not followed;
   - the `Run` call is one where `testident.Method` returns `T` and `Run`, with two arguments;
   - only function declarations are walked: a test function held in a package-level variable, an
@@ -695,13 +710,14 @@ recover a panic, for the analyzers that report panics"):
   `*ast.FuncLit`. A function literal is a boundary: `t.Run` closures, goroutines and helpers are not
   "in the loop".
 - **Exempt:** the setup shape. The call is a statement directly in the body of an `if` whose
-  condition is `<ident> != nil`, where `<ident>` has type `error`.
+  condition is `<ident> != nil`, where `<ident>` has type `error`. An `else if` with that
+  condition is such an `if` (D117).
 - **Ignores:** `*testing.B` (benchmark loops); `*testing.F`; testify `require`.
 - **Readings (D110, D112):**
   - the receiver is decided by `testident.Method` (§7.0): `T` and `TB` are checked;
   - the setup shape is exact: the condition, with parentheses removed, is `<ident> != nil`,
     `<ident>`'s type is `error` itself, and the call is an expression statement directly in the
-    `if` body. `nil != err`, an `else` branch, a nested block, a compound condition, a selector
+    `if` body. `nil != err`, a plain `else` branch, a nested block, a compound condition, a selector
     (`res.err`) and a concrete error type are all reported.
 - **Reports at:** the call.
 - **Message:** `t.<M> in a loop stops at the first failing case; use t.Error and continue, or a t.Run subtest (Go test comments: keep going)`.
