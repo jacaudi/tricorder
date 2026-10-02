@@ -146,7 +146,7 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 - **Tests first.** Every task that changes behaviour shows its failing test before the
   implementation (TDD). Task 1 is a refactor: its new package has a failing test first, and for
   the files it rewrites the proof is that every existing test passes unchanged. The `benchloop`
-  switches in Tasks 3 and 4 are proven the same way, with Task 3's fixture that pins it first. Task 9 is
+  switches in Tasks 3 and 4 are proven the same way, each after a fixture that pins it first. Task 9 is
   documentation only; its Test note says what proves it.
 - **Golden files.**
   - `e2e/testdata/upstream/expected.txt` is only ever written by
@@ -169,7 +169,8 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   `test`, `floor:check` and `e2e`. Tasks 1–8 also run the self-lint once more on a fresh cache,
   and so does a fix round that changes Go code:
   `rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"`,
-  which must print `0 issues.`.
+  which must print `0 issues.`. Each block that runs it starts with
+  `rtk proxy mkdir -p /tmp/go-tricorder-phase3c`, so the cache directory can always be made.
 - **Churn (design D58, §11.2).** The run contract's "session scratchpad" for this run is the
   fixed directory `/tmp/go-tricorder-phase3c/churn/`, because a builder has no access to
   the planning session's scratchpad path.
@@ -222,7 +223,7 @@ done
 ```
 
 - **Starting or resuming a task.**
-  - A fresh dispatch of a task starts with this check:
+  - A fresh dispatch of a task starts with this check. Run:
     ```bash
     # raw output
     cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
@@ -270,7 +271,7 @@ done
 | `analyzers/sprintfbytes/testdata/go119/{a.go,a.go.golden,dot/dot.go}`, `internal/enumident/testdata/a/a.go`, `analyzers/chandir/testdata/a/a.go`, `analyzers/cobraout/testdata/src/silence/silence.go` | 1 | Fixtures that pin the behaviour the refactor keeps |
 | `analyzers/cobraout/{writes,silence}.go`, `analyzers/cobrahelp/cobrahelp.go`, `analyzers/flagname/{flagname,doc}.go`, `analyzers/cobractx/{cobractx,doc}.go`, and their `testdata` | 2 | The cobra follow-ups (design D104, D105, D108, D109, D116) |
 | `internal/scope/scope.go`, `internal/scope/scope_test.go`, `internal/scope/testdata/a/*`, `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a.go` | 3 | `scope.TestFiles` (design D113) and its test; its one earlier copy removed, with a fixture that pins `benchloop` to test files first |
-| `internal/testident/{doc,testident,testident_test}.go`, `internal/testident/testdata/a/*`, `analyzers/benchloop/benchloop.go` | 4 | "This call is method M of package testing on a `testing.T`, `B`, `F` or `TB`", and `IsPtr` (design §7.0, D110, D114, D115), with their tests |
+| `internal/testident/{doc,testident,testident_test}.go`, `internal/testident/testdata/a/*`, `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a_test.go` | 4 | "This call is method M of package testing on a `testing.T`, `B`, `F` or `TB`", and `IsPtr` (design §7.0, D110, D114, D115), with their tests; a fixture pins `benchloop`'s type check before it switches |
 | `internal/panicident/{doc,panicident,panicident_test}.go`, `internal/panicident/testdata/a/*`, `analyzers/libpanic/libpanic.go`, `analyzers/libpanic/testdata/a/a.go` | 8 | The recover walk, moved out of `libpanic` (design §7.0, D88), and the fixtures that pin it first |
 | `analyzers/<rule>/**` | 3–8 | One analyzer per task |
 | `tricorder.go` | 3–8 | One import and one `All()` line per analyzer |
@@ -290,7 +291,8 @@ none is left as a ruling.
   commit (D73).
 - **Task 1 is the only `Kind: refactor` task, and the only one that replaces existing source
   files whole.** (`e2e/testdata/current/expected.txt` is replaced whole in Tasks 3–8, by the
-  Global Constraints' golden rule.) It replaces nine source files, so the blind A/B applies to those nine. Its first step
+  Global Constraints' golden rule: each replacement is the previous content plus that task's one
+  line, kept sorted, as a registry entry is; Phase 1 D42(8). It is not a rewrite.) It replaces nine source files, so the blind A/B applies to those nine. Its first step
   adds fixtures that pass on the code as it is and still pass after it; they pin the two narrow
   spots design D106 keeps (`sprintfbytes` matches only the qualified `fmt.Sprintf(…)` form, and
   `enumident` does not look through `(iota)`), `cap` as a neutral channel use, and a generic
@@ -316,10 +318,15 @@ none is left as a ruling.
   implies it ("denotes the predeclared identifier `name`"); a test pins it.
 - **Design D104's `Stat` exemption is matched as `Fd` already was:** by the method name on a
   stream selector that is the receiver of a call, through parentheses. An uncalled method value
-  (`f := os.Stdout.Stat`) is still reported.
+  (`_ = os.Stdout.Stat`) is still reported; a fixture pins it.
 - **Design D105's "is an argument of any call"** is the variable itself, with or without
   parentheses, as D116 confirms. Fixtures pin both sides: `parent.AddCommand(root)` makes the
   root unresolvable, and the indirect shapes D116 names stay reported.
+- **`scope.IsTestFile` becomes unexported in Task 3.** Once `benchloop` ranges over
+  `scope.TestFiles` it has no caller outside `internal/scope`. Task 3 pins `benchloop` with a
+  fixture first, then makes both edits.
+- **`integtag.constrained` takes only the file;** `requiresTag` keeps design §7.1's `tag`
+  parameter.
 - **Design D109's "first word"** is `strings.Fields(s)[0]`: the text up to the first white-space
   character after the trim.
 - **`testrelpath` calls `typeutil.Callee` once as well as `objident.PkgFunc`.** `PkgFunc` gives
@@ -353,7 +360,7 @@ none is left as a ruling.
   0 / 0 / 0 (≤ 2 / 0 / 0). None of the three corpora imports testify, so `testifymix`'s and
   `assertreuse`'s zeros come from their absence.
 - **Verified before writing.** Every file in this plan was built in a scratch copy of `main` at
-  `5b9893d`, one signed commit per task; the branch base, `d2c8784`, differs from it only in the
+  `5b9893d`, one signed commit per task; the branch base, `c081635`, differs from it only in the
   design document. With all nine tasks applied, `task ci` passed there, the upstream golden had
   220 lines, and this plan's churn numbers were measured. The plan text was generated from those
   commits, and its step objects were replayed on a second clean clone: after every task the
@@ -371,16 +378,38 @@ and the lint on a simplified copy. Their findings, and what this revision did:
 
 | Finding | Disposition |
 |---|---|
-| Correctness B1: Tasks 2 and 8 replaced existing files whole with no `Kind:` mark | Those replacements are targeted replace and insert steps now, as in slice 3b. Only Task 1, the refactor, replaces files whole and carries `Kind: refactor` |
+| Correctness B1: Tasks 2 and 8 replaced existing files whole with no `Kind:` mark | Those replacements are targeted replace and insert steps now, as in slice 3b. Only Task 1, the refactor, replaces source files whole and carries `Kind: refactor` |
 | Principles B1: the "test files only" selection was copied into five new analyzers and `benchloop` | jacaudi decided: design D113. Task 3 adds `scope.TestFiles`; the six test rules and `benchloop` call it |
 | Principles S1: `testident.IsT` had one caller and a twin in `benchloop` | jacaudi decided: design D114. `testident.IsPtr` serves `assertreuse` and `benchloop` (Task 4) |
-| Principles S2: the embedded-struct walk had no instance in 264 corpus test files | jacaudi decided: design D115. `testident.Method` uses the static receiver type; the wrapper-struct fixtures became negative cases that pin the gap |
+| Principles S2: the embedded-struct walk had no instance in 264 corpus test files | jacaudi decided: design D115. `testident.Method` uses the static receiver type; two wrapper-struct negatives in `testident`'s fixture pin the gap |
 | Correctness S1: `cobraout` still reports a root that reaches a callee inside a literal, through an alias or in a slice | jacaudi decided: design D116. A documented false positive with a nolint text (§6.4); Task 2's fixtures pin each shape and `parent.AddCommand(root)` |
 | Correctness S2: `fatalloop` exempts `else if err != nil`, which §7.5's two bullets read differently | jacaudi decided: design D117 (exempt). One fixture added |
 | Correctness S3: with the scratch directory missing, the fresh-cache lint fell back to the default cache and still printed `0 issues.` | The task start check and the done criteria run `mkdir -p` on the scratch directory first |
 | Correctness S4 and principles minors: a second copy of the "type is `error`" check | jacaudi decided: design D118 (leave two; extract on the third) |
 | Principles minors, behaviour-identical | Applied: `strings.Fields` for `cobrahelp`'s first word; `cobraout`'s one-use `inspects` and `testrelpath`'s `writeFlags` inlined; `panicident`'s two identical switch arms merged; `chandir`'s argument-count guard and `cobraout`'s `.Origin()` removed (both could not be false); `testrelpath` resolves the callee once |
 | Correctness minors | `TestIntegtagWithTag` fails without its tag; `(os.Stdout.Stat)()` has a fixture; the Global Constraints say `scope.TestFiles` and word the test-cache rule correctly; the done criteria and the start check carry `Run:` labels. The rest are parked below |
+
+## Plan gate 2 dispositions
+
+Plan gate 2 was the same two reviews on the revised plan. Neither found a Blocking issue. The
+correctness review replayed the rendered text again (nine identical trees, every `Expected:`
+matched, 57 replace anchors unique) and killed 107 of 119 mutants; the principles review
+confirmed the three round-1 findings resolved in the code. Their findings, and what this
+revision did:
+
+| Finding | Disposition |
+|---|---|
+| Correctness S1: after D115, a `Chdir` called through a struct that embeds `*testing.T` no longer exempts its function in `testrelpath` | jacaudi decided: reported and documented (design D115 and §7.3, with the nolint text). Task 5 has the fixture |
+| Correctness S2: `current/expected.txt` is replaced whole in Tasks 3–8 without a `Kind:` mark | Ruling, above: each replacement only adds that task's line to a sorted list (Phase 1 D42(8)), as in slices 3a and 3b. The round-1 row now says "source files" |
+| Principles S1: 19 fixture lines left from the removed walk killed no mutant | Deleted. `testident`'s fixture keeps two wrapper-struct negatives |
+| Correctness M1–M3: three unpinned behaviours (the uncalled `Stat` method value; `benchloop`'s type check on the negative side; a value `testing.T` receiver) | One fixture each; each mutant now fails |
+| Correctness M5: a resumed task skipped the start check's `mkdir` | Every block that runs the fresh-cache lint starts with `mkdir -p` on the scratch directory |
+| Principles minors | `scope.IsTestFile` is unexported; `testident`'s one-use `receiver` and `integtag.constrained`'s one-value parameter are gone; the `useValue(*root)` fixture, a shape D116 does not name, is deleted; the roadmap text names `scope.TestFiles` and D116 |
+| Correctness M4, M6 and principles minor 5 | M6 fixed (the start check has its `Run:` label). M4 and the hand-synced decision range are parked below |
+
+After these fixes the scratch copy was rebuilt as nine signed commits and the plan replayed on a
+clean clone again, with an identical tree after every task. No third gate was run: neither
+round-2 review found a Blocking issue.
 
 ---
 
@@ -1973,6 +2002,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -2071,11 +2101,13 @@ func (c *Command) Execute() error { return nil }
 		return err
 	}
 	_ = os.Stdout.Name() // want `command handler writes to os.Stdout;`
+	_ = os.Stdout.Stat   // want `command handler writes to os.Stdout;`
 	var p printer
 ```
 
    A `Stat()` receiver is exempt, as a `Fd()` receiver is, with or without parentheses around the
-   stream or the callee (design D104). `Name()` is still reported.
+   stream or the callee (design D104). `Name()` is still reported, and so is the method value
+   `os.Stdout.Stat` when it is not called.
 
 3. At the end of `analyzers/cobraout/testdata/src/silence/silence.go`, replace the last function
 
@@ -2215,13 +2247,11 @@ func constructorPassesChild() {
 
 // Only the variable passed directly is unresolvable (design D116). A root
 // that reaches a call some other way is still followed, so each of the next
-// four is reported.
+// three is reported.
 
 func setupApp(a app) { a.root.SilenceUsage = true }
 
 func configureAll(cmds ...*cobra.Command) {}
-
-func useValue(cmd cobra.Command) {}
 
 func heldInLiteralPassed() {
 	root := loud()
@@ -2240,12 +2270,6 @@ func heldInSlicePassed() {
 	root := loud()
 	cmds := []*cobra.Command{root}
 	configureAll(cmds...)
-	_ = root.Execute() // want `root command runs without SilenceUsage`
-}
-
-func dereferencedPassed() {
-	root := loud()
-	useValue(*root)
 	_ = root.Execute() // want `root command runs without SilenceUsage`
 }
 
@@ -2270,8 +2294,8 @@ func passedToMethod() {
      (`anotherVariablePassed`, `sameNamePassed`), a field of the root passed (`fieldPassed`), and
      a constructor that passes a different variable (`constructorPassesChild`);
    - still reported, because only the variable passed directly counts (design D116): the root
-     held in a composite literal (`heldInLiteralPassed`), an alias of it (`aliasPassed`), a
-     slice that holds it (`heldInSlicePassed`) and a dereference of it (`dereferencedPassed`).
+     held in a composite literal (`heldInLiteralPassed`), an alias of it (`aliasPassed`) and a
+     slice that holds it (`heldInSlicePassed`).
 
 4. In `analyzers/cobrahelp/testdata/src/a/a.go`, the three runnable-command patterns take the new
    message, and `shortEdges` is new. Make these 2 replacements, in this order.
@@ -2426,7 +2450,7 @@ contains each of these:
 - `writes/writes.go:42:16: unexpected diagnostic: command handler writes to os.Stdout`
 - `writes/writes.go:48:16: unexpected diagnostic: command handler writes to os.Stdout`
 - `silence/silence.go:264:11: unexpected diagnostic: root command runs without SilenceUsage`
-- `silence/silence.go:403:11: unexpected diagnostic: root command runs without SilenceUsage`
+- `silence/silence.go:395:11: unexpected diagnostic: root command runs without SilenceUsage`
 - ``a/a.go:134: no diagnostic was reported matching `Short ends with a period` ``
 - ``a/a.go:141:32: unexpected diagnostic: Short starts lower-case``
 - ``does not match pattern `flag shorthand "out" is more than one ASCII character` ``
@@ -2872,6 +2896,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -2899,7 +2924,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
 rtk proxy git add analyzers/cobraout analyzers/cobrahelp analyzers/flagname analyzers/cobractx RULES.md
-rtk proxy git commit -m "fix(cobra): slice-3b follow-ups in cobraout, cobrahelp, flagname and cobractx" -m "Phase 3 design D104, D105, D108, D109 and D116. cobraout: a Stat() receiver is exempt like Fd(), and a root command variable that is passed to a call, in the caller or in the constructor, is unresolvable, so a helper that sets SilenceUsage no longer causes a report. Only the variable passed directly counts (D116): a root held in a composite literal, an alias, a slice or a dereference is still followed, and fixtures pin each. cobrahelp: Short is judged after its surrounding white space is trimmed, a first word with an upper-case letter in it (gRPC, iOS) is not a lower-case start, and the runnable-command message names the missing fields in its advice. flagname and cobractx: reworded messages; cobractx names context.WithoutCancel and cites Google's best practices. RULES.md: the TR-flagname and TR-cobrahelp Rule cells, and D104, D105 and D109 in the Source cells. Churn unchanged: cobraout 0, 0, 0; cobrahelp 0, 14, 5; flagname 0, 0, 0; cobractx 0, 0, 1." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+rtk proxy git commit -m "fix(cobra): slice-3b follow-ups in cobraout, cobrahelp, flagname and cobractx" -m "Phase 3 design D104, D105, D108, D109 and D116. cobraout: a Stat() receiver is exempt like Fd(), while the uncalled method value is still reported, and a root command variable that is passed to a call, in the caller or in the constructor, is unresolvable, so a helper that sets SilenceUsage no longer causes a report. Only the variable passed directly counts (D116): a root held in a composite literal, an alias or a slice is still followed, and fixtures pin each. cobrahelp: Short is judged after its surrounding white space is trimmed, a first word with an upper-case letter in it (gRPC, iOS) is not a lower-case start, and the runnable-command message names the missing fields in its advice. flagname and cobractx: reworded messages; cobractx names context.WithoutCancel and cites Google's best practices. RULES.md: the TR-flagname and TR-cobrahelp Rule cells, and D104, D105 and D109 in the Source cells. Churn unchanged: cobraout 0, 0, 0; cobrahelp 0, 14, 5; flagname 0, 0, 0; cobractx 0, 0, 1." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -2917,18 +2942,55 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Modify: `internal/scope/scope.go`, `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a.go`, `tricorder.go`, `e2e/testdata/current/expected.txt`, `RULES.md`
 
 **Interfaces:**
-- Consumes: `scope.Files(pass *analysis.Pass, tests bool) []*ast.File` and
-  `scope.IsTestFile(pass *analysis.Pass, f *ast.File) bool`, which exist, and the standard
-  library's `go/build/constraint`.
+- Consumes: `scope.Files(pass *analysis.Pass, tests bool) []*ast.File`, which exists, and the
+  standard library's `go/build/constraint`.
 - Produces:
   - `scope.TestFiles(pass *analysis.Pass) []*ast.File` (design D113): the pass's `_test.go`
     files, generated files excluded. Tasks 4 to 8 use it; `benchloop` and `integtag` use it from
     this task on.
+  - `scope.IsTestFile` becomes the unexported `isTestFile`: after `benchloop` switches, nothing
+    outside `internal/scope` calls it.
   - `integtag.Analyzer` (name `integtag`). Nothing else is exported; `requiresTag` and
     `constrained` are unexported and tested from inside the package.
   - `benchloop.Analyzer` reports exactly what it did before.
 
-- [ ] **Step 1: Write `scope.TestFiles`'s failing test.**
+- [ ] **Step 1: Pin what `benchloop` must keep doing.**
+
+`benchloop` holds the one earlier copy of the test-file selection, which this task replaces.
+Before anything changes, give its fixture
+`analyzers/benchloop/testdata/go124/a.go` a benchmark in a non-test file, which the rule must not inspect. Replace
+
+```
+
+func work() int { return 1 }
+```
+
+   with
+
+```
+
+import "testing"
+
+func work() int { return 1 }
+
+// BenchmarkInLibrary is not in a _test.go file, so the rule does not inspect it.
+func BenchmarkInLibrary(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		work()
+	}
+}
+```
+
+Run:
+```bash
+# raw output
+cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy go test -count=1 ./analyzers/benchloop/
+```
+Expected: `ok  	github.com/jacaudi/tricorder/analyzers/benchloop`. The analyzer is not changed yet: the new
+case describes what it already does.
+
+- [ ] **Step 2: Write `scope.TestFiles`'s failing test.**
 
 The six test rules of this slice inspect only `_test.go` files, and `benchloop` already does.
 That selection gets one home (design D113). It is tested through a probe analyzer, as
@@ -2999,7 +3061,7 @@ Create `internal/scope/testdata/a/gen_test.go`, a generated test file, which is 
 package a
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [ ] **Step 3: Run it to verify it fails**
 
 Run:
 ```bash
@@ -3009,11 +3071,11 @@ rtk proxy go test -count=1 ./internal/scope/
 ```
 Expected: a failure whose output contains `undefined: TestFiles` and `FAIL`.
 
-- [ ] **Step 3: Implement `scope.TestFiles`.**
+- [ ] **Step 4: Implement `scope.TestFiles`.**
 
-In `internal/scope/scope.go`, add the `slices` import and the function. Make these 2 replacements, in this order.
+In `internal/scope/scope.go`, add the `slices` import and the function, and unexport `IsTestFile`. Make these 3 replacements, in this order.
 
-   Replacement 1 of 2. Replace
+   Replacement 1 of 3. Replace
 
 ```
 	"go/ast"
@@ -3028,11 +3090,29 @@ In `internal/scope/scope.go`, add the `slices` import and the function. Make the
 	"strings"
 ```
 
-   Replacement 2 of 2. Replace
+   Replacement 2 of 3. Replace
+
+```
+		}
+		if !tests && IsTestFile(pass, f) {
+			continue
+```
+
+   with
+
+```
+		}
+		if !tests && isTestFile(pass, f) {
+			continue
+```
+
+   Replacement 3 of 3. Replace
 
 ```
 
 // IsTestFile reports whether f is a _test.go file.
+func IsTestFile(pass *analysis.Pass, f *ast.File) bool {
+	return strings.HasSuffix(pass.Fset.Position(f.Package).Filename, "_test.go")
 ```
 
    with
@@ -3041,13 +3121,15 @@ In `internal/scope/scope.go`, add the `slices` import and the function. Make the
 
 // TestFiles returns the pass's _test.go files, generated files excluded.
 func TestFiles(pass *analysis.Pass) []*ast.File {
-	return slices.DeleteFunc(Files(pass, true), func(f *ast.File) bool { return !IsTestFile(pass, f) })
+	return slices.DeleteFunc(Files(pass, true), func(f *ast.File) bool { return !isTestFile(pass, f) })
 }
 
-// IsTestFile reports whether f is a _test.go file.
+// isTestFile reports whether f is a _test.go file.
+func isTestFile(pass *analysis.Pass, f *ast.File) bool {
+	return strings.HasSuffix(pass.Fset.Position(f.Package).Filename, "_test.go")
 ```
 
-- [ ] **Step 4: Run it to verify it passes**
+- [ ] **Step 5: Run it to verify it passes**
 
 Run:
 ```bash
@@ -3056,41 +3138,6 @@ cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
 rtk proxy go test -count=1 ./internal/scope/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/internal/scope`.
-
-- [ ] **Step 5: Pin what `benchloop` must keep doing.**
-
-`benchloop` holds the one earlier copy of the selection. Before switching it, give its fixture
-`analyzers/benchloop/testdata/go124/a.go` a benchmark in a non-test file, which the rule must not inspect. Replace
-
-```
-
-func work() int { return 1 }
-```
-
-   with
-
-```
-
-import "testing"
-
-func work() int { return 1 }
-
-// BenchmarkInLibrary is not in a _test.go file, so the rule does not inspect it.
-func BenchmarkInLibrary(b *testing.B) {
-	for i := 0; i < b.N; i++ {
-		work()
-	}
-}
-```
-
-Run:
-```bash
-# raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
-rtk proxy go test -count=1 ./analyzers/benchloop/
-```
-Expected: `ok  	github.com/jacaudi/tricorder/analyzers/benchloop`. The analyzer is not changed yet: the new
-case describes what it already does.
 
 - [ ] **Step 6: Switch `benchloop` to `scope.TestFiles`.**
 
@@ -3118,7 +3165,9 @@ Run:
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
 rtk proxy go test -count=1 ./analyzers/benchloop/
 ```
-Expected: `ok  	github.com/jacaudi/tricorder/analyzers/benchloop`. Its tests pass unchanged.
+Expected: `ok  	github.com/jacaudi/tricorder/analyzers/benchloop`. Its tests pass unchanged. (Between the
+previous step and this one `benchloop` does not compile, because `scope.IsTestFile` is
+gone; that is expected.)
 
 - [ ] **Step 7: Write `integtag`'s failing tests.**
 
@@ -3237,7 +3286,7 @@ func TestConstrained(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parser.ParseFile: %v", err)
 			}
-			if got := constrained(f, "integration"); got != tt.want {
+			if got := constrained(f); got != tt.want {
 				t.Errorf("constrained() = %t, want %t for:\n%s", got, tt.want, tt.src)
 			}
 		})
@@ -3442,7 +3491,7 @@ const (
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.TestFiles(pass) {
 		name := pass.Fset.Position(f.Package).Filename
-		if strings.HasSuffix(name, fileSuffix) && !constrained(f, integrationTag) {
+		if strings.HasSuffix(name, fileSuffix) && !constrained(f) {
 			pass.Reportf(f.Package, "integration test file lacks a //go:build integration constraint; add it so go test ./... skips it (go-standards §8.1)")
 		}
 	}
@@ -3450,9 +3499,10 @@ func run(pass *analysis.Pass) (any, error) {
 }
 
 // constrained reports whether f has a //go:build line before its package
-// clause that requires tag. A line that does not parse counts as requiring
-// it: the go command rejects such a file before any analyzer runs.
-func constrained(f *ast.File, tag string) bool {
+// clause that requires the integration tag. A line that does not parse
+// counts as requiring it: the go command rejects such a file before any
+// analyzer runs.
+func constrained(f *ast.File) bool {
 	for _, group := range f.Comments {
 		if group.Pos() > f.Package {
 			break
@@ -3462,7 +3512,7 @@ func constrained(f *ast.File, tag string) bool {
 				continue
 			}
 			expr, err := constraint.Parse(c.Text)
-			return err != nil || requiresTag(expr, tag)
+			return err != nil || requiresTag(expr, integrationTag)
 		}
 	}
 	return false
@@ -3599,6 +3649,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -3640,7 +3691,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 **Files:**
 - Create: `internal/testident/doc.go`, `internal/testident/testident.go`, `internal/testident/testident_test.go`, `internal/testident/testdata/a/go.mod`, `internal/testident/testdata/a/a.go`, `analyzers/testifymix/doc.go`, `analyzers/testifymix/testifymix.go`, `analyzers/testifymix/testifymix_test.go`, `analyzers/testifymix/testdata/src/github.com/stretchr/testify/assert/assert.go`, `analyzers/testifymix/testdata/src/github.com/stretchr/testify/require/require.go`, `analyzers/testifymix/testdata/src/github.com/stretchr/testify/mock/mock.go`, `analyzers/testifymix/testdata/src/a/a.go`, `analyzers/testifymix/testdata/src/a/mix_test.go`, `analyzers/testifymix/testdata/src/a/require_test.go`, `analyzers/testifymix/testdata/src/a/dot_test.go`, `analyzers/testifymix/testdata/src/a/blank_test.go`, `analyzers/testifymix/testdata/src/a/mock_test.go`, `analyzers/testifymix/testdata/src/a/plain_test.go`, `analyzers/testifymix/testdata/src/a/gen_test.go`, `e2e/testdata/current/testifymix_test.go`
-- Modify: `analyzers/benchloop/benchloop.go`, `tricorder.go`, `e2e/testdata/current/go.mod`, `e2e/testdata/current/go.sum` (by `go mod tidy` only), `e2e/testdata/current/expected.txt`, `RULES.md`
+- Modify: `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a_test.go`, `tricorder.go`, `e2e/testdata/current/go.mod`, `e2e/testdata/current/go.sum` (by `go mod tidy` only), `e2e/testdata/current/expected.txt`, `RULES.md`
 
 **Interfaces:**
 - Consumes: `typeident.Is`, `typeident.IsOrPtr`, and
@@ -3727,9 +3778,9 @@ go 1.26
 ```
 
 Create `internal/testident/testdata/a/a.go`. `direct` holds the plain calls; `throughGoTypes` holds the shapes
-that only go/types resolves (design D110); `embedded` holds the struct-embedding shapes, which
-are not recognised (design D115), and `notTestingMethods` the rest of what must not be, so
-none of their calls carries a `// want`:
+that only go/types resolves (design D110), and a call on a `testing.T` value; `embedded` holds
+the two struct-embedding shapes, which are not recognised (design D115), and
+`notTestingMethods` the rest of what must not be, so none of their calls carries a `// want`:
 
 ```go
 package a
@@ -3739,8 +3790,6 @@ import "testing"
 type wrapT struct{ *testing.T }
 
 type wrapB struct{ *testing.B }
-
-type deep struct{ wrapT }
 
 type wrapTB struct{ testing.TB }
 
@@ -3757,8 +3806,6 @@ type holder struct {
 type aliasT = testing.T
 
 type ptrT = *testing.T
-
-type ptrWrapT = *wrapT
 
 type local struct{}
 
@@ -3784,33 +3831,28 @@ func direct(t *testing.T, b *testing.B, f *testing.F, tb testing.TB) { // want `
 	})
 }
 
-func throughGoTypes[X testing.TB](t *testing.T, tb testing.TB, x X, wide widerTB, al *aliasT) { // want `is T` `is T`
+func throughGoTypes[X testing.TB](t *testing.T, tb testing.TB, x X, wide widerTB, al *aliasT, v testing.T) { // want `is T` `is T`
 	wrapTB{tb}.Fatal("x")      // want `TB Fatal`
 	x.Fatal("x")               // want `TB Fatal`
 	wide.Fatal("x")            // want `TB Fatal`
 	al.Fatal("x")              // want `T Fatal`
 	holder{t: t}.t.Fatal("x")  // want `T Fatal`
 	(*testing.T).Fatal(t, "x") // want `T Fatal`
+	v.Fatal("x")               // want `T Fatal`
 }
 
 // A struct that embeds *testing.T or *testing.B is not recognised: the
 // static type of the receiver decides (design D115).
 func embedded(t *testing.T, b *testing.B) { // want `is T` `is B`
 	wrapT{t}.Fatal("x")
-	wrapT{t}.Run("x", nil)
-	deep{wrapT{t}}.Fatal("x")
 	wrapB{b}.Fatal("x")
-	pw := &wrapT{t}
-	pw.Fatal("x")
-	var apw ptrWrapT = pw
-	apw.Fatal("x")
 }
 
 func aliasedPointer(p ptrT) { // want `is T`
 	p.Fatal("x") // want `T Fatal`
 }
 
-func notTestingMethods(t *testing.T, m *testing.M, pb *testing.PB, v testing.T, pp **testing.T) { // want `is T`
+func notTestingMethods(t *testing.T, m *testing.M, pb *testing.PB, pp **testing.T) { // want `is T`
 	local{}.Fatal("x")
 	local{}.Run("x", nil)
 	holder{t: t}.hook()
@@ -3820,7 +3862,7 @@ func notTestingMethods(t *testing.T, m *testing.M, pb *testing.PB, v testing.T, 
 	testing.Short()
 	fatal := t.Fatal
 	fatal("x")
-	_, _ = v, pp
+	_ = pp
 }
 
 func wide(w widerTB) widerTB { return w }
@@ -3908,14 +3950,15 @@ func Method(info *types.Info, call *ast.CallExpr) (recv Receiver, name string) {
 	if !ok {
 		return "", ""
 	}
-	recv = receiver(selection.Recv())
-	if recv == "" && typeident.Is(fn.Signature().Recv().Type(), testingPath, string(TB)) {
-		recv = TB
+	for _, r := range []Receiver{T, B, F} {
+		if typeident.IsOrPtr(selection.Recv(), testingPath, string(r)) {
+			return r, fn.Name()
+		}
 	}
-	if recv == "" {
-		return "", ""
+	if typeident.Is(fn.Signature().Recv().Type(), testingPath, string(TB)) {
+		return TB, fn.Name()
 	}
-	return recv, fn.Name()
+	return "", ""
 }
 
 // IsPtr reports whether t is a pointer to the testing type recv names:
@@ -3923,17 +3966,6 @@ func Method(info *types.Info, call *ast.CallExpr) (recv Receiver, name string) {
 func IsPtr(t types.Type, recv Receiver) bool {
 	ptr, ok := types.Unalias(t).(*types.Pointer)
 	return ok && typeident.Is(ptr.Elem(), testingPath, string(recv))
-}
-
-// receiver returns which of testing.T, testing.B and testing.F t is or
-// points to, or "".
-func receiver(t types.Type) Receiver {
-	for _, recv := range []Receiver{T, B, F} {
-		if typeident.IsOrPtr(t, testingPath, string(recv)) {
-			return recv
-		}
-	}
-	return ""
 }
 ```
 
@@ -3947,9 +3979,47 @@ rtk proxy go test -count=1 ./internal/testident/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/internal/testident`.
 
-- [ ] **Step 5: Switch `benchloop` to `testident.IsPtr`.**
+- [ ] **Step 5: Pin what `benchloop` must keep doing.**
 
-`benchloop` has its own copy of the pointer check (design D114). In `analyzers/benchloop/benchloop.go`, the
+`benchloop` has its own copy of the pointer check, which the next step replaces (design D114).
+Before switching it, give its fixture `analyzers/benchloop/testdata/go124/a_test.go` a function with the
+`Benchmark` name prefix whose parameter is not a `*testing.B`; the rule must not report it. Replace
+
+```
+
+// B spells the benchmark parameter through an alias (design D43).
+```
+
+   with
+
+```
+
+// fakeB has an N field but is not testing.B.
+type fakeB struct{ N int }
+
+// Benchmarkish has the name prefix but no *testing.B parameter, so it is not
+// a benchmark. (go test ignores it too: the name continues in lower case.)
+func Benchmarkish(b *fakeB) {
+	for i := 0; i < b.N; i++ {
+		work()
+	}
+}
+
+// B spells the benchmark parameter through an alias (design D43).
+```
+
+Run:
+```bash
+# raw output
+cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy go test -count=1 ./analyzers/benchloop/
+```
+Expected: `ok  	github.com/jacaudi/tricorder/analyzers/benchloop`. The analyzer is not changed yet: the new
+case describes what it already does.
+
+- [ ] **Step 6: Switch `benchloop` to `testident.IsPtr`.**
+
+In `analyzers/benchloop/benchloop.go`, the
 `typeident` import becomes `testident`, and `benchParam` calls `testident.IsPtr`. Make these 2 replacements, in this order.
 
    Replacement 1 of 2. Replace
@@ -3993,7 +4063,7 @@ rtk proxy go test -count=1 ./analyzers/benchloop/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/benchloop`. Its tests pass unchanged.
 
-- [ ] **Step 6: Write the analyzer's failing test.**
+- [ ] **Step 7: Write the analyzer's failing test.**
 
 Create `analyzers/testifymix/testifymix_test.go`:
 
@@ -4098,8 +4168,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-type suite struct{ *testing.T }
-
 type recorder struct{}
 
 func (recorder) Error(args ...any) {}
@@ -4134,7 +4202,6 @@ func TestNotAssertions(t *testing.T) {
 	recorder{}.Fatal("x")
 	fail := t.Fatal
 	fail("a method value called through a variable is not followed")
-	suite{t}.Fatal("a struct that embeds *testing.T is not recognised (design D115)")
 }
 
 func helper(tb testing.TB) {
@@ -4272,7 +4339,7 @@ func checkBoth(t *testing.T, got int) {
 }
 ```
 
-- [ ] **Step 7: Run it to verify it fails**
+- [ ] **Step 8: Run it to verify it fails**
 
 Run:
 ```bash
@@ -4282,7 +4349,7 @@ rtk proxy go test -count=1 ./analyzers/testifymix/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
 
-- [ ] **Step 8: Implement the analyzer.**
+- [ ] **Step 9: Implement the analyzer.**
 
 Create `analyzers/testifymix/doc.go`:
 
@@ -4361,7 +4428,7 @@ func isAssertion(name string) bool {
 }
 ```
 
-- [ ] **Step 9: Run it to verify it passes**
+- [ ] **Step 10: Run it to verify it passes**
 
 Run:
 ```bash
@@ -4371,7 +4438,7 @@ rtk proxy go test -count=1 ./analyzers/testifymix/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/testifymix`.
 
-- [ ] **Step 10: Register it, add its fixture, the testify requirement, golden line and RULES rows.**
+- [ ] **Step 11: Register it, add its fixture, the testify requirement, golden line and RULES rows.**
 
 1. In `tricorder.go`:
 
@@ -4503,7 +4570,7 @@ tlsfloor: net.go:10
 | go-standards §8.2 | tricorder `testifymix` | ENFORCED | P3 |
 ```
 
-- [ ] **Step 11: Run the gate and check the golden**
+- [ ] **Step 12: Run the gate and check the golden**
 
 Run:
 ```bash
@@ -4518,6 +4585,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -4525,7 +4593,7 @@ Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses 
 package sources, so only a fresh one proves the new code runs on every package), then
 `218 e2e/testdata/upstream/expected.txt`. `testifymix` fires on no upstream fixture: none imports testify. If `task ci` fails in `TestUpstreamCatalogueMatchesExpected`, apply the Global Constraints' failure rule.
 
-- [ ] **Step 12: Measure churn.** Write the churn script (Global Constraints), then:
+- [ ] **Step 13: Measure churn.** Write the churn script (Global Constraints), then:
 
 Run:
 ```bash
@@ -4537,7 +4605,7 @@ Expected: three lines ending `testifymix=0 benchloop=0`, for stormglass, fleet-c
 None of the three imports testify, so this proves only that `testifymix` is silent without it;
 `benchloop`'s counts are those of `main` before this slice.
 
-- [ ] **Step 13: Commit**
+- [ ] **Step 14: Commit**
 
 Run:
 ```bash
@@ -4791,6 +4859,16 @@ func TestOsChdirIsNotExempt(t *testing.T) {
 	_ = os.WriteFile("os-chdir.txt", nil, 0o644) // want `test writes to relative path "os-chdir\.txt"`
 }
 
+type suite struct{ *testing.T }
+
+// A Chdir reached through a struct that embeds *testing.T is not recognised
+// (design D115), so the function is not exempt and the write is reported.
+func TestChdirThroughAWrapper(t *testing.T) {
+	s := suite{t}
+	s.Chdir(s.TempDir())
+	_ = os.WriteFile("wrapped.txt", nil, 0o644) // want `test writes to relative path "wrapped\.txt"`
+}
+
 func TestLiteralWithoutChdir(t *testing.T) {
 	t.Run("sub", func(t *testing.T) {
 		_ = os.WriteFile("literal.txt", nil, 0o644) // want `test writes to relative path "literal\.txt"`
@@ -4819,8 +4897,10 @@ What the cases prove, by function:
 - `TestRootMethods`: `os.Root`'s methods share the checked names and are not package-level
   functions.
 - The `Chdir` cases: a `t.Chdir` anywhere in a function declaration exempts all of it, nested
-  literals included; `os.Chdir` does not; a helper is judged by its own body; a package-level
-  initializer has no function declaration and is checked.
+  literals included; `os.Chdir` does not, and neither does a `Chdir` reached through a struct
+  that embeds `*testing.T` (`TestChdirThroughAWrapper`, design D115: the write is reported); a
+  helper is judged by its own body; a package-level initializer has no function declaration
+  and is checked.
 
 Create `analyzers/testrelpath/testdata/a/gen_test.go`, which the rule must skip:
 
@@ -5142,6 +5222,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -5168,7 +5249,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
 rtk proxy git add analyzers/testrelpath tricorder.go e2e/testdata/current/testrelpath_test.go e2e/testdata/current/expected.txt RULES.md
-rtk proxy git commit -m "feat(testrelpath): report tests that write to a constant relative path" -m "Phase 3 design 7.3 and D112: in a test file, a constant relative path outside testdata that is passed to os.WriteFile, Create, Mkdir, MkdirAll, Remove, RemoveAll, Rename, Symlink, or to OpenFile with a write flag, is reported; so is a filepath.Join or path.Join of constants. Only the package-level os functions are matched, never an os.Root method. The OpenFile flag is tested against the constants of the analyzed program's package os. A function declaration that calls t.Chdir is not checked. GS-29 stays PARTIAL: computed paths are not followed. Churn: stormglass 1, fleet-cli 0, diyddns 0; the stormglass hit is a deliberate cross-language fixture write." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(testrelpath): report tests that write to a constant relative path" -m "Phase 3 design 7.3 and D112: in a test file, a constant relative path outside testdata that is passed to os.WriteFile, Create, Mkdir, MkdirAll, Remove, RemoveAll, Rename, Symlink, or to OpenFile with a write flag, is reported; so is a filepath.Join or path.Join of constants. Only the package-level os functions are matched, never an os.Root method. The OpenFile flag is tested against the constants of the analyzed program's package os. A function declaration that calls t.Chdir is not checked; a Chdir reached through a struct that embeds a testing type does not count (D115), and a fixture pins that the write is then reported. GS-29 stays PARTIAL: computed paths are not followed. Churn: stormglass 1, fleet-cli 0, diyddns 0; the stormglass hit is a deliberate cross-language fixture write." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -5330,8 +5411,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type suite struct{ *testing.T }
-
 type holder struct{ a *assert.Assertions }
 
 type runner struct{}
@@ -5397,9 +5476,6 @@ func TestReferenceForms(t *testing.T) {
 	t.Run("parenthesised literal", (func(t *testing.T) {
 		a.True(true) // want `a is bound to the parent test`
 	}))
-	suite{t}.Run("a struct that embeds *testing.T is not recognised (design D115)", func(t *testing.T) {
-		a.True(true)
-	})
 }
 
 // The innermost literal's reference is the first one in both literals; it is
@@ -5535,8 +5611,7 @@ What the cases prove, by function:
   report per subtest literal, at the first reference in it.
 - `TestAssignmentForms`: `:=`, `var x = …`, a later `=`, and parenthesised forms.
 - `TestReferenceForms`: a reference as an argument, inside a nested literal, in a literal with
-  an unnamed parameter, and in a parenthesised literal. A `Run` reached through a struct that
-  embeds `*testing.T` is not followed, so its closure carries no `// want` (design D115).
+  an unnamed parameter, and in a parenthesised literal.
 - `TestNestedSubtests`, `TestNestedSubtestsEachReported`: a position is reported once, and each
   literal's own first reference is reported (design D112).
 - `TestBoundToAnOuterSubtest`, `TestOwnBinding`: the binding test is the one whose parameter
@@ -5862,6 +5937,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -6025,8 +6101,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type suite struct{ *testing.T }
-
 func TestRangeLoop(t *testing.T) {
 	for _, tc := range cases() {
 		if got := double(tc.in); got != tc.want {
@@ -6054,7 +6128,6 @@ func TestCallForms(t *testing.T) {
 			"reported where the call starts",
 		)
 		defer t.Fatal("x") // want `t\.Fatal in a loop stops at the first failing case`
-		suite{t}.Fatal("a struct that embeds *testing.T is not recognised (design D115)")
 	}
 }
 
@@ -6532,6 +6605,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
@@ -7425,6 +7499,7 @@ Then run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3c
+rtk proxy mkdir -p /tmp/go-tricorder-phase3c
 rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase3c/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.` (the self-lint again on a fresh cache: `task lint` reuses a cache keyed on
@@ -7545,10 +7620,11 @@ edit(RM,
 "  §4.2, §4.5 and §6 text and the 12-factor mapping's admin-process example.\n",
 "  §4.2, §4.5 and §6 text and the 12-factor mapping's admin-process example.\n"
 "- **Slice 3c done** (`docs/plans/2026-10-02-go-tricorder-phase3c-implementation.md`):\n"
-"  `internal/objident`, `internal/testident` and `internal/panicident`; the analyzers `integtag`,\n"
+"  `internal/objident`, `internal/testident`, `internal/panicident` and `scope.TestFiles` (D113);\n"
+"  the analyzers `integtag`,\n"
 "  `testifymix`, `testrelpath`, `assertreuse`, `fatalloop` and `testpanic`; the cobra follow-ups\n"
 "  (`cobraout`'s `Stat()` exemption and passed-root rule, three message wordings and\n"
-"  `cobrahelp`'s `Short` edge cases; D104, D105, D108, D109); the go-standards §8 text.\n")
+"  `cobrahelp`'s `Short` edge cases; D104, D105, D108, D109, D116); the go-standards §8 text.\n")
 edit(RM,
 "branching bools or func fields in test tables\n  (UP-123).\n",
 "branching bools or func fields in test tables\n  (UP-123); `if err != nil { t.Fatal }` inside an assertion loop (UP-117's missing clause;\n"
@@ -7709,9 +7785,17 @@ From plan gate 1 and the planning session, deliberately not changed:
 - **The rule URL and the rule sentence are hand-synced in every analyzer** (principles S3,
   pre-existing): the `RULES.md#tr-<name>` URL is a literal in each of the 27 analyzers, and each
   `doc.go` repeats `Analyzer.Doc`. A follow-up for jacaudi, outside this slice.
-- **Fixtures were not trimmed.** The principles review counted about 100 fixture lines that
-  repeat a helper's cases in its consumers. They stay: each kills a mutant in the package it sits
-  in, which the slice-3b gates required.
+- **Fixture matrices were trimmed only where a line killed no mutant.** Gate 2 showed that the
+  wrapper-struct lines left from the removed walk killed none; they are gone. The other repeated
+  cases (shadowed and parenthesised builtins, the recover matrix) stay: each kills a mutant in
+  the package it sits in, which the slice-3b gates required.
+- **`testident`'s fixture has wrapper structs for `*testing.T` and `*testing.B`, none for
+  `*testing.F`.** All three take one code path.
+- **`benchloop`'s churn is 0 / 0 / 0 before and after because the corpora hold no benchmark.**
+  The proof of its two switches is its own tests and the fixtures Tasks 3 and 4 add first; gate 2
+  also ran the base and final binaries on a scratch module with identical findings.
+- **The decision range `D57–D118` is hand-synced** in the RULES.md header and the roadmap, as
+  each slice's closing task has done. A follow-up for jacaudi: drop the upper bound.
 - **`objident.Builtin` returns a bool and `PkgFunc` a name** (design D106's signatures), so
   `chandir` and `cobraout` make two or three calls where one lookup and a switch stood. Left as
   decided.
@@ -7745,3 +7829,5 @@ The gates could not verify these, and they stay open questions for the run itsel
   conventions) were not fetched by the gate; the planning session fetched the Google best
   practices sentence, the Decisions initialisms table and the kubectl conventions on 2026-10-02.
 - The principles review ran the unit tests and the lint only, not `task ci`, e2e or churn.
+- Network steps on a cold cache (`golangci-lint custom`'s clone, the testify download), and a
+  builder's shell time-outs after the Go build cache was emptied on 2026-10-02.
