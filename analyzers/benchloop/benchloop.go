@@ -10,7 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/scope"
-	"github.com/jacaudi/tricorder/internal/typeident"
+	"github.com/jacaudi/tricorder/internal/testident"
 )
 
 const gate = "go1.24"
@@ -57,8 +57,7 @@ func benchParam(pass *analysis.Pass, fn *ast.FuncDecl) types.Object {
 	if len(params) != 1 || len(params[0].Names) != 1 {
 		return nil
 	}
-	ptr, ok := types.Unalias(pass.TypesInfo.TypeOf(params[0].Type)).(*types.Pointer)
-	if !ok || !typeident.Is(ptr.Elem(), "testing", "B") {
+	if !testident.IsPtr(pass.TypesInfo.TypeOf(params[0].Type), testident.B) {
 		return nil
 	}
 	return pass.TypesInfo.Defs[params[0].Names[0]]

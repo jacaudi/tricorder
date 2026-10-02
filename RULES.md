@@ -47,6 +47,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | `http.Server` literal without all four timeouts, or with one set ≤ 0 | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | String enum declares `MarshalJSON`, `MarshalText` or `UnmarshalJSON` | go-standards §4.3; D71, D92; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |
+| <a id="tr-testifymix"></a>TR-testifymix | Stdlib assertion (`t.Error`, `t.Fatal`, `t.Fail` and their variants) in a test file that imports testify's `assert` or `require` | go-standards §8.2; Phase 3 design §7.2 | tricorder `testifymix` | ENFORCED | P3 |
 | <a id="tr-tlsfloor"></a>TR-tlsfloor | `tls.Config` `MinVersion` missing or below TLS 1.3 | go-standards §15.1; D22; design §6.5 | tricorder `tlsfloor` | ENFORCED | P1 |
 
 ## go-standards and modern-Go rules
@@ -83,7 +84,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-28 | `*_integration_test.go` has `//go:build integration` | go-standards §8.1 | tricorder `integtag` | ENFORCED | P3 |
 | GS-29 | `t.TempDir`; never write to the repo from tests | go-standards §8.1 | usetesting (MkdirTemp, CreateTemp, Chdir) | PARTIAL | unscheduled |
 | GS-30 | Test file next to code, same package | go-standards §8.1 | — | GAP | unscheduled |
-| GS-31 | Don't mix testify and stdlib asserts in one file | go-standards §8.2 | — (testifylint only checks testify usage) | GAP | P3 |
+| GS-31 | Don't mix testify and stdlib asserts in one file | go-standards §8.2 | tricorder `testifymix` | ENFORCED | P3 |
 | GS-32 | Fakes over mock libraries; one mock library | go-standards §8.4 | depguard | PARTIAL | unscheduled |
 | GS-33 | `//nolint` must name a linter and explain why | go-standards §8.5, 15 | nolintlint `require-explanation`/`require-specific` | ENFORCED | P1 (baseline) |
 | GS-34 | goleak in packages that start goroutines | go-standards §8.6 | goleak runs at test time; external test packages make it undecidable per package (D64) | NOT-STATIC | — |

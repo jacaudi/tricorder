@@ -67,6 +67,17 @@ func BenchmarkRangeAssign(b *testing.B) {
 	_ = i
 }
 
+// fakeB has an N field but is not testing.B.
+type fakeB struct{ N int }
+
+// Benchmarkish has the name prefix but no *testing.B parameter, so it is not
+// a benchmark. (go test ignores it too: the name continues in lower case.)
+func Benchmarkish(b *fakeB) {
+	for i := 0; i < b.N; i++ {
+		work()
+	}
+}
+
 // B spells the benchmark parameter through an alias (design D43).
 type B = testing.B
 

@@ -1,0 +1,74 @@
+package testident
+
+import (
+	"go/ast"
+	"go/types"
+
+	"github.com/jacaudi/tricorder/internal/typeident"
+)
+
+// The import paths of testify's two assertion packages.
+const (
+	// AssertPath is the package whose assertions mark a test as failed.
+	AssertPath = "github.com/stretchr/testify/assert"
+	// RequirePath is the package whose assertions stop the test.
+	RequirePath = "github.com/stretchr/testify/require"
+)
+
+const testingPath = "testing"
+
+// Receiver names the testing type a method is called on.
+type Receiver string
+
+// The testing types Method recognises.
+const (
+	// T is testing.T.
+	T Receiver = "T"
+	// B is testing.B.
+	B Receiver = "B"
+	// F is testing.F.
+	F Receiver = "F"
+	// TB is the testing.TB interface.
+	TB Receiver = "TB"
+)
+
+// Method returns the testing type call's method is called on and the
+// method's name, when call invokes a method of package testing on a
+// testing.T, testing.B, testing.F or testing.TB value. Otherwise recv is "".
+//
+// The method is resolved through go/types, and the static type of the
+// receiver expression decides recv: T.Fatal and B.Fatal are the same method
+// of an unexported embedded type, so the method cannot. A method whose own
+// receiver is testing.TB is TB however it is reached: through an interface
+// or a struct that embeds TB, or a type parameter constrained by it. A
+// struct that embeds *testing.T, B or F is not recognised (design D115).
+func Method(info *types.Info, call *ast.CallExpr) (recv Receiver, name string) {
+	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return "", ""
+	}
+	selection := info.Selections[sel]
+	if selection == nil {
+		return "", ""
+	}
+	fn, ok := selection.Obj().(*types.Func)
+	if !ok {
+		return "", ""
+	}
+	for _, r := range []Receiver{T, B, F} {
+		if typeident.IsOrPtr(selection.Recv(), testingPath, string(r)) {
+			return r, fn.Name()
+		}
+	}
+	if typeident.Is(fn.Signature().Recv().Type(), testingPath, string(TB)) {
+		return TB, fn.Name()
+	}
+	return "", ""
+}
+
+// IsPtr reports whether t is a pointer to the testing type recv names:
+// IsPtr(t, T) is true for *testing.T.
+func IsPtr(t types.Type, recv Receiver) bool {
+	ptr, ok := types.Unalias(t).(*types.Pointer)
+	return ok && typeident.Is(ptr.Elem(), testingPath, string(recv))
+}

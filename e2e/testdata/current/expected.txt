@@ -23,4 +23,5 @@ secretfield: secretfield.go:6
 sprintfbytes: gated.go:11
 srvtimeout: srvtimeout.go:5
 strenumcodec: strenumcodec.go:12
+testifymix: testifymix_test.go:12
 tlsfloor: net.go:10
