@@ -24,4 +24,5 @@ sprintfbytes: gated.go:11
 srvtimeout: srvtimeout.go:5
 strenumcodec: strenumcodec.go:12
 testifymix: testifymix_test.go:12
+testrelpath: testrelpath_test.go:9
 tlsfloor: net.go:10

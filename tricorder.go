@@ -29,6 +29,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
 	"github.com/jacaudi/tricorder/analyzers/strenumcodec"
 	"github.com/jacaudi/tricorder/analyzers/testifymix"
+	"github.com/jacaudi/tricorder/analyzers/testrelpath"
 	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
 )
 
@@ -58,6 +59,7 @@ func All() []*analysis.Analyzer {
 		srvtimeout.Analyzer,
 		strenumcodec.Analyzer,
 		testifymix.Analyzer,
+		testrelpath.Analyzer,
 		tlsfloor.Analyzer,
 	}
 }
