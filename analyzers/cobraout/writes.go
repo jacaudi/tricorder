@@ -16,19 +16,20 @@ import (
 // the handler calls are not.
 func checkWrites(pass *analysis.Pass, files []*ast.File) {
 	for _, body := range cobraident.Handlers(pass, files) {
-		fdReceivers := map[ast.Expr]bool{}
+		inspected := map[ast.Expr]bool{}
 		ast.Inspect(body, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.CallExpr:
 				if name := printCall(pass, n); name != "" {
 					report(pass, n, name)
 				}
-				// os.Stdout.Fd() reads the descriptor for a TTY check; it writes nothing.
-				if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok && sel.Sel.Name == "Fd" {
-					fdReceivers[ast.Unparen(sel.X)] = true
+				// os.Stdout.Fd() and os.Stdout.Stat() read the descriptor or the file
+				// mode for a TTY or pipe check; they write nothing (design D104).
+				if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok && (sel.Sel.Name == "Fd" || sel.Sel.Name == "Stat") {
+					inspected[ast.Unparen(sel.X)] = true
 				}
 			case *ast.SelectorExpr:
-				if name := stdStream(pass, n); name != "" && !fdReceivers[n] {
+				if name := stdStream(pass, n); name != "" && !inspected[n] {
 					report(pass, n, name)
 				}
 			}

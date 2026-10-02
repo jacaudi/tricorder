@@ -14,10 +14,10 @@ func (fakeContext) Background() context.Context { return nil }
 func work(ctx context.Context) error { return ctx.Err() }
 
 func handler(cmd *cobra.Command, args []string) error {
-	if err := work(context.Background()); err != nil { // want `command handler calls context.Background\(\); use cmd.Context\(\) \(Google Go style: contexts\)`
+	if err := work(context.Background()); err != nil { // want `command handler calls context.Background\(\); use cmd.Context\(\), or context.WithoutCancel\(cmd.Context\(\)\) for work that must outlive cancellation \(Google Go best practices: complex command-line interfaces\)`
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.TODO(), time.Second) // want `command handler calls context.TODO\(\); use cmd.Context\(\) \(Google Go style: contexts\)`
+	ctx, cancel := context.WithTimeout(context.TODO(), time.Second) // want `command handler calls context.TODO\(\); use cmd.Context\(\), or context.WithoutCancel\(cmd.Context\(\)\) for work that must outlive cancellation \(Google Go best practices: complex command-line interfaces\)`
 	defer cancel()
 	_ = work(ctx)
 	go func() {

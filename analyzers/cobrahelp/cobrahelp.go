@@ -14,11 +14,11 @@ import (
 )
 
 // Analyzer reports cobra.Command literals whose Short is not a sentence-case
-// line without a trailing period, and runnable commands without Long and
+// line without a trailing period, and runnable commands without Long or
 // Example.
 var Analyzer = &analysis.Analyzer{
 	Name: "cobrahelp",
-	Doc:  "reports a cobra.Command whose Short ends with a period or starts lower-case, and a runnable command without Long and Example (go-standards §6.2)",
+	Doc:  "reports a cobra.Command whose Short ends with a period or starts lower-case, and a runnable command without Long or Example (go-standards §6.2)",
 	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobrahelp",
 	Run:  run,
 }
@@ -64,7 +64,8 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 		}
 	}
 	if len(missing) > 0 {
-		pass.Reportf(lit.Pos(), "runnable command without %s; add them, agents read them (go-standards §6.2)", strings.Join(missing, " and "))
+		fields := strings.Join(missing, " and ")
+		pass.Reportf(lit.Pos(), "runnable command without %s; set %s, agents read help text (go-standards §6.2)", fields, fields)
 	}
 }
 
@@ -78,17 +79,20 @@ func unset(pass *analysis.Pass, value ast.Expr) bool {
 	return ok && s == ""
 }
 
-// checkShort reports a constant Short that ends with a period or starts with
-// a lower-case letter.
+// checkShort reports a constant Short that, with its surrounding white space
+// trimmed, ends with a period or starts with a lower-case letter. A first
+// word with an upper-case letter in it (gRPC, iOS) is a name, not a
+// lower-case start (design D109).
 func checkShort(pass *analysis.Pass, short ast.Expr) {
 	s, ok := constident.String(pass.TypesInfo, short)
 	if !ok {
 		return
 	}
+	s = strings.TrimSpace(s)
 	if strings.HasSuffix(s, ".") {
 		pass.Reportf(short.Pos(), "Short ends with a period; drop it (go-standards §6.2)")
 	}
-	if first, _ := utf8.DecodeRuneInString(s); unicode.IsLower(first) {
+	if first, _ := utf8.DecodeRuneInString(s); unicode.IsLower(first) && !strings.ContainsFunc(strings.Fields(s)[0], unicode.IsUpper) {
 		pass.Reportf(short.Pos(), "Short starts lower-case; use sentence case (go-standards §6.2)")
 	}
 }

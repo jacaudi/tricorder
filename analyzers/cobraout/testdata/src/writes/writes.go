@@ -39,6 +39,17 @@ func handler(cmd *cobra.Command, args []string) error {
 	if isTerminal(os.Stdout.Fd()) || isTerminal((os.Stderr).Fd()) {
 		return nil
 	}
+	if fi, err := os.Stdout.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+		return nil
+	}
+	if _, err := (os.Stderr).Stat(); err != nil {
+		return err
+	}
+	if _, err := (os.Stdout.Stat)(); err != nil {
+		return err
+	}
+	_ = os.Stdout.Name() // want `command handler writes to os.Stdout;`
+	_ = os.Stdout.Stat   // want `command handler writes to os.Stdout;`
 	var p printer
 	p.Println("ok")
 	_ = fmt.Sprintf("%s", "ok")

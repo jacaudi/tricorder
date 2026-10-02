@@ -30,17 +30,17 @@ func commands(dynamic string, hide bool) []*cobra.Command {
 		Use:   "both",
 		Short: shortConst, // want `Short ends with a period` `Short starts lower-case`
 	}
-	noHelp := &cobra.Command{ // want `runnable command without Long and Example; add them, agents read them \(go-standards §6.2\)`
+	noHelp := &cobra.Command{ // want `runnable command without Long and Example; set Long and Example, agents read help text \(go-standards §6.2\)`
 		Use:   "no-help",
 		Short: "Apply a plan",
 		RunE:  run,
 	}
-	noLong := &cobra.Command{ // want `runnable command without Long; add them, agents read them`
+	noLong := &cobra.Command{ // want `runnable command without Long; set Long, agents read help text`
 		Use:     "no-long",
 		Example: "  tool no-long",
 		Run:     func(cmd *cobra.Command, args []string) {},
 	}
-	noExample := &cobra.Command{ // want `runnable command without Example; add them, agents read them`
+	noExample := &cobra.Command{ // want `runnable command without Example; set Example, agents read help text`
 		Use:  "no-example",
 		Long: "Applies the plan.",
 		RunE: run,
@@ -124,4 +124,24 @@ func commands(dynamic string, hide bool) []*cobra.Command {
 
 	return append(elided, hiddenShort, lateHelp, period, lower, &both, noHelp, noLong, noExample, emptyHelp, notHidden, maybeHidden,
 		complete, group, isHidden, hiddenConst, computed, digit, titleCase, blank, assigned)
+}
+
+// shortEdges holds the Short edge cases of design D109: Short is judged after
+// its surrounding white space is trimmed, and a first word with an upper-case
+// letter in it (gRPC, iOS) is not lower-case.
+func shortEdges() []*cobra.Command {
+	return []*cobra.Command{
+		{Use: "trailing-space", Short: "Apply a plan. "},    // want `Short ends with a period`
+		{Use: "trailing-newline", Short: "Apply a plan.\n"}, // want `Short ends with a period`
+		{Use: "leading-space", Short: " apply a plan"},      // want `Short starts lower-case`
+		{Use: "ellipsis", Short: "Loading..."},              // want `Short ends with a period`
+		{Use: "later-word", Short: "grpc Gateway"},          // want `Short starts lower-case`
+		{Use: "tab", Short: "grpc\tGateway"},                // want `Short starts lower-case`
+		{Use: "proper-noun", Short: "kubectl plugin"},       // want `Short starts lower-case`
+		{Use: "mixed-period", Short: "gRPC gateway."},       // want `Short ends with a period`
+		{Use: "mixed-case", Short: "gRPC gateway"},
+		{Use: "mixed-case-padded", Short: " iOS build "},
+		{Use: "one-word", Short: "eBPF"},
+		{Use: "spaces", Short: "   "},
+	}
 }

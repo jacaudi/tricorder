@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/types/typeutil"
@@ -84,11 +85,12 @@ func isExecute(name string) bool {
 // function that builds them. root is either a call to a function declared in
 // decls, or a variable whose only assignment in caller is a command literal
 // or such a call. Anything else (a parameter, a field, a constructor from
-// another package) resolves to no literals.
+// another package, a variable that is passed to a call) resolves to no
+// literals.
 func resolve(pass *analysis.Pass, decls map[*types.Func]*ast.FuncDecl, caller *ast.BlockStmt, root ast.Expr) (lits []*ast.CompositeLit, builder *ast.BlockStmt) {
 	if id, ok := ast.Unparen(root).(*ast.Ident); ok {
 		v, isVar := pass.TypesInfo.Uses[id].(*types.Var)
-		if !isVar {
+		if !isVar || passedToCall(pass.TypesInfo, caller, v) {
 			return nil, nil
 		}
 		root = varident.SoleValue(pass.TypesInfo, caller, v)
@@ -114,7 +116,8 @@ func resolve(pass *analysis.Pass, decls map[*types.Func]*ast.FuncDecl, caller *a
 
 // returnedLits returns the command literals body's return statements return,
 // each directly or through a variable whose only assignment in body is the
-// literal. It returns nil when any return statement returns something else.
+// literal. It returns nil when any return statement returns something else,
+// or a variable that body passes to a call.
 // Return statements of nested function literals are not body's.
 func returnedLits(pass *analysis.Pass, body *ast.BlockStmt) []*ast.CompositeLit {
 	var lits []*ast.CompositeLit
@@ -147,12 +150,31 @@ func returnedLit(pass *analysis.Pass, body *ast.BlockStmt, ret *ast.ReturnStmt) 
 	result := ret.Results[0]
 	if id, ok := ast.Unparen(result).(*ast.Ident); ok {
 		v, isVar := pass.TypesInfo.Uses[id].(*types.Var)
-		if !isVar {
+		if !isVar || passedToCall(pass.TypesInfo, body, v) {
 			return nil
 		}
 		result = varident.SoleValue(pass.TypesInfo, body, v)
 	}
 	return commandLit(pass, result)
+}
+
+// passedToCall reports whether v is an argument of any call in body: calls
+// in nested function literals, conversions and builtin calls included. The
+// callee may set SilenceUsage on the command, so v is not followed (design
+// D105). A method call on v does not pass it.
+func passedToCall(info *types.Info, body *ast.BlockStmt, v *types.Var) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if ok && slices.ContainsFunc(call.Args, func(arg ast.Expr) bool {
+			id, isIdent := ast.Unparen(arg).(*ast.Ident)
+			return isIdent && info.Uses[id] == v
+		}) {
+			found = true
+		}
+		return !found
+	})
+	return found
 }
 
 // commandLit returns e as a cobra.Command composite literal, looking through

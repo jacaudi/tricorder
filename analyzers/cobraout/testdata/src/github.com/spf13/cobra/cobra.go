@@ -22,6 +22,8 @@ func (c *Command) ErrOrStderr() io.Writer { return io.Discard }
 
 func (c *Command) Println(i ...any) {}
 
+func (c *Command) AddCommand(cmds ...*Command) {}
+
 func (c *Command) Execute() error { return nil }
 
 func (c *Command) ExecuteC() (*Command, error) { return c, nil }

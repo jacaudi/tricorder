@@ -12,10 +12,10 @@ import (
 )
 
 // Analyzer reports pflag flag definitions with a name that is not kebab-case
-// or a shorthand longer than one character.
+// or a shorthand of more than one ASCII character.
 var Analyzer = &analysis.Analyzer{
 	Name: "flagname",
-	Doc:  "reports a pflag flag whose name is not kebab-case or whose shorthand is longer than one character (go-standards §6)",
+	Doc:  "reports a pflag flag whose name is not kebab-case or whose shorthand is more than one ASCII character (go-standards §6)",
 	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-flagname",
 	Run:  run,
 }
@@ -39,7 +39,7 @@ func run(pass *analysis.Pass) (any, error) {
 			// shorthand is nil for a definer without one. pflag compares the
 			// byte length, so one non-ASCII rune panics too.
 			if s, ok := constident.String(pass.TypesInfo, shorthand); ok && len(s) > 1 {
-				pass.Reportf(shorthand.Pos(), "flag shorthand %q is longer than one character; pflag panics on it at startup (go-standards §6)", s)
+				pass.Reportf(shorthand.Pos(), "flag shorthand %q is more than one ASCII character; pflag panics on it at startup (go-standards §6)", s)
 			}
 			return true
 		})

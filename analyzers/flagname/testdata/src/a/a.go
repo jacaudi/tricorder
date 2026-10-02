@@ -25,14 +25,14 @@ func define(fs *pflag.FlagSet, dynamic string) {
 	pflag.String("Global", "", "usage")   // want `flag name "Global" is not kebab-case`
 	fs.Bool("dry"+"_run", false, "usage") // want `flag name "dry_run" is not kebab-case`
 
-	fs.BoolP("verbose", "vv", false, "usage")       // want `flag shorthand "vv" is longer than one character; pflag panics on it at startup \(go-standards §6\)`
-	fs.StringVarP(&s, "output", "out", "", "usage") // want `flag shorthand "out" is longer than one character`
-	fs.BoolP("ünicode", "é", false, "usage")        // want `flag name "ünicode" is not kebab-case` `flag shorthand "é" is longer than one character`
-	pflag.BoolP("Quiet_Mode", "qq", false, "usage") // want `flag name "Quiet_Mode" is not kebab-case` `flag shorthand "qq" is longer than one character`
+	fs.BoolP("verbose", "vv", false, "usage")       // want `flag shorthand "vv" is more than one ASCII character; pflag panics on it at startup \(go-standards §6\)`
+	fs.StringVarP(&s, "output", "out", "", "usage") // want `flag shorthand "out" is more than one ASCII character`
+	fs.BoolP("ünicode", "é", false, "usage")        // want `flag name "ünicode" is not kebab-case` `flag shorthand "é" is more than one ASCII character`
+	pflag.BoolP("Quiet_Mode", "qq", false, "usage") // want `flag name "Quiet_Mode" is not kebab-case` `flag shorthand "qq" is more than one ASCII character`
 
 	fs.BoolP(
 		"Multi_Line", // want `flag name "Multi_Line" is not kebab-case`
-		"ml",         // want `flag shorthand "ml" is longer than one character`
+		"ml",         // want `flag shorthand "ml" is more than one ASCII character`
 		false, "usage")
 
 	fs.Bool("dry-run", false, "usage")

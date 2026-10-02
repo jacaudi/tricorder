@@ -240,3 +240,157 @@ func setInLiteral() {
 	func() { root.SilenceUsage = true }()
 	_ = root.Execute() // want `root command runs without SilenceUsage`
 }
+
+func configure(cmd *cobra.Command) { cmd.SilenceUsage = true }
+
+func configureWith(ctx context.Context, cmd *cobra.Command) { cmd.SilenceUsage = true }
+
+func builtAndPassed() *cobra.Command {
+	cmd := &cobra.Command{Use: "built"}
+	configure(cmd)
+	return cmd
+}
+
+func builtWithChild() *cobra.Command {
+	cmd := &cobra.Command{Use: "parent"}
+	child := &cobra.Command{Use: "child"}
+	cmd.AddCommand(child)
+	return cmd
+}
+
+func passedInCaller() {
+	root := loud()
+	configure(root)
+	_ = root.Execute()
+}
+
+func passedLiteralInCaller() {
+	root := &cobra.Command{Use: "inline"}
+	configure(root)
+	_ = root.Execute()
+}
+
+func passedInConstructor() {
+	_ = builtAndPassed().Execute()
+	root := builtAndPassed()
+	_ = root.Execute()
+}
+
+func passedAsLaterArgument(ctx context.Context) {
+	root := loud()
+	configureWith(ctx, root)
+	_ = root.Execute()
+}
+
+func passedParenthesised() {
+	root := loud()
+	configure((root))
+	_ = root.Execute()
+}
+
+func passedInNestedLiteral() {
+	root := loud()
+	func() { configure(root) }()
+	_ = root.Execute()
+}
+
+func passedToConversion() {
+	root := loud()
+	_ = runner(root)
+	_ = root.Execute()
+}
+
+func passedToBuiltin() {
+	root := loud()
+	println(root)
+	_ = root.Execute()
+}
+
+func passedAfterExecute() {
+	root := loud()
+	_ = root.Execute()
+	configure(root)
+}
+
+func configured(cmd *cobra.Command) *cobra.Command {
+	cmd.SilenceUsage = true
+	return cmd
+}
+
+func pair(a, b *cobra.Command) {}
+
+func passedInsideAnotherCall() {
+	root := loud()
+	pair(configured(root), silenced())
+	_ = root.Execute()
+}
+
+func receiverOnly() {
+	root := loud()
+	root.AddCommand(silenced())
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+}
+
+func anotherVariablePassed() {
+	root := loud()
+	other := loud()
+	configure(other)
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+	_ = other.Execute()
+}
+
+func sameNamePassed() {
+	root := loud()
+	{
+		root := loud()
+		configure(root)
+	}
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+}
+
+func fieldPassed() {
+	root := loud()
+	println(root.Use)
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+}
+
+func constructorPassesChild() {
+	_ = builtWithChild().Execute() // want `root command runs without SilenceUsage`
+}
+
+// Only the variable passed directly is unresolvable (design D116). A root
+// that reaches a call some other way is still followed, so each of the next
+// three is reported.
+
+func setupApp(a app) { a.root.SilenceUsage = true }
+
+func configureAll(cmds ...*cobra.Command) {}
+
+func heldInLiteralPassed() {
+	root := loud()
+	setupApp(app{root: root})
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+}
+
+func aliasPassed() {
+	root := loud()
+	alias := root
+	configure(alias)
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+}
+
+func heldInSlicePassed() {
+	root := loud()
+	cmds := []*cobra.Command{root}
+	configureAll(cmds...)
+	_ = root.Execute() // want `root command runs without SilenceUsage`
+}
+
+// A root passed to a method of another command is an argument of that call,
+// so it is unresolvable.
+func passedToMethod() {
+	root := loud()
+	parent := silenced()
+	parent.AddCommand(root)
+	_ = root.Execute()
+}
