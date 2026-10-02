@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), and after the slice-3b final review (D103, jacaudi). Decisions D57–D103 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), after the slice-3b final review (D103, jacaudi), and after the slice-3c planning (D104–D112, jacaudi). Decisions D57–D112 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -101,6 +101,15 @@ approval of this design settles.
 | D101 | Members are resolved through `go/types` in three places | (1) `persistflag` counts a `PersistentFlags()` call whose callee is `cobra.Command`'s method, so a call through a struct that embeds a command counts (§6.2). (2) `cobraout`'s constructor `F` may be a method as well as a function (§6.4). (3) `cobraout` recognises a `.SilenceUsage` assignment by the field object, through an embedding struct too; a same-named field of another type does not count (§6.4) | jacaudi (plan gate 2, S3; "approve all three"). §5 says types are resolved through `go/types`, never by identifier text. (1) and (2) report slightly more than the literal wording of §6.2 and §6.4 |
 | D102 | `cobrahelp` judges a literal by its own keys (§6.3) | A literal with `Run` or `RunE` whose `Long` and `Example` are assigned afterwards (`cmd.Long = …`) is reported. It is a known false positive, suppressed with `//nolint:tricorder // cobrahelp: Long and Example set below` | jacaudi (plan gate 2, S4; option 1 of 2). Following the variable to its assignments is more code for a shape none of the three corpora contains (YAGNI) |
 | D103 | The 12-factor admin-process example runs with `ExecuteContext` (amends D95, §10.14) | `main` makes a `signal.NotifyContext` context, runs `root.ExecuteContext(ctx)`, and calls `stop()` before `os.Exit`. Applied on `main` after the slice-3b merge, before the D72 copy | jacaudi (2026-10-01, "fix the example first"; slice-3b final review S2). go-standards §6's new bullet says `main` passes the root context with `ExecuteContext`, and the example beside it still called `Execute()`. docker (`cmd.ExecuteContext(ctx)`) and gh (`rootCmd.ExecuteContextC(ctx)`) do the same. `stop()` is called explicitly because a `defer` before `os.Exit` never runs (gocritic `exitAfterDefer`). Built and linted in a scratch module: no finding in the example's code |
+| D104 | `cobraout` and `Stat()` (slice-3b final review S1) | An `os.Stdout`/`os.Stderr` selector that is the receiver of a `.Stat()` call is exempt, as the receiver of `.Fd()` already is (§6.4). `.Name()` and every other method stay reported. Lands in task 3c-2 | jacaudi (2026-10-02, option 1 of 3). `os.File.Stat` "returns the FileInfo structure describing file" (go doc) and writes nothing; `Stat()` with `Mode()&os.ModeCharDevice` is the stdlib-only TTY and pipe check (fleet-cli `internal/index/output.go:146`). No idiom needs `Name()` in a handler (YAGNI) |
+| D105 | `cobraout`: a root command passed to a call (slice-3b final review S3) | In §6.4, a variable that is an argument of any call in the function that defines it is unresolvable, and nothing is reported. This covers the root variable in `C` and the variable a `return` in `F` returns. A method call on the variable (`root.AddCommand(…)`) does not count. Lands in task 3c-2 | jacaudi (2026-10-02, option 1 of 3; the others were the caller only, and no change). The callee may set `SilenceUsage`, which a per-function search cannot see; vet's bar for a check is precision (`cmd/vet/README`). Accepted cost: a root handed to a wrapper (a doc generator, `fang.Execute(ctx, root)`) is not checked. All three corpus roots are built with `root.AddCommand(…)` only, so no finding changes |
+| D106 | Shared identity helpers (amends D65, D94, D96; carried from the slice-3a and slice-3b final reviews) | A new `internal/objident` (§7.0) with `Predeclared`, `Builtin` and `PkgFunc`. It replaces `enumident.isIota`, the `isBuiltin` copies in `libpanic` and `sprintfbytes`, the builtin checks in `chandir` and `cobraout`, and the "package-level function of package P" guard in `cobraout`, `cobractx`, `sprintfbytes` and `secretfield`. `cobraident` exports `FuncDecls`, which replaces `cobraout.declOf`. `secretfield`'s `%p` check reads its format with `constident.String`. The refactor changes no finding. Analyzers may depend on `internal/objident` as well as on the D65, D94 and D96 lists. Lands as task 3c-1 | jacaudi (2026-10-02, option 1 of 3; the others were extending `typeident`, and leaving the copies). DRY tier A: five copies of one check and four of the other, and slice 3c's analyzers would add more. Canon: x/tools v0.50.0 single-sources the same checks in `internal/typesinternal/isnamed.go` (`IsTypeNamed`, `IsFunctionNamed`, `IsMethodNamed`). Two narrow spots are kept so that the refactor changes nothing: `sprintfbytes` sees only the qualified `fmt.Sprintf(…)` form, and `enumident` does not look through `(iota)` |
+| D107 | Slice 3c's task list (amends §4.3) | Two leading tasks: 3c-1 is the D106 refactor, and 3c-2 the cobra follow-ups (D104, D105, D108, D109). The six test rules follow as 3c-3 to 3c-8, and the closing task is 3c-9 | jacaudi (2026-10-02, option 1 of 3; the others were one combined task, as D92 was for slice 3b, and a later slice). A pure refactor keeps its own review and blind A/B, and the six new analyzers use the shared helpers from their first commit |
+| D108 | Three message wordings (slice-3b final review minors) | `flagname`'s shorthand message says "is more than one ASCII character" (§6.1). `cobrahelp`'s says "runnable command without <X>; set <X>, agents read help text", and its `Doc` and TR row say "without `Long` or `Example`" (§6.3). `cobractx`'s says "use cmd.Context(), or context.WithoutCancel(cmd.Context()) for work that must outlive cancellation", and cites Google's best practices (§6.5). No finding changes. Lands in task 3c-2 | jacaudi (2026-10-02, "approve all three"). pflag's own message is `%q shorthand is more than one ASCII character` (`pflag@v1.0.9/flag.go:890`), and the check counts bytes. "add them" did not agree with one missing field. The rule's sentence is in Google's Best Practices under "Complex command-line interfaces": "cobra command functions should use `cmd.Context()` to obtain a context rather than creating their own root context with `context.Background`" |
+| D109 | `cobrahelp`: three `Short` edge cases (slice-3b final review minors) | `Short` is judged after its surrounding white space is trimmed. The lower-case check is skipped when the first word contains an upper-case letter (`gRPC`, `iOS`, `eBPF`). A trailing `...` is still a period (§6.3). Lands in task 3c-2 | jacaudi (2026-10-02, option 1 of 4). kubectl conventions: "Short descriptions should start with an uppercase case letter and not have a period at the end of a sentence". Google's Decisions list the English usage as "gRPC" and "iOS". The remaining false positive is an all-lower-case name (`kubectl`, `etcd`) as the first word |
+| D110 | `internal/testident` (amends D65) | A new helper (§7.0) for the four test rules that ask "is this call method M of package `testing` on a `testing.T`, `B`, `F` or `TB`". The method is resolved through go/types: the value may be reached through a struct that embeds one of those types, an interface that embeds `testing.TB`, or a type parameter constrained by it. It also holds testify's two assertion package paths. Analyzers may depend on it. Task 3c-4, its first consumer, creates it | jacaudi (2026-10-02, option 1 of 3; the others were the static type of the receiver expression only, and no shared package). `t.Fatal` and `b.Fatal` resolve to the same method of the unexported `testing.common`, so the callee cannot tell `T` from `B`, and `fatalloop` must ignore `B`. The same principle as D101; the narrower reading misses a wrapper struct in three rules |
+| D111 | `testpanic` in `Must*` helpers and `init()` | Reported. §7.6 exempts recovering functions only; `libpanic`'s `Must*` and `init()` exemptions (§5.6, D79) do not apply in test files | jacaudi (2026-10-02, option 1 of 3). Uber: "Even in tests, prefer t.Fatal or t.FailNow over panics"; a test helper takes `t`. Accepted cost: a panicking `init()` in a test file is reported twice, by gochecknoinits and by `testpanic`. Exempting both would remove one corpus hit (stormglass `mustTime`) |
+| D112 | Readings of §7.1–§7.5, and two corrections | (1) `integtag`: only a `//go:build` line before the package clause counts, a legacy `// +build` line does not, and a line that fails to parse is not reported; one more analysistest run sets the `integration` tag. (2) `testifymix`: any import form counts, and helpers and subtests in the file are checked. (3) `testrelpath`: package-level `os` functions only; flags are tested against the analyzed program's `os` constants; `t.Chdir` exempts its whole function declaration; the message quotes the path as written. (4) `assertreuse`: the variable is a local with exactly one assignment, from `New` on a `*testing.T` parameter; only function declarations are walked; a position is reported once. (5) `fatalloop`: the setup shape is exactly `if <ident> != nil`, with the call directly in that body. The wording is in §7.1–§7.5. Corrections: GS-29's cell keeps `usetesting (MkdirTemp, CreateTemp, Chdir)` (§9.4), and `internal/panicident` exports only the recover walk (§7.0) | jacaudi (2026-10-02, "approve all"). Each reading is the conservative one, which reports less, except the `// +build` case: that follows §7.1's text, and gofmt has written the `//go:build` line since Go 1.17. All were found by building the six analyzers in a scratch copy before the plan was written |
 
 ## 4. Slices and task order
 
@@ -139,17 +148,22 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 | 5 | `cobractx` (§6.5) | new | 0/0/1/0 | 218 |
 | 6 | 3b closing: §10.9, §10.13 and §10.14 text, roadmap, README rule count and internal-package list (§12) | docs | — | 218 |
 
-### 4.3 Slice 3c — tests (7 tasks)
+### 4.3 Slice 3c — tests (9 tasks)
 
 | # | Task | Kind | Est. churn | Golden |
 |---|---|---|---|---|
-| 1 | `integtag` (§7.1) | new | ≤ 2/0/0/0 | 218 |
-| 2 | `testifymix` (§7.2), and testify added to `e2e/testdata/current/go.mod` | new | 0 | 218 |
-| 3 | `testrelpath` (§7.3) | new | low, unmeasured | 218 |
-| 4 | `assertreuse` (§7.4) | new | 0 | 218 |
-| 5 | `fatalloop` (§7.5) | new | 17/29/33/0 | 219 |
-| 6 | `testpanic` (§7.6) | new | 4/0/8/0 | 220 |
-| 7 | 3c closing: §10.10 text, roadmap, README rule count | docs | — | 220 |
+| 1 | `internal/objident` (§7.0, D106): `enumident`, `libpanic`, `sprintfbytes`, `chandir`, `cobraout`, `cobractx` and `secretfield` switch to it; `cobraident.FuncDecls` replaces `cobraout.declOf`; `secretfield`'s `%p` check reads its format with `constident.String` | refactor (A/B on the rewritten files) | 0 (no finding changes) | 218 |
+| 2 | Cobra follow-ups: `cobraout` exempts `Stat()` (D104) and gives up on a root passed to a call (D105); the three message wordings (D108); `cobrahelp`'s `Short` edge cases (D109) | fix | 0 | 218 |
+| 3 | `integtag` (§7.1) | new | ≤ 2/0/0/0 | 218 |
+| 4 | `internal/testident` (§7.0, D110) and `testifymix` (§7.2), and testify added to `e2e/testdata/current/go.mod` | new | 0 | 218 |
+| 5 | `testrelpath` (§7.3) | new | low, unmeasured | 218 |
+| 6 | `assertreuse` (§7.4) | new | 0 | 218 |
+| 7 | `fatalloop` (§7.5) | new | 17/29/33/0 | 219 |
+| 8 | `internal/panicident` (§7.0, D88) and `testpanic` (§7.6) | new | 4/0/8/0 | 220 |
+| 9 | 3c closing: §10.10 text, roadmap, README rule count and internal-package list (§12) | docs | — | 220 |
+
+Tasks 1 and 2 are follow-ups from the slice-3a and slice-3b final reviews (D107). Task 1 runs
+first, so the six new analyzers use the shared helpers from their first commit.
 
 ### 4.4 Slice 3d — constructors and build (5 tasks)
 
@@ -184,7 +198,8 @@ These points apply to every analyzer in this design (Phase 1 §4.2):
 D30), for the analyzers that check them"):
 - `func EnumType(pass *analysis.Pass, gd *ast.GenDecl) *types.TypeName` is `enumstringer`'s
   `enumType`, moved verbatim together with its helpers `localIntegerType`, `countOfType`,
-  `isSequentialIota` and `isIota`, which stay unexported.
+  `isSequentialIota` and `isIota`, which stay unexported. From slice 3c on (D106), `isIota` is
+  replaced by `objident.Predeclared`.
 - `enumstringer` keeps `run` and `hasString` and calls `enumident.EnumType`. Its behaviour and
   tests are unchanged.
 - The package gets its own table test that moves the D30 cases. Those cases stay in
@@ -208,6 +223,8 @@ handler functions, for the analyzers that check them"):
   - an identifier, or a selector (method value), resolving to a `*types.Func` whose declaration is
     in `files` contributes that `FuncDecl`'s body;
   - anything else is skipped: a func from another package, a variable, a call.
+- `func FuncDecls(pass *analysis.Pass, files []*ast.File) map[*types.Func]*ast.FuncDecl` is
+  exported from slice 3c on (D106, §7.0). `Handlers` and `cobraout` use it.
 - Tests use analysistest-style fixtures over a cobra stub, covering: a literal handler, a method
   value, a same-package func, a cross-package func (skipped), the assignment form, and dedup of a
   func referenced twice.
@@ -336,6 +353,8 @@ handler functions, for the analyzers that check them"):
 - **Known strictness:** Effective Go's `regexp` pattern panics in an internal helper and recovers in
   the exported caller, so the helper is reported. Suppress it with
   `//nolint:tricorder // libpanic: recovered in <Caller>`.
+- **From slice 3c on** the recover walk is `panicident.Recovered` and the `panic` check is
+  `objident.Builtin` (D88, D106, §7.0). The rule's behaviour is unchanged.
 
 ## 6. Slice 3b
 
@@ -389,7 +408,8 @@ expression, for the analyzers that check constant arguments and fields"):
   2. The signature has a `shorthand` parameter, and its argument is a constant string whose
      length in **bytes** is more than one (`len(s) > 1`, pflag's own check, `flag.go:889-892`;
      a single non-ASCII rune also panics).
-     - **At** the argument: `flag shorthand <q> is longer than one character; pflag panics on it at startup (go-standards §6)`.
+     - **At** the argument: `flag shorthand <q> is more than one ASCII character; pflag panics on it at startup (go-standards §6)`
+       (pflag's own words, D108).
 
   `<q>` is the Go-quoted value.
 - **Ignores:**
@@ -418,17 +438,21 @@ expression, for the analyzers that check constant arguments and fields"):
 
 ### 6.3 `cobrahelp` (GS-23; go-standards §6.2)
 - **Flags**, on composite literals satisfying `cobraident.IsCommand`:
-  1. `Short` is a constant string ending in `.`.
+  1. `Short` is a constant string that ends in `.` after its surrounding white space is trimmed
+     (D109). A trailing `...` is a period too.
      - **At** the value: `Short ends with a period; drop it (go-standards §6.2)`.
-  2. `Short` is a constant string whose first rune is a lower-case letter.
+  2. `Short` is a constant string whose first rune, after the same trim, is a lower-case letter,
+     unless its first word contains an upper-case letter (`gRPC`, `iOS`, `eBPF`; D109).
      - **At** the value: `Short starts lower-case; use sentence case (go-standards §6.2)`.
   3. The literal has a `Run` or `RunE` key and no `Hidden` key set to constant `true`, and `Long` or
      `Example` is missing or a constant `""`.
-     - **At** the literal: `runnable command without <X>; add them, agents read them (go-standards §6.2)`,
+     - **At** the literal: `runnable command without <X>; set <X>, agents read help text (go-standards §6.2)` (D108),
        where `<X>` is `Long`, `Example` or `Long and Example`.
 - **Known false positive (D102):** a literal with `Run` or `RunE` whose `Long` and `Example` are
   assigned afterwards. The literal is judged by its own keys. Suppress it with
   `//nolint:tricorder // cobrahelp: Long and Example set below`.
+- **Known false positive (D109):** a `Short` whose first word is an all-lower-case name
+  (`kubectl`, `etcd`). Suppress it with `//nolint:tricorder // cobrahelp: <name> is a proper noun`.
 - **Ignores:**
   - non-constant values;
   - commands configured by assignment instead of a literal (their assigned fields are not checked);
@@ -446,8 +470,10 @@ the analyzer reports:
 where `<X>` is `os.Stdout`, `os.Stderr`, `fmt.Print`, `fmt.Printf`, `fmt.Println`, `print` or
 `println`.
 
-**Exempt:** an `os.Stdout`/`os.Stderr` selector that is the receiver of a `.Fd()` call (a TTY
-check such as `term.IsTerminal(int(os.Stdout.Fd()))`, canon audit correction 13).
+**Exempt:** an `os.Stdout`/`os.Stderr` selector that is the receiver of a `.Fd()` or `.Stat()`
+call: a TTY or pipe check such as `term.IsTerminal(int(os.Stdout.Fd()))`, or `os.Stdout.Stat()`
+with `Mode()&os.ModeCharDevice` (canon audit correction 13; D104). Every other method, `.Name()`
+included, is reported.
 
 **2. Root `SilenceUsage`.** A call to `Execute`, `ExecuteC`, `ExecuteContext` or
 `ExecuteContextC`, where the receiver `E` satisfies `cobraident.IsCommand`, in a function `C`.
@@ -464,6 +490,11 @@ The analyzer resolves `E` to a set of literals and a constructor function `F`:
   Anything else is unresolvable.
 - **Unresolvable receivers** (a parameter, a field, a cross-package constructor) are **not
   reported**.
+- **A variable passed to a call is unresolvable (D105).** When `E` is an identifier defined in
+  `C`, or a `return` in `F` returns an identifier, and that variable is an argument of any call
+  in the same function body, `E` is unresolvable: the callee may set `SilenceUsage`. Calls in
+  nested function literals, conversions and builtin calls count. A method call on the variable
+  (`root.AddCommand(…)`) does not.
 
 A resolved call is reported when some literal in the set has no `SilenceUsage` key set to constant
 `true`, **and** neither `C`'s body nor `F`'s body (nested function literals excluded) contains an
@@ -476,19 +507,91 @@ This resolves diyddns's `rootCmd().Execute()` and `newRootCmd().ExecuteContext(c
 
 **Ignores:** callees of handlers (only the handler bodies themselves); `_test.go`.
 
-### 6.5 `cobractx` (UP-54's cobra clause; Google Go style #contexts)
+### 6.5 `cobractx` (UP-54's cobra clause; Google Go best practices #complex-command-line-interfaces)
 - **Flags:** inside each `cobraident.Handlers` body, nested function literals included, a call to
   `context.Background` or `context.TODO`.
 - **Reports at:** the call.
-- **Message:** `command handler calls context.<X>(); use cmd.Context() (Google Go style: contexts)`,
-  where `<X>` is `Background` or `TODO`.
+- **Message:** `command handler calls context.<X>(); use cmd.Context(), or context.WithoutCancel(cmd.Context()) for work that must outlive cancellation (Google Go best practices: complex command-line interfaces)`,
+  where `<X>` is `Background` or `TODO` (D108).
 - **Ignores:**
   - `_test.go`;
   - `main` outside handlers (go-standards §13.1's `main` legitimately calls `Background`).
 
 ## 7. Slice 3c
 
-All six analyzers look only at `_test.go` files.
+All six analyzers look only at `_test.go` files. Tasks 3c-1 and 3c-2 come first (D107): the D106
+refactor (§7.0) and the cobra follow-ups (§6.1, §6.3–§6.5).
+
+### 7.0 Shared helpers (D88, D106, D110)
+
+**`internal/objident`** (D106; package doc: "Package objident identifies the object an expression
+or a call denotes, for the analyzers that match predeclared identifiers and package-level
+functions"):
+- `func Predeclared(info *types.Info, e ast.Expr, name string) bool` reports whether `e` is an
+  identifier that denotes the predeclared identifier `name`, such as `iota`. An identifier that a
+  declaration shadows is not one. It does not look through parentheses.
+- `func Builtin(info *types.Info, call *ast.CallExpr, name string) bool` reports whether `call`
+  invokes the predeclared function `name`, such as `panic`, looking through parentheses around
+  the callee.
+- `func PkgFunc(info *types.Info, call *ast.CallExpr, path string) string` returns the name of the
+  function `call` invokes when that is a package-level function of the package whose import path
+  is `path`. It returns `""` for anything else: a method, a builtin, a conversion, a function held
+  in a variable, or a function of another package.
+- Task 3c-1 creates it and switches the existing copies to it, changing no finding:
+  - `Predeclared`: `enumident` (for `iota`).
+  - `Builtin`: `libpanic` (`panic`, `recover`), `sprintfbytes` (`append`), `chandir` (`close`,
+    `len`, `cap`) and `cobraout` (`print`, `println`).
+  - `PkgFunc`: `cobraout` and `sprintfbytes` and `secretfield` (package `fmt`), and `cobractx`
+    (package `context`).
+- Two guards stay where they are, because they test something else: `flagident` matches a pflag
+  method or function, and `cobraout`'s `os.Stdout` check matches a variable.
+- Two narrow spots are kept, so the refactor changes nothing: `sprintfbytes` matches only the
+  qualified `fmt.Sprintf(…)` form (not a dot import or a parenthesised callee), and `enumident`
+  does not look through `(iota)`.
+- Tests use an analysistest fixture with a probe analyzer, as `varident` does, covering: a builtin
+  call, a parenthesised callee, a shadowed builtin, `iota` and a shadowed `iota`; a package-level
+  function, a method of the same package, a same-named function of another package, a dot import,
+  a function held in a variable, a conversion and a builtin.
+
+**`cobraident.FuncDecls`** (D106): `func FuncDecls(pass *analysis.Pass, files []*ast.File)
+map[*types.Func]*ast.FuncDecl` maps each function and method declared with a body in `files` to
+its declaration. It is `Handlers`' existing lookup, exported; `cobraout` uses it to find its
+constructor `F` (§6.4), in place of its own `declOf`.
+
+**`internal/testident`** (D110; package doc: "Package testident identifies calls on the testing
+package's types and names testify's assertion packages, for the analyzers that check tests"):
+- `func Method(info *types.Info, call *ast.CallExpr) (recv Receiver, name string)` returns the
+  testing type `call`'s method is called on and the method's name, when `call` invokes a method of
+  package `testing` on a `testing.T`, `testing.B`, `testing.F` or `testing.TB` value. Otherwise
+  `recv` is `""`. `Receiver` is a string type with the constants `T`, `B`, `F` and `TB`.
+  - The method is resolved through go/types (`types.Info.Selections`). The first of `testing.T`,
+    `B` and `F` on the path from the receiver through embedded fields decides `recv`; when there
+    is none, a method whose own receiver is `testing.TB` gives `TB`.
+  - So these count: a struct that embeds `*testing.T`, at any depth; an interface that embeds
+    `testing.TB`; a type parameter constrained by `testing.TB`; an alias; a method expression
+    `(*testing.T).Fatal(t, …)`.
+  - These do not: a method value called through a variable (`fail := t.Fatal; fail()`), a
+    same-named method of another type, and `testing.M` and `testing.PB` methods.
+- `func IsT(t types.Type) bool` reports whether `t` is `*testing.T`.
+- `AssertPath` and `RequirePath` are the import paths `github.com/stretchr/testify/assert` and
+  `github.com/stretchr/testify/require`.
+- Task 3c-4 creates it. Its consumers are `testifymix`, `testrelpath`, `assertreuse` and
+  `fatalloop`.
+- Tests use a module-layout analysistest fixture with a probe analyzer, with one case per shape
+  above.
+
+**`internal/panicident`** (D88, D112; package doc: "Package panicident finds the functions that
+recover a panic, for the analyzers that report panics"):
+- `func Recovered(info *types.Info, stack []ast.Node) bool` reports whether any function in
+  `stack` recovers: each enclosing `FuncLit` and the enclosing `FuncDecl` whose body contains a
+  call to the builtin `recover` anywhere, nested literals included. `stack` is the list of
+  ancestors that `ast.PreorderStack` passes. It is `libpanic`'s walk (§5.6), moved with its
+  behaviour unchanged.
+- It exports nothing else: `libpanic` and `testpanic` find `panic` calls with `objident.Builtin`.
+- Task 3c-8 creates it. Before moving the walk, the task adds fixtures to `libpanic` for a
+  package-level recovering literal and for a walk that passes through a non-recovering literal
+  (slice-3a handoff), and `libpanic`'s tests pass unchanged after it.
+- Tests use a module-layout analysistest fixture with a probe analyzer.
 
 ### 7.1 `integtag` (GS-28; go-standards §8.1)
 - **Flags:** a file whose base name ends in `_integration_test.go` where either:
@@ -508,6 +611,12 @@ All six analyzers look only at `_test.go` files.
   `requiresTag` is therefore unit-tested directly with a table of those six expressions. Analysistest
   covers an untagged `x_integration_test.go` (reported) and an untagged plain `_test.go`
   (not reported). The `current/` fixture covers the tagged negative case under the real config.
+  One more analysistest run sets `GOFLAGS=-tags=integration`, so a tagged file is loaded and
+  proven unreported in the unit tests too (D112).
+- **The constraint line (D112).** It is a `//go:build` line among the comments before the package
+  clause. A line after the package clause, a line inside a `/* */` block and a legacy
+  `// +build` line are not one, so such a file is reported. A `//go:build` line that fails to
+  parse is not reported: the go command rejects that file.
 - **Reports at:** the package clause.
 - **Message:** `integration test file lacks a //go:build integration constraint; add it so go test ./... skips it (go-standards §8.1)`.
 
@@ -517,6 +626,12 @@ All six analyzers look only at `_test.go` files.
   `FailNow` whose receiver type is `*testing.T`, `*testing.B`, `*testing.F` or `testing.TB`.
 - **Reports at:** the call.
 - **Message:** `stdlib assertion t.<M> in a file that uses testify; use assert or require throughout the file (go-standards §8.2)`.
+  It prints `t.` whatever the receiver is named.
+- **Readings (D110, D112):**
+  - the receiver is decided by `testident.Method` (§7.0);
+  - any import of either package counts: renamed, dot and blank imports included;
+  - a file that imports only another testify package (`mock`, `suite`) is not checked;
+  - every such call in the file is reported, in helpers and subtests too.
 
 ### 7.3 `testrelpath` (GS-29; go-standards §8.1)
 - **Path arguments checked:**
@@ -540,6 +655,15 @@ All six analyzers look only at `_test.go` files.
   - paths under `testdata/` (golden `-update`, §8.1).
 - **Reports at:** the path argument.
 - **Message:** `test writes to relative path <q>; use t.TempDir() (go-standards §8.1)`.
+  `<q>` is the Go-quoted path as written, or the `Join` result, before it is cleaned.
+- **Readings (D112):**
+  - only the package-level functions are matched (`objident.PkgFunc`), never a method of the
+    same name such as `os.Root`'s; a call whose arguments are one multi-value call is ignored;
+  - the `os.OpenFile` flag is tested bitwise against the flag constants of the analyzed
+    program's `os` package, because their values differ per GOOS;
+  - the `Chdir` exemption (`testident.Method`) covers the whole function declaration, nested
+    function literals included, wherever in it the `Chdir` call is; a call outside any function
+    declaration has no exemption, and `os.Chdir` does not exempt.
 
 ### 7.4 `assertreuse` (SR-11; go-standards §8.2)
 - **Flags:** all three of these hold:
@@ -554,6 +678,16 @@ All six analyzers look only at `_test.go` files.
   - `require.New`: `<v> is bound to the parent test; a failure inside this t.Run stops the subtest and the rest of the parent, and is reported against the parent, so call require.New(t) inside the closure (samber testing)`.
     Verified by the canon audit: the subtest fails with "subtest may have called FailNow on a
     parent test", and the parent's remaining code and later subtests never run.
+- **Readings (D110, D112):**
+  - `v` is a local variable whose only assignment in the enclosing function declaration's body is
+    the `New` call (`varident.SoleValue`, D100); a variable assigned again is not followed;
+  - `x` is an identifier that denotes a parameter of type `*testing.T` (`testident.IsT`); a local
+    copy of it, and a `testing.TB` parameter, are not followed;
+  - the `Run` call is one where `testident.Method` returns `T` and `Run`, with two arguments;
+  - only function declarations are walked: a test function held in a package-level variable, an
+    assertion object held in a struct field, and a literal held in a variable and then passed
+    to `Run` are not followed;
+  - a position is reported once, however many qualifying literals enclose it.
 
 ### 7.5 `fatalloop` (UP-117; D69)
 - **Flags:** a call to `Fatal`, `Fatalf` or `FailNow` with receiver type `*testing.T` or
@@ -562,16 +696,26 @@ All six analyzers look only at `_test.go` files.
   "in the loop".
 - **Exempt:** the setup shape. The call is a statement directly in the body of an `if` whose
   condition is `<ident> != nil`, where `<ident>` has type `error`.
-- **Ignores:** `*testing.B` (benchmark loops); testify `require`.
+- **Ignores:** `*testing.B` (benchmark loops); `*testing.F`; testify `require`.
+- **Readings (D110, D112):**
+  - the receiver is decided by `testident.Method` (§7.0): `T` and `TB` are checked;
+  - the setup shape is exact: the condition, with parentheses removed, is `<ident> != nil`,
+    `<ident>`'s type is `error` itself, and the call is an expression statement directly in the
+    `if` body. `nil != err`, an `else` branch, a nested block, a compound condition, a selector
+    (`res.err`) and a concrete error type are all reported.
 - **Reports at:** the call.
 - **Message:** `t.<M> in a loop stops at the first failing case; use t.Error and continue, or a t.Run subtest (Go test comments: keep going)`.
+  It prints `t.` whatever the receiver is named.
 - **Known false positive:** a poll loop that fails on timeout (`for { if time.Now().After(d) { t.Fatal("timeout") } }`).
   Suppress it with `//nolint:tricorder // fatalloop: poll-loop timeout`.
 
 ### 7.6 `testpanic` (UP-48; D63)
-- **Flags:** a call to the builtin `panic`.
+- **Flags:** a call to the builtin `panic` (`objident.Builtin`) in any `_test.go` file: `package
+  main` and external test packages included.
 - **Exempt:** recovering functions, walked exactly as in `libpanic` (§5.6), through the shared
-  `internal/panicident` that slice 3c extracts from `libpanic` (D88).
+  `internal/panicident` that slice 3c extracts from `libpanic` (D88, §7.0).
+- **Reported, deliberately (D111):** panics in `Must*` helpers and in `init()`, which `libpanic`
+  exempts, and panics in `TestMain`, `Example*` and `Benchmark*` functions.
 - **Reports at:** the call.
 - **Message:** `panic in a test; use t.Fatal or t.FailNow (Uber Go style: don't panic)`.
 - **Known false positives:**
@@ -738,16 +882,16 @@ After task 2 it takes its §9.1 cells.
 | GS-21 | GAP → ENFORCED | P3 | tricorder `flagname` | 3b-1 |
 | GS-23 | GAP → PARTIAL | — | tricorder `cobrahelp` — missing: Title Case inside `Short` (not decidable) | 3b-3 |
 | GS-27 | PARTIAL (stays) | P3 → P5 | unchanged (D64) | 3a-3 |
-| GS-28 | GAP → ENFORCED | P3 | tricorder `integtag` | 3c-1 |
-| GS-29 | PARTIAL (stays) | unscheduled → — | usetesting; tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms) | 3c-3 |
-| GS-31 | GAP → ENFORCED | P3 | tricorder `testifymix` | 3c-2 |
+| GS-28 | GAP → ENFORCED | P3 | tricorder `integtag` | 3c-3 |
+| GS-29 | PARTIAL (stays) | unscheduled → — | usetesting (MkdirTemp, CreateTemp, Chdir); tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms) | 3c-5 |
+| GS-31 | GAP → ENFORCED | P3 | tricorder `testifymix` | 3c-4 |
 | GS-34 | GAP → NOT-STATIC | — | goleak runs at test time; external test packages make it undecidable per package (D64) | 3a-3 |
 | GS-35 | GAP → ENFORCED | P3 | tricorder `versionvars` | 3d-4 |
 | GS-49 | GAP (stays) | P3 → P5 | — (see UP-61's P5 heuristic; runtime goleak §8.6) | 3a-3 |
 | GS-52 | PARTIAL → ENFORCED | P3 | gosec G112/G114; tricorder `srvtimeout` (the graceful-shutdown sequence is not statically checkable: noted, not counted) | 3a-7 |
 | SR-4 | PARTIAL (stays) | P3 (`srvtimeout`) → — | gosec G112; tricorder `srvtimeout` — missing: `MaxHeaderBytes` (not required by go-standards; the 1 MB default is safe) | 3a-7 |
 | SR-6 | GAP → PARTIAL | P3 (`cobraout`) → P5 | tricorder `cobraout` — missing: the 0/1/2 exit-code contract decoded once in `main` (P5) | 3b-4 |
-| SR-11 | GAP → ENFORCED | P3 | tricorder `assertreuse` | 3c-4 |
+| SR-11 | GAP → ENFORCED | P3 | tricorder `assertreuse` | 3c-6 |
 | EG-ER6 | GAP → ENFORCED | P3 | tricorder `libpanic` | 3a-9 |
 
 **Rule cells that change:**
@@ -771,6 +915,9 @@ No other Rule or Source(s) cell changes.
   - GS-27, GS-34 and GS-49.
 - **`buildererr` and `secretfield`** have no GS row. They get TR rows only, with Source(s)
   `go-standards §5.2; Phase 3 design §8.4` and `go-standards §15.2; D40, D60; Phase 3 design §5.5`.
+- **Task 3c-2** rewrites two TR Rule cells for D108: TR-flagname's ends "or whose shorthand is
+  more than one ASCII character", and TR-cobrahelp's ends "runnable command without `Long` or
+  `Example`". It adds `D104, D105` to TR-cobraout's Source(s) cell and `D109` to TR-cobrahelp's.
 - **Closing tasks** touch no RULES.md row.
 
 ## 10. go-standards and reference text (D72)
@@ -1146,7 +1293,7 @@ behaviour also fails loudly."
   that every runnable command sets `Long` and `Example`."
 - §6.3's first bullet gains " (tricorder `cobraout`)" at its end.
 
-### 10.10 §8 test references (3c-7)
+### 10.10 §8 test references (3c-9)
 - **§8.1:**
   - The integration bullet gains " (tricorder `integtag`)" at its end.
   - The `t.TempDir()` bullet gains " (tricorder `testrelpath` flags writes to literal relative
@@ -1270,7 +1417,7 @@ carries the comment `// handlers read it with cmd.Context() (go-standards §6)`.
      `//go:build integration` and not reported, because the config loads that tag.
    - Incidental hits of the new rule on existing `current/` files are **kept and listed**.
    - `TestCurrentFixtureMatchesExpected` requires every `All()` rule to fire there.
-   - Task 3c-2 adds `github.com/stretchr/testify v1.12.1` to `current/go.mod`, and runs
+   - Task 3c-4 adds `github.com/stretchr/testify v1.12.1` to `current/go.mod`, and runs
      `go mod tidy` in that directory for `go.sum`.
    - The `go118/` fixture is untouched. `TestVersionGateWithPositiveControl` checks only that the
      three gated rules do not fire and the two controls do, so new rules cannot break it.
@@ -1322,9 +1469,12 @@ Show each with real command output:
     twenty-one after 3b, twenty-seven after 3c, thirty after 3d.
   - Task 3a-3 adds `internal/enumident/` and `internal/cobraident/` to the layout list at
     `README.md:40-42`, each with a one-line description. Task 3b-6 adds `internal/flagident/`,
-    `internal/varident/` and `internal/constident/` the same way (D94, D96).
+    `internal/varident/` and `internal/constident/` the same way (D94, D96). Task 3c-9 adds
+    `internal/objident/`, `internal/testident/` and `internal/panicident/` the same way (D88,
+    D106, D110).
 - **Phase 1 design.** The D42(1) amendment note names D65 and the two new packages, as D43 did
-  (task 3a-3). Task 3b-6 extends it with D94 and D96 and their three packages.
+  (task 3a-3). Task 3b-6 extends it with D94 and D96 and their three packages. Task 3c-9 extends
+  it with D88, D106 and D110 and their three packages.
 
 ## 13. Risks
 
