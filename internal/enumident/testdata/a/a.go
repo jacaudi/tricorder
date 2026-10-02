@@ -71,3 +71,18 @@ const (
 )
 
 var VarA, VarB Status = 0, 1
+
+// EnumType does not look through parentheses around iota (design D106).
+type Wrapped int
+
+const (
+	WrappedA Wrapped = (iota)
+	WrappedB
+)
+
+type WrappedOffset int
+
+const (
+	WrappedOffsetA WrappedOffset = (iota) + 1
+	WrappedOffsetB
+)

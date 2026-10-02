@@ -2,12 +2,11 @@ package cobractx
 
 import (
 	"go/ast"
-	"go/types"
 
 	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/cobraident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -39,13 +38,9 @@ func run(pass *analysis.Pass) (any, error) {
 // rootContext returns "Background" or "TODO" when call invokes that function
 // of package context, and "" otherwise.
 func rootContext(pass *analysis.Pass, call *ast.CallExpr) string {
-	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "context" {
-		return ""
-	}
-	switch fn.Name() {
+	switch name := objident.PkgFunc(pass.TypesInfo, call, "context"); name {
 	case "Background", "TODO":
-		return fn.Name()
+		return name
 	default:
 		return ""
 	}

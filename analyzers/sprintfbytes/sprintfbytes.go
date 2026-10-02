@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/gover"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -50,7 +51,7 @@ func run(pass *analysis.Pass) (any, error) {
 			if isWriteCall(call) {
 				skip[ast.Unparen(call.Args[0])] = true // D34: QF1012 and preferFprint cover w.Write([]byte(fmt.Sprintf(...)))
 			}
-			if isBuiltin(pass, call, "append") {
+			if objident.Builtin(pass.TypesInfo, call, "append") {
 				checkAppend(pass, call, skip)
 				return true
 			}
@@ -122,28 +123,16 @@ func sprintCall(pass *analysis.Pass, e ast.Expr) (string, bool) {
 	if !ok || call.Ellipsis.IsValid() {
 		return "", false
 	}
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
+	// Only the qualified form fmt.Sprintf(...) is matched, not a dot import
+	// or a parenthesised callee (design D106).
+	if _, ok := call.Fun.(*ast.SelectorExpr); !ok {
 		return "", false
 	}
-	fn, ok := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
-		return "", false
-	}
-	name := "fmt." + fn.Name()
+	name := "fmt." + objident.PkgFunc(pass.TypesInfo, call, "fmt")
 	if appendFor(name) == "" {
 		return "", false
 	}
 	return name, true
-}
-
-func isBuiltin(pass *analysis.Pass, call *ast.CallExpr, name string) bool {
-	id, ok := ast.Unparen(call.Fun).(*ast.Ident)
-	if !ok {
-		return false
-	}
-	b, ok := pass.TypesInfo.Uses[id].(*types.Builtin)
-	return ok && b.Name() == name
 }
 
 func text(fset *token.FileSet, n ast.Node) string {

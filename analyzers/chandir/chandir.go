@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -154,20 +155,13 @@ func place(pass *analysis.Pass, u *usage, id *ast.Ident, stack []ast.Node) {
 			return
 		}
 	case *ast.CallExpr:
-		if b, ok := pass.TypesInfo.Uses[calleeIdent(parent)].(*types.Builtin); ok && len(parent.Args) == 1 {
-			switch b.Name() {
-			case "close":
-				u.sends++
-				return
-			case "len", "cap":
-				return
-			}
+		switch {
+		case objident.Builtin(pass.TypesInfo, parent, "close"):
+			u.sends++
+			return
+		case objident.Builtin(pass.TypesInfo, parent, "len"), objident.Builtin(pass.TypesInfo, parent, "cap"):
+			return
 		}
 	}
 	u.other++
-}
-
-func calleeIdent(call *ast.CallExpr) *ast.Ident {
-	id, _ := ast.Unparen(call.Fun).(*ast.Ident)
-	return id
 }

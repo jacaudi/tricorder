@@ -1,0 +1,39 @@
+package objident
+
+import (
+	"go/ast"
+	"go/types"
+
+	"golang.org/x/tools/go/types/typeutil"
+)
+
+// Predeclared reports whether e is an identifier that denotes the
+// predeclared identifier name, such as iota. An identifier that a
+// declaration shadows is not one. Predeclared does not look through
+// parentheses.
+func Predeclared(info *types.Info, e ast.Expr, name string) bool {
+	id, ok := e.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	obj := types.Universe.Lookup(name)
+	return obj != nil && info.Uses[id] == obj
+}
+
+// Builtin reports whether call invokes the predeclared function name, such
+// as panic, looking through parentheses around the callee.
+func Builtin(info *types.Info, call *ast.CallExpr, name string) bool {
+	return Predeclared(info, ast.Unparen(call.Fun), name)
+}
+
+// PkgFunc returns the name of the function call invokes when that is a
+// package-level function of the package whose import path is path. It
+// returns "" for anything else: a method, a builtin, a conversion, a
+// function held in a variable, or a function of another package.
+func PkgFunc(info *types.Info, call *ast.CallExpr, path string) string {
+	fn, ok := typeutil.Callee(info, call).(*types.Func)
+	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != path || fn.Signature().Recv() != nil {
+		return ""
+	}
+	return fn.Name()
+}

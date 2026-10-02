@@ -5,9 +5,9 @@ import (
 	"go/types"
 
 	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/cobraident"
+	"github.com/jacaudi/tricorder/internal/objident"
 )
 
 // checkWrites reports, in every handler body, each use of os.Stdout or
@@ -45,19 +45,15 @@ func report(pass *analysis.Pass, at ast.Node, name string) {
 // a standard stream (fmt.Print, fmt.Printf, fmt.Println, print or println),
 // and "" otherwise.
 func printCall(pass *analysis.Pass, call *ast.CallExpr) string {
-	switch fn := typeutil.Callee(pass.TypesInfo, call).(type) {
-	case *types.Builtin:
-		if fn.Name() == "print" || fn.Name() == "println" {
-			return fn.Name()
-		}
-	case *types.Func:
-		if fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
-			return ""
-		}
-		switch fn.Name() {
-		case "Print", "Printf", "Println":
-			return "fmt." + fn.Name()
-		}
+	switch {
+	case objident.Builtin(pass.TypesInfo, call, "print"):
+		return "print"
+	case objident.Builtin(pass.TypesInfo, call, "println"):
+		return "println"
+	}
+	switch name := objident.PkgFunc(pass.TypesInfo, call, "fmt"); name {
+	case "Print", "Printf", "Println":
+		return "fmt." + name
 	}
 	return ""
 }

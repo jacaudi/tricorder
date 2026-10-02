@@ -18,16 +18,17 @@ const silenceUsage = "SilenceUsage"
 // checkSilence reports each Execute call on a command whose construction
 // can be followed and never sets SilenceUsage to true.
 func checkSilence(pass *analysis.Pass, files []*ast.File) {
+	decls := cobraident.FuncDecls(pass, files)
 	for _, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.FuncDecl:
 				if n.Body != nil {
-					checkFunc(pass, files, n.Body)
+					checkFunc(pass, decls, n.Body)
 				}
 				return false
 			case *ast.FuncLit:
-				checkFunc(pass, files, n.Body)
+				checkFunc(pass, decls, n.Body)
 				return false
 			}
 			return true
@@ -38,25 +39,25 @@ func checkSilence(pass *analysis.Pass, files []*ast.File) {
 // checkFunc checks the Execute calls whose innermost enclosing function has
 // the body caller (design D99). A function literal inside it is checked as
 // its own caller.
-func checkFunc(pass *analysis.Pass, files []*ast.File, caller *ast.BlockStmt) {
+func checkFunc(pass *analysis.Pass, decls map[*types.Func]*ast.FuncDecl, caller *ast.BlockStmt) {
 	ast.Inspect(caller, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
-			checkFunc(pass, files, n.Body)
+			checkFunc(pass, decls, n.Body)
 			return false
 		case *ast.CallExpr:
-			checkExecute(pass, files, caller, n)
+			checkExecute(pass, decls, caller, n)
 		}
 		return true
 	})
 }
 
-func checkExecute(pass *analysis.Pass, files []*ast.File, caller *ast.BlockStmt, call *ast.CallExpr) {
+func checkExecute(pass *analysis.Pass, decls map[*types.Func]*ast.FuncDecl, caller *ast.BlockStmt, call *ast.CallExpr) {
 	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 	if !ok || !isExecute(sel.Sel.Name) || !cobraident.IsCommand(pass.TypesInfo.TypeOf(sel.X)) {
 		return
 	}
-	lits, builder := resolve(pass, files, caller, sel.X)
+	lits, builder := resolve(pass, decls, caller, sel.X)
 	if len(lits) == 0 || allSilenced(pass, lits) {
 		return
 	}
@@ -81,10 +82,10 @@ func isExecute(name string) bool {
 
 // resolve returns the command literals root may hold and the body of the
 // function that builds them. root is either a call to a function declared in
-// files, or a variable whose only assignment in caller is a command literal
+// decls, or a variable whose only assignment in caller is a command literal
 // or such a call. Anything else (a parameter, a field, a constructor from
 // another package) resolves to no literals.
-func resolve(pass *analysis.Pass, files []*ast.File, caller *ast.BlockStmt, root ast.Expr) (lits []*ast.CompositeLit, builder *ast.BlockStmt) {
+func resolve(pass *analysis.Pass, decls map[*types.Func]*ast.FuncDecl, caller *ast.BlockStmt, root ast.Expr) (lits []*ast.CompositeLit, builder *ast.BlockStmt) {
 	if id, ok := ast.Unparen(root).(*ast.Ident); ok {
 		v, isVar := pass.TypesInfo.Uses[id].(*types.Var)
 		if !isVar {
@@ -103,24 +104,12 @@ func resolve(pass *analysis.Pass, files []*ast.File, caller *ast.BlockStmt, root
 	if !ok {
 		return nil, nil
 	}
-	fd := declOf(pass, files, fn)
+	// fn is declared elsewhere, or has no body, when decls does not hold it.
+	fd := decls[fn]
 	if fd == nil {
 		return nil, nil
 	}
 	return returnedLits(pass, fd.Body), fd.Body
-}
-
-// declOf returns the declaration of fn in files, or nil when fn is declared
-// elsewhere or has no body.
-func declOf(pass *analysis.Pass, files []*ast.File, fn *types.Func) *ast.FuncDecl {
-	for _, f := range files {
-		for _, decl := range f.Decls {
-			if fd, ok := decl.(*ast.FuncDecl); ok && fd.Body != nil && pass.TypesInfo.Defs[fd.Name] == fn.Origin() {
-				return fd
-			}
-		}
-	}
-	return nil
 }
 
 // returnedLits returns the command literals body's return statements return,

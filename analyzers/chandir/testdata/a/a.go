@@ -37,6 +37,11 @@ func unused(c chan int) {}
 
 func lenOnly(c chan int) int { return len(c) }
 
+func sendAndCap(c chan int) int { // want `channel parameter c is only sent on; declare it chan<- int`
+	c <- 1
+	return cap(c)
+}
+
 func captured(c chan int) {
 	go func() { c <- 1 }()
 }

@@ -6,6 +6,8 @@ import (
 	"go/types"
 
 	"golang.org/x/tools/go/analysis"
+
+	"github.com/jacaudi/tricorder/internal/objident"
 )
 
 // EnumType returns the enum's type name when gd is a sequential iota group
@@ -63,18 +65,13 @@ func countOfType(pass *analysis.Pass, gd *ast.GenDecl, named *types.Named) int {
 
 // isSequentialIota reports whether e is exactly iota or iota + <int literal>.
 func isSequentialIota(pass *analysis.Pass, e ast.Expr) bool {
-	if isIota(pass, e) {
+	if objident.Predeclared(pass.TypesInfo, e, "iota") {
 		return true
 	}
 	bin, ok := e.(*ast.BinaryExpr)
-	if !ok || bin.Op != token.ADD || !isIota(pass, bin.X) {
+	if !ok || bin.Op != token.ADD || !objident.Predeclared(pass.TypesInfo, bin.X, "iota") {
 		return false
 	}
 	lit, ok := bin.Y.(*ast.BasicLit)
 	return ok && lit.Kind == token.INT
-}
-
-func isIota(pass *analysis.Pass, e ast.Expr) bool {
-	id, ok := e.(*ast.Ident)
-	return ok && pass.TypesInfo.Uses[id] == types.Universe.Lookup("iota")
 }

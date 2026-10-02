@@ -2,12 +2,13 @@ package secretfield
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/types/typeutil"
+
+	"github.com/jacaudi/tricorder/internal/constident"
+	"github.com/jacaudi/tricorder/internal/objident"
 )
 
 // formatIndex returns the format argument's index for the fmt functions this
@@ -27,19 +28,15 @@ func formatIndex(name string) int {
 // a constant fmt format: fmt handles %p before calling Format and prints the
 // raw value.
 func checkPercentP(pass *analysis.Pass, call *ast.CallExpr) {
-	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" || call.Ellipsis.IsValid() {
+	fi := formatIndex(objident.PkgFunc(pass.TypesInfo, call, "fmt"))
+	if fi < 0 || fi >= len(call.Args) || call.Ellipsis.IsValid() {
 		return
 	}
-	fi := formatIndex(fn.Name())
-	if fi < 0 || fi >= len(call.Args) {
+	format, ok := constident.String(pass.TypesInfo, call.Args[fi])
+	if !ok {
 		return
 	}
-	format := pass.TypesInfo.Types[call.Args[fi]].Value
-	if format == nil || format.Kind() != constant.String {
-		return
-	}
-	verbs, ok := parseVerbs(constant.StringVal(format))
+	verbs, ok := parseVerbs(format)
 	if !ok {
 		return
 	}

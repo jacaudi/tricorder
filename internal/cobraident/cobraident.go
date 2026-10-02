@@ -41,7 +41,7 @@ func IsHandlerField(name string) bool {
 // walking the outer body, function literals included, already covers it, so
 // a caller that walks every returned body sees each statement once.
 func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt {
-	decls := funcDecls(pass, files)
+	decls := FuncDecls(pass, files)
 	seen := map[*ast.BlockStmt]bool{}
 	var bodies []*ast.BlockStmt
 	for _, f := range files {
@@ -73,9 +73,9 @@ func outermost(bodies []*ast.BlockStmt) []*ast.BlockStmt {
 	return outer
 }
 
-// funcDecls maps each function and method declared in files to its
-// declaration.
-func funcDecls(pass *analysis.Pass, files []*ast.File) map[*types.Func]*ast.FuncDecl {
+// FuncDecls maps each function and method declared with a body in files to
+// its declaration. A generic function is keyed by its origin.
+func FuncDecls(pass *analysis.Pass, files []*ast.File) map[*types.Func]*ast.FuncDecl {
 	decls := map[*types.Func]*ast.FuncDecl{}
 	for _, f := range files {
 		for _, d := range f.Decls {

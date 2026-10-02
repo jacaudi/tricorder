@@ -18,3 +18,9 @@ func forms(w io.Writer, name string, n int) ([]byte, []byte, []byte, Bytes) {
 	plain := []byte(name)
 	return buf, raw, plain, named
 }
+
+// Only the qualified call form fmt.Sprintf(...) is matched (design D106): a
+// parenthesised callee is not reported.
+func parenthesised(n int) []byte {
+	return []byte((fmt.Sprintf)("n=%d", n))
+}

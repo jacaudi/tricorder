@@ -1,0 +1,84 @@
+package objident
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"path/filepath"
+	"testing"
+
+	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
+)
+
+// reportObjects reports, at every call, which builtin or package-level
+// function Builtin and PkgFunc find for it, and at every constant's value,
+// whether Predeclared finds iota. analysistest checks all three.
+var reportObjects = &analysis.Analyzer{
+	Name: "reportobjects",
+	Doc:  "reports what objident finds for each call and each constant value",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.CallExpr:
+					pass.Reportf(n.Pos(), "%s", callee(pass.TypesInfo, n))
+				case *ast.GenDecl:
+					if n.Tok == token.CONST {
+						reportIota(pass, n)
+					}
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+// callee names what Builtin and PkgFunc find for call.
+func callee(info *types.Info, call *ast.CallExpr) string {
+	for _, name := range []string{"panic", "recover", "append"} {
+		if Builtin(info, call, name) {
+			return "builtin " + name
+		}
+	}
+	for _, path := range []string{"fmt", "a/other"} {
+		if name := PkgFunc(info, call, path); name != "" {
+			return path + " " + name
+		}
+	}
+	return "neither"
+}
+
+// reportIota reports, at each value in the constant declaration gd, whether
+// Predeclared finds iota.
+func reportIota(pass *analysis.Pass, gd *ast.GenDecl) {
+	for _, spec := range gd.Specs {
+		vs, ok := spec.(*ast.ValueSpec)
+		if !ok {
+			continue
+		}
+		for _, value := range vs.Values {
+			if Predeclared(pass.TypesInfo, value, "iota") {
+				pass.Reportf(value.Pos(), "iota")
+			} else {
+				pass.Reportf(value.Pos(), "not iota")
+			}
+		}
+	}
+}
+
+func TestObjects(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportObjects, "./...")
+}
+
+func TestUnknownName(t *testing.T) {
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
+	id := ast.NewIdent("nosuch")
+	if Predeclared(info, id, "nosuch") {
+		t.Error(`Predeclared(info, nosuch, "nosuch") = true, want false: nosuch is not predeclared`)
+	}
+	if Builtin(info, &ast.CallExpr{Fun: id}, "nosuch") {
+		t.Error(`Builtin(info, nosuch(), "nosuch") = true, want false: nosuch is not predeclared`)
+	}
+}

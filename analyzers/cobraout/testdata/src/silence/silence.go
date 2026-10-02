@@ -15,6 +15,10 @@ type app struct {
 
 func (app) rootCmd() *cobra.Command { return &cobra.Command{Use: "method"} }
 
+type gen[T any] struct{}
+
+func (gen[T]) rootCmd() *cobra.Command { return &cobra.Command{Use: "generic"} }
+
 type wrapper struct {
 	*cobra.Command
 }
@@ -125,6 +129,7 @@ func reported(ctx context.Context, a app) {
 	_ = loudBranch(true).Execute()     // want `root command runs without SilenceUsage`
 	_ = silencedInLiteral().Execute()  // want `root command runs without SilenceUsage`
 	_ = a.rootCmd().Execute()          // want `root command runs without SilenceUsage`
+	_ = gen[int]{}.rootCmd().Execute() // want `root command runs without SilenceUsage`
 	_ = (loud()).Execute()             // want `root command runs without SilenceUsage`
 	_ = loudWithHandler().Execute()    // want `root command runs without SilenceUsage`
 	_ = loudParens().Execute()         // want `root command runs without SilenceUsage`
