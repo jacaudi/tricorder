@@ -2,6 +2,7 @@ package scope
 
 import (
 	"go/ast"
+	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
@@ -16,7 +17,7 @@ func Files(pass *analysis.Pass, tests bool) []*ast.File {
 		if ast.IsGenerated(f) {
 			continue
 		}
-		if !tests && IsTestFile(pass, f) {
+		if !tests && isTestFile(pass, f) {
 			continue
 		}
 		files = append(files, f)
@@ -24,7 +25,12 @@ func Files(pass *analysis.Pass, tests bool) []*ast.File {
 	return files
 }
 
-// IsTestFile reports whether f is a _test.go file.
-func IsTestFile(pass *analysis.Pass, f *ast.File) bool {
+// TestFiles returns the pass's _test.go files, generated files excluded.
+func TestFiles(pass *analysis.Pass) []*ast.File {
+	return slices.DeleteFunc(Files(pass, true), func(f *ast.File) bool { return !isTestFile(pass, f) })
+}
+
+// isTestFile reports whether f is a _test.go file.
+func isTestFile(pass *analysis.Pass, f *ast.File) bool {
 	return strings.HasSuffix(pass.Fset.Position(f.Package).Filename, "_test.go")
 }

@@ -14,6 +14,7 @@ enumtext: enum.go:4
 enumtext: enumtext.go:4
 flagname: flagname.go:7
 httptimeout: net.go:9
+integtag: x_integration_test.go:1
 libpanic: libpanic.go:5
 newval: gated.go:7
 nogoinctor: ctor.go:8

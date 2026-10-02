@@ -24,8 +24,8 @@ var Analyzer = &analysis.Analyzer{
 }
 
 func run(pass *analysis.Pass) (any, error) {
-	for _, f := range scope.Files(pass, true) {
-		if !scope.IsTestFile(pass, f) || !gover.FileAtLeast(pass, f, gate) {
+	for _, f := range scope.TestFiles(pass) {
+		if !gover.FileAtLeast(pass, f, gate) {
 			continue
 		}
 		for _, decl := range f.Decls {

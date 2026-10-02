@@ -19,6 +19,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/enumtext"
 	"github.com/jacaudi/tricorder/analyzers/flagname"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/integtag"
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
@@ -46,6 +47,7 @@ func All() []*analysis.Analyzer {
 		enumtext.Analyzer,
 		flagname.Analyzer,
 		httptimeout.Analyzer,
+		integtag.Analyzer,
 		libpanic.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
