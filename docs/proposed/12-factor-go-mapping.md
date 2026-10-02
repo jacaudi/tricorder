@@ -113,10 +113,13 @@ The reference implementation is go-standards §13.1 (compiled and lint-checked i
 ```go
 // cmd/myservice/main.go
 func main() {
+    ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
     root := &cobra.Command{Use: "myservice", SilenceUsage: true}
     root.AddCommand(serveCmd())
     root.AddCommand(migrateCmd()) // same binary, different entry point
-    if err := root.Execute(); err != nil {
+    err := root.ExecuteContext(ctx) // handlers read it with cmd.Context() (go-standards §6)
+    stop()
+    if err != nil {
         os.Exit(1) // Cobra already printed the error
     }
 }

@@ -77,7 +77,7 @@ UP-102, UP-112) stay at P2.
 
 These come from `coverage.md`'s GAP and PARTIAL rows.
 
-**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D102) and
+**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D103) and
 run as four slices, 3a–3d, each with its own plan and local merge.
 - **Slice 3a done** (`docs/plans/2026-09-28-go-tricorder-phase3a-implementation.md`):
   `internal/enumident` and `internal/cobraident`; the analyzers `cobravar`, `enumtext`,

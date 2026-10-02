@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), and after plan gate 2 (D100–D102, jacaudi). Decisions D57–D102 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), and after the slice-3b final review (D103, jacaudi). Decisions D57–D103 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -100,6 +100,7 @@ approval of this design settles.
 | D100 | `varident.SoleValue` follows only a variable declared in `body` (§6.0) | It returns nil for any variable that `body` does not declare: a parameter, a named result, a variable of an enclosing function, or a package-level variable. Their values come from outside the function, so one assignment inside it does not make them known | jacaudi (2026-09-30, slice-3b plan gate 2, B1). §6.2 says "a local variable", §6.4 and D99 say a parameter or an outer variable is unresolvable; without this a parameter reassigned once in the function was followed |
 | D101 | Members are resolved through `go/types` in three places | (1) `persistflag` counts a `PersistentFlags()` call whose callee is `cobra.Command`'s method, so a call through a struct that embeds a command counts (§6.2). (2) `cobraout`'s constructor `F` may be a method as well as a function (§6.4). (3) `cobraout` recognises a `.SilenceUsage` assignment by the field object, through an embedding struct too; a same-named field of another type does not count (§6.4) | jacaudi (plan gate 2, S3; "approve all three"). §5 says types are resolved through `go/types`, never by identifier text. (1) and (2) report slightly more than the literal wording of §6.2 and §6.4 |
 | D102 | `cobrahelp` judges a literal by its own keys (§6.3) | A literal with `Run` or `RunE` whose `Long` and `Example` are assigned afterwards (`cmd.Long = …`) is reported. It is a known false positive, suppressed with `//nolint:tricorder // cobrahelp: Long and Example set below` | jacaudi (plan gate 2, S4; option 1 of 2). Following the variable to its assignments is more code for a shape none of the three corpora contains (YAGNI) |
+| D103 | The 12-factor admin-process example runs with `ExecuteContext` (amends D95, §10.14) | `main` makes a `signal.NotifyContext` context, runs `root.ExecuteContext(ctx)`, and calls `stop()` before `os.Exit`. Applied on `main` after the slice-3b merge, before the D72 copy | jacaudi (2026-10-01, "fix the example first"; slice-3b final review S2). go-standards §6's new bullet says `main` passes the root context with `ExecuteContext`, and the example beside it still called `Execute()`. docker (`cmd.ExecuteContext(ctx)`) and gh (`rootCmd.ExecuteContextC(ctx)`) do the same. `stop()` is called explicitly because a `defer` before `os.Exit` never runs (gocritic `exitAfterDefer`). Built and linted in a scratch module: no finding in the example's code |
 
 ## 4. Slices and task order
 
@@ -1245,6 +1246,12 @@ In `docs/proposed/12-factor-go-mapping.md`, under "Quick Reference: Admin Proces
 line `root := &cobra.Command{Use: "myservice"}` becomes
 `root := &cobra.Command{Use: "myservice", SilenceUsage: true}`. Nothing else in the example
 changes.
+
+**Amended by D103 (after the slice-3b merge):** `main` also creates
+`ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)` as its
+first statement, replaces `if err := root.Execute(); err != nil {` with
+`err := root.ExecuteContext(ctx)`, `stop()` and `if err != nil {`, and the `ExecuteContext` line
+carries the comment `// handlers read it with cmd.Context() (go-standards §6)`.
 
 ## 11. Testing
 
