@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), after the slice-3b final review (D103, jacaudi), after the slice-3c planning (D104–D112, jacaudi), and after slice-3c plan gate 1 (D113–D118, jacaudi). Decisions D57–D118 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), after the slice-3b final review (D103, jacaudi), after the slice-3c planning (D104–D112, jacaudi), after slice-3c plan gate 1 (D113–D118, jacaudi), and after the slice-3d planning (D119–D125, jacaudi). Decisions D57–D125 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -116,6 +116,13 @@ approval of this design settles.
 | D116 | D105 covers only the variable passed directly (slice-3c plan gate 1, S1) | A root command that reaches a callee indirectly is still followed and reported: inside a composite literal (`setup(app{root: root})`), through another variable (`alias := root; configure(alias)`), or in a slice. §6.4 lists it as a known false positive with its nolint text | jacaudi (2026-10-02, option 1 of 2; the other was treating any bare use of the variable as an escape). None of the three corpora has these shapes (YAGNI, as D102 and D115), and the wider rule would leave more roots unchecked |
 | D117 | `fatalloop`: `else if err != nil` is the setup shape (plan gate 1, S2) | `else if <ident> != nil { t.Fatal… }` is exempt: an `else if` is an `if` with that condition. A plain `else` branch is reported (§7.5) | jacaudi (2026-10-02, option 1 of 2). §7.5's Exempt bullet already covers it, and it reports less; the Readings bullet's "an `else` branch" meant a plain `else` |
 | D118 | "The type is exactly `error`" stays at two copies (plan gate 1, S4) | `enumtext.isError` and one line in `fatalloop` are left as they are. A third copy extracts it | jacaudi (2026-10-02, option 1 of 2; the other was `typeident.IsError`). It is one line of go/types idiom, shared shape rather than knowledge that changes; the Rule of Three allows a second copy |
+| D119 | Slice 3c's four text fixes (slice-3c final review minors 1–4) | Slice 3d gains a leading task 0 (§4.4) that changes no finding: (1) RULES.md GS-29's cell names the writes `testrelpath` does not report (§9.4). (2) `integtag`'s `Analyzer` doc comment, its TR Rule cell and §7.1 say why a legacy `// +build` line alone is reported; the message is unchanged. (3) `cobrahelp`'s string of missing field names is renamed `names`, so it no longer shadows the `fields` map. (4) `objident.Builtin`'s doc says a predeclared type name matches a conversion (§7.0); the code is unchanged. Wording in §4.4 | jacaudi (2026-10-02, the recommended option on each of three questions). (1) `testrelpath` matches package `os` calls only (`objident.PkgFunc`) from a fixed list, and §7.3's `t.Chdir` exemption covers the whole function. (2) `go/build` (`build.go:1580`) falls back to `+build` when there is no `//go:build` line, so `go test` already skips such a file; the rule reports it because go-standards §8.1 requires the `//go:build` form, which gofmt has written since Go 1.17. (4) `Predeclared` matches any universe object, and `string` is a `*types.TypeName`; no caller passes a type name |
+| D120 | Parked follow-ups from slice 3c | All four stay parked: the rule URL and `Doc` sentence in each analyzer; the decision range in RULES.md and the roadmap; `assertreuse`'s "(samber testing)" citation; D106's two narrow spots | jacaudi (2026-10-02, recommended). `TestAnalyzerURLsHaveRulesAnchors` already pins the URL contract; the range is final after task 3d-5; the citation names the canon source, as `fatalloop` and `testpanic` do; revive `dot-imports` already reports a dot-imported `fmt`, and `(iota)` has no corpus instance (YAGNI) |
+| D121 | Readings of §8.1 (`optionstyle`) | The conservative or literal reading of each open case, listed under §8.1's Readings. A `Without…` name is reported like any other name that does not start with `With` | jacaudi (2026-10-03, "approve all"; `Without`: option 1 of 2). Found by prototyping the rule in a scratch copy. go-standards §5.1 says "Options are named `WithFoo`"; no canon blesses `Without`, and no corpus has one. Churn 0/0/0: stormglass's two option types comply, and `WithReadDB(db *sql.DB)` exercises the struct-pointer allowance |
+| D122 | Readings of §8.4 (`buildererr`) | The conservative or literal reading of each open case, listed under §8.4's Readings | jacaudi (2026-10-03, "approve all"). Found by prototyping. None of the three corpora has a type with a `Build` method, so churn is 0 and only the fixtures show the rule's precision. The sticky error is the "Errors are values" pattern (Pike, Go blog, 2015: `errWriter` keeps the first error), and `bufio.Scanner.Err` works the same way |
+| D123 | `versionvars` and a separate version package | Reported. A `package main` whose version information is injected into another package (`-X example.com/x/internal/version.Version=…`) still lacks §9.2's three variables. §8.3 lists it as a known gap with its suppression | jacaudi (2026-10-03, option 1 of 3; the others were exempting a `main` that imports a package declaring the names, and amending §9.2 to allow a version package). Canon allows both layouts: goreleaser's default ldflags are `-s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}} -X main.builtBy=goreleaser`, while Prometheus (`common/version`, "Populated at build-time") and Kubernetes (`component-base/version`, "set by the build process with ldflags -X") inject into a version package. go-standards §9.2 chooses `main`. Three of the four corpus hits are this shape (fleet-cli `main.go`, diyddns's two `cmd/` mains) |
+| D124 | Readings of §8.3 (`versionvars`) | The conservative or literal reading of each open case, listed under §8.3's Readings | jacaudi (2026-10-03, "approve all"). Found by prototyping. A probe confirmed `go doc cmd/link`: `-X` sets only a string variable that is uninitialized or initialized to a constant string, so a `const version` keeps its value, and a variable initialized by a call is silently left unset |
+| D125 | `ConnectAll`'s timeout parameter (corrects §8.2) | `ConnectAll` takes `timeoutSeconds int`, not a `time.Duration`, so `up083.go` keeps its single `import "fmt"` | jacaudi (2026-10-03, option 1 of 2; the other was keeping `time.Duration` and correcting the text). §8.2 said the grouped import adds one line; it adds three, which would move `optionstyle`'s two golden lines in task 3d-2. With the import unchanged no existing line moves, as §8.2 intends. The parameter order avoids two adjacent parameters of one type, so gocritic's `paramTypeCombine` has nothing to suggest |
 
 ## 4. Slices and task order
 
@@ -171,18 +178,37 @@ Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that a
 Tasks 1 and 2 are follow-ups from the slice-3a and slice-3b final reviews (D107). Task 1 runs
 first, so the six new analyzers use the shared helpers from their first commit.
 
-### 4.4 Slice 3d — constructors and build (5 tasks)
+### 4.4 Slice 3d — constructors and build (6 tasks)
 
 | # | Task | Kind | Est. churn | Golden |
 |---|---|---|---|---|
+| 0 | Slice-3c text fixes (D119), below | fix | 0 (no finding changes) | 220 |
 | 1 | `optionstyle` (§8.1) | new | 0 | 222 |
-| 2 | revive `argument-limit [5]` with its `_test.go` exclusion (§8.2, D82); the `up083` fixture gains `ConnectAll` | config | 5/10/26/0 | 223 |
+| 2 | revive `argument-limit [5]` with its `_test.go` exclusion (§8.2, D82); the `up083` fixture gains `ConnectAll` (D125) | config | 5/10/26/0 | 223 |
 | 3 | `buildererr` (§8.4), with the §10.6 text (§5.2 and Appendix D) | new + docs | ~0 | 223 |
 | 4 | `versionvars` (§8.3), with the D70 snippet change (§10.12) and the D76 exclusion | new + config + docs | 1/1/2/0 | 223 |
 | 5 | 3d closing: §10.11 text, roadmap Phase 3 done, README rule count | docs | — | 223 |
 
 `buildererr` moved from 3a to 3d (gate review) so that its §5.2 and Appendix D text sits with
 §5.1's, in the constructors slice.
+
+Task 0's wording (D119):
+- **RULES.md GS-29**, the Enforced-by cell becomes: "usetesting (MkdirTemp, CreateTemp, Chdir);
+  tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant
+  forms), the `os` writers it does not list (`os.Link`, `os.Truncate`, `os.Chmod`, `os.Chtimes`),
+  `ioutil.WriteFile`, and a write before `t.Chdir` in the same function". §9.4's GS-29 row is
+  amended to match.
+- **`integtag`'s `Analyzer` doc comment** becomes: "Analyzer reports an _integration_test.go file
+  whose //go:build line does not require the integration tag. A file with only a legacy // +build
+  line is reported too: go-standards §8.1 requires the //go:build form, which gofmt has written
+  since Go 1.17." The TR-integtag Rule cell gains, at its end: " (a legacy `// +build` line alone
+  is reported: go-standards §8.1 requires the `//go:build` form)". The `Doc` string and the message
+  are unchanged.
+- **`cobrahelp`**: in the function that reports missing help fields, the local
+  `fields := strings.Join(missing, " and ")` is renamed `names`, at its declaration and both uses.
+- **`objident.Builtin`'s doc comment** becomes: "Builtin reports whether call invokes the
+  predeclared identifier name, looking through parentheses around the callee. name is normally a
+  builtin function such as panic; a predeclared type name such as string matches a conversion."
 
 ## 5. Slice 3a
 
@@ -545,7 +571,8 @@ functions"):
   declaration shadows is not one. It does not look through parentheses.
 - `func Builtin(info *types.Info, call *ast.CallExpr, name string) bool` reports whether `call`
   invokes the predeclared function `name`, such as `panic`, looking through parentheses around
-  the callee.
+  the callee. A predeclared type name such as `string` matches a conversion; no caller passes one
+  (D119).
 - `func PkgFunc(info *types.Info, call *ast.CallExpr, path string) string` returns the name of the
   function `call` invokes when that is a package-level function of the package whose import path
   is `path`. It returns `""` for anything else: a method, a builtin, a conversion, a function held
@@ -631,7 +658,10 @@ recover a panic, for the analyzers that report panics"):
 - **The constraint line (D112).** It is a `//go:build` line among the comments before the package
   clause. A line after the package clause, a line inside a `/* */` block and a legacy
   `// +build` line are not one, so such a file is reported. A `//go:build` line that fails to
-  parse is not reported: the go command rejects that file.
+  parse is not reported: the go command rejects that file. The go command still honours a
+  `// +build` line when there is no `//go:build` line (`go/build`), so `go test` already skips
+  such a file; it is reported because go-standards §8.1 requires the `//go:build` form, which
+  gofmt has written since Go 1.17 (D119).
 - **Reports at:** the package clause.
 - **Message:** `integration test file lacks a //go:build integration constraint; add it so go test ./... skips it (go-standards §8.1)`.
 
@@ -770,6 +800,21 @@ recover a panic, for the analyzers that report panics"):
   - unexported constructors;
   - option types from other packages;
   - `_test.go`.
+- **Readings (D121):**
+  - a generic option type (`type Option[T any] func(*T)`) is judged by its declaration, whose
+    parameter is a pointer to a type parameter, so it is not an option type;
+  - an interface option's method set includes methods from embedded interfaces (Go spec, method
+    sets);
+  - a variadic parameter (`tags ...*T`) has a slice type, so it is not a pointer parameter;
+  - the `Set` message applies only to a name matching `^Set[A-Z0-9]`; any other name, including
+    `Setup`, `Set` and `WithoutTLS`, gets the generic message;
+  - a pointer to a type parameter, an interface or another pointer is reported (its element's
+    underlying type is not a struct); a pointer to a struct type of another package (`*sql.DB`) is
+    not;
+  - a constructor whose result is an alias of an option type counts (types are compared through
+    `types.Unalias`);
+  - a method that returns an option is not a constructor (it is not a package-level function), and
+    neither is a function with more than one result.
 
 ### 8.2 revive `argument-limit` (UP-83's count clause; D61)
 Add this to `config/golangci.yml` under `linters.settings.revive.rules`:
@@ -800,13 +845,13 @@ end of `up083/up083.go`, so no existing line moves:
 
 ```go
 // ConnectAll returns a connection string with every setting spelled out.
-func ConnectAll(host string, port int, user string, retries int, timeout time.Duration, tls bool) string { // UP-83: 6 parameters (reported at the D61 threshold)
-	return fmt.Sprintf("%s@%s:%d?retries=%d&timeout=%s&tls=%t", user, host, port, retries, timeout, tls)
+func ConnectAll(host string, port int, user string, retries int, tls bool, timeoutSeconds int) string { // UP-83: 6 parameters (reported at the D61 threshold)
+	return fmt.Sprintf("%s@%s:%d?retries=%d&tls=%t&timeout=%ds", user, host, port, retries, tls, timeoutSeconds)
 }
 ```
 
-The import block becomes `import ("fmt"; "time")`, grouped. That adds one line near the top, and
-the golden is regenerated, as always.
+The import stays `import "fmt"`, so no existing line moves (D125), and the golden is regenerated,
+as always.
 
 ### 8.3 `versionvars` (GS-35; go-standards §9.2; D70, D76)
 - **Flags:** a `package main` whose non-test files declare no package-level variable named
@@ -829,6 +874,26 @@ the golden is regenerated, as always.
           - gochecknoglobals
         text: ^(commit|date) is a global variable$
   ```
+- **Readings (D124):**
+  - a variable counts when a package-level `var` declaration in a non-test file names it, in any
+    form (`var version, commit, date = …` declares all three); its type and initializer are not
+    checked;
+  - a `const version` does not count (`-X` sets only variables), and neither does a variable
+    declared inside a function;
+  - only the exact lower-case names count (`Version` does not);
+  - a `package main` with no `func main` declaration (a method named `main` is not one) is
+    skipped: there is no position to report at;
+  - an exempt element is matched against every `/`-separated element of the package's full
+    import path, the module path included, as an exact string (`devtools` is not `tools`);
+  - a variable declared only in a file that the build constraints exclude is not seen.
+- **Known gaps and false positives:**
+  - a `main` package whose version is injected into another package
+    (`-X example.com/x/internal/version.Version=…`) is reported (D123). Suppress it at `func main`
+    with `//nolint:tricorder // versionvars: version injected into <pkg>`;
+  - a variable initialized by a function call counts as declared, although `-X` leaves it unset
+    (`go doc cmd/link`), and a non-string variable counts too, although linking it with `-X`
+    fails;
+  - a variable declared only in a constraint-excluded file is reported as missing.
 
 ### 8.4 `buildererr` (the settled builders decision; go-standards §5.2)
 - **Builder:** a package-level named struct type `T` with a method named `Build` (value or pointer
@@ -847,6 +912,22 @@ the golden is regenerated, as always.
   - `_test.go`.
 - **Known gap:** a chain method that silently drops a failure, with no error field, is not
   detectable. §9.4 records it.
+- **Readings (D122):**
+  - the methods are those declared in non-test files with `T` or `*T` as the receiver; methods
+    promoted from an embedded field do not count;
+  - unexported builder types and `package main` are in scope (§8.4 has no "exported" condition);
+  - an error field is a field, named or embedded, whose type is `error`, `[]error` or an alias of
+    either; a named slice type, `*error` and a concrete error type are not;
+  - `Build` may take parameters (§5.3's `Build(stack)`); only its last result is compared with
+    `error`;
+  - a value-receiver `Build` and pointer-receiver chain methods belong to one builder; a generic
+    builder is judged like any other (`Origin()`);
+  - a method whose first result is an interface or another type is not a chain method, so a type
+    whose only other methods return one is not a builder;
+  - flag 2 needs exactly two results; `(*T, int, error)` is not reported;
+  - one type can get both reports;
+  - `<R>` is `Build`'s result types joined by `, `, relative to the package, so a `Build` with no
+    result gives `(error)` and one with two gives `(A, B, error)`.
 
 ## 9. RULES.md
 
@@ -902,7 +983,7 @@ After task 2 it takes its §9.1 cells.
 | GS-23 | GAP → PARTIAL | — | tricorder `cobrahelp` — missing: Title Case inside `Short` (not decidable) | 3b-3 |
 | GS-27 | PARTIAL (stays) | P3 → P5 | unchanged (D64) | 3a-3 |
 | GS-28 | GAP → ENFORCED | P3 | tricorder `integtag` | 3c-3 |
-| GS-29 | PARTIAL (stays) | unscheduled → — | usetesting (MkdirTemp, CreateTemp, Chdir); tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms) | 3c-5 |
+| GS-29 | PARTIAL (stays) | unscheduled → — | usetesting (MkdirTemp, CreateTemp, Chdir); tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms), the `os` writers it does not list (`os.Link`, `os.Truncate`, `os.Chmod`, `os.Chtimes`), `ioutil.WriteFile`, and a write before `t.Chdir` in the same function (cell amended by D119, task 3d-0) | 3c-5 |
 | GS-31 | GAP → ENFORCED | P3 | tricorder `testifymix` | 3c-4 |
 | GS-34 | GAP → NOT-STATIC | — | goleak runs at test time; external test packages make it undecidable per package (D64) | 3a-3 |
 | GS-35 | GAP → ENFORCED | P3 | tricorder `versionvars` | 3d-4 |
