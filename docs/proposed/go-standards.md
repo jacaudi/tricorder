@@ -371,14 +371,16 @@ Test-driven design is **mandatory**. The cycle is: write the test, watch it fail
 
 - Test files live next to the code: `foo.go` and `foo_test.go` in the same package. **Exception:** `ExampleXxx` functions go in the external `foo_test` package with an `// Output:` comment (testableexamples), because they prove the public API and render with the package qualifier on pkg.go.dev.
 - Run tests with the race detector: `go test -race ./...` (§9.3 explains the cgo exception).
-- Integration tests use the `_integration_test.go` suffix and a `//go:build integration` tag. Run with `go test -tags integration ./...`; a repo with integration tests adds a `test-integration` task to `.taskfiles/go.yml` that runs exactly that.
+- Integration tests use the `_integration_test.go` suffix and a `//go:build integration` tag. Run with `go test -tags integration ./...`; a repo with integration tests adds a `test-integration` task to `.taskfiles/go.yml` that runs exactly that (tricorder `integtag`).
 - Use **table-driven tests** for any function with more than one input/output case. See [Appendix F](#appendix-f-table-driven-tests) for the reference implementation.
-- Use `t.TempDir()` for filesystem fixtures. Never write to the repo working directory from tests.
+- In a loop that is not a `t.Run` subtest, report with `t.Error` and `continue`; `t.Fatal` is for setup (tricorder `fatalloop`).
+- Tests fail with `t.Fatal` / `t.FailNow`, never `panic` (tricorder `testpanic`).
+- Use `t.TempDir()` for filesystem fixtures. Never write to the repo working directory from tests (tricorder `testrelpath` flags writes to literal relative paths; `testdata/` is exempt for golden updates).
 - Golden files live in `testdata/` and are updated via a `-update` flag on the test binary.
 
 ### 8.2 Assertion library
 
-`github.com/stretchr/testify` is permitted but not required. Within a single package, be consistent. Do not mix testify and stdlib assertions in the same test file.
+`github.com/stretchr/testify` is permitted but not required. Within a single package, be consistent. Do not mix testify and stdlib assertions in the same test file (tricorder `testifymix`). Never use a parent test's `assert.New(t)` / `require.New(t)` inside a `t.Run` closure: failures are reported against the parent, or stop the parent, instead of the subtest (tricorder `assertreuse`).
 
 ### 8.3 Examples are tested
 
@@ -407,7 +409,7 @@ Integration tests (tagged `//go:build integration`) hit real services. Unit test
 
 ### 8.6 Leak detection and fuzzing
 
-- **Goroutine leaks.** In packages that start goroutines, tests that exercise them end with `defer goleak.VerifyNone(t)`, or the package's `TestMain` calls `goleak.VerifyTestMain(m)` (`go.uber.org/goleak`). A leak is a failing test, not a warning.
+- **Goroutine leaks.** In packages that start goroutines, tests that exercise them end with `defer goleak.VerifyNone(t)`, or the package's `TestMain` calls `goleak.VerifyTestMain(m)` (`go.uber.org/goleak`). A leak is a failing test, not a warning. Not statically checkable (goleak often lives in an external `_test` package), so reviewers check it.
 - **Fuzzing.** Parsers, decoders, and anything that reads untrusted bytes get a `FuzzXxx(f *testing.F)` seeded from the table-test inputs. Run `go test -fuzz=FuzzXxx -fuzztime=30s` locally before merging; keep `testdata/fuzz/` committed so CI replays the corpus as regular tests.
 - **Snapshots** of large structured output (rendered templates, generated manifests) are golden files per §8.1: compared from `testdata/`, regenerated only with the explicit `-update` flag, never silently in CI.
 

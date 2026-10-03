@@ -77,7 +77,7 @@ UP-102, UP-112) stay at P2.
 
 These come from `coverage.md`'s GAP and PARTIAL rows.
 
-**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D103) and
+**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D118) and
 run as four slices, 3a–3d, each with its own plan and local merge.
 - **Slice 3a done** (`docs/plans/2026-09-28-go-tricorder-phase3a-implementation.md`):
   `internal/enumident` and `internal/cobraident`; the analyzers `cobravar`, `enumtext`,
@@ -88,6 +88,12 @@ run as four slices, 3a–3d, each with its own plan and local merge.
   `persistflag`, `cobrahelp`, `cobraout` and `cobractx`; `strenumcodec` skips a type named
   `Secret` (D92); `cobraident.Handlers` returns outermost handler bodies (D97); the go-standards
   §4.2, §4.5 and §6 text and the 12-factor mapping's admin-process example.
+- **Slice 3c done** (`docs/plans/2026-10-02-go-tricorder-phase3c-implementation.md`):
+  `internal/objident`, `internal/testident`, `internal/panicident` and `scope.TestFiles` (D113);
+  the analyzers `integtag`,
+  `testifymix`, `testrelpath`, `assertreuse`, `fatalloop` and `testpanic`; the cobra follow-ups
+  (`cobraout`'s `Stat()` exemption and passed-root rule, three message wordings and
+  `cobrahelp`'s `Short` edge cases; D104, D105, D108, D109, D116); the go-standards §8 text.
 
 - **Enums:**
   - exported iota enums implement `MarshalText`/`UnmarshalText` (§4.2; D62, D78, D86);
@@ -205,7 +211,8 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
 - **Tests:** got before want, got/want wording, name the function (UP-115); table rows
   identified by index (UP-116); whole-struct comparison (UP-120, low priority); subtest names
   without spaces, slashes or escapes (UP-121); branching bools or func fields in test tables
-  (UP-123).
+  (UP-123); `if err != nil { t.Fatal }` inside an assertion loop (UP-117's missing clause;
+  `fatalloop` enforces the rest since Phase 3).
 - **Logging:** library code that logs at Info or above, beyond what forbidigo's slog patterns
   already catch (GS-27; Phase 3 D64).
 - `typednilerr`: never return a typed-nil pointer as an `error`. No existing linter catches it

@@ -45,6 +45,9 @@ go-tricorder/
   internal/flagident/  pflag flag-definer identification
   internal/varident/   the one value a local variable is assigned
   internal/constident/ constant values of expressions
+  internal/objident/   predeclared identifiers and package-level functions a call denotes
+  internal/testident/  calls on the testing package's types; testify's assertion packages
+  internal/panicident/ functions that recover a panic
   tricorder.go         All(): the registry; Select(): All minus disabled rules
   plugin/              golangci-lint module plugin "tricorder"
   config/              golangci.yml baseline, custom-gcl.yml template, fleet-floor snapshot
@@ -59,7 +62,7 @@ The baseline enables maintained linters for the rules they already enforce and a
 
 ## Rules and suppression
 
-The twenty-one tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
+The twenty-seven tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
 reports all of them as the linter `tricorder`, with the rule ID as a message prefix:
 
 ```
