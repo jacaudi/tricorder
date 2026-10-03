@@ -14,8 +14,9 @@ so that no RULES.md row is left at `GAP | P3` and Phase 3 is done.
   cells. No finding changes.
 - **Analyzers (design §8.1, §8.3, §8.4).** Each is one `analyzers/<rule>/` package plus one line
   in `All()` (Phase 1 §4.1), and lands with its analysistest data, its `e2e/testdata/current/`
-  fixture and golden line, its RULES.md rows and the upstream-golden check. None needs a new
-  shared helper.
+  fixture and golden line, its RULES.md rows and the upstream-golden check. No new helper
+  package: Task 1 adds `typeident.IsError` (design D126), which `optionstyle` and `buildererr`
+  share with `enumtext` and `fatalloop`.
 - **Config (design §8.2, §8.3, D61, D76, D82).** Task 2 enables revive `argument-limit` with
   `arguments: [5]` and excludes it in `_test.go`; Task 4 lets gochecknoglobals accept `commit` and
   `date`. Each exclusion carries a `# deviation:` head comment (`task floor:check` item 10).
@@ -52,7 +53,7 @@ so that no RULES.md row is left at `GAP | P3` and Phase 3 is done.
 >   Task 5's review is clean; the builder does not.
 > - **The final whole-branch review (owner's instructions, 2026-09-30 and 2026-10-02, carried to
 >   this slice).** In addition to the usual integration review: (1) instruct the reviewer to verify
->   every decision this slice rests on (design D61, D68, D70, D76, D81, D82, D89, D119–D125, and
+>   every decision this slice rests on (design D61, D68, D70, D76, D81, D82, D89, D118, D119–D127, and
 >   this plan's rulings) and every factual claim in the branch against Go best practice and
 >   industry standards, with sources, and to list what it could not verify; (2) vet the branch
 >   against KISS, DRY, SOLID, YAGNI and Patchbay with the `ponytail:ponytail` skill loaded, with a
@@ -304,9 +305,10 @@ D119–D127); none is left as a ruling.
   `func main`'s name (§8.3, gate B3).
 - **The `current/` fixtures fire only their own rule.** `optionstyle.go`'s line 9 is `Retries`,
   `buildererr.go`'s line 13 is `Build`, and `cmd/tool/main.go`'s line 3 is `func main`.
-- **TR Source cells** follow design §9.5's form, naming the decisions that shape each rule:
-  `go-standards §5.1; D68, D121; Phase 3 design §8.1`, `go-standards §5.2; D122; Phase 3 design
-  §8.4`, and `go-standards §9.2; D70, D76, D81, D123, D124; Phase 3 design §8.3`.
+- **TR Source cells** follow design §9.5. `buildererr`'s is §9.5's literal text,
+  `go-standards §5.2; Phase 3 design §8.4`. The other two follow §9.5's form and name the
+  decisions that shape each rule: `go-standards §5.1; D68, D121; Phase 3 design §8.1` and
+  `go-standards §9.2; D70, D76, D81, D123, D124; Phase 3 design §8.3`.
 - **UP-83's interim cells after Task 1** are design §9.3's; Task 2 gives it §9.1's.
 - **Task 2 changes no Go code**, so it has no mutation pass: its proof is the golden line, the
   churn, and a count showing no `argument-limit` finding in a test file.
@@ -326,11 +328,39 @@ D119–D127); none is left as a ruling.
 - **Verified before writing.** Every file in this plan was built in a scratch copy of the branch
   base, one signed commit per task. With all six tasks applied, `task ci` passed there, the
   upstream golden had 223 lines, and `grep -E '\| GAP \| P3' RULES.md` printed nothing. Each
-  analyzer's guards were mutation-tested there: `optionstyle` 24, `buildererr` 20 and
-  `versionvars` 13 mutants, all killed, and every fixture case kills one or pins a reading of
-  design D121, D122 or D124. The plan text was generated from those commits, and its step
+  analyzer's guards were mutation-tested there with the scratch copy's own mutants and both gate
+  reviews' (about 130 in all): every guard's mutant is killed, and the survivors are a guard that
+  cannot fail on type-checked code, the report order (which analysistest does not observe; a
+  comment says why the slice stays) and an equivalent control. Every fixture case kills a mutant
+  or pins a reading of design D121, D122 or D124. The plan text was generated from those commits, and its step
   objects were replayed on a second clean clone: after every task the replayed tree was
   identical to the scratch copy's commit for that task.
+
+## Plan gate 1 dispositions
+
+Plan gate 1 was two `sr-eng-review` reviews of the plan's first revision. The correctness review
+replayed the plan from its rendered text on a fresh clone: all six trees were identical to the
+scratch copy's, every `Expected:` matched, every anchor was unique, and 70 mutants left five
+survivors. The principles review (jacaudi's instruction: KISS, DRY, SOLID, YAGNI and Patchbay, with
+the ponytail skill loaded) read the built code, re-ran the scratch copy's 57 mutants and its own.
+Neither found a Blocking issue. Their findings, and what this revision did:
+
+| Finding | Disposition |
+|---|---|
+| Principles S1 (KISS): `optionstyle` walked the syntax tree's parameter list beside the `types.Signature` it already had | Fixed: one loop over `sig.Params().Variables()`, reporting at `types.Var.Pos()`; the messages and report lines are unchanged |
+| Principles S2: `optionstyle`'s one-method interface guard had no fixture for an interface with no method, whose mutant panics | Fixed: `MakeEmpty` returns an empty interface type and is not reported |
+| Correctness S1, principles M4: five guards survived mutation (the `types.Unalias` calls in `optionstyle` and `buildererr`, and `buildererr`'s two-result check) | Fixed: alias fixtures in both analyzers (`Through`, `WithAliasPtr`, `AliasB`) and `Wide.Mixed`; every mutant from both reviews is killed |
+| Correctness S2: the final-review instruction named D119–D125 only | Fixed: it names D118 and D119–D127 |
+| Principles M1 (DRY): `versionvars` spelled the three names twice | Fixed: the message is built from the one list |
+| Principles M2, correctness M1: the roadmap cited D118 for `typeident.IsError` | Fixed: D126 |
+| Principles M3: the Architecture section said no new helper | Fixed: it names `typeident.IsError` |
+| Principles M5: `buildererr`'s report order depends on its `order` slice, which no test observes | Fixed: a comment says why it exists (x/tools sorts no diagnostics) |
+| Principles M6: `typeident`'s package doc predated `IsError` and `SecretName` | Fixed in Task 1 |
+| Correctness M2: the parked list called the decision range parked while Task 5 updates it | Fixed: see Parked gate findings |
+| Correctness M3: the TR-buildererr Source cell added D122 to design §9.5's text | Fixed: §9.5's text |
+| Correctness M5: two commit bodies claimed facts no step produces (Task 0's churn, Task 3's appendix lint) | Fixed: both sentences removed; the planning session verified both |
+| Correctness M6: "each `want` pattern is the whole message" | Fixed: a regular expression matched against the message |
+| Correctness M4, M7, M8 and principles M7, M8 | Parked below, with the reason |
 
 ---
 
@@ -488,7 +518,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3d
 rtk proxy git add RULES.md analyzers/integtag/integtag.go analyzers/cobrahelp/cobrahelp.go internal/objident/objident.go
-rtk proxy git commit -m "fix: slice-3c text fixes (GS-29 cell, integtag and Builtin docs, cobrahelp name)" -m "Phase 3 design D119, task 3d-0. RULES.md GS-29 names the writes testrelpath does not report: the os writers it does not list (os.Link, os.Truncate, os.Chmod, os.Chtimes), ioutil.WriteFile, and a write before t.Chdir in the same function. integtag's Analyzer comment and TR Rule cell say a legacy +build line alone is reported because go-standards 8.1 requires the go:build form; the message is unchanged. cobrahelp's string of missing field names is renamed names, so it no longer shadows the fields map. objident.Builtin's doc says a predeclared type name matches a conversion. No finding changes: the upstream golden stays at 220 lines. Churn unchanged: cobrahelp 0/14/5, integtag 0/0/0." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+rtk proxy git commit -m "fix: slice-3c text fixes (GS-29 cell, integtag and Builtin docs, cobrahelp name)" -m "Phase 3 design D119, task 3d-0. RULES.md GS-29 names the writes testrelpath does not report: the os writers it does not list (os.Link, os.Truncate, os.Chmod, os.Chtimes), ioutil.WriteFile, and a write before t.Chdir in the same function. integtag's Analyzer comment and TR Rule cell say a legacy +build line alone is reported because go-standards 8.1 requires the go:build form; the message is unchanged. cobrahelp's string of missing field names is renamed names, so it no longer shadows the fields map. objident.Builtin's doc says a predeclared type name matches a conversion. No finding changes: the upstream golden stays at 220 lines." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -506,6 +536,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
   `analyzers/optionstyle/testdata/a/a.go`, `analyzers/optionstyle/testdata/a/a_test.go`, `analyzers/optionstyle/testdata/a/other/other.go`,
   `e2e/testdata/current/optionstyle.go`
 - Modify: `internal/typeident/typeident.go`, `internal/typeident/typeident_test.go`,
+  `internal/typeident/doc.go`,
   `analyzers/enumtext/enumtext.go`, `analyzers/fatalloop/fatalloop.go`, `tricorder.go`,
   `e2e/testdata/current/expected.txt`, `e2e/testdata/upstream/expected.txt` (by `-update` only),
   `RULES.md`
@@ -574,7 +605,7 @@ Expected: a failure whose output contains `undefined: IsError` and `FAIL`.
 
 - [ ] **Step 3: Implement `IsError`.**
 
-In `internal/typeident/typeident.go`, add `IsError` at the end of the file. Replace
+1. In `internal/typeident/typeident.go`, add `IsError` at the end of the file. Replace
 
 ```
 	return Is(t, path, name)
@@ -593,6 +624,24 @@ In `internal/typeident/typeident.go`, add `IsError` at the end of the file. Repl
 func IsError(t types.Type) bool {
 	return types.Identical(t, types.Universe.Lookup("error").Type())
 }
+```
+
+2. In `internal/typeident/doc.go`, the package doc covers `IsError` and `SecretName` as well
+   as the named-type checks. Replace
+
+```
+// Package typeident identifies named types by import path and type name,
+// looking through type aliases.
+package typeident
+```
+
+   with
+
+```
+// Package typeident identifies types for the analyzers that check them: named
+// types by import path and type name, looking through type aliases, the
+// predeclared error type, and the Secret type's name.
+package typeident
 ```
 
 - [ ] **Step 4: Run it to verify it passes**
@@ -758,7 +807,7 @@ type Peer struct{ Addr string }
 type Option func(*Peer)
 ```
 
-Create `analyzers/optionstyle/testdata/a/a.go`. Each `want` pattern is the whole message:
+Create `analyzers/optionstyle/testdata/a/a.go`. Each `want` pattern is a regular expression matched against the message:
 
 ```go
 package a
@@ -802,6 +851,14 @@ type (
 		check(*config)
 	}
 	NoParamIface interface{ apply() }
+	Empty        any
+)
+
+// cfgPtr and intPtr are aliases of pointer types: the checks look through them.
+type (
+	cfgPtr           = *config
+	AliasParamOption func(cfgPtr)
+	intPtr           = *int
 )
 
 func With2(n int) Option { return nil }
@@ -863,7 +920,20 @@ func MakePtrInt() PtrInt        { return nil }
 func MakeExp() Exported         { return nil }
 func MakeTwoM() TwoMethods      { return nil }
 func MakeNoParam() NoParamIface { return nil }
+func MakeEmpty() Empty          { return nil }
 func Pair() (Option, error)     { return nil, nil }
+
+func Through(n int) AliasParamOption { return nil } // want `option Through is not named With…; name it WithThrough \(go-standards §5\.1\)`
+
+func WithAliasPtr(p intPtr) Option { return nil } // want `option WithAliasPtr takes a pointer to int; take the value \(go-standards §5\.1\)`
+
+// WithSplit's parameter is on its own line, so the report must be at the
+// parameter, not at the function's name.
+func WithSplit(
+	n *int, // want `option WithSplit takes a pointer to int; take the value \(go-standards §5\.1\)`
+) Option {
+	return nil
+}
 ```
 
 What the cases prove, by function:
@@ -874,17 +944,22 @@ What the cases prove, by function:
   interface of one unexported method, that interface through an embedded interface, and a
   result that is an alias of an option type (D121).
 - `Verbose`, `WithDebug`: the no-value report, alone and beside the naming report.
-- `WithLimit`, `WithMode`, `WithErr`, `WithDouble`, `WithAny`, `WithBoth`, `WithUnnamed`: a
+- `WithLimit`, `WithMode`, `WithErr`, `WithDouble`, `WithAny`, `WithBoth`, `WithUnnamed`,
+  `WithSplit`: a
   pointer to a non-struct type is reported, per parameter name, at the type when unnamed, with
-  the element printed relative to the package; a pointer to a type parameter, an interface or a
+  the element printed relative to the package; `WithSplit` puts its parameter on its own line, so
+  the report's line is the parameter's, not the function's; a pointer to a type parameter, an interface or a
   pointer counts (D121).
 - `WithPeer`, `WithPtrs`: a pointer to another package's struct is allowed, and a variadic
   parameter is a slice, not a pointer (D121).
+- `Through`, `WithAliasPtr`: types are looked through aliases — an option type whose parameter
+  is an alias of `*config`, and a parameter whose type is an alias of `*int`.
 - `Remote`, `Generic`, `withHidden`, `Clone`, `Pair`: not constructors of this package's option
   types — another package's option type, a generic option type judged by its declaration, an
   unexported function, a method, two results (D121).
 - `MakeVal`, `MakeTwo`, `MakeBool`, `MakePtrInt`, `MakeExp`, `MakeTwoM`, `MakeNoParam`: types that
-  are not option types, one for each part of design §8.1's definition.
+  are not option types, one for each part of design §8.1's definition. `MakeEmpty`: an interface
+  with no method is not one either, and must not crash the check.
 
 Create `analyzers/optionstyle/testdata/a/a_test.go`, which the rule must skip:
 
@@ -950,40 +1025,34 @@ func run(pass *analysis.Pass) (any, error) {
 			if !ok {
 				continue
 			}
-			sig := fn.Signature()
-			if sig.Results().Len() != 1 || !isOption(pass.Pkg, sig.Results().At(0).Type()) {
+			if res := fn.Signature().Results(); res.Len() != 1 || !isOption(pass.Pkg, res.At(0).Type()) {
 				continue
 			}
-			check(pass, fd, sig)
+			check(pass, fn)
 		}
 	}
 	return nil, nil
 }
 
-func check(pass *analysis.Pass, fd *ast.FuncDecl, sig *types.Signature) {
-	name := fd.Name.Name
+// check reports option constructor fn. A parameter is reported at its name,
+// or at its type when it has none: go/types positions an unnamed parameter
+// there.
+func check(pass *analysis.Pass, fn *types.Func) {
+	name := fn.Name()
 	switch {
 	case startsWord(name, "With"):
 	case startsWord(name, "Set"):
-		pass.Reportf(fd.Name.Pos(), "option %s implies mutation after construction; name it With%s (go-standards §5.1)", name, strings.TrimPrefix(name, "Set"))
+		pass.Reportf(fn.Pos(), "option %s implies mutation after construction; name it With%s (go-standards §5.1)", name, strings.TrimPrefix(name, "Set"))
 	default:
-		pass.Reportf(fd.Name.Pos(), "option %s is not named With…; name it With%s (go-standards §5.1)", name, name)
+		pass.Reportf(fn.Pos(), "option %s is not named With…; name it With%s (go-standards §5.1)", name, name)
 	}
-	if sig.Params().Len() == 0 {
-		pass.Reportf(fd.Name.Pos(), "option %s takes no value; take one, as in WithFailFast(enable bool) (Google Go style: variadic options)", name)
+	params := fn.Signature().Params()
+	if params.Len() == 0 {
+		pass.Reportf(fn.Pos(), "option %s takes no value; take one, as in WithFailFast(enable bool) (Google Go style: variadic options)", name)
 	}
-	for _, field := range fd.Type.Params.List {
-		elem, ok := nonStructPointer(pass.TypesInfo.TypeOf(field.Type))
-		if !ok {
-			continue
-		}
-		msg := "option %s takes a pointer to %s; take the value (go-standards §5.1)"
-		elemStr := types.TypeString(elem, types.RelativeTo(pass.Pkg))
-		if len(field.Names) == 0 {
-			pass.Reportf(field.Type.Pos(), msg, name, elemStr)
-		}
-		for _, n := range field.Names {
-			pass.Reportf(n.Pos(), msg, name, elemStr)
+	for v := range params.Variables() {
+		if elem, ok := nonStructPointer(v.Type()); ok {
+			pass.Reportf(v.Pos(), "option %s takes a pointer to %s; take the value (go-standards §5.1)", name, types.TypeString(elem, types.RelativeTo(pass.Pkg)))
 		}
 	}
 }
@@ -1242,7 +1311,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3d
 rtk proxy git add analyzers/optionstyle internal/typeident analyzers/enumtext/enumtext.go analyzers/fatalloop/fatalloop.go tricorder.go e2e/testdata/current/optionstyle.go e2e/testdata/current/expected.txt e2e/testdata/upstream/expected.txt RULES.md
-rtk proxy git commit -m "feat(optionstyle): report option constructors not named With, taking a non-struct pointer or no value" -m "Phase 3 design 8.1, D68 and D121: an exported package-level function whose one result is an option type of its package (a func taking a pointer to a struct, with no result or an error result, or an interface of one unexported method taking one) is reported when its name does not start with the word With (a Set name gets the mutation message), for each parameter that is a pointer to a non-struct type, and when it takes no value. The D121 readings are pinned by fixtures: a generic option type is judged by its declaration, an embedded interface counts, a variadic parameter is not a pointer, Setup, Set and WithoutTLS get the generic message, and an alias of an option type counts. D126: this is the third copy of the is-exactly-error check (D118), so it moves to typeident.IsError, which enumtext and fatalloop now call; their findings are unchanged. GS-14 and GS-15 ENFORCED; UP-83 PARTIAL until task 2 (design 9.3). The upstream golden gains 2 identical lines at up083.go:19 (220 -> 222). Churn: stormglass 0, fleet-cli 0, diyddns 0; enumtext 0/3/4 and fatalloop 18/34/32 unchanged." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(optionstyle): report option constructors not named With, taking a non-struct pointer or no value" -m "Phase 3 design 8.1, D68 and D121: an exported package-level function whose one result is an option type of its package (a func taking a pointer to a struct, with no result or an error result, or an interface of one unexported method taking one) is reported when its name does not start with the word With (a Set name gets the mutation message), for each parameter that is a pointer to a non-struct type, and when it takes no value. Parameters are walked through go/types, each reported at its own position. The D121 readings are pinned by fixtures: a generic option type is judged by its declaration, an embedded interface counts, a variadic parameter is not a pointer, Setup, Set and WithoutTLS get the generic message, an alias of an option type counts, aliases of pointer types are looked through, and an empty interface is not an option type. D126: this is the third copy of the is-exactly-error check (D118), so it moves to typeident.IsError, which enumtext and fatalloop now call; their findings are unchanged, and the typeident package doc names it. GS-14 and GS-15 ENFORCED; UP-83 PARTIAL until task 2 (design 9.3). The upstream golden gains 2 identical lines at up083.go:19 (220 -> 222). Churn: stormglass 0, fleet-cli 0, diyddns 0; enumtext 0/3/4 and fatalloop 18/34/32 unchanged." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -1490,7 +1559,7 @@ module a
 go 1.26
 ```
 
-Create `analyzers/buildererr/testdata/a/a.go`. Each `want` pattern is the whole message:
+Create `analyzers/buildererr/testdata/a/a.go`. Each `want` pattern is a regular expression matched against the message:
 
 ```go
 package a
@@ -1573,6 +1642,22 @@ type Staged struct {
 func (b *Staged) Name(n string) *Staged { b.out.name = n; return b }
 
 func (b *Staged) Build(stage string) Out { return b.out } // want `builder Staged records errors but Build does not return one; return \(Out, error\) from Build`
+
+// AliasB is reached through aliases: its chain method returns an alias of
+// *AliasB, and Build's receiver is a pointer to an alias of AliasB.
+type AliasB struct {
+	out Out
+	err error
+}
+
+type (
+	aliasB    = AliasB
+	aliasBPtr = *AliasB
+)
+
+func (b *AliasB) Name(n string) aliasBPtr { b.out.name = n; return b }
+
+func (b *aliasB) Build() Out { return b.out } // want `builder AliasB records errors but Build does not return one; return \(Out, error\) from Build \(go-standards §5\.2\)`
 
 // --- flag 2: a chain method returns (T or *T, error) ---
 
@@ -1739,6 +1824,8 @@ func (b *Wide) Count() (*Wide, int) { return b, 0 }
 
 func (b *Wide) Check() (*Wide, int, error) { return b, 0, nil }
 
+func (b *Wide) Mixed() (*Wide, error, int) { return b, nil, 0 }
+
 func (b *Wide) Build() (Out, error) { return b.out, nil }
 ```
 
@@ -1757,7 +1844,9 @@ What the cases prove, by type:
   only promoted from an embedded field (D122).
 - `ErrPtr`, `NamedErrs`, `ConcreteErr`: `*error`, a named slice type and a concrete error type
   are not error fields (D122).
-- `Wide`: `(*T, int)` and `(*T, int, error)` are not flag 2 (D122).
+- `Wide`: `(*T, int)`, `(*T, int, error)` and `(*T, error, int)` are not flag 2 (D122).
+- `AliasB`: receivers and chain results written through aliases (`aliasB`, `aliasBPtr`) belong
+  to the aliased builder.
 
 Create `analyzers/buildererr/testdata/a/a_test.go`, which the rule must skip:
 
@@ -1822,6 +1911,7 @@ var Analyzer = &analysis.Analyzer{
 }
 
 func run(pass *analysis.Pass) (any, error) {
+	// order keeps the reports deterministic: map iteration order is random.
 	var order []*types.TypeName
 	methods := map[*types.TypeName][]*types.Func{}
 	for _, f := range scope.Files(pass, false) {
@@ -2009,7 +2099,7 @@ tlsfloor: net.go:10
 
 ```
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
-| <a id="tr-buildererr"></a>TR-buildererr | Builder (a struct with `Build` and a chain method returning it) that returns an error mid-chain, or records errors in an `error`/`[]error` field while `Build` returns no error | go-standards §5.2; D122; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
+| <a id="tr-buildererr"></a>TR-buildererr | Builder (a struct with `Build` and a chain method returning it) that returns an error mid-chain, or records errors in an `error`/`[]error` field while `Build` returns no error | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
 | <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
 ```
 
@@ -2261,7 +2351,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3d
 rtk proxy git add analyzers/buildererr tricorder.go e2e/testdata/current/buildererr.go e2e/testdata/current/expected.txt RULES.md docs/proposed/go-standards.md
-rtk proxy git commit -m "feat(buildererr): report builders that return errors mid-chain or drop the error they record" -m "Phase 3 design 8.4, D122 and 10.6: a builder is a struct type with a Build method and another declared method whose first result is the type or a pointer to it. It is reported at Build when it has an error or []error field, named or embedded, and Build's last result is not error, and at a chain method whose results are exactly the type or its pointer and error. The D122 readings are pinned by fixtures: only declared methods count, unexported builders are in scope, a named slice type, a pointer to error and a concrete error type are not error fields, Build may take parameters, a chain method returning an interface does not count, and generic builders are covered. It is the fourth user of typeident.IsError. go-standards 5.2 gains the sticky-error rule and an example that checks the Build error, and Appendix D records the first invalid input and returns it from Build; the tabbed appendix lints clean with buildererr. The upstream golden is unchanged at 223. Churn: stormglass 0, fleet-cli 0, diyddns 0; none of the corpora declares a Build method." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(buildererr): report builders that return errors mid-chain or drop the error they record" -m "Phase 3 design 8.4, D122 and 10.6: a builder is a struct type with a Build method and another declared method whose first result is the type or a pointer to it. It is reported at Build when it has an error or []error field, named or embedded, and Build's last result is not error, and at a chain method whose results are exactly the type or its pointer and error. The D122 readings are pinned by fixtures: only declared methods count, unexported builders are in scope, a named slice type, a pointer to error and a concrete error type are not error fields, Build may take parameters, a chain method returning an interface does not count, generic builders are covered, a builder reached through aliases is reported, and a chain method returning three results with error second is not. It is the fourth user of typeident.IsError. go-standards 5.2 gains the sticky-error rule and an example that checks the Build error, and Appendix D records the first invalid input and returns it from Build. The upstream golden is unchanged at 223. Churn: stormglass 0, fleet-cli 0, diyddns 0; none of the corpora declares a Build method." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -2662,14 +2752,15 @@ func run(pass *analysis.Pass) (any, error) {
 	if mainName == nil {
 		return nil, nil
 	}
+	names := []string{"version", "commit", "date"}
 	var missing []string
-	for _, name := range []string{"version", "commit", "date"} {
+	for _, name := range names {
 		if !declared[name] {
 			missing = append(missing, name)
 		}
 	}
 	if len(missing) > 0 {
-		pass.Reportf(mainName.Pos(), "main package lacks %s (of version, commit, date); declare them for -ldflags -X injection (go-standards §9.2)", strings.Join(missing, ", "))
+		pass.Reportf(mainName.Pos(), "main package lacks %s (of %s); declare them for -ldflags -X injection (go-standards §9.2)", strings.Join(missing, ", "), strings.Join(names, ", "))
 	}
 	return nil, nil
 }
@@ -3151,7 +3242,7 @@ edit(RM,
 "  `cobrahelp`'s `Short` edge cases; D104, D105, D108, D109, D116); the go-standards §8 text.\n"
 "- **Slice 3d done** (`docs/plans/2026-10-03-go-tricorder-phase3d-implementation.md`): the\n"
 "  slice-3c text fixes (D119); the analyzers `optionstyle`, `buildererr` and `versionvars`;\n"
-"  revive `argument-limit` at 5 parameters outside tests (D61, D82); `typeident.IsError` (D118);\n"
+"  revive `argument-limit` at 5 parameters outside tests (D61, D82); `typeident.IsError` (D126);\n"
 "  the go-standards §5.1, §5.2, §9.2 and §13.1 text and Appendix D. Phase 3 is done: no RULES.md\n"
 "  row is left GAP with Phase `P3`.\n")
 
@@ -3290,8 +3381,23 @@ contract (a)).
 
 From the planning session, deliberately not changed:
 - **Four follow-ups stay parked (design D120):** the rule URL and `Doc` sentence in each analyzer,
-  the decision range in RULES.md and the roadmap, `assertreuse`'s "(samber testing)" citation, and
-  design D106's two narrow spots.
+  the hand-synced decision range (Task 5 moves it to `D57–D127` for the last time, as D120 says),
+  `assertreuse`'s "(samber testing)" citation, and design D106's two narrow spots.
+- **For jacaudi, design wording (gate 1, correctness M4 and M8):** design §8.4 says `buildererr`'s
+  known gap "§9.4 records it", but §9.4 has no `buildererr` row (§9.5: it has no GS row), so the
+  gap is recorded only in §8.4; and the §5.1 text of design §10.11 names "basic, slice, map or func
+  types" while `optionstyle` also reports pointers to interfaces, arrays, channels, type parameters
+  and pointers (D121). Both are approved design text, so this slice writes them as they are; the
+  handoff lists them.
+- **The roadmap's "(done 2026-10-03)"** is the planning date (correctness M7). A run that crosses
+  midnight records the plan's date, which is still the day the slice was planned.
+- **`Build` is matched by name in two analyzers** (principles M7): `nogoinctor` checks any method
+  named `Build`, and `buildererr` a builder's. They share the literal, not the concept, so no
+  constant is extracted. `strenumcodec.receiverType` and `buildererr.named` are the second copy of
+  one receiver lookup; a third copy extracts it, as D118 and D126 did for the `error` check.
+- **Two edit mechanisms** (principles M8): Task 5 uses an all-or-nothing script and the other tasks
+  use replace steps, and `current/expected.txt` is replaced whole. Both are slices 3a–3c's
+  conventions.
 - **The README rule count is hand-synced.** No test pins "thirty"; Task 5's script changes it, as
   the earlier slices' did.
 - **`buildererr`'s churn is 0 because no corpus has a builder** (design D122), so its precision
