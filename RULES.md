@@ -26,6 +26,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
+| <a id="tr-assertreuse"></a>TR-assertreuse | testify `assert.New(t)` / `require.New(t)` value bound to a parent test and used inside a `t.Run` subtest | samber/cc-skills-golang `testing SKILL.md:121`; go-standards §8.2; Phase 3 design §7.4 | tricorder `assertreuse` | ENFORCED | P3 |
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
 | <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
 | <a id="tr-cobractx"></a>TR-cobractx | Cobra handler that calls `context.Background()` or `context.TODO()` → use `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces; go-standards §6; Phase 3 design §6.5 | tricorder `cobractx` | ENFORCED | P3 |
@@ -158,7 +159,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | SR-8 | Comma-ok type assertions; consistent receiver kinds; tagged marshaled structs; examples have `// Output:` | samber/cc-skills-golang `structs-interfaces SKILL.md:157,225,247; testing examples.md` | `forcetypeassert`, `recvcheck`, `musttag`, `testableexamples` (baseline) | ENFORCED | P1 (baseline) |
 | SR-9 | depguard additions | samber/cc-skills-golang `modernize versions.md; DI; libraries.md` | depguard deny list (baseline, design §8) | ENFORCED | P1 (baseline) |
 | SR-10 | `append(b, fmt.Sprintf(…)...)` → `fmt.Appendf(b, …)` | samber/cc-skills-golang `modernize versions.md:552` | tricorder `sprintfbytes` (no auto-fix, D7) | ENFORCED | P1 (`sprintfbytes`) |
-| SR-11 | Don't reuse a parent-bound `assert.New(t)` inside `t.Run` closures (failures are misattributed; subtest shows PASS) | samber/cc-skills-golang `testing SKILL.md:121` | — (planned P3 test rule) | GAP | P3 |
+| SR-11 | Don't reuse a parent-bound `assert.New(t)` inside `t.Run` closures (failures are misattributed; subtest shows PASS) | samber/cc-skills-golang `testing SKILL.md:121` | tricorder `assertreuse` | ENFORCED | P3 |
 | SR-12 | Spans are ended and error paths set status; no PII keys in logs; snake_case log keys | samber/cc-skills-golang `observability tracing.md:140; logging.md:196` | `spancheck` `checks: [end, set-status]`; sloglint `forbidden-keys`, `key-naming-case: snake` (baseline) | ENFORCED | P1 (baseline) |
 | SR-13 | Config: `viper.New()` decoded into a typed struct in `cmd/`; no global `viper.*`; viper and cobra imported only under `cmd/` | samber/cc-skills-golang `viper SKILL.md:149` | forbidigo global-viper pattern + depguard `cli-config-in-cmd-only` (baseline) | ENFORCED | P1 (baseline) |
 | SR-14 | Lint integration-tagged files | samber/cc-skills-golang `derived from gopls settings.md:24` | `run.build-tags: [integration, e2e]` (baseline) | ENFORCED | P1 (baseline) |

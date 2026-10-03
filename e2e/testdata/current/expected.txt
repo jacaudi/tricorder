@@ -1,3 +1,4 @@
+assertreuse: assertreuse_test.go:12
 benchloop: gated_test.go:6
 chandir: chan.go:3
 cobractx: cobractx.go:15
