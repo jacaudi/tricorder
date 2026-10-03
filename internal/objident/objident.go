@@ -20,8 +20,10 @@ func Predeclared(info *types.Info, e ast.Expr, name string) bool {
 	return obj != nil && info.Uses[id] == obj
 }
 
-// Builtin reports whether call invokes the predeclared function name, such
-// as panic, looking through parentheses around the callee.
+// Builtin reports whether call invokes the predeclared identifier name,
+// looking through parentheses around the callee. name is normally a builtin
+// function such as panic; a predeclared type name such as string matches a
+// conversion.
 func Builtin(info *types.Info, call *ast.CallExpr, name string) bool {
 	return Predeclared(info, ast.Unparen(call.Fun), name)
 }

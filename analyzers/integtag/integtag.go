@@ -11,8 +11,10 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
-// Analyzer reports integration test files that build without the
-// integration tag.
+// Analyzer reports an _integration_test.go file whose //go:build line does not
+// require the integration tag. A file with only a legacy // +build line is
+// reported too: go-standards §8.1 requires the //go:build form, which gofmt has
+// written since Go 1.17.
 var Analyzer = &analysis.Analyzer{
 	Name: "integtag",
 	Doc:  "reports an _integration_test.go file whose //go:build line does not require the integration tag (go-standards §8.1)",

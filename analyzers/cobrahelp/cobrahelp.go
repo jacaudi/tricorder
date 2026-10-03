@@ -64,8 +64,8 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 		}
 	}
 	if len(missing) > 0 {
-		fields := strings.Join(missing, " and ")
-		pass.Reportf(lit.Pos(), "runnable command without %s; set %s, agents read help text (go-standards §6.2)", fields, fields)
+		names := strings.Join(missing, " and ")
+		pass.Reportf(lit.Pos(), "runnable command without %s; set %s, agents read help text (go-standards §6.2)", names, names)
 	}
 }
 
