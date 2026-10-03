@@ -9,6 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/panicident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -40,18 +41,11 @@ func run(pass *analysis.Pass) (any, error) {
 // function, or in any enclosing function that calls recover.
 func exempt(pass *analysis.Pass, stack []ast.Node) bool {
 	for _, n := range stack {
-		switch fn := n.(type) {
-		case *ast.FuncDecl:
-			if isMust(fn.Name.Name) || (fn.Recv == nil && fn.Name.Name == "init") || callsBuiltin(pass, fn.Body, "recover") {
-				return true
-			}
-		case *ast.FuncLit:
-			if callsBuiltin(pass, fn.Body, "recover") {
-				return true
-			}
+		if fn, ok := n.(*ast.FuncDecl); ok && (isMust(fn.Name.Name) || (fn.Recv == nil && fn.Name.Name == "init")) {
+			return true
 		}
 	}
-	return false
+	return panicident.Recovered(pass.TypesInfo, stack)
 }
 
 // isMust reports whether name is Must or must, or starts with either followed
@@ -69,16 +63,4 @@ func isMust(name string) bool {
 	}
 	r, _ := utf8.DecodeRuneInString(rest)
 	return unicode.IsUpper(r) || unicode.IsDigit(r)
-}
-
-// callsBuiltin reports whether node contains a call to the named builtin.
-func callsBuiltin(pass *analysis.Pass, node ast.Node, name string) bool {
-	found := false
-	ast.Inspect(node, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok && objident.Builtin(pass.TypesInfo, call, name) {
-			found = true
-		}
-		return !found
-	})
-	return found
 }

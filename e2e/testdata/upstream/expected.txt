@@ -215,5 +215,6 @@ tricorder/fatalloop up117/up117_test.go:17
 tricorder/libpanic up019/up019.go:10
 tricorder/libpanic up047/up047.go:10
 tricorder/libpanic up047/up047.go:22
+tricorder/testpanic up048/up048_test.go:12
 typecheck up124/up124.go:1
 usetesting up054/up054_test.go:9

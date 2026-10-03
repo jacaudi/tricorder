@@ -50,6 +50,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | `http.Server` literal without all four timeouts, or with one set ≤ 0 | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | String enum declares `MarshalJSON`, `MarshalText` or `UnmarshalJSON` | go-standards §4.3; D71, D92; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |
 | <a id="tr-testifymix"></a>TR-testifymix | Stdlib assertion (`t.Error`, `t.Fatal`, `t.Fail` and their variants) in a test file that imports testify's `assert` or `require` | go-standards §8.2; Phase 3 design §7.2 | tricorder `testifymix` | ENFORCED | P3 |
+| <a id="tr-testpanic"></a>TR-testpanic | `panic` in a test file outside recovering functions → `t.Fatal` / `t.FailNow` | U#dont-panic; go-standards §8.1; D63, D88, D111; Phase 3 design §7.6 | tricorder `testpanic` | ENFORCED | P3 |
 | <a id="tr-testrelpath"></a>TR-testrelpath | Test that writes to a constant relative path outside `testdata/` | go-standards §8.1; Phase 3 design §7.3 | tricorder `testrelpath` | ENFORCED | P3 |
 | <a id="tr-tlsfloor"></a>TR-tlsfloor | `tls.Config` `MinVersion` missing or below TLS 1.3 | go-standards §15.1; D22; design §6.5 | tricorder `tlsfloor` | ENFORCED | P1 |
 
@@ -361,7 +362,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-45 | Static message → `errors.New`, not `fmt.Errorf` without verbs | U#error-types | — (C08) | DECLINED | — |
 | UP-46 | Use comma-ok type assertions | U#handle-type-assertion-failures | forcetypeassert | ENFORCED | P2 |
 | UP-47 | No panic for normal error handling or in libraries (init / `Must*` / internal panic-recover excepted); panics must not escape the package | CRC#dont-panic, GD#dont-panic, EG#panic, EG#recover, U#dont-panic, GB#when-to-panic | tricorder `libpanic` (`Must*` functions, recovering functions and `init()` functions (gochecknoinits reports those) are exempt; a helper whose panic its caller recovers needs a justified nolint) | ENFORCED | P3 |
-| UP-48 | In tests, use `t.Fatal`/`t.FailNow`, not panic | U#dont-panic | — (panic in tests) | GAP | P3 |
+| UP-48 | In tests, use `t.Fatal`/`t.FailNow`, not panic | U#dont-panic | tricorder `testpanic` | ENFORCED | P3 |
 | UP-49 | `os.Exit` / `log.Fatal*` only in `main()`, and at most once there (the `run()` pattern) | U#exit-in-main, U#exit-once | revive `deep-exit` — missing: exit once in `main` (P5) | PARTIAL | P5 |
 | UP-50 | Don't exit in a function that has pending defers (they are skipped) | U#exit-in-main, GB#cleanup (cites GoTip #110) | gocritic `exitAfterDefer` | ENFORCED | P2 |
 | UP-51 | `ctx context.Context` is the first parameter; test helpers use ctx, then t, then the rest | CRC#contexts, GD#contexts, GD#test-helpers | revive `context-as-argument` | ENFORCED | P2 |
