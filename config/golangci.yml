@@ -209,6 +209,10 @@ linters:
         - name: max-control-nesting
           arguments:
             - 5
+        # UP-83 (U#functional-options, GB#function-argument-lists; Phase 3 D61): 6+ parameters
+        # need an option struct, functional options or a builder.
+        - name: argument-limit
+          arguments: [5]
 
     # go-standards §11.2: every exported symbol and package documented.
     godoclint:
@@ -449,6 +453,11 @@ linters:
         linters:
           - revive
         text: "^dot-imports: "
+      # deviation: argument-limit targets APIs; wide test helpers are not flagged (UP-83, Phase 3 D82).
+      - path: _test\.go
+        linters:
+          - revive
+        text: "^argument-limit: "
       # deviation: var Analyzer is the go/analysis idiom; inert in consumer repos (D27).
       - path: ^analyzers/
         linters:

@@ -98,6 +98,7 @@ perfsprint/string-format up108/up108.go:17
 prealloc up112/up112.go:15
 prealloc up112/up112.go:6
 recvcheck up059/up059.go:28
+revive/argument-limit up083/up083.go:33
 revive/blank-imports up024/up024.go:9
 revive/context-as-argument up051/up051_test.go:14
 revive/context-as-argument up051/up051_test.go:9

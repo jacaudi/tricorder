@@ -398,7 +398,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-80 | Use `any`, not `interface{}` | GD#use-any | revive `use-any`; modernize `any` | ENFORCED | P2 |
 | UP-81 | Type aliases only for migration | GD#type-aliases | — (type aliases outside migration) | GAP | P5 |
 | UP-82 | Don't write generics with only one instantiation | GD#generics | — (single instantiation needs a whole-program view) | NOT-STATIC | P6 |
-| UP-83 | Many params → option struct or functional options (Uber: ≥3 args); options take a value (`FailFast(bool)`) | U#functional-options, GB#function-argument-lists, GB#variadic-options | tricorder `optionstyle` — missing: argument count (revive `argument-limit`, Phase 3 slice 3d task 2) | PARTIAL | P3 |
+| UP-83 | Many params → option struct or functional options (Uber: ≥3 args); options take a value (`FailFast(bool)`) | U#functional-options, GB#function-argument-lists, GB#variadic-options | revive `argument-limit` (6+ parameters outside tests, D61, D82); tricorder `optionstyle` — missing: Uber's heuristic of reaching for options at 3+ arguments (not adopted, D61) | PARTIAL | — |
 | UP-84 | Copy slices/maps at API boundaries | U#copy-slices-and-maps-at-boundaries | — (copying slices and maps at API boundaries) | GAP | P5 |
 | UP-85 | `:=` for explicit non-zero initialization in funcs | U#local-variable-declarations, GB#initialization | — (`var x = v` inside a func; `gofumpt` not added, D50) | GAP | P5 |
 | UP-86 | Zero values via `var x T`, not `x := T{}` / `[]T{}` (JSON `[]` exception) | CRC#declaring-empty-slices, U#use-var-for-zero-value-structs, GB#declaring-variables-with-zero-values, GD#nil-slices | revive `enforce-slice-style` — missing: `x := T{}` for structs (P5) | PARTIAL | P5 |

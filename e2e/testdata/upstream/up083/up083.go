@@ -28,3 +28,8 @@ func Dial(addr string, opts ...Option) bool {
 	}
 	return s.failFast && addr != ""
 }
+
+// ConnectAll returns a connection string with every setting spelled out.
+func ConnectAll(host string, port int, user string, retries int, tls bool, timeoutSeconds int) string { // UP-83: 6 parameters (reported at the D61 threshold)
+	return fmt.Sprintf("%s@%s:%d?retries=%d&tls=%t&timeout=%ds", user, host, port, retries, tls, timeoutSeconds)
+}
