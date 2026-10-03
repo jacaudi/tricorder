@@ -73,11 +73,11 @@ UP-102, UP-112) stay at P2.
 
 **Exit:** no `UNMAPPED` rows; a list of GAP rows to feed P5.
 
-## Phase 3: Remaining go-standards gaps
+## Phase 3: Remaining go-standards gaps (done 2026-10-03)
 
 These come from `coverage.md`'s GAP and PARTIAL rows.
 
-**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D118) and
+**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D127) and
 run as four slices, 3a–3d, each with its own plan and local merge.
 - **Slice 3a done** (`docs/plans/2026-09-28-go-tricorder-phase3a-implementation.md`):
   `internal/enumident` and `internal/cobraident`; the analyzers `cobravar`, `enumtext`,
@@ -94,6 +94,11 @@ run as four slices, 3a–3d, each with its own plan and local merge.
   `testifymix`, `testrelpath`, `assertreuse`, `fatalloop` and `testpanic`; the cobra follow-ups
   (`cobraout`'s `Stat()` exemption and passed-root rule, three message wordings and
   `cobrahelp`'s `Short` edge cases; D104, D105, D108, D109, D116); the go-standards §8 text.
+- **Slice 3d done** (`docs/plans/2026-10-03-go-tricorder-phase3d-implementation.md`): the
+  slice-3c text fixes (D119); the analyzers `optionstyle`, `buildererr` and `versionvars`;
+  revive `argument-limit` at 5 parameters outside tests (D61, D82); `typeident.IsError` (D126);
+  the go-standards §5.1, §5.2, §9.2 and §13.1 text and Appendix D. Phase 3 is done: no RULES.md
+  row is left GAP with Phase `P3`.
 
 - **Enums:**
   - exported iota enums implement `MarshalText`/`UnmarshalText` (§4.2; D62, D78, D86);

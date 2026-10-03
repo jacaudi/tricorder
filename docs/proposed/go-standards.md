@@ -223,8 +223,9 @@ func NewScheduler(opts ...SchedulerOption) *Scheduler {
 **Rules:**
 
 - The zero-arg call (`NewScheduler()`) must produce a working instance with sane defaults.
-- Options are named `WithFoo`, never `SetFoo` (which implies post-construction mutation).
-- Options take values, not pointers, unless the value is meant to be shared/mutable.
+- Options are named `WithFoo`, never `SetFoo` (which implies post-construction mutation) (tricorder `optionstyle`).
+- Options take values, not pointers to basic, slice, map or func types; a pointer to a struct (a shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`).
+- Every option takes a value — `WithFailFast(bool)`, not a presence-only `FailFast()` — so callers can pass a configured value straight through (tricorder `optionstyle`).
 
 ### 5.2 Fluent builder (for resource graphs / declarative trees)
 
@@ -446,6 +447,23 @@ var (
     date    = "unknown"
 )
 ```
+
+tricorder `versionvars` checks that every `package main` declares all three; programs under `examples/`, `tools/`, `hack/` and `internal/` are exempt. A binary built without `-ldflags` (`go install module@vX`, or a plain `go build`, which stamps the VCS tag since Go 1.24) falls back to its build info:
+
+```go
+// buildVersion returns the -ldflags version, or the module version from the build info.
+func buildVersion() string {
+    if version != "dev" {
+        return version
+    }
+    if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "(devel)" {
+        return info.Main.Version
+    }
+    return version
+}
+```
+
+The build info's `vcs.revision` and `vcs.time` settings carry the commit and date in the same way.
 
 Every binary exposes a `version` subcommand that prints these in both text and `--json` form.
 

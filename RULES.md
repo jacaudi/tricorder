@@ -4,7 +4,7 @@ The codified standard: every rule go-tricorder's lint setup knows about, where i
 enforces it, and its status. Generated on 2026-09-27 from the verified research in
 `docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42),
 `docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56) and
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D118).
+`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D127).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
