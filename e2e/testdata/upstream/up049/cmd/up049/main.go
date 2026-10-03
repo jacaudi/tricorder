@@ -6,7 +6,7 @@ import (
 	"os"
 )
 
-func main() {
+func main() { //nolint:tricorder // versionvars: incidental, not UP-49 evidence
 	if len(os.Args) > 2 {
 		os.Exit(2) // UP-49: first exit in main
 	}

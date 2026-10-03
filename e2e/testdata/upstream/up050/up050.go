@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-func main() {
+func main() { //nolint:tricorder // versionvars: incidental, not UP-50 evidence
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := run(ctx); err != nil {

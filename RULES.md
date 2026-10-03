@@ -55,6 +55,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-testpanic"></a>TR-testpanic | `panic` in a test file outside recovering functions → `t.Fatal` / `t.FailNow` | U#dont-panic; go-standards §8.1; D63, D88, D111; Phase 3 design §7.6 | tricorder `testpanic` | ENFORCED | P3 |
 | <a id="tr-testrelpath"></a>TR-testrelpath | Test that writes to a constant relative path outside `testdata/` | go-standards §8.1; Phase 3 design §7.3 | tricorder `testrelpath` | ENFORCED | P3 |
 | <a id="tr-tlsfloor"></a>TR-tlsfloor | `tls.Config` `MinVersion` missing or below TLS 1.3 | go-standards §15.1; D22; design §6.5 | tricorder `tlsfloor` | ENFORCED | P1 |
+| <a id="tr-versionvars"></a>TR-versionvars | `main` package without package-level `version`, `commit` and `date` variables (outside `examples/`, `tools/`, `hack/`, `internal/`) | go-standards §9.2; D70, D76, D81, D123, D124; Phase 3 design §8.3 | tricorder `versionvars` | ENFORCED | P3 |
 
 ## go-standards and modern-Go rules
 
@@ -94,7 +95,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-32 | Fakes over mock libraries; one mock library | go-standards §8.4 | depguard | PARTIAL | unscheduled |
 | GS-33 | `//nolint` must name a linter and explain why | go-standards §8.5, 15 | nolintlint `require-explanation`/`require-specific` | ENFORCED | P1 (baseline) |
 | GS-34 | goleak in packages that start goroutines | go-standards §8.6 | goleak runs at test time; external test packages make it undecidable per package (D64) | NOT-STATIC | — |
-| GS-35 | `version`/`commit`/`date` vars in main | go-standards §9.2 | — | GAP | P3 |
+| GS-35 | `version`/`commit`/`date` vars in main | go-standards §9.2 | tricorder `versionvars` | ENFORCED | P3 |
 | GS-36 | No cgo (`import "C"`) | go-standards §9.3 | repo-structure checker (`go list -f '{{.CgoFiles}}'`) | NOT-STATIC | repo checker |
 | GS-37 | Every exported symbol has a doc comment | go-standards §11.2 | revive `exported`, godoclint `require-doc` | ENFORCED | P1 (baseline) |
 | GS-38 | Doc comment starts with the name | go-standards §11.2 | revive, ST1020/ST1021, godoclint `start-with-name` | ENFORCED | P1 (baseline) |

@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-func main() {
+func main() { //nolint:tricorder // versionvars: incidental, not UP-68 evidence
 	verbose := flag.Bool("verbose", false, "print more detail")
 	flag.Parse()
 	fmt.Println(*verbose)

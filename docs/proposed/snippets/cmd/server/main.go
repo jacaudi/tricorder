@@ -14,8 +14,16 @@ import (
 
 // doc:begin
 
+// Set at build time with -ldflags -X (§9.2).
+var (
+	version = "dev"
+	commit  = "unknown"
+	date    = "unknown"
+)
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger.Info("starting", "version", version, "commit", commit, "date", date)
 	// Pass the real TracerProvider.Shutdown / MeterProvider.Shutdown here;
 	// a no-op keeps this example free of OpenTelemetry dependencies.
 	shutdown := func(context.Context) error { return nil }

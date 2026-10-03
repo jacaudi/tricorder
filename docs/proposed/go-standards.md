@@ -624,8 +624,16 @@ Signal received
 Reference implementation (stdlib only; compiled and lint-checked in go-tricorder's `docs/proposed/snippets/cmd/server`). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
 
 ```go
+// Set at build time with -ldflags -X (§9.2).
+var (
+	version = "dev"
+	commit  = "unknown"
+	date    = "unknown"
+)
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger.Info("starting", "version", version, "commit", commit, "date", date)
 	// Pass the real TracerProvider.Shutdown / MeterProvider.Shutdown here;
 	// a no-op keeps this example free of OpenTelemetry dependencies.
 	shutdown := func(context.Context) error { return nil }

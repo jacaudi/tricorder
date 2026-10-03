@@ -36,6 +36,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/testpanic"
 	"github.com/jacaudi/tricorder/analyzers/testrelpath"
 	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
+	"github.com/jacaudi/tricorder/analyzers/versionvars"
 )
 
 // All returns every tricorder analyzer, one per rule. Adding a rule means
@@ -71,6 +72,7 @@ func All() []*analysis.Analyzer {
 		testpanic.Analyzer,
 		testrelpath.Analyzer,
 		tlsfloor.Analyzer,
+		versionvars.Analyzer,
 	}
 }
 
