@@ -42,3 +42,29 @@ func TestIsAndIsOrPtr(t *testing.T) {
 		})
 	}
 }
+
+func TestIsError(t *testing.T) {
+	errType := types.Universe.Lookup("error").Type()
+	pkg := types.NewPackage("example.com/e", "e")
+	alias := types.NewAlias(types.NewTypeName(token.NoPos, pkg, "Err", nil), errType)
+	named := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "MyErr", nil), errType.Underlying(), nil)
+
+	tests := []struct {
+		name string
+		typ  types.Type
+		want bool
+	}{
+		{name: "error", typ: errType, want: true},
+		{name: "alias", typ: alias, want: true},
+		{name: "named_error_underlying", typ: named, want: false},
+		{name: "pointer", typ: types.NewPointer(errType), want: false},
+		{name: "basic", typ: types.Typ[types.String], want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsError(tt.typ); got != tt.want {
+				t.Errorf("IsError(%s) = %t, want %t", tt.typ, got, tt.want)
+			}
+		})
+	}
+}

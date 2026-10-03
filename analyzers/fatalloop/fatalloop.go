@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports t.Fatal, t.Fatalf and t.FailNow called in a loop.
@@ -85,5 +86,5 @@ func isSetup(info *types.Info, stack []ast.Node) bool {
 	if !ok || !info.Types[cond.Y].IsNil() {
 		return false
 	}
-	return types.Identical(info.TypeOf(id), types.Universe.Lookup("error").Type())
+	return typeident.IsError(info.TypeOf(id))
 }

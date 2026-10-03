@@ -24,3 +24,10 @@ func IsOrPtr(t types.Type, path, name string) bool {
 	}
 	return Is(t, path, name)
 }
+
+// IsError reports whether t is the predeclared error type, or an alias of it.
+// A named type whose underlying type is error, and a concrete type that
+// implements error, are not.
+func IsError(t types.Type) bool {
+	return types.Identical(t, types.Universe.Lookup("error").Type())
+}

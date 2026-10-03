@@ -1,3 +1,4 @@
-// Package typeident identifies named types by import path and type name,
-// looking through type aliases.
+// Package typeident identifies types for the analyzers that check them: named
+// types by import path and type name, looking through type aliases, the
+// predeclared error type, and the Secret type's name.
 package typeident

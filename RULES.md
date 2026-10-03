@@ -44,6 +44,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-libpanic"></a>TR-libpanic | `panic` in library code outside `Must*`, `init` and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
 | <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
+| <a id="tr-optionstyle"></a>TR-optionstyle | Option constructor not named `With…`, taking a pointer to a non-struct type, or taking no value | go-standards §5.1; D68, D121; Phase 3 design §8.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | <a id="tr-persistflag"></a>TR-persistflag | Persistent cobra flag other than `json`, `verbose`, `config` and `log-format` → define it with `cmd.Flags()` | go-standards §6, §7; D80; Phase 3 design §6.2 | tricorder `persistflag` | ENFORCED | P3 |
 | <a id="tr-secretfield"></a>TR-secretfield | `Secret` in an unexported field of a struct without `Format`/`LogValue`; `%p` on a string `Secret`; secret-named plain field in a `mapstructure` config struct | go-standards §15.2; D40, D60; Phase 3 design §5.5 | tricorder `secretfield` | ENFORCED | P3 |
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
@@ -71,8 +72,8 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-11 | No `==` or type assertions on errors | go-standards §4.4 | errorlint `comparison`/`asserts` | ENFORCED | P1 (baseline) |
 | GS-12 | Sentinels named `ErrFoo`; error types named `XxxError` | go-standards §4.4 | errname, revive `error-naming`, ST1012 | ENFORCED | P1 (baseline) |
 | GS-13 | Actionable error messages | go-standards §4.4 | revive `error-strings`/ST1005 (format only) | PARTIAL | unscheduled |
-| GS-14 | Options named `WithFoo`, never `SetFoo` | go-standards §5.1 | — | GAP | P3 |
-| GS-15 | Options take values, not pointers | go-standards §5.1 | — | GAP | P3 |
+| GS-14 | Options named `WithFoo`, never `SetFoo` | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
+| GS-15 | Options take values, not pointers | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | — | GAP | unscheduled |
 | GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect` outside tests and `cmd/` | PARTIAL | unscheduled |
 | GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals, gochecknoinits | ENFORCED | P1 (baseline) |
@@ -397,7 +398,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-80 | Use `any`, not `interface{}` | GD#use-any | revive `use-any`; modernize `any` | ENFORCED | P2 |
 | UP-81 | Type aliases only for migration | GD#type-aliases | — (type aliases outside migration) | GAP | P5 |
 | UP-82 | Don't write generics with only one instantiation | GD#generics | — (single instantiation needs a whole-program view) | NOT-STATIC | P6 |
-| UP-83 | Many params → option struct or functional options (Uber: ≥3 args); options take a value (`FailFast(bool)`) | U#functional-options, GB#function-argument-lists, GB#variadic-options | — (argument count, option values; open conflict: builders vs option structs) | GAP | P3 |
+| UP-83 | Many params → option struct or functional options (Uber: ≥3 args); options take a value (`FailFast(bool)`) | U#functional-options, GB#function-argument-lists, GB#variadic-options | tricorder `optionstyle` — missing: argument count (revive `argument-limit`, Phase 3 slice 3d task 2) | PARTIAL | P3 |
 | UP-84 | Copy slices/maps at API boundaries | U#copy-slices-and-maps-at-boundaries | — (copying slices and maps at API boundaries) | GAP | P5 |
 | UP-85 | `:=` for explicit non-zero initialization in funcs | U#local-variable-declarations, GB#initialization | — (`var x = v` inside a func; `gofumpt` not added, D50) | GAP | P5 |
 | UP-86 | Zero values via `var x T`, not `x := T{}` / `[]T{}` (JSON `[]` exception) | CRC#declaring-empty-slices, U#use-var-for-zero-value-structs, GB#declaring-variables-with-zero-values, GD#nil-slices | revive `enforce-slice-style` — missing: `x := T{}` for structs (P5) | PARTIAL | P5 |

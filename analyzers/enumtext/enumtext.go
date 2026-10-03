@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/enumident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports exported sequential iota enums that lack MarshalText or
@@ -76,7 +77,7 @@ func hasMethod(mset *types.MethodSet, pkg *types.Package, name string, ok func(*
 // isMarshalText reports whether sig is func() ([]byte, error).
 func isMarshalText(sig *types.Signature) bool {
 	return sig.Params().Len() == 0 && sig.Results().Len() == 2 &&
-		isByteSlice(sig.Results().At(0).Type()) && isError(sig.Results().At(1).Type())
+		isByteSlice(sig.Results().At(0).Type()) && typeident.IsError(sig.Results().At(1).Type())
 }
 
 // isUnmarshalText reports whether sig is func([]byte) error. A variadic
@@ -84,13 +85,9 @@ func isMarshalText(sig *types.Signature) bool {
 // implement encoding.TextUnmarshaler.
 func isUnmarshalText(sig *types.Signature) bool {
 	return sig.Params().Len() == 1 && !sig.Variadic() && sig.Results().Len() == 1 &&
-		isByteSlice(sig.Params().At(0).Type()) && isError(sig.Results().At(0).Type())
+		isByteSlice(sig.Params().At(0).Type()) && typeident.IsError(sig.Results().At(0).Type())
 }
 
 func isByteSlice(t types.Type) bool {
 	return types.Identical(t, types.NewSlice(types.Typ[types.Byte]))
-}
-
-func isError(t types.Type) bool {
-	return types.Identical(t, types.Universe.Lookup("error").Type())
 }

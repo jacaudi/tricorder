@@ -25,6 +25,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
@@ -58,6 +59,7 @@ func All() []*analysis.Analyzer {
 		libpanic.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
+		optionstyle.Analyzer,
 		persistflag.Analyzer,
 		secretfield.Analyzer,
 		sprintfbytes.Analyzer,
