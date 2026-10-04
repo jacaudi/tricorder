@@ -4,7 +4,7 @@ The codified standard: every rule go-tricorder's lint setup knows about, where i
 enforces it, and its status. Generated on 2026-09-27 from the verified research in
 `docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42),
 `docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56) and
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D128).
+`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D129).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
@@ -78,7 +78,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-15 | Options take values, not pointers | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | — | GAP | unscheduled |
 | GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect` outside tests and `cmd/` | PARTIAL | unscheduled |
-| GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals, gochecknoinits | ENFORCED | P1 (baseline) |
+| GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals (it accepts `version`, and `commit` and `date` in any package: D76, D129), gochecknoinits | ENFORCED | P1 (baseline) |
 | GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | tricorder `cobravar` | ENFORCED | P3 |
 | GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | tricorder `persistflag` (replaces the forbidigo pattern) — missing: persistent flag sets passed to helpers or stored in fields (not decidable per function) | PARTIAL | — |
 | GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | tricorder `flagname` | ENFORCED | P3 |

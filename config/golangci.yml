@@ -463,7 +463,7 @@ linters:
         linters:
           - gochecknoglobals
         text: ^Analyzer is a global variable
-      # deviation: version vars live in main outside cmd/ too (go-standards §9.2; Phase 3 D76).
+      # deviation: version vars live in main outside cmd/ too; matched by text, so commit and date pass in any package (go-standards §9.2; Phase 3 D76, D129).
       - linters:
           - gochecknoglobals
         text: ^(commit|date) is a global variable$
