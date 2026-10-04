@@ -224,7 +224,7 @@ func NewScheduler(opts ...SchedulerOption) *Scheduler {
 
 - The zero-arg call (`NewScheduler()`) must produce a working instance with sane defaults.
 - Options are named `WithFoo`, never `SetFoo` (which implies post-construction mutation) (tricorder `optionstyle`).
-- Options take values, not pointers to basic, slice, map or func types; a pointer to a struct (a shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`).
+- Options take values, not pointers to any non-struct type; a pointer to a struct (a shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`).
 - Every option takes a value — `WithFailFast(bool)`, not a presence-only `FailFast()` — so callers can pass a configured value straight through (tricorder `optionstyle`).
 
 ### 5.2 Fluent builder (for resource graphs / declarative trees)
