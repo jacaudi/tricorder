@@ -5,7 +5,7 @@
 ([`docs/research/phase3-design-gate-1.md`](../research/phase3-design-gate-1.md)) and after the
 canon audit his approval was conditional on
 ([`docs/research/phase3-canon-audit.md`](../research/phase3-canon-audit.md); "go with all
-Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), after the slice-3b final review (D103, jacaudi), after the slice-3c planning (D104–D112, jacaudi), after slice-3c plan gate 1 (D113–D118, jacaudi), and after the slice-3d planning (D119–D127, jacaudi), and after the slice-3d final review (D128, D129, jacaudi). Decisions D57–D129 were made with jacaudi in the brainstorming session, or are
+Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec"), after plan gate 2 (D89–D91, settled defaults recorded so the design stays the single authority), after the slice-3a final review (D92, jacaudi), after the slice-3a doc follow-ups (D93, jacaudi), after the slice-3b planning (D94, D95, jacaudi), after slice-3b plan gate 1 (D96–D99, jacaudi), after plan gate 2 (D100–D102, jacaudi), after the slice-3b final review (D103, jacaudi), after the slice-3c planning (D104–D112, jacaudi), after slice-3c plan gate 1 (D113–D118, jacaudi), and after the slice-3d planning (D119–D127, jacaudi), and after the slice-3d final review (D128–D130, jacaudi). Decisions D57–D130 were made with jacaudi in the brainstorming session, or are
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
@@ -127,6 +127,7 @@ approval of this design settles.
 | D127 | The §9.2 build-info fallback compares with `(devel)` (corrects §10.11) | `buildVersion` falls back to `info.Main.Version` only when it is not `"(devel)"`, so an unstamped build keeps `version`'s `"dev"` | jacaudi (2026-10-03, option 1 of 2). The go command records the main module's version as `(devel)` whenever none is known, never as `""` (`cmd/go/internal/load/pkg.go`, `setBuildInfo`), so §10.11's `!= ""` test was always true and a `go run` printed `(devel)`. Found by running the snippet in the slice-3d scratch copy |
 | D128 | go-standards §5.1's pointer rule names every non-struct type (corrects §10.11) | §5.1 says "Options take values, not pointers to any non-struct type" in place of "not pointers to basic, slice, map or func types". No finding changes | jacaudi (2026-10-03, "§5.1 fix, then D72 yes"; slice-3d final review S2). `optionstyle` reports a pointer to any type whose underlying type is not a struct (§8.1, D121), so a pointer to an interface, array, channel, type parameter or pointer is reported too; the old text let a reader conclude `*io.Reader` is allowed. Applied on `main` after the slice-3d merge, before the D72 copy |
 | D129 | The D76 exclusion's scope is stated (slice-3d final review S1) | The exclusion stays as it is: it matches gochecknoglobals' message only, with no `path:`, so `commit` and `date` are accepted in every package, not only in `main`. Its `# deviation:` head comment (§8.3) and RULES.md GS-18's Enforced-by cell say so. No finding changes | jacaudi (2026-10-03, option a of 3; the others were a `path: (^|/)main\.go$` limit, which would flag a `package main` that keeps the vars in another file although `versionvars` accepts it, and no change). The final review's probe showed a library package's `var commit` and `var date` going unreported while `var other` was reported |
+| D130 | §8.4's known gap is recorded in §8.4 (corrects a dangling pointer) | §8.4's known-gap bullet says the gap is recorded there, in place of "§9.4 records it". RULES.md TR-buildererr describes only what the rule reports and stays ENFORCED. No finding changes | jacaudi (2026-10-03, option 1 of 3; the others were a "missing:" clause on TR-buildererr with ENFORCED → PARTIAL, and no change). Slice-3d gate finding: §9.4 has no `buildererr` row, because `buildererr` has no GS row (§9.5) |
 
 ## 4. Slices and task order
 
@@ -915,7 +916,8 @@ as always.
     may return `T` alone);
   - `_test.go`.
 - **Known gap:** a chain method that silently drops a failure, with no error field, is not
-  detectable. §9.4 records it.
+  detectable. This bullet is its record; RULES.md TR-buildererr describes only what the rule
+  reports (D130).
 - **Readings (D122):**
   - the methods are those declared in non-test files with `T` or `*T` as the receiver; methods
     promoted from an embedded field do not count;
