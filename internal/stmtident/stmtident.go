@@ -1,0 +1,102 @@
+package stmtident
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+
+	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/objident"
+)
+
+// IndexLoop is a loop that visits every index of Slice from 0 upward.
+type IndexLoop struct {
+	Index *ast.Ident // the index variable the loop declares
+	Value *ast.Ident // the element variable of for i, v := range s; nil when absent or blank
+	Slice ast.Expr   // s, without parentheses
+	Body  *ast.BlockStmt
+}
+
+// VisitIndexLoop recognizes, for an effect-free expression s (exprident.Pure)
+// whose underlying type is a slice:
+//
+//	for i := range s        (and for i, v := range s)
+//	for i := range len(s)
+//	for i := 0; i < len(s); i++
+//
+// The loop must declare its variables with :=, and len must be the builtin.
+// VisitIndexLoop does not look at the body.
+func VisitIndexLoop(info *types.Info, stmt ast.Stmt) (IndexLoop, bool) {
+	switch loop := stmt.(type) {
+	case *ast.RangeStmt:
+		return visitRange(info, loop)
+	case *ast.ForStmt:
+		return visitFor(info, loop)
+	}
+	return IndexLoop{}, false
+}
+
+func visitRange(info *types.Info, loop *ast.RangeStmt) (IndexLoop, bool) {
+	key, ok := loop.Key.(*ast.Ident)
+	if !ok || key.Name == "_" || loop.Tok != token.DEFINE {
+		return IndexLoop{}, false
+	}
+	var val *ast.Ident
+	if v, _ := loop.Value.(*ast.Ident); v != nil && v.Name != "_" {
+		val = v
+	}
+	x := ast.Unparen(loop.X)
+	if s, ok := lenArg(info, x); ok {
+		return IndexLoop{key, nil, s, loop.Body}, true
+	}
+	if isSlice(info, x) {
+		return IndexLoop{key, val, x, loop.Body}, true
+	}
+	return IndexLoop{}, false
+}
+
+func visitFor(info *types.Info, loop *ast.ForStmt) (IndexLoop, bool) {
+	init, ok := loop.Init.(*ast.AssignStmt)
+	if !ok || len(init.Lhs) != 1 {
+		return IndexLoop{}, false
+	}
+	// info.Defs has i only when the loop declares it with :=, so the IsVar
+	// checks below also reject for i = 0; ...
+	i, _ := init.Lhs[0].(*ast.Ident)
+	obj := info.Defs[i]
+	if !exprident.IsInt(info, init.Rhs[0], 0) {
+		return IndexLoop{}, false
+	}
+	cond, ok := loop.Cond.(*ast.BinaryExpr)
+	if !ok || cond.Op != token.LSS || !IsVar(info, cond.X, obj) {
+		return IndexLoop{}, false
+	}
+	s, ok := lenArg(info, ast.Unparen(cond.Y))
+	post, isInc := loop.Post.(*ast.IncDecStmt)
+	if !ok || !isInc || post.Tok != token.INC || !IsVar(info, post.X, obj) {
+		return IndexLoop{}, false
+	}
+	return IndexLoop{i, nil, s, loop.Body}, true
+}
+
+// IsVar reports whether e, through parentheses, is an identifier denoting obj.
+func IsVar(info *types.Info, e ast.Expr, obj types.Object) bool {
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	return ok && obj != nil && info.Uses[id] == obj
+}
+
+// lenArg returns s when e is the builtin len(s) of a slice s.
+func lenArg(info *types.Info, e ast.Expr) (ast.Expr, bool) {
+	call, ok := e.(*ast.CallExpr)
+	if !ok || !objident.Builtin(info, call, "len") {
+		return nil, false
+	}
+	s := ast.Unparen(call.Args[0])
+	return s, isSlice(info, s)
+}
+
+// isSlice reports whether e is effect-free and its underlying type is a slice.
+func isSlice(info *types.Info, e ast.Expr) bool {
+	_, ok := info.TypeOf(e).Underlying().(*types.Slice)
+	return ok && exprident.Pure(info, e)
+}

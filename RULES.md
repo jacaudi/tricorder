@@ -30,6 +30,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
 | <a id="tr-buildererr"></a>TR-buildererr | Builder (a struct with `Build` and a chain method returning it) that returns an error mid-chain, or records errors in an `error`/`[]error` field while `Build` returns no error | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
 | <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
+| <a id="tr-clearloop"></a>TR-clearloop | Loop that deletes every key of a map or zeroes every element of a slice → `clear` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D144, D146; Phase 4 design §5.1 | tricorder `clearloop` | ENFORCED | P4 |
 | <a id="tr-cobractx"></a>TR-cobractx | Cobra handler that calls `context.Background()` or `context.TODO()` → use `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces; go-standards §6; Phase 3 design §6.5 | tricorder `cobractx` | ENFORCED | P3 |
 | <a id="tr-cobrahelp"></a>TR-cobrahelp | `cobra.Command` `Short` that ends with a period or starts lower-case; runnable command without `Long` or `Example` | go-standards §6.2; D109; Phase 3 design §6.3 | tricorder `cobrahelp` | ENFORCED | P3 |
 | <a id="tr-cobraout"></a>TR-cobraout | Cobra handler that writes to `os.Stdout`, `os.Stderr`, `fmt.Print*` or `print`; root command executed without `SilenceUsage: true` | go-standards §6, §6.3; D18, D104, D105; Phase 3 design §6.4 | tricorder `cobraout` | ENFORCED | P3 |
@@ -128,7 +129,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-65 | `slices.Clone` / `bytes.Clone` | modern-go-guidelines Go 1.20/1.21 | — (upstream fix not nil-preserving) | GAP | P4 (candidate) |
 | GS-66 | `CutPrefix` | modern-go-guidelines Go 1.20 | stringscutprefix | ENFORCED | P1 (baseline) |
 | GS-67 | `min` / `max` | modern-go-guidelines Go 1.21 | minmax | ENFORCED | P1 (baseline) |
-| GS-68 | `clear` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
+| GS-68 | `clear` | modern-go-guidelines Go 1.21 | tricorder `clearloop` — missing: arrays (`clear(a[:])`, unscheduled); maps with NaN-capable keys (declined, D144) | PARTIAL | unscheduled |
 | GS-69 | `slices.Contains` | modern-go-guidelines Go 1.21 | slicescontains | ENFORCED | P1 (baseline) |
 | GS-70 | `slices.Index` / `IndexFunc` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
 | GS-71 | `slices.Sort` / `SortFunc` | modern-go-guidelines Go 1.21 | slicessort (basic types), revive `use-slices-sort` (custom sorts) | ENFORCED | P1 (baseline) |
