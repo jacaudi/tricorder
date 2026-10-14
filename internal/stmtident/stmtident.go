@@ -100,3 +100,20 @@ func isSlice(info *types.Info, e ast.Expr) bool {
 	_, ok := info.TypeOf(e).Underlying().(*types.Slice)
 	return ok && exprident.Pure(info, e)
 }
+
+// Lists calls fn once for every statement list under root: the body of a
+// block, a case clause or a select clause, nested lists included. The list of
+// a switch or select body holds its clauses.
+func Lists(root ast.Node, fn func(list []ast.Stmt)) {
+	ast.Inspect(root, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.BlockStmt:
+			fn(n.List)
+		case *ast.CaseClause:
+			fn(n.Body)
+		case *ast.CommClause:
+			fn(n.Body)
+		}
+		return true
+	})
+}

@@ -49,6 +49,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-optionstyle"></a>TR-optionstyle | Option constructor not named `With…`, taking a pointer to a non-struct type, or taking no value | go-standards §5.1; D68, D121; Phase 3 design §8.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | <a id="tr-persistflag"></a>TR-persistflag | Persistent cobra flag other than `json`, `verbose`, `config` and `log-format` → define it with `cmd.Flags()` | go-standards §6, §7; D80; Phase 3 design §6.2 | tricorder `persistflag` | ENFORCED | P3 |
 | <a id="tr-secretfield"></a>TR-secretfield | `Secret` in an unexported field of a struct without `Format`/`LogValue`; `%p` on a string `Secret`; secret-named plain field in a `mapstructure` config struct | go-standards §15.2; D40, D60; Phase 3 design §5.5 | tricorder `secretfield` | ENFORCED | P3 |
+| <a id="tr-sliceindex"></a>TR-sliceindex | Loop that returns the index of the first matching slice element, or -1 → `slices.Index` / `slices.IndexFunc` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D146; Phase 4 design §5.2 | tricorder `sliceindex` | ENFORCED | P4 |
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34; design §6.10 | tricorder `sprintfbytes` | ENFORCED | P1 |
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | `http.Server` literal without all four timeouts, or with one set ≤ 0 | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | String enum declares `MarshalJSON`, `MarshalText` or `UnmarshalJSON` | go-standards §4.3; D71, D92; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |
@@ -131,7 +132,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-67 | `min` / `max` | modern-go-guidelines Go 1.21 | minmax | ENFORCED | P1 (baseline) |
 | GS-68 | `clear` | modern-go-guidelines Go 1.21 | tricorder `clearloop` — missing: arrays (`clear(a[:])`, unscheduled); maps with NaN-capable keys (declined, D144) | PARTIAL | unscheduled |
 | GS-69 | `slices.Contains` | modern-go-guidelines Go 1.21 | slicescontains | ENFORCED | P1 (baseline) |
-| GS-70 | `slices.Index` / `IndexFunc` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
+| GS-70 | `slices.Index` / `IndexFunc` | modern-go-guidelines Go 1.21 | tricorder `sliceindex` | ENFORCED | P4 |
 | GS-71 | `slices.Sort` / `SortFunc` | modern-go-guidelines Go 1.21 | slicessort (basic types), revive `use-slices-sort` (custom sorts) | ENFORCED | P1 (baseline) |
 | GS-72 | `slices.Max`/`Min` loops, `slices.Reverse` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
 | GS-73 | `maps.Copy` / `maps.Clone` | modern-go-guidelines Go 1.21 | mapsloop | ENFORCED | P1 (baseline) |

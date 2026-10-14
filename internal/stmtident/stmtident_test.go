@@ -53,3 +53,24 @@ func TestIsVarNilObject(t *testing.T) {
 		t.Error("IsVar(info, x, nil) = true for an unresolved identifier, want false")
 	}
 }
+
+// reportLists reports, at the first statement of every non-empty list Lists
+// finds, the length of the list.
+var reportLists = &analysis.Analyzer{
+	Name: "reportlists",
+	Doc:  "reports each statement list stmtident.Lists finds",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			Lists(f, func(list []ast.Stmt) {
+				if len(list) > 0 {
+					pass.Reportf(list[0].Pos(), "list of %d", len(list))
+				}
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestLists(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "lists"), reportLists, "./...")
+}

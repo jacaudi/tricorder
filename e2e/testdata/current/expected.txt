@@ -25,6 +25,7 @@ nogoinctor: ctor.go:8
 optionstyle: optionstyle.go:9
 persistflag: persistflag.go:7
 secretfield: secretfield.go:6
+sliceindex: sliceindex.go:5
 sprintfbytes: gated.go:11
 srvtimeout: srvtimeout.go:5
 strenumcodec: strenumcodec.go:12

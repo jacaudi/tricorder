@@ -64,6 +64,70 @@ func sameOperation(info *types.Info, a, b ast.Expr) bool {
 // goroutine changing len or cap of a channel.
 func Pure(info *types.Info, e ast.Expr) bool { return Same(info, e, e) }
 
+// AddressOf returns the operand whose address n takes, explicitly or
+// implicitly, or nil when n takes none: x in &x; x in x.m, a method value or
+// call whose pointer receiver takes &x from a non-pointer x (x.m() is
+// (&x).m()); and x in x[i:j] unless x is a slice, a pointer or a string, so an
+// array or a type parameter (which may be an array) counts. A method reached
+// through a pointer, or called on a pointer, takes no address of x.
+func AddressOf(info *types.Info, n ast.Node) ast.Expr {
+	switch n := n.(type) {
+	case *ast.UnaryExpr:
+		if n.Op == token.AND {
+			return n.X
+		}
+	case *ast.SelectorExpr:
+		if addressedReceiver(info, n) {
+			return n.X
+		}
+	case *ast.SliceExpr:
+		switch info.TypeOf(n.X).Underlying().(type) {
+		case *types.Slice, *types.Pointer, *types.Basic:
+		default:
+			return n.X
+		}
+	}
+	return nil
+}
+
+// addressedReceiver reports whether sel selects a pointer-receiver method on
+// an operand that is not itself a pointer, so selecting it takes the operand's
+// address. The receiver type may be an alias of a pointer (type PT = *T).
+func addressedReceiver(info *types.Info, sel *ast.SelectorExpr) bool {
+	method := info.Selections[sel]
+	// Indirect is also true for a pointer x itself (go.dev/issue/8353), so a
+	// pointer operand needs no separate check.
+	if method == nil || method.Kind() != types.MethodVal || method.Indirect() {
+		return false
+	}
+	fn, _ := method.Obj().(*types.Func)
+	_, ptrRecv := types.Unalias(fn.Signature().Recv().Type()).(*types.Pointer)
+	return ptrRecv
+}
+
+// PartOf reports whether e, through parentheses, is a root, as root reports
+// it, or a field or array element of a part reached without a pointer
+// dereference: writing to e, or taking its address, changes the root. An
+// element of a type parameter counts, since the type parameter may be an
+// array.
+func PartOf(info *types.Info, e ast.Expr, root func(ast.Expr) bool) bool {
+	e = ast.Unparen(e)
+	if root(e) {
+		return true
+	}
+	switch e := e.(type) {
+	case *ast.SelectorExpr:
+		sel := info.Selections[e]
+		return sel != nil && !sel.Indirect() && PartOf(info, e.X, root)
+	case *ast.IndexExpr:
+		t := info.TypeOf(e.X)
+		_, isArray := t.Underlying().(*types.Array)
+		_, isParam := types.Unalias(t).(*types.TypeParam)
+		return (isArray || isParam) && PartOf(info, e.X, root)
+	}
+	return false
+}
+
 // IsInt reports whether e, through parentheses, is written as the integer
 // literal n, with a unary minus when n is negative. A named constant or a
 // constant expression is not n: its value can be re-pointed later, and the
@@ -135,4 +199,38 @@ func sameCall(info *types.Info, a, b *ast.CallExpr) bool {
 		}
 	}
 	return false
+}
+
+// IsRef reports whether e, through parentheses, is an identifier or a chain
+// of selectors rooted in one (a, a.b.c, pkg.V): no call, index, slice,
+// dereference or conversion.
+func IsRef(e ast.Expr) bool {
+	switch e := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		return true
+	case *ast.SelectorExpr:
+		return IsRef(e.X)
+	}
+	return false
+}
+
+// Direct reports whether e is IsRef and no selector in its chain dereferences
+// a pointer, explicitly or implicitly through an embedded pointer field. The
+// root identifier may itself be a pointer; only a dereference through it
+// counts. Evaluating a Direct e that selects only fields never panics; a
+// method value on a nil interface (r.Read) still does.
+func Direct(info *types.Info, e ast.Expr) bool {
+	if !IsRef(e) {
+		return false
+	}
+	for {
+		sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
+		if !ok {
+			return true // the root identifier
+		}
+		if s := info.Selections[sel]; s != nil && s.Indirect() { // nil for a qualified identifier, pkg.V
+			return false
+		}
+		e = sel.X
+	}
 }

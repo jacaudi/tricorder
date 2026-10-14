@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/constant"
+	"go/types"
 	"path/filepath"
 	"testing"
 
@@ -13,8 +14,10 @@ import (
 
 // reportJudgements reports, at every call of the testdata's probe functions,
 // what this package decides about the call's arguments: same(a, b) reports
-// Same, pure(e) Pure, isint(e, n) IsInt, and the second pair(key, e) with a
-// given key reports Same for the two e. analysistest checks each report.
+// Same, pure(e) Pure, isint(e, n) IsInt, ref(e) IsRef and Direct, addr(e)
+// AddressOf, part(root, e) PartOf with root as the root, and the
+// second pair(key, e) with a given key reports Same for the two e.
+// analysistest checks each report.
 var reportJudgements = &analysis.Analyzer{
 	Name: "reportjudgements",
 	Doc:  "reports what exprident decides for each probe call",
@@ -39,6 +42,18 @@ var reportJudgements = &analysis.Analyzer{
 				case "isint":
 					n, _ := constant.Int64Val(info.Types[call.Args[1]].Value)
 					pass.Reportf(call.Pos(), "%s", verdict(IsInt(info, call.Args[0], n), fmt.Sprintf("int %d", n)))
+				case "ref":
+					pass.Reportf(call.Pos(), "%s", refVerdict(info, call.Args[0]))
+				case "addr":
+					if x := AddressOf(info, call.Args[0]); x != nil {
+						pass.Reportf(call.Pos(), "address of %s", types.ExprString(x))
+					} else {
+						pass.Reportf(call.Pos(), "no address")
+					}
+				case "part":
+					root := call.Args[0]
+					isRoot := func(e ast.Expr) bool { return Same(info, e, root) }
+					pass.Reportf(call.Pos(), "%s", verdict(PartOf(info, call.Args[1], isRoot), "part"))
 				case "pair":
 					key := constant.StringVal(info.Types[call.Args[0]].Value)
 					if first, ok := pairs[key]; ok {
@@ -52,6 +67,21 @@ var reportJudgements = &analysis.Analyzer{
 		}
 		return nil, nil
 	},
+}
+
+// refVerdict asks IsRef and Direct separately, so a Direct that accepted a
+// non-reference would show as "not ref, direct".
+func refVerdict(info *types.Info, e ast.Expr) string {
+	ref, direct := IsRef(e), Direct(info, e)
+	switch {
+	case !ref && direct:
+		return "not ref, direct"
+	case !ref:
+		return "not ref"
+	case direct:
+		return "ref direct"
+	}
+	return "ref indirect"
 }
 
 func verdict(ok bool, word string) string {

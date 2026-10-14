@@ -30,6 +30,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
+	"github.com/jacaudi/tricorder/analyzers/sliceindex"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
 	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
 	"github.com/jacaudi/tricorder/analyzers/strenumcodec"
@@ -67,6 +68,7 @@ func All() []*analysis.Analyzer {
 		optionstyle.Analyzer,
 		persistflag.Analyzer,
 		secretfield.Analyzer,
+		sliceindex.Analyzer,
 		sprintfbytes.Analyzer,
 		srvtimeout.Analyzer,
 		strenumcodec.Analyzer,
