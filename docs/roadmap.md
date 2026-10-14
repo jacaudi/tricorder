@@ -166,8 +166,8 @@ run as two slices, 4a and 4b, each with its own plan and local merge.
 - `sync.OnceFunc` / `OnceValue` wrappers around `sync.Once` (1.21)
 - `cmp.Or` default-value chains (1.22)
 - `slices.Collect(maps.Keys(m))` / `slices.Sorted` instead of append loops (1.23)
-- Candidate: `slices.Clone` / `bytes.Clone`, no auto-fix, because the upstream fix isn't
-  nil-preserving. Decide in this phase's brainstorm.
+- `slices.Clone` / `bytes.Clone`: decided (D137) and shipped in slice 4a as `appendclone`, with
+  no auto-fix, because the upstream fix isn't nil-preserving.
 - Missing forms of the Phase 1 idiom rules (RULES.md GS-63, GS-83, GS-86, EG-D2; Phase 2
   D53): spread-argument `fmt.Sprint*(format, args...)` for `fmt.Appendf`; benchmarks where
   `b.N` also appears outside the loop; `new(expr)` for non-constant values and other `&tmp`

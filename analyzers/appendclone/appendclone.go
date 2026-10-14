@@ -81,12 +81,14 @@ func isClip(info *types.Info, base, s ast.Expr) bool {
 	return exprident.Same(info, se.X, s)
 }
 
-// nilConversion returns the type T when e converts nil to it, as []T(nil)
-// does. A conversion takes exactly one argument, or it would not type-check.
+// nilConversion returns the type T as written when e converts nil to it, as
+// []T(nil) does. It keeps the parentheses of ([]func())(nil) and (*T)(nil),
+// whose message text would not type-check without them. A conversion takes
+// exactly one argument, or it would not type-check.
 func nilConversion(info *types.Info, e ast.Expr) (ast.Expr, bool) {
 	c, ok := e.(*ast.CallExpr)
 	if !ok || !info.Types[c.Fun].IsType() || !info.Types[c.Args[0]].IsNil() {
 		return nil, false
 	}
-	return ast.Unparen(c.Fun), true
+	return c.Fun, true
 }

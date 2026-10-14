@@ -429,3 +429,33 @@ func callAroundRead(s []int, cs []counter) (int, int, int) {
 	}()
 	return a, b, c
 }
+
+// A read on the left of && or || is sequenced before a call on the right.
+func readLeftOfLogical(s []int) (int, int, int) {
+	var a, b, c int
+	a = func() int {
+		for i := range s { // want `use slices\.IndexFunc\(s, <predicate>\)`
+			if s[i] > 0 && ready() {
+				return i
+			}
+		}
+		return -1
+	}()
+	b = func() int {
+		for i := range s { // want `use slices\.IndexFunc\(s, <predicate>\)`
+			if s[i] > 0 || ready() {
+				return i
+			}
+		}
+		return -1
+	}()
+	c = func() int {
+		for i := range s { // want `use slices\.IndexFunc\(s, <predicate>\)`
+			if (s[i] > 0 && s[i] < 9) || ready() {
+				return i
+			}
+		}
+		return -1
+	}()
+	return a, b, c
+}

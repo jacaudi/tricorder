@@ -61,7 +61,17 @@ func nilConvBytes(b []byte) []byte {
 }
 
 func nilConvParen(s []int) []int {
-	return append(([]int)(nil), s...) // want `^append\(\[\]int\(nil\), s\.\.\.\) copies s; use slices\.Clone\(s\), which returns`
+	return append(([]int)(nil), s...) // want `^append\(\(\[\]int\)\(nil\), s\.\.\.\) copies s; use slices\.Clone\(s\), which returns`
+}
+
+// The printed conversion keeps its parentheses: []func()(nil) and *T(nil)
+// would not type-check.
+func nilConvParenFunc(fs []func()) []func() {
+	return append(([]func())(nil), fs...) // want `^append\(\(\[\]func\(\)\)\(nil\), fs\.\.\.\) copies fs; use slices\.Clone\(fs\), which returns`
+}
+
+func nilConvParenPointer(ps []*T) []*T {
+	return append(([]*T)(nil), ps...) // want `^append\(\(\[\]\*T\)\(nil\), ps\.\.\.\) copies ps; use slices\.Clone\(ps\), which returns`
 }
 
 func nilConvNamed(s S) S {

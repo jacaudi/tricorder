@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -85,7 +86,8 @@ func foundCondition(info *types.Info, loop stmtident.IndexLoop) (ast.Expr, bool)
 // scan counts the references in e to the current element: the value variable
 // or s[i]. ok is false when e uses the index any other way, contains a
 // function literal, & or <-, or takes the element's address implicitly, by a
-// pointer-method call or by slicing an array in it, or reads s[i] after a call.
+// pointer-method call or by slicing an array in it, or reads s[i] unordered
+// with a call (readsAfterCall).
 func scan(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) (refs int, ok bool) {
 	ok = !readsAfterCall(info, loop, e)
 	index := info.Defs[loop.Index]
@@ -116,31 +118,50 @@ func scan(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) (refs int, ok 
 	return refs, ok
 }
 
-// readsAfterCall reports whether e reads s[i] after a call that is neither a
-// builtin nor a conversion. Such a call may write the backing array through
-// another path: the loop re-reads s[i], the IndexFunc predicate holds a copy
-// taken before the call. Source order stands for evaluation order, except that
-// a call happens after its own operands, so a read among its arguments is
-// fine.
+// readsAfterCall reports whether e reads s[i] unordered with a call that is
+// neither a builtin nor a conversion. Such a call may write the backing array
+// through another path: the loop re-reads s[i], the IndexFunc predicate holds
+// a copy taken before the call. The spec leaves the order of an operand s[i]
+// and a call unspecified (gc hoists the call), so only two pairings are safe:
+// the read is among the call's own arguments or receiver, which the call
+// follows, or the read lies in the left operand of a && or || whose right
+// operand holds the call, which the spec evaluates left to right.
 func readsAfterCall(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) bool {
-	var stack []ast.Node
-	called, reads := false, false
+	var calls []*ast.CallExpr
+	var reads []*ast.IndexExpr
+	var logical []*ast.BinaryExpr
 	ast.Inspect(e, func(n ast.Node) bool {
-		if n == nil { // every node still on the stack has had its children visited
-			if call, ok := stack[len(stack)-1].(*ast.CallExpr); ok {
-				tv := info.Types[call.Fun]
-				called = called || (!tv.IsBuiltin() && !tv.IsType())
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			if tv := info.Types[n.Fun]; !tv.IsBuiltin() && !tv.IsType() {
+				calls = append(calls, n)
 			}
-			stack = stack[:len(stack)-1]
-			return true
-		}
-		stack = append(stack, n)
-		if index, ok := n.(*ast.IndexExpr); ok && called && isIndexed(info, loop, index) {
-			reads = true
+		case *ast.IndexExpr:
+			if isIndexed(info, loop, n) {
+				reads = append(reads, n)
+			}
+		case *ast.BinaryExpr:
+			if n.Op == token.LAND || n.Op == token.LOR {
+				logical = append(logical, n)
+			}
 		}
 		return true
 	})
-	return reads
+	for _, call := range calls {
+		for _, read := range reads {
+			if !within(call, read) && !slices.ContainsFunc(logical, func(b *ast.BinaryExpr) bool {
+				return within(b.X, read) && within(b.Y, call)
+			}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// within reports whether inner lies inside outer.
+func within(outer, inner ast.Node) bool {
+	return outer.Pos() <= inner.Pos() && inner.End() <= outer.End()
 }
 
 // rejects reports whether n bars the rewrite: a function literal, & or <-,

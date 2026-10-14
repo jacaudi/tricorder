@@ -1,5 +1,7 @@
 package a
 
+import "strings"
+
 func notFollowedByMinusOne(s []string, x string) int {
 	for i, v := range s {
 		if v == x {
@@ -602,6 +604,43 @@ func readAfterCallValueForm(s []int) int {
 func sliceNamesIndex(ss [][]int, x int) int {
 	for i := 0; i < len(ss[i]); i++ {
 		if ss[i][i] == x {
+			return i
+		}
+	}
+	return -1
+}
+
+// The spec leaves s[i] and a call in one expression unordered (gc hoists the
+// call), so the loop and the IndexFunc predicate may read different elements
+// when the call writes the backing array through another path. Only a call
+// that has the read among its arguments, or one sequenced after the read by
+// && or ||, is safe.
+
+func pick() string { return "" }
+
+func mutate() int { return 0 }
+
+func indexUnorderedWithCall(s []int) int {
+	for i := range s {
+		if s[i] == mutate() {
+			return i
+		}
+	}
+	return -1
+}
+
+func indexUnorderedInArguments(s []string) int {
+	for i := range s {
+		if strings.HasPrefix(s[i], pick()) {
+			return i
+		}
+	}
+	return -1
+}
+
+func readRightOfOr(s []int) int {
+	for i := range s {
+		if ready() || s[i] > 0 {
 			return i
 		}
 	}
