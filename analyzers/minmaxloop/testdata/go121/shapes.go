@@ -234,6 +234,29 @@ func seedInSlice(rows [][]int, m int) int {
 	return m
 }
 
+// seedInExpr is not reported: m is inside the index expression, not its last
+// identifier, and the seed changes the slice the loop ranges over.
+func seedInExpr(rows [][]int, m, off int) int {
+	m = rows[m-off][0]
+	for _, v := range rows[m-off] {
+		if v > m {
+			m = v
+		}
+	}
+	return m
+}
+
+// seedInNested is not reported: m picks a row, and k follows it.
+func seedInNested(grid [][][]int, m, k int) int {
+	m = grid[m][k][0]
+	for _, v := range grid[m][k] {
+		if v > m {
+			m = v
+		}
+	}
+	return m
+}
+
 // deref's message parenthesizes *p before indexing it.
 func deref(p *[]int) int {
 	m := (*p)[0] // want `^loop scans \*p for its maximum; use slices\.Max\(\*p\), which panics on an empty slice as \(\*p\)\[0\] does \(Go 1\.21\)$`

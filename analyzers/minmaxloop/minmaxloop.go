@@ -65,8 +65,8 @@ func check(pass *analysis.Pass, seed, next ast.Stmt) {
 func mentions(info *types.Info, e ast.Expr, obj types.Object) bool {
 	found := false
 	ast.Inspect(e, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok {
-			found = stmtident.IsVar(info, id, obj)
+		if id, ok := n.(*ast.Ident); ok && stmtident.IsVar(info, id, obj) {
+			found = true
 		}
 		return !found
 	})
