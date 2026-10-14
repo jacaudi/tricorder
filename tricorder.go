@@ -18,6 +18,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/cobravar"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
+	"github.com/jacaudi/tricorder/analyzers/deletefunc"
 	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/enumtext"
 	"github.com/jacaudi/tricorder/analyzers/fatalloop"
@@ -58,6 +59,7 @@ func All() []*analysis.Analyzer {
 		cobrarune.Analyzer,
 		cobravar.Analyzer,
 		ctxname.Analyzer,
+		deletefunc.Analyzer,
 		enumstringer.Analyzer,
 		enumtext.Analyzer,
 		fatalloop.Analyzer,
