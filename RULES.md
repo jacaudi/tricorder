@@ -26,6 +26,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
+| <a id="tr-appendclone"></a>TR-appendclone | `append(s[:0:0], s...)` / `append([]T(nil), s...)` → `slices.Clone` / `bytes.Clone` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D137; Phase 4 design §5.6 | tricorder `appendclone` | ENFORCED | P4 |
 | <a id="tr-assertreuse"></a>TR-assertreuse | testify `assert.New(t)` / `require.New(t)` value bound to a parent test and used inside a `t.Run` subtest | samber/cc-skills-golang `testing SKILL.md:121`; go-standards §8.2; Phase 3 design §7.4 | tricorder `assertreuse` | ENFORCED | P3 |
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7; design §6.9 | tricorder `benchloop` | ENFORCED | P1 |
 | <a id="tr-buildererr"></a>TR-buildererr | Builder (a struct with `Build` and a chain method returning it) that returns an error mid-chain, or records errors in an `error`/`[]error` field while `Build` returns no error | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
@@ -130,7 +131,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-62 | `strings.Cut` / `bytes.Cut` | modern-go-guidelines Go 1.18 | stringscut | ENFORCED | P1 (baseline) |
 | GS-63 | `fmt.Appendf` | modern-go-guidelines Go 1.19 | tricorder `sprintfbytes` — missing: spread-argument `fmt.Sprint*(format, args...)` calls (P4) | PARTIAL | P4 |
 | GS-64 | `atomic.Int32` etc. | modern-go-guidelines Go 1.19 | atomictypes | ENFORCED | P1 (baseline) |
-| GS-65 | `slices.Clone` / `bytes.Clone` | modern-go-guidelines Go 1.20/1.21 | — (upstream fix not nil-preserving) | GAP | P4 (candidate) |
+| GS-65 | `slices.Clone` / `bytes.Clone` | modern-go-guidelines Go 1.20/1.21 | tricorder `appendclone` (`append(s[:0:0], s...)`, `append([]T(nil), s...)`) — missing: `append([]T{}, s...)` and `append(make([]T, 0, len(s)), s...)` (declined, D137: not nil-preserving) | PARTIAL | — |
 | GS-66 | `CutPrefix` | modern-go-guidelines Go 1.20 | stringscutprefix | ENFORCED | P1 (baseline) |
 | GS-67 | `min` / `max` | modern-go-guidelines Go 1.21 | minmax | ENFORCED | P1 (baseline) |
 | GS-68 | `clear` | modern-go-guidelines Go 1.21 | tricorder `clearloop` — missing: arrays (`clear(a[:])`, unscheduled); maps with NaN-capable keys (declined, D144) | PARTIAL | unscheduled |

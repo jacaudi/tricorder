@@ -1,3 +1,4 @@
+appendclone: appendclone.go:5
 assertreuse: assertreuse_test.go:12
 benchloop: gated_test.go:6
 buildererr: buildererr.go:13
