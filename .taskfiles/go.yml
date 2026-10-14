@@ -25,6 +25,10 @@ tasks:
       - exclude: 'docs/**'
     generates:
       - bin/custom-gcl
+    status:
+      # Rebuild when the Go toolchain changes: a binary built by an older Go silently drops
+      # type-aware findings (D148).
+      - test "$(go version bin/custom-gcl | cut -d' ' -f2-)" = "$(go env GOVERSION)"
     cmds:
       # Clones golangci-lint over the network; sources/generates skip it when nothing changed.
       - golangci-lint custom
