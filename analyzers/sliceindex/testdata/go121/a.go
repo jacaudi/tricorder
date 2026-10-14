@@ -394,3 +394,38 @@ func otherSliceMethod(cs, others []counter, x int) int {
 	}
 	return -1
 }
+
+func match(int) bool { return true }
+
+func ready() bool { return true }
+
+// A call whose arguments contain the read evaluates them first, and a call
+// after the last read cannot change what was read.
+func callAroundRead(s []int, cs []counter) (int, int, int) {
+	var a, b, c int
+	a = func() int {
+		for i := range s { // want `use slices\.IndexFunc\(s, <predicate>\)`
+			if match(s[i]) {
+				return i
+			}
+		}
+		return -1
+	}()
+	b = func() int {
+		for i := range cs { // want `use slices\.IndexFunc\(cs, <predicate>\)`
+			if cs[i].n > 1 && ready() {
+				return i
+			}
+		}
+		return -1
+	}()
+	c = func() int {
+		for i := range s { // want `use slices\.IndexFunc\(s, <predicate>\)`
+			if len(s) > 0 && s[i] > int(1) {
+				return i
+			}
+		}
+		return -1
+	}()
+	return a, b, c
+}

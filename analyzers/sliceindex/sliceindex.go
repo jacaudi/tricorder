@@ -85,9 +85,9 @@ func foundCondition(info *types.Info, loop stmtident.IndexLoop) (ast.Expr, bool)
 // scan counts the references in e to the current element: the value variable
 // or s[i]. ok is false when e uses the index any other way, contains a
 // function literal, & or <-, or takes the element's address implicitly, by a
-// pointer-method call or by slicing an array in it.
+// pointer-method call or by slicing an array in it, or reads s[i] after a call.
 func scan(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) (refs int, ok bool) {
-	ok = true
+	ok = !readsAfterCall(info, loop, e)
 	index := info.Defs[loop.Index]
 	var value types.Object
 	if loop.Value != nil {
@@ -114,6 +114,33 @@ func scan(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) (refs int, ok 
 		return ok
 	})
 	return refs, ok
+}
+
+// readsAfterCall reports whether e reads s[i] after a call that is neither a
+// builtin nor a conversion. Such a call may write the backing array through
+// another path: the loop re-reads s[i], the IndexFunc predicate holds a copy
+// taken before the call. Source order stands for evaluation order, except that
+// a call happens after its own operands, so a read among its arguments is
+// fine.
+func readsAfterCall(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) bool {
+	var stack []ast.Node
+	called, reads := false, false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if n == nil { // every node still on the stack has had its children visited
+			if call, ok := stack[len(stack)-1].(*ast.CallExpr); ok {
+				tv := info.Types[call.Fun]
+				called = called || (!tv.IsBuiltin() && !tv.IsType())
+			}
+			stack = stack[:len(stack)-1]
+			return true
+		}
+		stack = append(stack, n)
+		if index, ok := n.(*ast.IndexExpr); ok && called && isIndexed(info, loop, index) {
+			reads = true
+		}
+		return true
+	})
+	return reads
 }
 
 // rejects reports whether n bars the rewrite: a function literal, & or <-,

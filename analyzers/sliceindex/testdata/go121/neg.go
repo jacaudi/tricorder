@@ -563,3 +563,36 @@ func aliasReceiver(s []tally) int {
 	}
 	return -1
 }
+
+// Reading s[i] after a call that may write the backing array through another
+// path: the loop re-reads the element, the IndexFunc predicate holds a copy
+// taken before the call.
+
+func reset(s []int) bool { s[0] = 7; return true }
+
+func readAfterCall(s []int) int {
+	for i := range s {
+		if reset(s) && s[i] == 7 {
+			return i
+		}
+	}
+	return -1
+}
+
+func readAfterAliasedPointerMethod(cs, others []counter) int {
+	for i := range cs {
+		if others[0].bump() && cs[i].n > 1 {
+			return i
+		}
+	}
+	return -1
+}
+
+func readAfterCallValueForm(s []int) int {
+	for i, v := range s {
+		if v > 0 && reset(s) && s[i] == 7 {
+			return i
+		}
+	}
+	return -1
+}
