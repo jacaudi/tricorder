@@ -152,6 +152,13 @@ run as four slices, 3a–3d, each with its own plan and local merge.
 These are the idioms from `modern-go-guidelines.md` with no existing analyzer. Each is
 version-gated.
 
+**Status:** designed in `docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151) and
+run as two slices, 4a and 4b, each with its own plan and local merge.
+- **Slice 4a done** (`docs/plans/2026-10-14-go-tricorder-phase4a-implementation.md`): the
+  `gcl:build` toolchain-freshness check (D148); `internal/exprident` and `internal/stmtident`;
+  the analyzers `clearloop`, `sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc` and
+  `appendclone`; their `modern-go-guidelines` local deltas.
+
 - `clear(m)` / `clear(s)` (1.21)
 - `slices.Index` / `IndexFunc` loops (1.21)
 - `slices.Max` / `Min` loops, `slices.Reverse` swap loops (1.21)

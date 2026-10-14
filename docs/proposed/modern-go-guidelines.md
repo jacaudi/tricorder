@@ -84,3 +84,16 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
   `go.mod` says `go 1.23` or later.
 - **`new(expr)` (Go 1.26).** go-tricorder's `newval` reports `x := <constant>; ... &x` and
   auto-fixes literal cases.
+- **`slices.Clone` / `bytes.Clone` (Go 1.21).** go-tricorder's `appendclone` reports
+  `append(s[:0:0], s...)` and `append([]T(nil), s...)`, without a fix. The second differs for an
+  empty non-nil `s`: `Clone` returns an empty non-nil slice, the append returns nil.
+  `append([]T{}, s...)` is not reported: it returns a non-nil empty slice for a nil `s`, which is
+  often deliberate (JSON `[]`), and upstream's rewrite of it broke callers (golang/go#73557).
+- **`clear` (Go 1.21).** `clearloop` reports a delete-every-key loop and a zero-every-element
+  loop. Maps whose keys can hold NaN are not reported: `clear` also removes NaN keys, which a
+  `delete` loop cannot. For an array, write `clear(a[:])`; it is not reported.
+- **`slices.Index` / `IndexFunc`, `slices.Max` / `Min`, `slices.Reverse` (Go 1.21).**
+  `sliceindex`, `minmaxloop` and `reverseloop` report the canonical hand loops. Float Max/Min
+  loops are not reported: a NaN makes the loop and `slices.Max` disagree. `slices.Max` panics on
+  an empty slice, as `s[0]` does.
+- **`maps.DeleteFunc` (Go 1.21).** `deletefunc` reports `for k, v := range m { if cond { delete(m, k) } }`.

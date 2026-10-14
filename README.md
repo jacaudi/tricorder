@@ -48,6 +48,8 @@ go-tricorder/
   internal/objident/   predeclared identifiers and package-level functions a call denotes
   internal/testident/  calls on the testing package's types; testify's assertion packages
   internal/panicident/ functions that recover a panic
+  internal/exprident/  effect-free expressions, their equality, and address-taking
+  internal/stmtident/  index loops and statement lists the idiom rules share
   tricorder.go         All(): the registry; Select(): All minus disabled rules
   plugin/              golangci-lint module plugin "tricorder"
   config/              golangci.yml baseline, custom-gcl.yml template, fleet-floor snapshot
@@ -62,7 +64,7 @@ The baseline enables maintained linters for the rules they already enforce and a
 
 ## Rules and suppression
 
-The thirty tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
+The thirty-six tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
 reports all of them as the linter `tricorder`, with the rule ID as a message prefix:
 
 ```
