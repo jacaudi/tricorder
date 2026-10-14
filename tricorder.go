@@ -30,6 +30,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
+	"github.com/jacaudi/tricorder/analyzers/reverseloop"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
 	"github.com/jacaudi/tricorder/analyzers/sliceindex"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
@@ -69,6 +70,7 @@ func All() []*analysis.Analyzer {
 		nogoinctor.Analyzer,
 		optionstyle.Analyzer,
 		persistflag.Analyzer,
+		reverseloop.Analyzer,
 		secretfield.Analyzer,
 		sliceindex.Analyzer,
 		sprintfbytes.Analyzer,
