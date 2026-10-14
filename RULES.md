@@ -44,6 +44,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
 | <a id="tr-integtag"></a>TR-integtag | `_integration_test.go` file whose `//go:build` line does not require the `integration` tag (a legacy `// +build` line alone is reported: go-standards §8.1 requires the `//go:build` form) | go-standards §8.1; Phase 3 design §7.1 | tricorder `integtag` | ENFORCED | P3 |
 | <a id="tr-libpanic"></a>TR-libpanic | `panic` in library code outside `Must*`, `init` and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
+| <a id="tr-minmaxloop"></a>TR-minmaxloop | Loop that scans a slice, seeded with its first element, for its largest or smallest integer or string element → `slices.Max` / `slices.Min` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D145; Phase 4 design §5.3 | tricorder `minmaxloop` | ENFORCED | P4 |
 | <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
 | <a id="tr-optionstyle"></a>TR-optionstyle | Option constructor not named `With…`, taking a pointer to a non-struct type, or taking no value | go-standards §5.1; D68, D121; Phase 3 design §8.1 | tricorder `optionstyle` | ENFORCED | P3 |
@@ -134,7 +135,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-69 | `slices.Contains` | modern-go-guidelines Go 1.21 | slicescontains | ENFORCED | P1 (baseline) |
 | GS-70 | `slices.Index` / `IndexFunc` | modern-go-guidelines Go 1.21 | tricorder `sliceindex` | ENFORCED | P4 |
 | GS-71 | `slices.Sort` / `SortFunc` | modern-go-guidelines Go 1.21 | slicessort (basic types), revive `use-slices-sort` (custom sorts) | ENFORCED | P1 (baseline) |
-| GS-72 | `slices.Max`/`Min` loops, `slices.Reverse` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
+| GS-72 | `slices.Max`/`Min` loops, `slices.Reverse` | modern-go-guidelines Go 1.21 | tricorder `minmaxloop` — missing: float Max/Min loops (declined, D145); `slices.Reverse` loops (Phase 4 slice 4a task 5) | PARTIAL | P4 |
 | GS-73 | `maps.Copy` / `maps.Clone` | modern-go-guidelines Go 1.21 | mapsloop | ENFORCED | P1 (baseline) |
 | GS-74 | `maps.DeleteFunc`, `sync.OnceFunc`/`OnceValue` | modern-go-guidelines Go 1.21 | — | GAP | P4 |
 | GS-75 | Range over int | modern-go-guidelines Go 1.22 | rangeint | ENFORCED | P1 (baseline) |

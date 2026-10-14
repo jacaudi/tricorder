@@ -20,6 +20,7 @@ flagname: flagname.go:7
 httptimeout: net.go:9
 integtag: x_integration_test.go:1
 libpanic: libpanic.go:5
+minmaxloop: minmaxloop.go:5
 newval: gated.go:7
 nogoinctor: ctor.go:8
 optionstyle: optionstyle.go:9

@@ -15,8 +15,9 @@ import (
 // reportJudgements reports, at every call of the testdata's probe functions,
 // what this package decides about the call's arguments: same(a, b) reports
 // Same, pure(e) Pure, isint(e, n) IsInt, ref(e) IsRef and Direct, addr(e)
-// AddressOf, part(root, e) PartOf with root as the root, and the
-// second pair(key, e) with a given key reports Same for the two e.
+// AddressOf, part(root, e) PartOf with root as the root, indexable(e)
+// Indexable, and the second pair(key, e) with a given key reports Same for the
+// two e.
 // analysistest checks each report.
 var reportJudgements = &analysis.Analyzer{
 	Name: "reportjudgements",
@@ -54,6 +55,8 @@ var reportJudgements = &analysis.Analyzer{
 					root := call.Args[0]
 					isRoot := func(e ast.Expr) bool { return Same(info, e, root) }
 					pass.Reportf(call.Pos(), "%s", verdict(PartOf(info, call.Args[1], isRoot), "part"))
+				case "indexable":
+					pass.Reportf(call.Pos(), "%s", Indexable(call.Args[0]))
 				case "pair":
 					key := constant.StringVal(info.Types[call.Args[0]].Value)
 					if first, ok := pairs[key]; ok {

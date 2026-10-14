@@ -128,6 +128,17 @@ func PartOf(info *types.Info, e ast.Expr, root func(ast.Expr) bool) bool {
 	return false
 }
 
+// Indexable returns e's source text for a message that appends an index or
+// slice suffix to it, parenthesized when e is a unary or binary operation, so
+// the suffix keeps its meaning: (*p)[0], not *p[0].
+func Indexable(e ast.Expr) string {
+	switch e.(type) {
+	case *ast.StarExpr, *ast.UnaryExpr, *ast.BinaryExpr:
+		return "(" + types.ExprString(e) + ")"
+	}
+	return types.ExprString(e)
+}
+
 // IsInt reports whether e, through parentheses, is written as the integer
 // literal n, with a unary minus when n is negative. A named constant or a
 // constant expression is not n: its value can be re-pointed later, and the

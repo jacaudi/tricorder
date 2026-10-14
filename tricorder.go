@@ -25,6 +25,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
 	"github.com/jacaudi/tricorder/analyzers/integtag"
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
+	"github.com/jacaudi/tricorder/analyzers/minmaxloop"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
@@ -63,6 +64,7 @@ func All() []*analysis.Analyzer {
 		httptimeout.Analyzer,
 		integtag.Analyzer,
 		libpanic.Analyzer,
+		minmaxloop.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
 		optionstyle.Analyzer,
