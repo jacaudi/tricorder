@@ -73,7 +73,9 @@ func visitFor(info *types.Info, loop *ast.ForStmt) (IndexLoop, bool) {
 	}
 	s, ok := lenArg(info, ast.Unparen(cond.Y))
 	post, isInc := loop.Post.(*ast.IncDecStmt)
-	if !ok || !isInc || post.Tok != token.INC || !IsVar(info, post.X, obj) {
+	// The condition is inside the scope of i, so a bound such as len(ss[i]) names
+	// the loop's own i and changes slice on every pass.
+	if !ok || Mentions(info, s, obj) || !isInc || post.Tok != token.INC || !IsVar(info, post.X, obj) {
 		return IndexLoop{}, false
 	}
 	return IndexLoop{i, nil, s, loop.Body}, true
@@ -83,6 +85,18 @@ func visitFor(info *types.Info, loop *ast.ForStmt) (IndexLoop, bool) {
 func IsVar(info *types.Info, e ast.Expr, obj types.Object) bool {
 	id, ok := ast.Unparen(e).(*ast.Ident)
 	return ok && obj != nil && info.Uses[id] == obj
+}
+
+// Mentions reports whether any identifier in e denotes obj.
+func Mentions(info *types.Info, e ast.Expr, obj types.Object) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && IsVar(info, id, obj) {
+			found = true
+		}
+		return !found
+	})
+	return found
 }
 
 // lenArg returns s when e is the builtin len(s) of a slice s.

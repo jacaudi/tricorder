@@ -2,6 +2,8 @@ package stmtident
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
 	"path/filepath"
 	"testing"
@@ -73,4 +75,48 @@ var reportLists = &analysis.Analyzer{
 
 func TestLists(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "lists"), reportLists, "./...")
+}
+
+func TestMentions(t *testing.T) {
+	const src = `package p
+
+var i, j int
+var s []int
+var ss [][]int
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := new(types.Config).Check("p", fset, []*ast.File{file}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		expr string
+		want bool
+	}{
+		{"i", true},
+		{"(i)", true},
+		{"len(s)", false},
+		{"ss[i]", true},
+		{"ss[j]", false},
+		{"i+len(ss[j])", true}, // later identifiers that miss must not clear the hit
+		{"func() int { return i }()", true},
+		{"0", false},
+	}
+	for _, tt := range tests {
+		e, err := parser.ParseExpr(tt.expr)
+		if err != nil {
+			t.Fatalf("ParseExpr(%q): %v", tt.expr, err)
+		}
+		info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
+		if err := types.CheckExpr(fset, pkg, token.NoPos, e, info); err != nil {
+			t.Fatalf("CheckExpr(%q): %v", tt.expr, err)
+		}
+		if got := Mentions(info, e, pkg.Scope().Lookup("i")); got != tt.want {
+			t.Errorf("Mentions(%q, i) = %v, want %v", tt.expr, got, tt.want)
+		}
+	}
 }

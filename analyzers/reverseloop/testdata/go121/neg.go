@@ -245,3 +245,11 @@ func halfShapes(s []int, k int) {
 		s[i], s[len(s)-k-1] = s[len(s)-k-1], s[i]
 	}
 }
+
+// The bound is inside the loop's scope, so the i in ss[i] is the loop's own:
+// every pass reverses a different row.
+func sliceNamesIndex(ss [][]int) {
+	for i := 0; i < len(ss[i])/2; i++ {
+		ss[i][i], ss[i][len(ss[i])-1-i] = ss[i][len(ss[i])-1-i], ss[i][i]
+	}
+}

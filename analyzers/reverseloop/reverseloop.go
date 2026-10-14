@@ -147,7 +147,7 @@ func half(info *types.Info, iObj types.Object, bound ast.Expr, body *ast.BlockSt
 		return reversal{}, false
 	}
 	s, ok := lenOf(info, div.X)
-	if !ok {
+	if !ok || stmtident.Mentions(info, s, iObj) { // len(ss[i]) in a three-clause condition names the loop's own i
 		return reversal{}, false
 	}
 	return reversal{s, body, func(e ast.Expr) bool { return stmtident.IsVar(info, e, iObj) }, func(e ast.Expr) bool { return mirrorOf(info, e, s, iObj) }}, true

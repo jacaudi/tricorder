@@ -45,7 +45,7 @@ func check(pass *analysis.Pass, seed, next ast.Stmt) {
 	info := pass.TypesInfo
 	m, s, ok := seedOf(info, seed)
 	loop, isRange := next.(*ast.RangeStmt)
-	if !ok || !isRange || mentions(info, s, info.ObjectOf(m)) || !scans(info, loop, s) {
+	if !ok || !isRange || stmtident.Mentions(info, s, info.ObjectOf(m)) || !scans(info, loop, s) {
 		return // m = rows[m][0] changes the slice the loop then ranges over
 	}
 	v, _ := loop.Value.(*ast.Ident)
@@ -59,18 +59,6 @@ func check(pass *analysis.Pass, seed, next ast.Stmt) {
 	}
 	text := types.ExprString(s)
 	pass.Reportf(seed.Pos(), "loop scans %s for its %s; use slices.%s(%s), which panics on an empty slice as %s[0] does (Go 1.21)", text, word, fn, text, exprident.Indexable(s))
-}
-
-// mentions reports whether e refers to obj.
-func mentions(info *types.Info, e ast.Expr, obj types.Object) bool {
-	found := false
-	ast.Inspect(e, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && stmtident.IsVar(info, id, obj) {
-			found = true
-		}
-		return !found
-	})
-	return found
 }
 
 // seedOf matches m := s[0] and m = s[0] for an effect-free slice s whose

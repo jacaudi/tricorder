@@ -122,3 +122,11 @@ func namedStart(s []int) {
 		_ = i
 	}
 }
+
+// The condition is inside the loop's scope, so the i in ss[i] is the loop's
+// own (the slice names the index).
+func sliceNamesIndex(ss [][]int) {
+	for i := 0; i < len(ss[i]); i++ { // want `^not index loop$`
+		_ = i
+	}
+}

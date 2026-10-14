@@ -206,3 +206,11 @@ func conversionZero(levels []Level, durs []Dur) {
 		durs[i] = Dur(0)
 	}
 }
+
+// The condition is inside the loop's scope, so the i in ss[i] is the loop's
+// own: every pass clears a different row.
+func sliceNamesIndex(ss [][]int) {
+	for i := 0; i < len(ss[i]); i++ {
+		ss[i][i] = 0
+	}
+}

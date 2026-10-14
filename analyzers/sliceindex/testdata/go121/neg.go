@@ -596,3 +596,14 @@ func readAfterCallValueForm(s []int) int {
 	}
 	return -1
 }
+
+// The condition is inside the loop's scope, so the i in ss[i] is the loop's
+// own: every pass searches a different row.
+func sliceNamesIndex(ss [][]int, x int) int {
+	for i := 0; i < len(ss[i]); i++ {
+		if ss[i][i] == x {
+			return i
+		}
+	}
+	return -1
+}
