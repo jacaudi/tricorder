@@ -15,7 +15,9 @@ RULES.md rows, `modern-go-guidelines` local deltas, roadmap and README text that
 - **Helpers (design §5.0, D136).** `internal/exprident` decides whether expressions are
   effect-free and the same; `internal/stmtident` recognizes index loops and hands each rule its
   statement lists. Each helper function lands with its first consumer: Task 2 adds `Same`, `Pure`,
-  `IntConst`, `IndexLoop`, `VisitIndexLoop` and `IsVar`; Task 3 adds `IsRef`, `Direct` and `Lists`.
+  `IntConst`, `IndexLoop`, `VisitIndexLoop` and `IsVar`; Task 3 adds `IsRef`, `Direct`, `AddressOf`,
+  `PartOf` and `Lists`. `AddressOf` and `PartOf` single-source "this takes the address of a part
+  of that value" for `sliceindex` and `deletefunc` (plan gate 1, principles DRY note).
 - **Analyzers (design §5.1–§5.6).** Each is one `analyzers/<rule>/` package plus one line in
   `All()` (Phase 1 §4.1), gated per file with `gover.FileAtLeast(pass, f, "go1.21")`, and lands with
   its two-module analysistest data (`testdata/go121`, `testdata/go120`), its
@@ -90,7 +92,9 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   (the directory, variables) does not survive between separate commands.
   - Every `Run:` block starts with the two lines `# raw output` and `cd <absolute $WT>`, then puts
     one command per line, each prefixed with `rtk proxy`. A command with a pipe or a variable is
-    wrapped as `rtk proxy sh -c "…"`. Blocks never join commands with `;` or `&&`.
+    wrapped as `rtk proxy sh -c "…"`, or `rtk proxy sh -c '…'` when the inner command needs `$?`
+    (double quotes would let your own shell expand `$?` before `sh` runs). Blocks never join
+    commands with `;` or `&&`. A command written with single quotes stays single-quoted.
   - Copy each block exactly as written. Do not append `; echo …`, redirect the output to a file,
     or pipe it through `tail`.
   - Why: on this machine the RTK shell hook rewrites **every line** of a command that starts with
@@ -249,7 +253,7 @@ done
 | File | Task | Responsibility |
 |---|---|---|
 | `.taskfiles/go.yml` | 1 | `gcl:build`'s toolchain `status:` check (design §8, D148) |
-| `internal/exprident/**` | 2, 3 | Effect-free expression equality: `Same`, `Pure`, `IntConst` (Task 2); `IsRef`, `Direct` (Task 3) |
+| `internal/exprident/**` | 2, 3 | Effect-free expression equality: `Same`, `Pure`, `IntConst` (Task 2); `IsRef`, `Direct`, `AddressOf`, `PartOf` (Task 3) |
 | `internal/stmtident/**` | 2, 3 | Index loops: `IndexLoop`, `VisitIndexLoop`, `IsVar` (Task 2); statement lists: `Lists` (Task 3) |
 | `analyzers/clearloop/**` | 2 | `clear(m)` / `clear(s)` loops (design §5.1) |
 | `analyzers/sliceindex/**` | 3 | `slices.Index` / `IndexFunc` loops (design §5.2) |
@@ -280,16 +284,21 @@ reports beyond the design's text except where the ruling says so.
    only clauses, never statements a rule matches, so no rule sees a difference; the probe pins it.
 4. **`sliceindex` condition 5 applies in both forms.** Design §5.2 scopes it to the index form, but
    in the value form `C` can still call `cs[i].bump()`, which mutates the real element while
-   `IndexFunc` would mutate a copy. Only a pointer-receiver call on `s[i]` or a part of it reached
-   without a pointer rejects the loop; `local.bump()` and `hs[i].p.bump()` still report (IndexFunc).
+   `IndexFunc` would mutate a copy. Only an address taken of `s[i]` or a part of it reached
+   without a pointer (`exprident.AddressOf` and `PartOf`) rejects the loop; `local.bump()`,
+   `hs[i].p.bump()` and `cs[i].bump()` on a `[]*counter` still report (IndexFunc), because the loop
+   and the predicate mutate the same pointee.
 5. **`Direct` and a pointer root.** Design §5.0: "the root identifier may itself have pointer type;
    only a dereference through it counts". So `po` alone is `Direct`, and `po.f` is not (the
    selector dereferences `po`). `sliceindex` therefore suggests `IndexFunc` for `x == cfg.ID` when
    `cfg` is a pointer.
 6. **Messages print operands without outer parentheses.** `range (m)` reports
    `maps.DeleteFunc(m, <predicate>)`, and `(v) == (x)` reports `slices.Index(s, x)`.
-7. **`minmaxloop` reads the seed index with `IntConst`.** `s[first]` with `const first = 0` is
-   reported, as `s[0]` is (fixture `constZero`).
+7. **Literal `0` and `-1` only.** `minmaxloop`'s seed index must be the literal `0`, and
+   `sliceindex`'s not-found value the literal `-1`: `s[first]` with `const first = 0` and
+   `return notFound` with `const notFound = -1` are not reported. The rewrite would bake in the
+   constant's current value, D144's reason for not treating a named constant as a zero (plan gate
+   1, correctness S2).
 8. **`deletefunc` reports maps reached through a pointer and package-level maps.** Design §5.5 asks
    for `exprident.IsRef`, not `Direct`, and excludes neither; the condition reads the map in both
    forms anyway. (diyddns `passkey.go:171` is `s.used`, through a pointer receiver.)
@@ -314,14 +323,62 @@ reports beyond the design's text except where the ruling says so.
     round after a critic's review adds a signed commit on top (SDD). Never amend or squash.
 17. **Churn numbers in commit bodies** are the task's `Expected:` values. If the measured values
     differ, report them; the controller rules on it.
+18. **`clearloop` is silent where `clear` is shadowed.** Design §5.1 does not say so, but
+    suggesting `clear(m)` where `clear` names something else would be wrong advice; the check
+    mirrors `newval`'s "the builtin at this position" lookup (plan gate 1, principles S2).
+19. **`deletefunc` treats a pointer-receiver method call on `k` or `v`, or a part of them reached
+    without a pointer, as taking its address** (`exprident.AddressOf`, `PartOf`).
+    `k.norm()` with a `*K` receiver is `(&k).norm()` (Go spec, Calls), which design §5.5
+    condition 4 already rejects in its explicit form; the loop would delete the mutated key, while
+    `maps.DeleteFunc` deletes the original (plan gate 1, principles S1).
+20. **`appendclone`'s clip form needs a constant zero high bound as well as max.**
+    `append(s[:n:0], s...)` with a variable `n` compiles and panics when `n != 0`, while
+    `slices.Clone` does not; it is not reported (plan gate 1, principles minor 1).
+21. **Slicing an array takes its address.** `deletefunc` treats `k[:]` or `v[:]` on an array key or
+    value in the condition as taking its address, and `sliceindex` rejects slicing an array that
+    is `s[i]` or a part of it reached without a pointer (`fill(s[i][:])`). Design §5.2 condition 5
+    and §5.5 condition 4 name pointer-receiver calls and `&`; slicing an array is the same
+    mutation through an implicit `&` (Go spec, Slice expressions), and the rewrite would change
+    behaviour (plan gate 1, correctness S1).
 
 **Verified before writing.** Every file in this plan was built in a scratch clone of the branch
 base, one commit per task, by test-first development. With each task applied, `task ci` passed
 there, and the upstream golden stayed at 223 lines. Each analyzer's and helper's guards were
-mutation-tested there (about 300 mutants in all): every guard's mutant is killed, and the few
-survivors are equivalent (an early return, or a walk that stops early). The plan text was
+mutation-tested there (about 300 mutants by the builders, about 105 more by plan gate 1's two
+reviews). Plan gate 1 found two guards no fixture pinned (`sliceindex`'s needle check and
+`clearloop`'s `T(0)` skip) and one defect the fixtures could not see (`sliceindex` let a later
+call reset a rejection); each now has fixtures that fail without the fix. The remaining survivors are equivalent (an early return, or a walk
+that stops early). The plan text was
 generated from those commits, and its file steps were replayed on a second clean clone: after
 every task the replayed tree was identical to the reference commit for that task.
+
+## Plan gate 1 dispositions
+
+Plan gate 1 was two `sr-eng-review` reviews of the plan's first revision (`9c4c382`). The
+correctness review replayed the plan literally on a fresh clone and ran every task's steps; the
+principles review (KISS, DRY, SOLID, YAGNI, Patchbay, with the `ponytail` skill) read the built
+code and mutation-tested it. Both found the same Blocking `sliceindex` defect.
+
+| Finding | Disposition |
+|---|---|
+| Correctness B1: Task 1's `"…; echo status=$?"` let the outer shell expand `$?` | Fixed: single quotes, and a Global Constraints rule for `$?` |
+| Correctness B2: Task 1's Replace text matched four lines as a substring | Fixed: every Replace text is now checked unique as a substring when the plan is generated |
+| Correctness B3, principles B1: `sliceindex`'s `scan` let a later call or unary reset a rejection | Fixed: `ok = ok && …`; nine fixtures put a call or unary after each rejected construct |
+| Correctness S1, principles S1: implicit `&` through a pointer-method call or array slicing | Fixed in `deletefunc` and `sliceindex` (rulings 19, 21) |
+| Correctness S2: named `-1` (and ruling 7's named `0`) bake in a constant's value | Fixed: literal only (ruling 7) |
+| Correctness S3, principles S2: unpinned guards (needle, `T(0)`, `idx = i; break`), and the mutation claim | Fixed: fixtures added; the claim above corrected |
+| Principles S2: `clearVisible` not in the rulings | Fixed: ruling 18 |
+| Principles minor 1: `append(s[:n:0], s...)` | Fixed: ruling 20 |
+| Principles minor 2, correctness minor: `Same` asymmetric for a conversion against a call | Fixed: both sides must be a type |
+| Principles minor 3: `Pure`'s and `Direct`'s doc comments over-claimed | Fixed: narrowed |
+| Principles minor 4: dead `minmaxloop` key guard and `deletefunc.defOf` | Fixed: removed |
+| Principles minor 5: `writes`' variadic parameter, `reverseloop.is` | Fixed; `swapsEnds` parked below |
+| Principles minor 6: `clearloop` printed `(m)` | Fixed: operand unparenthesized |
+| Correctness minor: `Direct` duplicated `IsRef`'s walk | Fixed: `Direct` calls `IsRef` |
+| Correctness minor: commit bodies said "design 5.3", "design 5.5" | Fixed: `§` added |
+| Correctness minor: D136 lists `exprident` without `Direct` | Design text only; the plan follows §5.0, which lists it |
+| Principles minors 7, 8, 9 and 5 (`swapsEnds`); correctness minor on §5.2's false-positive scope | Parked below |
+| Correctness minor: ruling 14 does not show a rebuild | Accepted by the reviewer; kept |
 
 ## Review Focus
 
@@ -364,7 +421,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4a
 rtk proxy task go:gcl:build
-rtk proxy sh -c "GOTOOLCHAIN=go1.27.1 task --status go:gcl:build; echo status=$?"
+rtk proxy sh -c 'GOTOOLCHAIN=go1.27.1 task --status go:gcl:build; echo status=$?'
 ```
 Expected: the last line is `status=0`: Task calls the binary up to date although `go env GOVERSION` is now `go1.27.1`. (`GOTOOLCHAIN=go1.27.1` downloads that toolchain on first use; the run contract allows the network.)
 
@@ -375,12 +432,14 @@ In `.taskfiles/go.yml`, make this replacement. The "Replace" text appears exactl
 Replacement 1 of 1. Replace
 
 ```yaml
+    generates:
       - bin/custom-gcl
 ```
 
 with
 
 ```yaml
+    generates:
       - bin/custom-gcl
     status:
       # Rebuild when the Go toolchain changes: a binary built by an older Go silently drops
@@ -395,12 +454,12 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4a
 rtk proxy task go:gcl:build
-rtk proxy sh -c "task --status go:gcl:build; echo status=$?"
-rtk proxy sh -c "GOTOOLCHAIN=go1.27.1 task --status go:gcl:build; echo status=$?"
+rtk proxy sh -c 'task --status go:gcl:build; echo status=$?'
+rtk proxy sh -c 'GOTOOLCHAIN=go1.27.1 task --status go:gcl:build; echo status=$?'
 rtk proxy mv bin/custom-gcl bin/custom-gcl.moved
-rtk proxy sh -c "task --status go:gcl:build; echo status=$?"
+rtk proxy sh -c 'task --status go:gcl:build; echo status=$?'
 rtk proxy mv bin/custom-gcl.moved bin/custom-gcl
-rtk proxy sh -c "task --status go:gcl:build; echo status=$?"
+rtk proxy sh -c 'task --status go:gcl:build; echo status=$?'
 ```
 Expected, in order: `status=0` (up to date); `task: Task "go:gcl:build" is not up-to-date` then `status=1` (older toolchain); `task: Task "go:gcl:build" is not up-to-date` then `status=1` (binary missing); `status=0` (binary back). The `mv` pair stands in for design §8's `rm` and rebuild, without a second network build.
 
@@ -434,7 +493,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 2: `internal/exprident`, `internal/stmtident` and `clearloop` (design §5.0, §5.1, D136, D144, D146; GS-68)
 
 **Files:**
-- Create: `analyzers/clearloop/clearloop.go`, `analyzers/clearloop/clearloop_test.go`, `analyzers/clearloop/doc.go`, `analyzers/clearloop/testdata/go120/a.go`, `analyzers/clearloop/testdata/go120/go.mod`, `analyzers/clearloop/testdata/go121/a_test.go`, `analyzers/clearloop/testdata/go121/alias.go`, `analyzers/clearloop/testdata/go121/gen.go`, `analyzers/clearloop/testdata/go121/go.mod`, `analyzers/clearloop/testdata/go121/maps.go`, `analyzers/clearloop/testdata/go121/nested.go`, `analyzers/clearloop/testdata/go121/slices.go`, `analyzers/clearloop/testdata/go122/a.go`, `analyzers/clearloop/testdata/go122/go.mod`, `e2e/testdata/current/clearloop.go`, `internal/exprident/doc.go`, `internal/exprident/exprident.go`, `internal/exprident/exprident_test.go`, `internal/exprident/testdata/a/a.go`, `internal/exprident/testdata/a/go.mod`, `internal/exprident/testdata/a/other/other.go`, `internal/stmtident/doc.go`, `internal/stmtident/stmtident.go`, `internal/stmtident/stmtident_test.go`, `internal/stmtident/testdata/a/a.go`, `internal/stmtident/testdata/a/go.mod`
+- Create: `analyzers/clearloop/clearloop.go`, `analyzers/clearloop/clearloop_test.go`, `analyzers/clearloop/doc.go`, `analyzers/clearloop/testdata/go120/a.go`, `analyzers/clearloop/testdata/go120/go.mod`, `analyzers/clearloop/testdata/go121/a_test.go`, `analyzers/clearloop/testdata/go121/alias.go`, `analyzers/clearloop/testdata/go121/gen.go`, `analyzers/clearloop/testdata/go121/go.mod`, `analyzers/clearloop/testdata/go121/maps.go`, `analyzers/clearloop/testdata/go121/nested.go`, `analyzers/clearloop/testdata/go121/parens.go`, `analyzers/clearloop/testdata/go121/slices.go`, `analyzers/clearloop/testdata/go122/a.go`, `analyzers/clearloop/testdata/go122/go.mod`, `e2e/testdata/current/clearloop.go`, `internal/exprident/doc.go`, `internal/exprident/exprident.go`, `internal/exprident/exprident_test.go`, `internal/exprident/testdata/a/a.go`, `internal/exprident/testdata/a/go.mod`, `internal/exprident/testdata/a/other/other.go`, `internal/stmtident/doc.go`, `internal/stmtident/stmtident.go`, `internal/stmtident/stmtident_test.go`, `internal/stmtident/testdata/a/a.go`, `internal/stmtident/testdata/a/go.mod`
 - Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `tricorder.go`
 
 **Interfaces:**
@@ -732,6 +791,22 @@ func nestedClear(m map[string]int, s []int, op int) func() {
 }
 ```
 
+Create `analyzers/clearloop/testdata/go121/parens.go`:
+
+```go
+package a
+
+// Operands are printed without their parentheses, as every rule does.
+func parenthesised(m map[string]int, s []int) {
+	for k := range (m) { // want `^loop deletes every key of m one at a time; use clear\(m\) \(Go 1.21\)$`
+		delete(m, k)
+	}
+	for i := 0; i < len((s)); i++ { // want `^loop zeroes every element of s one at a time; use clear\(s\) \(Go 1.21\)$`
+		s[i] = 0
+	}
+}
+```
+
 Create `analyzers/clearloop/testdata/go121/slices.go`:
 
 ```go
@@ -931,6 +1006,16 @@ func shadowedClearSlice(s []int) {
 	_ = clear
 	for i := range s { // clear is not the builtin here
 		s[i] = 0
+	}
+}
+
+// A conversion is not a zero literal (design §5.1 Ignores).
+func conversionZero(levels []Level, durs []Dur) {
+	for i := range levels {
+		levels[i] = Level(0)
+	}
+	for i := range durs {
+		durs[i] = Dur(0)
 	}
 }
 ```
@@ -1150,6 +1235,16 @@ func pureAndConst(x int, s []int, arr [3]int) {
 	intconst(x)        // want `^not int$`
 	intconst(1.5)      // want `^not int$`
 	intconst("s")      // want `^not int$`
+}
+
+// F is a func type: F(h) converts h, g(h) calls g, a variable of type F.
+// Same is false in both orders.
+type F func(any) any
+
+func conversionAgainstCall(g F, h func(any) any) {
+	same(F(h), g(h)) // want `^not same$`
+	same(g(h), F(h)) // want `^not same$`
+	same(F(h), F(h)) // want `^same$`
 }
 ```
 
@@ -1443,7 +1538,7 @@ func checkMap(pass *analysis.Pass, loop *ast.RangeStmt) {
 	if !exprident.Same(info, call.Args[0], loop.X) || !stmtident.IsVar(info, call.Args[1], info.Defs[key]) || !clearVisible(pass, loop.Pos()) {
 		return
 	}
-	x := types.ExprString(loop.X)
+	x := types.ExprString(ast.Unparen(loop.X))
 	pass.Reportf(loop.Pos(), "loop deletes every key of %s one at a time; use clear(%s) (Go 1.21)", x, x)
 }
 
@@ -1634,7 +1729,7 @@ func sameOperation(info *types.Info, a, b ast.Expr) bool {
 
 // Pure reports whether e is an effect-free expression Same understands, so
 // evaluating it twice gives the same value unless something assigns to its
-// operands in between.
+// operands in between, or another goroutine changes len or cap of a channel.
 func Pure(info *types.Info, e ast.Expr) bool { return Same(info, e, e) }
 
 // IntConst returns e's value when e is an integer constant expression that
@@ -1687,8 +1782,8 @@ func sameSelector(info *types.Info, a, b *ast.SelectorExpr) bool {
 // generic instantiation f[T] is an index whose operand is a type, never the
 // same as anything, so indexing never matches a function value either.
 func sameCall(info *types.Info, a, b *ast.CallExpr) bool {
-	if ta := info.Types[a.Fun]; ta.IsType() {
-		return types.Identical(ta.Type, info.Types[b.Fun].Type) && Same(info, a.Args[0], b.Args[0])
+	if ta, tb := info.Types[a.Fun], info.Types[b.Fun]; ta.IsType() {
+		return tb.IsType() && types.Identical(ta.Type, tb.Type) && Same(info, a.Args[0], b.Args[0])
 	}
 	for _, name := range []string{"len", "cap"} {
 		if objident.Builtin(info, a, name) && objident.Builtin(info, b, name) {
@@ -1996,20 +2091,21 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 ---
 
-### Task 3: `exprident.IsRef`, `exprident.Direct`, `stmtident.Lists` and `sliceindex` (design §5.0, §5.2, D146; GS-70)
+### Task 3: `exprident.IsRef`, `Direct`, `AddressOf`, `PartOf`, `stmtident.Lists` and `sliceindex` (design §5.0, §5.2, D146; GS-70)
 
 **Files:**
-- Create: `analyzers/sliceindex/doc.go`, `analyzers/sliceindex/sliceindex.go`, `analyzers/sliceindex/sliceindex_test.go`, `analyzers/sliceindex/testdata/go120/a.go`, `analyzers/sliceindex/testdata/go120/go.mod`, `analyzers/sliceindex/testdata/go121/a.go`, `analyzers/sliceindex/testdata/go121/a_test.go`, `analyzers/sliceindex/testdata/go121/gen.go`, `analyzers/sliceindex/testdata/go121/generic.go`, `analyzers/sliceindex/testdata/go121/go.mod`, `analyzers/sliceindex/testdata/go121/needles.go`, `analyzers/sliceindex/testdata/go121/neg.go`, `analyzers/sliceindex/testdata/go121/nested.go`, `analyzers/sliceindex/testdata/go122/a.go`, `analyzers/sliceindex/testdata/go122/go.mod`, `e2e/testdata/current/sliceindex.go`, `internal/exprident/testdata/a/refs.go`, `internal/stmtident/testdata/lists/go.mod`, `internal/stmtident/testdata/lists/lists.go`
+- Create: `analyzers/sliceindex/doc.go`, `analyzers/sliceindex/sliceindex.go`, `analyzers/sliceindex/sliceindex_test.go`, `analyzers/sliceindex/testdata/go120/a.go`, `analyzers/sliceindex/testdata/go120/go.mod`, `analyzers/sliceindex/testdata/go121/a.go`, `analyzers/sliceindex/testdata/go121/a_test.go`, `analyzers/sliceindex/testdata/go121/gen.go`, `analyzers/sliceindex/testdata/go121/generic.go`, `analyzers/sliceindex/testdata/go121/go.mod`, `analyzers/sliceindex/testdata/go121/needles.go`, `analyzers/sliceindex/testdata/go121/neg.go`, `analyzers/sliceindex/testdata/go121/nested.go`, `analyzers/sliceindex/testdata/go122/a.go`, `analyzers/sliceindex/testdata/go122/go.mod`, `e2e/testdata/current/sliceindex.go`, `internal/exprident/testdata/a/addr.go`, `internal/exprident/testdata/a/refs.go`, `internal/stmtident/testdata/lists/go.mod`, `internal/stmtident/testdata/lists/lists.go`
 - Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `internal/exprident/exprident.go`, `internal/exprident/exprident_test.go`, `internal/stmtident/stmtident.go`, `internal/stmtident/stmtident_test.go`, `tricorder.go`
 
 **Interfaces:**
 - Consumes: Task 2's `exprident.Same`, `exprident.Pure`, `stmtident.VisitIndexLoop`, `stmtident.IsVar`; `objident.Builtin` (existing).
 - Produces, for Tasks 4–7:
   - `exprident.IsRef(e ast.Expr) bool`, `exprident.Direct(info *types.Info, e ast.Expr) bool`;
+  - `exprident.AddressOf(info *types.Info, n ast.Node) ast.Expr` (the operand whose address `n` takes: `&x`, a pointer-receiver method on a non-pointer `x`, or slicing an array `x`; nil otherwise) and `exprident.PartOf(info *types.Info, e ast.Expr, root func(ast.Expr) bool) bool` (whether `e` is a root, or a field or array element reached from one without a pointer dereference);
   - `stmtident.Lists(root ast.Node, fn func(list []ast.Stmt))`;
   - `sliceindex.Analyzer` (name `sliceindex`).
 
-- [ ] **Step 1: Write the failing tests.** Task 2's probe tests gain `IsRef`, `Direct` and `Lists` cases (`Lists` has its own fixture module, `testdata/lists`). `sliceindex` has the same three fixture modules as `clearloop`.
+- [ ] **Step 1: Write the failing tests.** Task 2's probe tests gain `IsRef`, `Direct`, `AddressOf`, `PartOf` and `Lists` cases (`Lists` has its own fixture module, `testdata/lists`). `sliceindex` has the same three fixture modules as `clearloop`.
 
 In `internal/exprident/exprident_test.go`, make these 4 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
@@ -2036,7 +2132,8 @@ Replacement 2 of 4. Replace
 with
 
 ```go
-// Same, pure(e) Pure, intconst(e) IntConst, ref(e) IsRef and Direct, and the
+// Same, pure(e) Pure, intconst(e) IntConst, ref(e) IsRef and Direct, addr(e)
+// AddressOf, part(root, e) PartOf with root as the root, and the
 // second pair(key, e) with a given key reports Same for the two e.
 // analysistest checks each report.
 ```
@@ -2054,6 +2151,16 @@ with
 					}
 				case "ref":
 					pass.Reportf(call.Pos(), "%s", refVerdict(info, call.Args[0]))
+				case "addr":
+					if x := AddressOf(info, call.Args[0]); x != nil {
+						pass.Reportf(call.Pos(), "address of %s", types.ExprString(x))
+					} else {
+						pass.Reportf(call.Pos(), "no address")
+					}
+				case "part":
+					root := call.Args[0]
+					isRoot := func(e ast.Expr) bool { return Same(info, e, root) }
+					pass.Reportf(call.Pos(), "%s", verdict(PartOf(info, call.Args[1], isRoot), "part"))
 				case "pair":
 ```
 
@@ -2068,11 +2175,16 @@ with
 
 ```go
 
+// refVerdict asks IsRef and Direct separately, so a Direct that accepted a
+// non-reference would show as "not ref, direct".
 func refVerdict(info *types.Info, e ast.Expr) string {
+	ref, direct := IsRef(e), Direct(info, e)
 	switch {
-	case !IsRef(e):
+	case !ref && direct:
+		return "not ref, direct"
+	case !ref:
 		return "not ref"
-	case Direct(info, e):
+	case direct:
 		return "ref direct"
 	}
 	return "ref indirect"
@@ -2269,7 +2381,7 @@ func literalNeedle(s []string, ns []int) (int, int) {
 				return i
 			}
 		}
-		return notFound
+		return (-1)
 	}()
 	return a, b
 }
@@ -2504,6 +2616,59 @@ func callsThroughFields(ts []task) (int, int) {
 		return -1
 	}()
 	return a, b
+}
+
+// The element on both sides of == is no needle: v is out of scope at the call.
+func elementBothSides(s []int) int {
+	for i, v := range s { // want `use slices.IndexFunc\(s, <predicate>\)`
+		if s[i] == v {
+			return i
+		}
+	}
+	return -1
+}
+
+// The element compared with itself is no needle.
+func selfCompare(s []int) int {
+	for i, v := range s { // want `use slices.IndexFunc\(s, <predicate>\)`
+		if v == v {
+			return i
+		}
+	}
+	return -1
+}
+
+// Slicing a copy of the element (the value variable) or an element reached
+// through a pointer changes nothing the predicate does not also change.
+func slicedCopy(s [][4]byte, ps []*[4]byte) (int, int) {
+	a := func() int {
+		for i, v := range s { // want `use slices.IndexFunc\(s, <predicate>\)`
+			if fill(v[:]) {
+				return i
+			}
+		}
+		return -1
+	}()
+	b := func() int {
+		for i := range ps { // want `use slices.IndexFunc\(ps, <predicate>\)`
+			if fill(ps[i][:]) {
+				return i
+			}
+		}
+		return -1
+	}()
+	return a, b
+}
+
+// A pointer method on a pointer element takes no address of the element: the
+// loop and the predicate mutate the same pointee.
+func pointerElements(cs []*counter) int {
+	for i := range cs { // want `use slices.IndexFunc\(cs, <predicate>\)`
+		if cs[i].bump() {
+			return i
+		}
+	}
+	return -1
 }
 ```
 
@@ -3050,6 +3215,181 @@ func parenthesisedPointerMethod(cs []counter) int {
 	}
 	return -1
 }
+
+// A forbidden node before a call in the condition still rejects the loop.
+
+func check(int) bool { return true }
+
+func keepCounter(*counter) bool { return true }
+
+func indexBeforeCall(s []int) int {
+	for i, v := range s {
+		if i > 0 && check(v) {
+			return i
+		}
+	}
+	return -1
+}
+
+func addressBeforeCall(s []counter) int {
+	for i := range s {
+		if keepCounter(&s[i]) && check(s[i].n) {
+			return i
+		}
+	}
+	return -1
+}
+
+func pointerMethodBeforeCall(s []counter) int {
+	for i := range s {
+		if s[i].bump() && check(s[i].n) {
+			return i
+		}
+	}
+	return -1
+}
+
+func funcLitBeforeCall(s []int) int {
+	for i, v := range s {
+		if func() bool { return true }() && check(v) {
+			return i
+		}
+	}
+	return -1
+}
+
+// A named not-found constant is not -1 for good: the rewrite would bake in
+// its current value (D144).
+func namedNotFound(s []int, x int) int {
+	for i, v := range s {
+		if v == x {
+			return i
+		}
+	}
+	return notFound
+}
+
+const one = 1
+
+func plusOne(s []int, x int) int {
+	for i, v := range s {
+		if v == x {
+			return i
+		}
+	}
+	return +1
+}
+
+func minusNamedOne(s []int, x int) int {
+	for i, v := range s {
+		if v == x {
+			return i
+		}
+	}
+	return -one
+}
+
+// A rejected construct followed by a call or unary operator still rejects
+// the loop.
+
+func later() bool { return true }
+
+func eqLater(a, b int, _ bool) bool { return a == b }
+
+func keepLater(*int, bool) bool { return true }
+
+func fill([]byte) bool { return true }
+
+func indexBeforeTrailingCall(s, want []int) int {
+	for i, v := range s {
+		if eqLater(v, want[i], later()) {
+			return i
+		}
+	}
+	return -1
+}
+
+func addressWithTrailingCall(s []int) int {
+	for i := range s {
+		if s[i] > 0 && keepLater(&s[i], later()) {
+			return i
+		}
+	}
+	return -1
+}
+
+func pointerMethodThenOr(cs []counter) int {
+	for i := range cs {
+		if cs[i].n > 0 && cs[i].bump() || later() {
+			return i
+		}
+	}
+	return -1
+}
+
+func capturingFuncLitThenCall(s []int) int {
+	for i, v := range s {
+		if func() bool { return i > v }() && later() {
+			return i
+		}
+	}
+	return -1
+}
+
+func receiveThenNot(s []int, ch chan int, b bool) int {
+	for i, v := range s {
+		if v == <-ch || !b {
+			return i
+		}
+	}
+	return -1
+}
+
+// Slicing an array element takes its address: fill mutates the slice
+// element in the loop and a copy in the predicate.
+
+type block struct{ data [4]byte }
+
+func slicedArrayElement(s [][4]byte) int {
+	for i := range s {
+		if fill(s[i][:]) {
+			return i
+		}
+	}
+	return -1
+}
+
+func slicedArrayField(s []block) int {
+	for i := range s {
+		if fill(s[i].data[:]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// The assignment-and-break form is not matched (design §5.2 Ignores).
+func breakForm(s []int, x int) int {
+	idx := -1
+	for i, v := range s {
+		if v == x {
+			idx = i
+			break
+		}
+	}
+	return idx
+}
+
+func pairLater(int, []byte) bool { return true }
+
+func indexBeforeSlice(s [][4]byte) int {
+	for i, v := range s {
+		if pairLater(i, v[:]) {
+			return i
+		}
+	}
+	return -1
+}
 ```
 
 Create `analyzers/sliceindex/testdata/go121/nested.go`:
@@ -3119,6 +3459,65 @@ Create `analyzers/sliceindex/testdata/go122/go.mod`:
 module a
 
 go 1.22
+```
+
+Create `internal/exprident/testdata/a/addr.go`:
+
+```go
+package a
+
+type Val struct {
+	n   int
+	arr [2]int
+	in  Inner
+	ptr *Inner
+	fn  func()
+}
+
+func (v *Val) Ptr() int  { return 0 }
+func (v Val) Plain() int { return 0 }
+func (i *Inner) Bump()   {}
+
+type Embeds struct{ *Inner }
+
+func addr(e any)       {}
+func part(root, e any) {}
+
+func addresses(v Val, pv *Val, a [3]int, pa *[3]int, s []int, e Embeds, ch chan int) {
+	addr(&v)         // want `^address of v$`
+	addr(&v.n)       // want `^address of v\.n$`
+	addr(-v.n)       // want `^no address$`
+	addr(<-ch)       // want `^no address$`
+	addr(v.Ptr)      // want `^address of v$`
+	addr(v.in.Bump)  // want `^address of v\.in$`
+	addr(v.Plain)    // want `^no address$`
+	addr(pv.Ptr)     // want `^no address$`
+	addr(v.ptr.Bump) // want `^no address$`
+	addr(e.Bump)     // want `^no address$`
+	addr(a[:])       // want `^address of a$`
+	addr(v.arr[1:])  // want `^address of v\.arr$`
+	addr(pa[:])      // want `^no address$`
+	addr(s[1:])      // want `^no address$`
+	addr(v)          // want `^no address$`
+	addr(v.fn)       // want `^no address$`
+}
+
+func parts(v Val, pv *Val, a [3]int, s []int, x int) {
+	part(v, v)         // want `^part$`
+	part(v, (v))       // want `^part$`
+	part(v, (v.n))     // want `^part$`
+	part(v, v.n)       // want `^part$`
+	part(v, v.in.n)    // want `^part$`
+	part(v, v.arr[1])  // want `^part$`
+	part(v, v.arr[x])  // want `^part$`
+	part(v, v.ptr.n)   // want `^not part$`
+	part(pv, pv.n)     // want `^not part$`
+	part(a, a[0])      // want `^part$`
+	part(s, s[0])      // want `^not part$`
+	part(v, x)         // want `^not part$`
+	part(v.in, v.in.n) // want `^part$`
+	part(v.in, v.n)    // want `^not part$`
+}
 ```
 
 Create `internal/exprident/testdata/a/refs.go`:
@@ -3224,13 +3623,83 @@ Run:
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4a
 rtk proxy go test -count=1 ./internal/exprident ./internal/stmtident ./analyzers/sliceindex
 ```
-Expected: a failure whose output contains `no non-test Go files` (for `analyzers/sliceindex`), `undefined: IsRef`, `undefined: Direct`, `undefined: Lists`, and three `[build failed]` lines.
+Expected: a failure whose output contains `no non-test Go files` (for `analyzers/sliceindex`), `undefined: IsRef`, `undefined: Lists`, and three `[build failed]` lines.
 
 - [ ] **Step 3: Implement.**
 
-In `internal/exprident/exprident.go`, make this replacement. The "Replace" text appears exactly once in the file.
+In `internal/exprident/exprident.go`, make these 2 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
-Replacement 1 of 1. Replace
+Replacement 1 of 2. Replace
+
+```go
+
+// IntConst returns e's value when e is an integer constant expression that
+```
+
+with
+
+```go
+
+// AddressOf returns the operand whose address n takes, explicitly or
+// implicitly, or nil when n takes none: x in &x; x in x.m, a method value or
+// call whose pointer receiver takes &x from a non-pointer x (x.m() is
+// (&x).m()); and x in x[i:j] when x is an array. A method reached through a
+// pointer, or called on a pointer, takes no address of x.
+func AddressOf(info *types.Info, n ast.Node) ast.Expr {
+	switch n := n.(type) {
+	case *ast.UnaryExpr:
+		if n.Op == token.AND {
+			return n.X
+		}
+	case *ast.SelectorExpr:
+		if addressedReceiver(info, n) {
+			return n.X
+		}
+	case *ast.SliceExpr:
+		if _, ok := info.TypeOf(n.X).Underlying().(*types.Array); ok {
+			return n.X
+		}
+	}
+	return nil
+}
+
+// addressedReceiver reports whether sel selects a pointer-receiver method on
+// an operand that is not itself a pointer, so selecting it takes the operand's
+// address.
+func addressedReceiver(info *types.Info, sel *ast.SelectorExpr) bool {
+	method := info.Selections[sel]
+	if method == nil || method.Kind() != types.MethodVal || method.Indirect() {
+		return false
+	}
+	fn, _ := method.Obj().(*types.Func)
+	_, ptrRecv := fn.Signature().Recv().Type().(*types.Pointer)
+	_, ptrOperand := info.TypeOf(sel.X).Underlying().(*types.Pointer)
+	return ptrRecv && !ptrOperand
+}
+
+// PartOf reports whether e, through parentheses, is a root, as root reports
+// it, or a field or array element of a part reached without a pointer
+// dereference: writing to e, or taking its address, changes the root.
+func PartOf(info *types.Info, e ast.Expr, root func(ast.Expr) bool) bool {
+	e = ast.Unparen(e)
+	if root(e) {
+		return true
+	}
+	switch e := e.(type) {
+	case *ast.SelectorExpr:
+		sel := info.Selections[e]
+		return sel != nil && !sel.Indirect() && PartOf(info, e.X, root)
+	case *ast.IndexExpr:
+		_, isArray := info.TypeOf(e.X).Underlying().(*types.Array)
+		return isArray && PartOf(info, e.X, root)
+	}
+	return false
+}
+
+// IntConst returns e's value when e is an integer constant expression that
+```
+
+Replacement 2 of 2. Replace
 
 ```go
 		}
@@ -3263,16 +3732,22 @@ func IsRef(e ast.Expr) bool {
 // Direct reports whether e is IsRef and no selector in its chain dereferences
 // a pointer, explicitly or implicitly through an embedded pointer field. The
 // root identifier may itself be a pointer; only a dereference through it
-// counts. Evaluating a Direct e never panics.
+// counts. Evaluating a Direct e that selects only fields never panics; a
+// method value on a nil interface (r.Read) still does.
 func Direct(info *types.Info, e ast.Expr) bool {
-	switch e := ast.Unparen(e).(type) {
-	case *ast.Ident:
-		return true
-	case *ast.SelectorExpr:
-		sel := info.Selections[e] // nil for a qualified identifier, pkg.V
-		return (sel == nil || !sel.Indirect()) && Direct(info, e.X)
+	if !IsRef(e) {
+		return false
 	}
-	return false
+	for {
+		sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
+		if !ok {
+			return true // the root identifier
+		}
+		if s := info.Selections[sel]; s != nil && s.Indirect() { // nil for a qualified identifier, pkg.V
+			return false
+		}
+		e = sel.X
+	}
 }
 ```
 
@@ -3382,15 +3857,24 @@ func check(pass *analysis.Pass, stmt, next ast.Stmt) {
 	pass.Reportf(stmt.Pos(), "loop returns the index of the first element of %s that matches, or -1; use slices.IndexFunc(%s, <predicate>) (Go 1.21)", s, s)
 }
 
-// returnsMinusOne reports whether stmt returns the single constant -1, so the
-// enclosing function has exactly one result.
+// returnsMinusOne reports whether stmt returns the literal -1 alone, so the
+// enclosing function has exactly one result. A named constant is not -1 for
+// good: the rewrite would bake in its current value (D144).
 func returnsMinusOne(info *types.Info, stmt ast.Stmt) bool {
 	ret, ok := stmt.(*ast.ReturnStmt)
 	if !ok || len(ret.Results) != 1 {
 		return false
 	}
-	n, ok := exprident.IntConst(info, ret.Results[0])
-	return ok && n == -1
+	neg, ok := ast.Unparen(ret.Results[0]).(*ast.UnaryExpr)
+	if !ok || neg.Op != token.SUB {
+		return false
+	}
+	lit, ok := ast.Unparen(neg.X).(*ast.BasicLit)
+	if !ok {
+		return false
+	}
+	n, ok := exprident.IntConst(info, lit)
+	return ok && n == 1
 }
 
 // foundCondition returns C when the loop body is exactly if C { return i }.
@@ -3411,7 +3895,8 @@ func foundCondition(info *types.Info, loop stmtident.IndexLoop) (ast.Expr, bool)
 
 // scan counts the references in e to the current element: the value variable
 // or s[i]. ok is false when e uses the index any other way, contains a
-// function literal, & or <-, or calls a pointer method on the element.
+// function literal, & or <-, or takes the element's address implicitly, by a
+// pointer-method call or by slicing an array in it.
 func scan(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) (refs int, ok bool) {
 	ok = true
 	index := info.Defs[loop.Index]
@@ -3420,13 +3905,10 @@ func scan(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) (refs int, ok 
 		value = info.Defs[loop.Value]
 	}
 	ast.Inspect(e, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.FuncLit:
+		if rejects(info, loop, n) {
 			ok = false
-		case *ast.UnaryExpr:
-			ok = n.Op != token.AND && n.Op != token.ARROW
-		case *ast.CallExpr:
-			ok = !mutatesElement(info, loop, n)
+		}
+		switch n := n.(type) {
 		case *ast.IndexExpr:
 			if isIndexed(info, loop, n) {
 				refs++
@@ -3443,6 +3925,25 @@ func scan(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) (refs int, ok 
 		return ok
 	})
 	return refs, ok
+}
+
+// rejects reports whether n bars the rewrite: a function literal, & or <-,
+// or an implicit address of the element (a pointer-method value or call, or
+// slicing an array in it), which the loop takes of the slice element and the
+// IndexFunc predicate of a copy. scan only ever clears ok, so a later node
+// cannot undo it.
+func rejects(info *types.Info, loop stmtident.IndexLoop, n ast.Node) bool {
+	switch n := n.(type) {
+	case *ast.FuncLit:
+		return true
+	case *ast.UnaryExpr:
+		return n.Op == token.AND || n.Op == token.ARROW
+	}
+	x := exprident.AddressOf(info, n)
+	return x != nil && exprident.PartOf(info, x, func(e ast.Expr) bool {
+		index, ok := e.(*ast.IndexExpr)
+		return ok && isIndexed(info, loop, index)
+	})
 }
 
 // needle returns x when cond is elem == x or x == elem and slices.Index can
@@ -3483,40 +3984,6 @@ func isElem(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) bool {
 // isIndexed reports whether e is s[i].
 func isIndexed(info *types.Info, loop stmtident.IndexLoop, e *ast.IndexExpr) bool {
 	return exprident.Same(info, e.X, loop.Slice) && stmtident.IsVar(info, e.Index, info.Defs[loop.Index])
-}
-
-// mutatesElement reports whether call is a pointer-receiver method call on
-// s[i] or on a part of it reached without a pointer: in the loop the call
-// mutates the slice element, in the IndexFunc predicate a copy.
-func mutatesElement(info *types.Info, loop stmtident.IndexLoop, call *ast.CallExpr) bool {
-	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	method := info.Selections[sel]
-	if method == nil || method.Kind() != types.MethodVal {
-		return false
-	}
-	fn, _ := method.Obj().(*types.Func)
-	_, ptrRecv := fn.Signature().Recv().Type().(*types.Pointer)
-	return ptrRecv && !method.Indirect() && inElement(info, loop, sel.X)
-}
-
-// inElement reports whether e is s[i], or a field or array element of it
-// reached without a pointer dereference.
-func inElement(info *types.Info, loop stmtident.IndexLoop, e ast.Expr) bool {
-	switch e := ast.Unparen(e).(type) {
-	case *ast.SelectorExpr:
-		sel := info.Selections[e]
-		return sel != nil && !sel.Indirect() && inElement(info, loop, e.X)
-	case *ast.IndexExpr:
-		if isIndexed(info, loop, e) {
-			return true
-		}
-		_, isArray := info.TypeOf(e.X).Underlying().(*types.Array)
-		return isArray && inElement(info, loop, e.X)
-	}
-	return false
 }
 ```
 
@@ -3696,7 +4163,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4a
 rtk proxy git add RULES.md analyzers/sliceindex analyzers/sliceindex/doc.go analyzers/sliceindex/sliceindex.go analyzers/sliceindex/sliceindex_test.go e2e/testdata/current/expected.txt e2e/testdata/current/sliceindex.go internal/exprident internal/exprident/exprident.go internal/exprident/exprident_test.go internal/stmtident internal/stmtident/stmtident.go internal/stmtident/stmtident_test.go tricorder.go
-rtk proxy git commit -m "feat(sliceindex): report search loops that return the first matching index or -1" -m "Phase 4 design §5.0, §5.2, D132-D134, D136, D146: an index loop whose body is exactly if C { return i }, directly followed by return -1, is reported at the for keyword. C must mention the element (v or s[i]), use i only as s[i], and contain no function literal, & or <-. When C is elem == x and x has the element type, mentions neither the element nor i, and is a constant or a reference that dereferences no pointer (exprident.Direct), the message suggests slices.Index(s, x); otherwise slices.IndexFunc(s, <predicate>). slices.Index evaluates x before the search, so a needle that can panic on an empty slice (o.name with a pointer o, m[k], p/q) takes the IndexFunc message (gate B1). A pointer-receiver method call on s[i], or on a field or array element of it reached without a pointer, rejects the loop: the loop mutates the slice element, the predicate a copy (gate S5). This check also applies in the value form, where C can still name s[i]." -m "Helpers: exprident.IsRef and exprident.Direct, and stmtident.Lists, each with analysistest probe cases. A switch or select body's list holds its clauses, which no rule matches." -m "The current/ fixture adds sliceindex.go:5. The upstream golden stays at 223 lines. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(sliceindex): report search loops that return the first matching index or -1" -m "Phase 4 design §5.0, §5.2, D132-D134, D136, D146: an index loop whose body is exactly if C { return i }, directly followed by return of the literal -1 (a named constant is not -1 for good, D144), is reported at the for keyword. C must mention the element (v or s[i]), use i only as s[i], and contain no function literal, & or <-. When C is elem == x and x has the element type, mentions neither the element nor i, and is a constant or a reference that dereferences no pointer (exprident.Direct), the message suggests slices.Index(s, x); otherwise slices.IndexFunc(s, <predicate>). slices.Index evaluates x before the search, so a needle that can panic on an empty slice (o.name with a pointer o, m[k], p/q) takes the IndexFunc message (gate B1). Taking the address of s[i], or of a field or array element of it reached without a pointer, implicitly rejects the loop too: a pointer-receiver method value or call, or slicing such an array (fill(s[i][:])). The loop mutates the slice element, the predicate a copy (gate S5). A pointer method on a pointer element is still reported: both mutate the same pointee. This check also applies in the value form, where C can still name s[i]." -m "Helpers: exprident.IsRef, exprident.Direct, exprident.AddressOf (the operand whose address a node takes, explicitly or implicitly) and exprident.PartOf (a part of a root reached without a pointer), and stmtident.Lists, each with analysistest probe cases. deletefunc shares AddressOf and PartOf. A switch or select body's list holds its clauses, which no rule matches." -m "The current/ fixture adds sliceindex.go:5. The upstream golden stays at 223 lines. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -4497,10 +4964,11 @@ func fullSlice(s []int) int {
 	return m
 }
 
-// constZero is reported: the seed index is a constant expression equal to 0.
+// constZero is not reported: a named index is not 0 for good, and the
+// rewrite would bake in its current value (D144).
 func constZero(s []int) int {
 	const first = 0
-	m := s[first] // want `use slices\.Max\(s\)`
+	m := s[first]
 	for _, v := range s {
 		if v > m {
 			m = v
@@ -4550,6 +5018,17 @@ func otherTarget(s []int) (int, int) {
 		x = max(m, v)
 	}
 	return m, x
+}
+
+// A parenthesised literal 0 is still the seed index.
+func parenZero(s []int) int {
+	m := s[(0)] // want `use slices\.Max\(s\)`
+	for _, v := range s {
+		if v > m {
+			m = v
+		}
+	}
+	return m
 }
 ```
 
@@ -4641,7 +5120,9 @@ func check(pass *analysis.Pass, seed, next ast.Stmt) {
 }
 
 // seedOf matches m := s[0] and m = s[0] for an effect-free slice s whose
-// element type is an integer or string type.
+// element type is an integer or string type. The index is the literal 0: a
+// named constant is not 0 for good, and the rewrite would bake in its current
+// value (D144).
 func seedOf(info *types.Info, stmt ast.Stmt) (m *ast.Ident, s ast.Expr, ok bool) {
 	assign, ok := stmt.(*ast.AssignStmt)
 	if !ok || (assign.Tok != token.DEFINE && assign.Tok != token.ASSIGN) || len(assign.Lhs) != 1 {
@@ -4656,19 +5137,29 @@ func seedOf(info *types.Info, stmt ast.Stmt) (m *ast.Ident, s ast.Expr, ok bool)
 	}
 	s = ast.Unparen(first.X)
 	slice, isSlice := info.TypeOf(s).Underlying().(*types.Slice)
-	if n, isConst := exprident.IntConst(info, first.Index); !isSlice || !isConst || n != 0 || !orderedNonFloat(slice.Elem()) {
+	if !isSlice || !isZeroLiteral(info, first.Index) || !orderedNonFloat(slice.Elem()) {
 		return nil, nil, false
 	}
 	return m, s, true
 }
 
+// isZeroLiteral reports whether e, through parentheses, is an integer literal
+// whose value is 0.
+func isZeroLiteral(info *types.Info, e ast.Expr) bool {
+	lit, ok := ast.Unparen(e).(*ast.BasicLit)
+	if !ok {
+		return false
+	}
+	n, ok := exprident.IntConst(info, lit)
+	return ok && n == 0
+}
+
 // scans matches for _, v := range s and for _, v := range s[1:], where the
 // ranged slice is exprident.Same as s. A loop with no value variable, or one
 // that assigns v (=, not :=), leaves v out of info.Defs, so keeps rejects it.
+// The key needs no check: keeps accepts only a body that never uses it, and a
+// declared key that is never used does not compile.
 func scans(info *types.Info, loop *ast.RangeStmt, s ast.Expr) bool {
-	if key, ok := loop.Key.(*ast.Ident); !ok || key.Name != "_" {
-		return false
-	}
 	x := ast.Unparen(loop.X)
 	tail, ok := x.(*ast.SliceExpr)
 	if !ok {
@@ -4927,7 +5418,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4a
 rtk proxy git add RULES.md analyzers/minmaxloop analyzers/minmaxloop/doc.go analyzers/minmaxloop/minmaxloop.go analyzers/minmaxloop/minmaxloop_test.go e2e/testdata/current/expected.txt e2e/testdata/current/minmaxloop.go tricorder.go
-rtk proxy git commit -m "feat(minmaxloop): report loops that scan a slice for its largest or smallest element" -m "Phase 4 design 5.3, D132 and D145: a seed m := s[0] or m = s[0] immediately followed by for _, v := range s or range s[1:], whose body is exactly if v > m { m = v } (any of >, >=, <, <=, the operands in either order) or m = max(m, v) / min(m, v) (the builtin, in either argument order), is reported at the seed with slices.Max or slices.Min. s is an effect-free slice, the same in the seed and the loop, and its element type is an integer or string type: a NaN makes a float scan and slices.Max disagree. The message names the empty-slice panic, which s[0] and slices.Max share with different text. Not reported: sentinel seeds, seeds other than s[0], a statement between seed and loop, extra body statements, an else or if init, range s[2:] or s[:n], a three-index slice, struct, array, map, float and type-parameter elements, the index-loop spellings, a field as m, and a shadowed max. No fix (D132). RULES.md: TR-minmaxloop, and GS-72's transitional cells until reverseloop lands. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(minmaxloop): report loops that scan a slice for its largest or smallest element" -m "Phase 4 design §5.3, D132, D144 and D145: a seed m := s[0] or m = s[0], with the literal index 0, immediately followed by for _, v := range s or range s[1:], whose body is exactly if v > m { m = v } (any of >, >=, <, <=, the operands in either order) or m = max(m, v) / min(m, v) (the builtin, in either argument order), is reported at the seed with slices.Max or slices.Min. s is an effect-free slice, the same in the seed and the loop, and its element type is an integer or string type: a NaN makes a float scan and slices.Max disagree. The message names the empty-slice panic, which s[0] and slices.Max share with different text. Not reported: sentinel seeds, seeds other than s[0] (a named constant index is not 0 for good, D144), a statement between seed and loop, extra body statements, an else or if init, range s[2:] or s[:n], a three-index slice, struct, array, map, float and type-parameter elements, the index-loop spellings, a field as m, and a shadowed max. No fix (D132). RULES.md: TR-minmaxloop, and GS-72's transitional cells until reverseloop lands. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -5559,7 +6050,7 @@ func pairLoop(info *types.Info, loop *ast.ForStmt) (reversal, bool) {
 	if !before(info, loop.Cond, iObj, jObj) || !closeIn(info, loop.Post, iObj, jObj) {
 		return reversal{}, false
 	}
-	return reversal{s, loop.Body, func(e ast.Expr) bool { return is(info, e, iObj) }, func(e ast.Expr) bool { return is(info, e, jObj) }}, true
+	return reversal{s, loop.Body, func(e ast.Expr) bool { return stmtident.IsVar(info, e, iObj) }, func(e ast.Expr) bool { return stmtident.IsVar(info, e, jObj) }}, true
 }
 
 // before reports whether cond is i < j or j > i.
@@ -5569,16 +6060,16 @@ func before(info *types.Info, cond ast.Expr, i, j types.Object) bool {
 		return false
 	}
 	if b.Op == token.LSS {
-		return is(info, b.X, i) && is(info, b.Y, j)
+		return stmtident.IsVar(info, b.X, i) && stmtident.IsVar(info, b.Y, j)
 	}
-	return b.Op == token.GTR && is(info, b.X, j) && is(info, b.Y, i)
+	return b.Op == token.GTR && stmtident.IsVar(info, b.X, j) && stmtident.IsVar(info, b.Y, i)
 }
 
 // closeIn reports whether post is i, j = i+1, j-1.
 func closeIn(info *types.Info, post ast.Stmt, i, j types.Object) bool {
 	a, ok := post.(*ast.AssignStmt)
 	return ok && len(a.Rhs) == 2 &&
-		is(info, a.Lhs[0], i) && is(info, a.Lhs[1], j) &&
+		stmtident.IsVar(info, a.Lhs[0], i) && stmtident.IsVar(info, a.Lhs[1], j) &&
 		step(info, a.Rhs[0], i, token.ADD) && step(info, a.Rhs[1], j, token.SUB)
 }
 
@@ -5591,11 +6082,11 @@ func halfFor(info *types.Info, loop *ast.ForStmt) (reversal, bool) {
 	i, _ := init.Lhs[0].(*ast.Ident)
 	iObj := info.Defs[i]
 	cond, ok := loop.Cond.(*ast.BinaryExpr)
-	if !ok || cond.Op != token.LSS || !is(info, cond.X, iObj) {
+	if !ok || cond.Op != token.LSS || !stmtident.IsVar(info, cond.X, iObj) {
 		return reversal{}, false
 	}
 	post, ok := loop.Post.(*ast.IncDecStmt)
-	if !ok || post.Tok != token.INC || !is(info, post.X, iObj) {
+	if !ok || post.Tok != token.INC || !stmtident.IsVar(info, post.X, iObj) {
 		return reversal{}, false
 	}
 	return half(info, iObj, cond.Y, loop.Body)
@@ -5620,7 +6111,7 @@ func half(info *types.Info, iObj types.Object, bound ast.Expr, body *ast.BlockSt
 	if !ok {
 		return reversal{}, false
 	}
-	return reversal{s, body, func(e ast.Expr) bool { return is(info, e, iObj) }, func(e ast.Expr) bool { return mirrorOf(info, e, s, iObj) }}, true
+	return reversal{s, body, func(e ast.Expr) bool { return stmtident.IsVar(info, e, iObj) }, func(e ast.Expr) bool { return mirrorOf(info, e, s, iObj) }}, true
 }
 
 // swapsEnds reports whether the loop body is exactly s[a], s[b] = s[b], s[a],
@@ -5662,12 +6153,12 @@ func mirrorOf(info *types.Info, e, s ast.Expr, i types.Object) bool {
 	if !ok || outer.Op != token.SUB {
 		return false
 	}
-	if is(info, outer.Y, i) { // (len(s)-1)-i
+	if stmtident.IsVar(info, outer.Y, i) { // (len(s)-1)-i
 		inner, ok := lenMinusOne(info, outer.X)
 		return ok && exprident.Same(info, inner, s)
 	}
 	inner, ok := ast.Unparen(outer.X).(*ast.BinaryExpr) // (len(s)-i)-1
-	if !ok || inner.Op != token.SUB || !is(info, inner.Y, i) || !isInt(info, outer.Y, 1) {
+	if !ok || inner.Op != token.SUB || !stmtident.IsVar(info, inner.Y, i) || !isInt(info, outer.Y, 1) {
 		return false
 	}
 	arg, ok := lenOf(info, inner.X)
@@ -5686,10 +6177,6 @@ func lenOf(info *types.Info, e ast.Expr) (ast.Expr, bool) {
 	return s, isSlice
 }
 
-func is(info *types.Info, e ast.Expr, obj types.Object) bool {
-	return stmtident.IsVar(info, e, obj)
-}
-
 func isInt(info *types.Info, e ast.Expr, want int64) bool {
 	n, ok := exprident.IntConst(info, e)
 	return ok && n == want
@@ -5698,7 +6185,7 @@ func isInt(info *types.Info, e ast.Expr, want int64) bool {
 // step matches v+1 (op ADD) or v-1 (op SUB).
 func step(info *types.Info, e ast.Expr, v types.Object, op token.Token) bool {
 	b, ok := ast.Unparen(e).(*ast.BinaryExpr)
-	return ok && b.Op == op && is(info, b.X, v) && isInt(info, b.Y, 1)
+	return ok && b.Op == op && stmtident.IsVar(info, b.X, v) && isInt(info, b.Y, 1)
 }
 ```
 
@@ -5890,11 +6377,11 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 6: `deletefunc` (design §5.5; GS-74)
 
 **Files:**
-- Create: `analyzers/deletefunc/deletefunc.go`, `analyzers/deletefunc/deletefunc_test.go`, `analyzers/deletefunc/doc.go`, `analyzers/deletefunc/testdata/go120/a.go`, `analyzers/deletefunc/testdata/go120/go.mod`, `analyzers/deletefunc/testdata/go121/a.go`, `analyzers/deletefunc/testdata/go121/a_test.go`, `analyzers/deletefunc/testdata/go121/gen.go`, `analyzers/deletefunc/testdata/go121/go.mod`, `analyzers/deletefunc/testdata/go121/nested.go`, `e2e/testdata/current/deletefunc.go`
+- Create: `analyzers/deletefunc/deletefunc.go`, `analyzers/deletefunc/deletefunc_test.go`, `analyzers/deletefunc/doc.go`, `analyzers/deletefunc/testdata/go120/a.go`, `analyzers/deletefunc/testdata/go120/go.mod`, `analyzers/deletefunc/testdata/go121/a.go`, `analyzers/deletefunc/testdata/go121/a_test.go`, `analyzers/deletefunc/testdata/go121/gen.go`, `analyzers/deletefunc/testdata/go121/go.mod`, `analyzers/deletefunc/testdata/go121/nested.go`, `analyzers/deletefunc/testdata/go121/writes.go`, `e2e/testdata/current/deletefunc.go`
 - Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `tricorder.go`
 
 **Interfaces:**
-- Consumes: Task 2's `exprident.Same`, `stmtident.IsVar`; Task 3's `exprident.IsRef`; `objident.Builtin` (existing).
+- Consumes: Task 2's `exprident.Same`, `stmtident.IsVar`; Task 3's `exprident.IsRef`, `exprident.AddressOf`, `exprident.PartOf`; `objident.Builtin` (existing).
 - Produces: `deletefunc.Analyzer` (name `deletefunc`).
 
 - [ ] **Step 1: Write the failing tests.** Two fixture modules: `testdata/go121` (the key and key-value forms, every Ignores bullet of design §5.5, a `_test.go` case and a generated file) and `testdata/go120` (below the gate, silent). GS-74 gets design §9.3's transitional cells until slice 4b.
@@ -6249,6 +6736,157 @@ func nestedDelete(m map[string]int, op int) func() {
 }
 ```
 
+Create `analyzers/deletefunc/testdata/go121/writes.go`:
+
+```go
+package a
+
+// A condition that can change the key or value, explicitly or through an
+// implicit &, is not reported: maps.DeleteFunc passes its own copies.
+
+type key struct {
+	n     int
+	inner part
+}
+
+type part struct{ n int }
+
+func (k *key) norm() bool  { k.n = 0; return true }
+func (p *part) norm() bool { p.n = 0; return true }
+func (k key) plain() bool  { return k.n > 0 }
+
+func keepKey(*key) bool  { return true }
+func keepPart(*part) bool { return true }
+func normalize([]byte) bool { return true }
+
+func pointerMethodOnKey(m map[key]int) {
+	for k := range m {
+		if k.norm() {
+			delete(m, k)
+		}
+	}
+}
+
+func pointerMethodOnKeyField(m map[key]int) {
+	for k := range m {
+		if k.inner.norm() {
+			delete(m, k)
+		}
+	}
+}
+
+func pointerMethodOnValue(m map[string]key) {
+	for k, v := range m {
+		if v.norm() {
+			delete(m, k)
+		}
+	}
+}
+
+func addressOfKeyField(m map[key]int) {
+	for k := range m {
+		if keepPart(&k.inner) {
+			delete(m, k)
+		}
+	}
+}
+
+func closureWritesKeyField(m map[key]int) {
+	for k := range m {
+		if func() bool { k.n++; return true }() {
+			delete(m, k)
+		}
+	}
+}
+
+func closureAssignsKeyField(m map[key]int) {
+	for k := range m {
+		if func() bool { k.inner.n = 1; return true }() {
+			delete(m, k)
+		}
+	}
+}
+
+func slicedArrayKey(m map[[4]byte]int) {
+	for k := range m {
+		if normalize(k[:]) {
+			delete(m, k)
+		}
+	}
+}
+
+func slicedArrayValue(m map[string][4]byte) {
+	for k, v := range m {
+		if normalize(v[:]) {
+			delete(m, k)
+		}
+	}
+}
+
+// A value-receiver method and a pointer reached through a field copy no
+// part of k: these are reported.
+
+type ref struct{ p *part }
+
+func valueMethodOnKey(m map[key]int) {
+	for k := range m { // want `use maps.DeleteFunc\(m, <predicate>\)`
+		if k.plain() {
+			delete(m, k)
+		}
+	}
+}
+
+func methodThroughPointerField(m map[ref]int) {
+	for k := range m { // want `use maps.DeleteFunc\(m, <predicate>\)`
+		if k.p.norm() {
+			delete(m, k)
+		}
+	}
+}
+
+func addressOfOther(m map[key]int, other key) {
+	for k := range m { // want `use maps.DeleteFunc\(m, <predicate>\)`
+		if keepKey(&other) && k.n > 0 {
+			delete(m, k)
+		}
+	}
+}
+
+type viaEmbedded struct{ *part }
+
+func promotedThroughPointer(m map[viaEmbedded]int) {
+	for k := range m { // want `use maps.DeleteFunc\(m, <predicate>\)`
+		if k.norm() {
+			delete(m, k)
+		}
+	}
+}
+
+func closureWritesThroughPointer(m map[ref]int) {
+	for k := range m { // want `use maps.DeleteFunc\(m, <predicate>\)`
+		if func() bool { k.p.n++; return true }() {
+			delete(m, k)
+		}
+	}
+}
+
+func sliceValue(m map[string][]byte) {
+	for k, v := range m { // want `use maps.DeleteFunc\(m, <predicate>\)`
+		if normalize(v[:]) {
+			delete(m, k)
+		}
+	}
+}
+
+func closureWritesSliceElement(m map[string][]byte) {
+	for k, v := range m { // want `use maps.DeleteFunc\(m, <predicate>\)`
+		if func() bool { v[0] = 0; return true }() {
+			delete(m, k)
+		}
+	}
+}
+```
+
 - [ ] **Step 2: Run them to verify they fail**
 
 Run:
@@ -6268,8 +6906,8 @@ package deletefunc
 
 import (
 	"go/ast"
-	"go/token"
 	"go/types"
+	"slices"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -6323,7 +6961,7 @@ func check(pass *analysis.Pass, loop *ast.RangeStmt) {
 	if call == nil || !exprident.Same(info, call.Args[0], loop.X) || !stmtident.IsVar(info, call.Args[1], info.Defs[key]) {
 		return
 	}
-	if writes(info, cond, info.Defs[key], defOf(info, val)) {
+	if writes(info, cond, info.Defs[key], info.Defs[val]) {
 		return
 	}
 	m := types.ExprString(ast.Unparen(loop.X))
@@ -6351,41 +6989,36 @@ func soleDelete(info *types.Info, body *ast.BlockStmt) (ast.Expr, *ast.CallExpr)
 	return ifs.Cond, call
 }
 
-// writes reports whether cond assigns to, increments, decrements or takes the
-// address of one of vars (design §5.5 condition 4): the predicate passed to
-// maps.DeleteFunc gets its own copies, so the delete would see a different key.
-func writes(info *types.Info, cond ast.Expr, vars ...types.Object) bool {
-	is := func(e ast.Expr) bool {
-		for _, v := range vars {
-			if stmtident.IsVar(info, e, v) {
-				return true
-			}
-		}
-		return false
+// writes reports whether cond can change key or val (design §5.5 condition
+// 4): it assigns to, increments, decrements or takes the address of either, or
+// of a part of either reached without a pointer, explicitly or implicitly
+// (exprident.AddressOf). The predicate passed to maps.DeleteFunc gets its own
+// copies, so the delete would see a different key.
+func writes(info *types.Info, cond ast.Expr, key, val types.Object) bool {
+	in := func(e ast.Expr) bool {
+		return exprident.PartOf(info, e, func(root ast.Expr) bool {
+			return stmtident.IsVar(info, root, key) || stmtident.IsVar(info, root, val)
+		})
 	}
 	found := false
 	ast.Inspect(cond, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.AssignStmt:
-			for _, lhs := range n.Lhs {
-				found = found || is(lhs)
-			}
-		case *ast.IncDecStmt:
-			found = found || is(n.X)
-		case *ast.UnaryExpr:
-			found = found || n.Op == token.AND && is(n.X)
-		}
+		found = found || changes(info, n, in)
 		return !found
 	})
 	return found
 }
 
-// defOf returns the variable id declares, or nil when there is no id.
-func defOf(info *types.Info, id *ast.Ident) types.Object {
-	if id == nil {
-		return nil
+// changes reports whether n writes to, or takes the address of, an operand
+// for which in is true.
+func changes(info *types.Info, n ast.Node, in func(ast.Expr) bool) bool {
+	switch n := n.(type) {
+	case *ast.AssignStmt:
+		return slices.ContainsFunc(n.Lhs, in)
+	case *ast.IncDecStmt:
+		return in(n.X)
 	}
-	return info.Defs[id]
+	x := exprident.AddressOf(info, n)
+	return x != nil && in(x)
 }
 ```
 
@@ -6576,7 +7209,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4a
 rtk proxy git add RULES.md analyzers/deletefunc analyzers/deletefunc/deletefunc.go analyzers/deletefunc/deletefunc_test.go analyzers/deletefunc/doc.go e2e/testdata/current/deletefunc.go e2e/testdata/current/expected.txt tricorder.go
-rtk proxy git commit -m "feat(deletefunc): report map loops that delete only the entries matching a condition" -m "Phase 4 design 5.5, D132: for k := range m or for k, v := range m, declared with :=, over a map operand that is an identifier or selector chain, whose body is exactly if cond { delete(m, k) } with no init and no else, on the same map and the loop key, is reported at the for keyword with maps.DeleteFunc(<m>, <predicate>). A condition that assigns, increments, decrements or takes the address of k or v is skipped: the predicate would get its own copies. Other side effects in the condition are fine, because maps.DeleteFunc runs the same loop. Ignored, each pinned by a fixture: the k = range form, a call or index as the map operand, type-parameter maps, a shadowed delete, a different map or key, extra statements, and negated or continue forms. Gated at go1.21; _test.go files are checked and generated files skipped. RULES.md gains TR-deletefunc, and GS-74 becomes PARTIAL until oncefunc lands in slice 4b. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 0, diyddns 1 (service/passkey.go:171)." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(deletefunc): report map loops that delete only the entries matching a condition" -m "Phase 4 design §5.5, D132: for k := range m or for k, v := range m, declared with :=, over a map operand that is an identifier or selector chain, whose body is exactly if cond { delete(m, k) } with no init and no else, on the same map and the loop key, is reported at the for keyword with maps.DeleteFunc(<m>, <predicate>). A condition that can change k or v is skipped, because the predicate would get its own copies: one that assigns, increments, decrements or takes the address of k, v or a part of either reached without a pointer, explicitly or through an implicit & (a pointer-receiver method call such as k.norm(), or slicing an array key such as k[:]), as exprident.AddressOf and exprident.PartOf decide. Other side effects in the condition are fine, because maps.DeleteFunc runs the same loop. Ignored, each pinned by a fixture: the k = range form, a call or index as the map operand, type-parameter maps, a shadowed delete, a different map or key, extra statements, and negated or continue forms. Gated at go1.21; _test.go files are checked and generated files skipped. RULES.md gains TR-deletefunc, and GS-74 becomes PARTIAL until oncefunc lands in slice 4b. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 0, diyddns 1 (service/passkey.go:171)." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -6790,6 +7423,12 @@ func shadowed(s []int) []int {
 	append := func(dst []int, src ...int) []int { return dst }
 	return append(s[:0:0], s...)
 }
+
+// s[:n:0] compiles with a variable n but panics unless n is 0, where
+// slices.Clone would not: not the clip form.
+func variableHigh(s []int, n int) []int {
+	return append(s[:n:0], s...)
+}
 ```
 
 Create `analyzers/appendclone/testdata/go121/a_test.go`:
@@ -6928,17 +7567,24 @@ func check(pass *analysis.Pass, call *ast.CallExpr) {
 }
 
 // isClip reports whether base is s2[:0:0] with s2 the same effect-free
-// expression as s. A constant max of 0 leaves the high bound 0 too: a
-// three-index slice states it, and constant indices must not decrease.
+// expression as s. Both the high and the max bound must be the constant 0:
+// s[:n:0] with a variable n compiles but panics unless n is 0.
 func isClip(info *types.Info, base, s ast.Expr) bool {
 	se, ok := base.(*ast.SliceExpr)
 	if !ok || se.Low != nil {
 		return false
 	}
-	if n, isConst := exprident.IntConst(info, se.Max); !isConst || n != 0 {
+	if !isZero(info, se.High) || !isZero(info, se.Max) {
 		return false // s[:0] has no max; s[:1:1] keeps an element
 	}
 	return exprident.Same(info, se.X, s)
+}
+
+// isZero reports whether e is the integer constant 0. It is false for a
+// missing bound, which has no constant value.
+func isZero(info *types.Info, e ast.Expr) bool {
+	n, ok := exprident.IntConst(info, e)
+	return ok && n == 0
 }
 
 // nilConversion returns the type T when e converts nil to it, as []T(nil)
@@ -7337,4 +7983,12 @@ Expected:
 
 ## Parked gate findings
 
-None yet.
+From plan gate 1 (principles review). Each is recorded here with why it is not fixed in this
+slice; the slice handoff lists them.
+
+| Finding | Why parked |
+|---|---|
+| Minor 7 (DRY): `clearloop`'s shadowed-`clear` check repeats `newval`'s "predeclared name is the builtin at pos" lookup; an `objident` helper fits | Two copies (tier A, but the second consumer is an existing analyzer): the natural time is task 4b-3, which edits `newval` |
+| Minor 8 (spec text): design §5.2's known false positive ("C reassigns s") also applies to `for i := range s` with `s[i]` in C, not only to the `range len(s)` and three-clause spellings | Design text, not code; the false positive is the same and is suppressible. Recorded for the 4b closing task's design notes |
+| Minor 9 (cohesion): `IntConst` could live in `constident` and `IsVar` in `objident` | D136 settled the two packages with jacaudi's approval; moving them is a later refactor if a third consumer appears |
+| Minor 5 (KISS): `reverseloop`'s `swapsEnds` builds a `[4]ast.Expr` with `append` | Readability preference; correct and tested |
