@@ -42,8 +42,9 @@ analyzers (`cmpor`, `oncefunc`, `sortedkeys`). It also writes the RULES.md rows,
 > skill's routing table is the only place a model is chosen.
 
 > **For the controller:** SDD's `scripts/task-brief` extracts only a task's own section.
-> - Paste this plan's **Global Constraints** section verbatim, including the churn script, into
->   every builder, critic and re-review dispatch.
+> - Paste this plan's **Global Constraints** section verbatim, including the churn script, and its
+>   **Plan-level rulings** section into every builder, critic and re-review dispatch. A critic
+>   judges a task against the design as amended by those rulings.
 > - No task in this slice is `Kind: refactor` or `Kind: rewrite`, so there is no blind A/B.
 > - For Task 7, also paste **Slice done criteria**. The controller runs those criteria itself after
 >   Task 7's review is clean; the builder does not.
@@ -265,13 +266,12 @@ done
 These are recorded here so that no builder has to decide them. Each was made while building the
 reference implementation, which this plan reproduces, and most are backed by a runtime probe. The
 slice handoff lists them for jacaudi. Every one only narrows what a rule reports (D133: a miss beats
-a rewrite that changes behaviour), except R2.
+a rewrite that changes behaviour), except the three marked **widening**: R2, R4 and R4a.
 
 1. **`objident.PredeclaredAt` (Task 3) single-sources "the suggested builtin means the builtin at
    this position".** This settles slice 4a's parked DRY note. `newval`'s `new` lookup and
-   `clearloop`'s `clearVisible` were the same knowledge (tier A, two copies), and clearloop's copy
-   also lacked a nil-scope guard.
-2. **`cmpor` reports diyddns `store/sessions.go:62`; churn is 4/2/5, not the design's 4/2/4.** The
+   `clearloop`'s `clearVisible` were the same knowledge (tier A, two copies).
+2. **Widening. `cmpor` reports diyddns `store/sessions.go:62`; churn is 4/2/5, not the design's 4/2/4.** The
    line is `if sess.LastSeenAt == 0 { sess.LastSeenAt = now }`, where `sess` is a **value
    parameter**. §6.1 condition 3 (the rule text) reports it. D138's skip list names it, but D138's
    own reason is that the write can race on shared state, and a value parameter's field is not
@@ -280,12 +280,18 @@ a rewrite that changes behaviour), except R2.
 3. **`newval` rejects every builtin callee on the path to `&x`, in conditions (c) and (d).** Probe:
    `x := *p; return unsafe.Sizeof(&x)` → `unsafe.Sizeof(new(*p))` loses the nil-pointer panic,
    because `unsafe.Sizeof` does not evaluate its operand. Cost: misses `append(nil, &x)` shapes.
-4. **`newval` (d) judges a path call's callee by `inert`** (it reads no variable and makes no
+4. **Widening. `newval` (d) judges a path call's callee by `inert`** (it reads no variable and makes no
    call), so `(*T)(&x)`, `f[int](&x)` and method expressions with inert arguments are accepted.
-   Method calls on variables, function variables and builtins stay rejected. Cost if wrong: none
-   known.
-5. **`newval`: a function literal in the initializer or anywhere in the next statement rejects
-   the case** (conservative). If the initializer and another operand of the next statement both
+   Method calls on variables, function variables and builtins stay rejected. Design §7.3(d)
+   names only identifiers and qualified identifiers. Cost if wrong: none known.
+4a. **Widening. `newval` (d) accepts `nil` and a package-level function value as "other
+   operands"** of the next statement, where design §7.3(d) says "a constant or a type". Neither
+   reads a variable or runs code, so the order of evaluation cannot change. Pinned by the
+   positive fixtures `nilSibling` and `funcValueSibling` in Task 3's `b.go`. Cost if wrong: a
+   widening jacaudi may want narrowed back to the design's text.
+5. **`newval`: a function literal in the initializer makes it impure, so only condition (d)
+   (the stricter next-statement form) can report the case; a function literal anywhere in the
+   next statement rejects it** (conservative). If the initializer and another operand of the next statement both
    panic, which panic surfaces may differ; this is accepted because both panic before any effect.
 6. **`benchloop`: a helper that reads `b.N` before the loop (`setup(b)`) is still not seen.** §7.2
    is lexical, the Phase 1 rule had the same gap, and rejecting every `f(b)` before the loop
@@ -310,17 +316,30 @@ a rewrite that changes behaviour), except R2.
     literal (it could run more than once per `once`). `once` and every result variable must be
     declared `var x T` with no value. `<wrapper>` in the message is the function's name or "the
     function literal". The suggestion prints the result types as written. A shadowed `sync` is
-    skipped. An initialization cycle created by the package-level rewrite is a compile error, not
-    a silent change, so it is not guarded.
+    skipped. Also skipped (plan gate 1): a `Do` literal that mentions a `*testing.T`, `*testing.B`,
+    `*testing.F` or `testing.TB` value or calls `runtime.Goexit`, because `sync.OnceFunc` and
+    `OnceValue` turn a `runtime.Goexit` (`t.Skip`, `t.Fatal`) into `panic(nil)` (probed: a skip
+    became a failure and aborted the test binary); `init`, `main` in package `main`, and generic
+    wrappers, whose rewrite does not compile. The package-level rewrite can create an
+    initialization cycle even where the original never recursed at run time (a reference on a
+    path that never runs); that is a compile error, not a silent change, so it is not guarded.
+    "Referenced nowhere else in the package" relies on golangci-lint loading test files
+    (`run.tests: true`, the default and this repo's setting).
 11. **`sortedkeys`:** `for k, _ := range m` is not reported (design §6.3 names `for k := range m`
     only). Seeds are exactly the design's spellings. A ranged map expression that names `s` is
     skipped (the rewrite would read `s` before declaring it). A shadowed `slices` or `maps` is
     skipped.
-12. **`objident.PackageAt` (Task 4) is used by the three new rules only.** The six slice-4a rules
-    name `slices`, `maps` and `bytes` in messages without this check. They offer no fix, so a
+12. **`objident.PackageAt` (Task 4) is used by the three new rules only.** Five slice-4a rules
+    (`sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc`, `appendclone`) name `slices`, `maps`
+    and `bytes` in messages without this check. They offer no fix, so a
     shadowed name only makes the advice less literal. This is recorded as a follow-up, not
     changed in this slice.
-13. **Plan file name.** This plan is `docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`;
+13. **Suggestions that would not compile are skipped (plan gate 1).** `exprident.OwnType` is
+    false for the predeclared `nil` and for a generic function named without explicit
+    instantiation, so `newval` never suggests `new(g)` for a generic `g`. `cmpor` folds
+    (`x := cmp.Or(a, …)`) only when `a` contains no call or every fallback is a constant: the
+    spec leaves a variable read unordered against a call (D143's provable standard).
+14. **Plan file name.** This plan is `docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`;
     Task 7's roadmap text links it by that name.
 
 ## Review Focus
@@ -726,7 +745,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Consumes: the existing `benchloop` analyzer (Phase 1).
 - Produces: no new API; `benchloop.Analyzer` reports more forms.
 
-- [ ] **Step 1: Write the failing tests.** `BenchmarkReportsN` flips to reported; new positives (a `b.ReportMetric` after the loop, a `b.Cleanup` closure, `n := b.N`, `b.N` in a later loop's body, a later `for cond {}` with nil init and post) and negatives (`b.N` before the loop, inside the loop or a literal in it, and in a later loop's header) pin §7.2's three-part condition. One negative has a `for` with a nil init, cond and post: it pins `mentionsBN`'s nil guard.
+- [ ] **Step 1: Write the failing tests.** `BenchmarkReportsN` flips to reported; new positives (a `b.ReportMetric` after the loop, a `b.Cleanup` closure, `n := b.N`, `b.N` in a later loop's body, a later `for cond {}` with nil init and post) and negatives (`b.N` before the loop, inside the loop or a literal in it, and in a later loop's header) pin §7.2's three-part condition. The positive `BenchmarkAfterCondOnlyLoop` (a later `for cond {}` with nil init and post) pins `mentionsBN`'s nil guard.
 
 In `analyzers/benchloop/testdata/go124/a_test.go`, make these 2 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
@@ -1215,12 +1234,12 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 3: `newval`: non-constant values (design §7.3, D143; GS-86, EG-D2), and `objident.PredeclaredAt`
 
 **Files:**
-- Create: `analyzers/newval/testdata/go126/b.go`, `analyzers/newval/testdata/go126/b.go.golden`, `internal/objident/testdata/at/at.go`, `internal/objident/testdata/at/go.mod`, `internal/objident/testdata/at/pkg/pkg.go`
+- Create: `analyzers/newval/testdata/go126/b.go`, `analyzers/newval/testdata/go126/b.go.golden`, `analyzers/newval/testdata/go126/generic.go`, `internal/objident/testdata/at/at.go`, `internal/objident/testdata/at/go.mod`, `internal/objident/testdata/at/pkg/pkg.go`
 - Modify: `RULES.md`, `analyzers/clearloop/clearloop.go`, `analyzers/newval/doc.go`, `analyzers/newval/newval.go`, `analyzers/newval/testdata/go125/a.go`, `analyzers/newval/testdata/go126/a.go`, `analyzers/newval/testdata/go126/a.go.golden`, `e2e/testdata/current/expected.txt`, `e2e/testdata/current/gated.go`, `e2e/testdata/go118/gated.go`, `internal/objident/objident.go`, `internal/objident/objident_test.go`
 
 **Interfaces:**
 - Consumes: the existing `newval` analyzer (Phase 1) and `clearloop` (slice 4a).
-- Produces, for Tasks 4–6: `objident.PredeclaredAt(pkg *types.Package, pos token.Pos, name string) bool` (whether `name`, looked up at `pos`, is the predeclared identifier; it replaces `newval`'s `new` lookup and `clearloop`'s `clearVisible`, plan gate parked DRY note).
+- Produces, for Tasks 4–6: `objident.PredeclaredAt(sc *types.Scope, pos token.Pos, name string) bool` (whether `name`, looked up from scope `sc` at `pos`, is the predeclared identifier; it replaces `newval`'s `new` lookup and `clearloop`'s `clearVisible`, plan gate parked DRY note).
 
 - [ ] **Step 1: Write the failing tests.** `testdata/go126/a.go`'s `nonConstant` case flips to reported; the new `b.go` covers every clause of §7.3 (types and kinds, the composite exclusion, condition 6's next-statement rules, the 80-rune elision, builtin path callees such as `unsafe.Sizeof(&x)`, which are rejected); `b.go.golden` is identical to `b.go` because only literal `:=` cases are fixed. `go125/a.go` gains a below-gate case. `objident` gains a probe module `testdata/at` and an outside-any-scope unit test for `PredeclaredAt`.
 
@@ -1321,7 +1340,7 @@ var reportVisible = &analysis.Analyzer{
 				if ret, ok := n.(*ast.ReturnStmt); ok {
 					var names []string
 					for _, name := range []string{"new", "clear", "nosuch"} {
-						if PredeclaredAt(pass.Pkg, ret.Pos(), name) {
+						if PredeclaredAt(pass.Pkg.Scope().Innermost(ret.Pos()), ret.Pos(), name) {
 							names = append(names, name)
 						}
 					}
@@ -1339,8 +1358,9 @@ func TestPredeclaredAt(t *testing.T) {
 }
 
 func TestPredeclaredAtOutsideAnyScope(t *testing.T) {
-	if PredeclaredAt(types.NewPackage("p", "p"), token.NoPos, "new") {
-		t.Error(`PredeclaredAt(empty package, NoPos, "new") = true, want false: no scope holds the position`)
+	sc := types.NewPackage("p", "p").Scope().Innermost(token.NoPos) // nil: no scope holds NoPos
+	if PredeclaredAt(sc, token.NoPos, "new") {
+		t.Error(`PredeclaredAt(nil scope, NoPos, "new") = true, want false: no scope holds the position`)
 	}
 }
 
@@ -2307,6 +2327,54 @@ func arrayLength(p *[4]int) int {
 }
 ```
 
+Create `analyzers/newval/testdata/go126/generic.go`:
+
+```go
+package a
+
+import "slices"
+
+func g[T any](T) {}
+
+// A generic function without explicit instantiation takes its type arguments
+// from the declared type, so new(g) and new(slices.Sort) do not compile.
+func genericFunc() *func(int) {
+	var f func(int) = g
+	return &f
+}
+
+func genericQualified() *func([]int) {
+	var f func([]int) = slices.Sort
+	return &f
+}
+
+// An explicit instantiation has a type of its own.
+func instantiated() *func(int) {
+	var f func(int) = g[int]
+	return &f // want `^f is declared only to take its address; use new\(g\[int\]\) \(Go 1\.26\)$`
+}
+
+func g2[A, B any](A, B) {}
+
+// A partial instantiation infers the rest from the declared type too:
+// new(g2[int]) cannot infer B.
+func partial() *func(int, string) {
+	var f func(int, string) = g2[int]
+	return &f
+}
+
+func fullList() *func(int, string) {
+	var f func(int, string) = g2[int, string]
+	return &f // want `^f is declared only to take its address; use new\(g2\[int, string\]\) \(Go 1\.26\)$`
+}
+
+// nil takes its type from the declaration: new(nil) does not compile.
+func nilPointer() **int {
+	var p *int = nil
+	return &p
+}
+```
+
 Create `internal/objident/testdata/at/at.go`:
 
 ```go
@@ -2379,7 +2447,7 @@ Replacement 1 of 3. Replace
 with
 
 ```go
-	if !exprident.Same(info, call.Args[0], loop.X) || !stmtident.IsVar(info, call.Args[1], info.Defs[key]) || !objident.PredeclaredAt(pass.Pkg, loop.Pos(), "clear") {
+	if !exprident.Same(info, call.Args[0], loop.X) || !stmtident.IsVar(info, call.Args[1], info.Defs[key]) || !objident.PredeclaredAt(pass.Pkg.Scope().Innermost(loop.Pos()), loop.Pos(), "clear") {
 ```
 
 Replacement 2 of 3. Replace
@@ -2391,12 +2459,13 @@ Replacement 2 of 3. Replace
 with
 
 ```go
-	if !isZero(info, assign.Rhs[0], info.TypeOf(index)) || !objident.PredeclaredAt(pass.Pkg, stmt.Pos(), "clear") {
+	if !isZero(info, assign.Rhs[0], info.TypeOf(index)) || !objident.PredeclaredAt(pass.Pkg.Scope().Innermost(stmt.Pos()), stmt.Pos(), "clear") {
 ```
 
 Replacement 3 of 3. Replace
 
 ```go
+	return call
 }
 
 // clearVisible reports whether the name clear at pos is the builtin, so the
@@ -2409,7 +2478,7 @@ func clearVisible(pass *analysis.Pass, pos token.Pos) bool {
 with
 
 ```go
-
+	return call
 ```
 
 In `analyzers/newval/doc.go`, make this replacement. The "Replace" text appears exactly once in the file.
@@ -2589,9 +2658,10 @@ func singleVar(n ast.Node) (stmt ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
 
 // newable reports whether new(value) allocates a variable of obj's type
 // holding value. A composite literal is left to &T{...} (an unscheduled
-// follow-up, D143). With an explicit type T, only a non-constant value of
-// type T whose type cannot come from the context qualifies: a constant
-// (var x int64 = 5), a comparison or a shift would give new a different type.
+// follow-up, D143). With an explicit type T, only a value of type T that has
+// a type of its own (ownType) qualifies: a constant (var x int64 = 5), a
+// comparison, a shift or a generic function (var f func(int) = g) would give
+// new a different type, or none.
 func newable(info *types.Info, obj types.Object, value, typ ast.Expr) bool {
 	switch v := ast.Unparen(value).(type) {
 	case *ast.CompositeLit:
@@ -2604,14 +2674,50 @@ func newable(info *types.Info, obj types.Object, value, typ ast.Expr) bool {
 	if typ == nil {
 		return true
 	}
-	if info.Types[value].Value != nil || !types.Identical(obj.Type(), info.TypeOf(value)) {
+	return types.Identical(obj.Type(), info.TypeOf(value)) && ownType(info, value)
+}
+
+// ownType reports whether e has a type of its own, which it keeps wherever it
+// is written: e is not a constant, nil or a generic function left to type
+// inference, and through parentheses it is a call, an identifier, a selector,
+// an index or instantiation, a dereference, a type assertion or a slice
+// expression. The others can take their type from where they are written:
+// var x int64 = 1 << n makes the shift an int64, where new(1 << n) does not,
+// and new(g) of a generic g does not compile.
+func ownType(info *types.Info, e ast.Expr) bool {
+	e = ast.Unparen(e)
+	if info.Types[e].Value != nil || objident.Predeclared(info, e, "nil") || inferred(info, e) {
 		return false
 	}
-	switch ast.Unparen(value).(type) {
-	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
+	switch e.(type) {
+	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
 		return true
 	}
 	return false
+}
+
+// inferred reports whether e names a generic function and leaves some of its
+// type arguments to inference: g or pkg.G, or g[int] when g has more type
+// parameters, which only the context may supply (new(g[int]) cannot infer the
+// rest; probed). A partial instantiation that constraint inference completes
+// (slices.Sort[[]int]) counts too: a miss, never a false positive.
+func inferred(info *types.Info, e ast.Expr) bool {
+	explicit := 0
+	switch x := e.(type) {
+	case *ast.IndexExpr:
+		e, explicit = x.X, 1
+	case *ast.IndexListExpr:
+		e, explicit = x.X, len(x.Indices)
+	}
+	if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
+		e = sel.Sel
+	}
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	inst, ok := info.Instances[id]
+	return ok && inst.TypeArgs.Len() > explicit
 ```
 
 Replacement 9 of 14. Replace
@@ -2668,7 +2774,7 @@ Replacement 11 of 14. Replace
 with
 
 ```go
-	if sc == nil || !objident.PredeclaredAt(pass.Pkg, pos, "new") {
+	if !objident.PredeclaredAt(sc, pos, "new") {
 ```
 
 Replacement 12 of 14. Replace
@@ -2915,14 +3021,12 @@ with
 	return fn.Name()
 }
 
-// PredeclaredAt reports whether name, looked up at pos in pkg, denotes the
-// predeclared identifier name, so a suggestion that writes name there (new(x),
-// clear(m)) means the builtin. A declaration in scope at pos shadows it.
-func PredeclaredAt(pkg *types.Package, pos token.Pos, name string) bool {
-	sc := pkg.Scope().Innermost(pos)
-	if sc == nil {
-		return false
-	}
+// PredeclaredAt reports whether name, looked up at pos in sc, the innermost
+// scope holding pos (pkg.Scope().Innermost(pos)), denotes the predeclared
+// identifier name, so a suggestion that writes name there (new(x), clear(m))
+// means the builtin. A declaration in scope at pos shadows it. A nil sc, for a
+// pos no scope holds, finds nothing.
+func PredeclaredAt(sc *types.Scope, pos token.Pos, name string) bool {
 	_, obj := sc.LookupParent(name, pos)
 	return obj != nil && obj == types.Universe.Lookup(name)
 }
@@ -3118,7 +3222,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
 rtk proxy git add RULES.md analyzers/clearloop/clearloop.go analyzers/newval analyzers/newval/doc.go analyzers/newval/newval.go e2e/testdata/current/expected.txt e2e/testdata/current/gated.go e2e/testdata/go118/gated.go internal/objident internal/objident/objident.go internal/objident/objident_test.go
-rtk proxy git commit -m "feat(newval): report non-constant initializers whose &x is in the next statement" -m "Phase 4 design §7.3, D143. Declarations: x := e, var x = e and, for a non-constant e of exactly x's type whose top level is a call, identifier, selector, index, dereference, type assertion or slice expression, var x T = e (a comparison or shift could be untyped, so new(e) would not be *T). Composite-literal and &T{...} initializers and var x T = <constant> are not reported. The constant path is unchanged and now covers var x = <constant>, at any distance; a var declaration never gets the fix (D132)." -m "A non-constant e is reported only under condition 6. (a) The &x is in the very next statement S2 of the same block, which is an expression statement, a return, an = or := assignment to plain identifiers, or a var declaration. (b) S2 reaches the &x only through call arguments, composite-literal elements, key-value values, &T{} and parentheses. (c) A call-free e (conversions, len and cap allowed) tolerates variable reads in S2 but no other call or receive. (d) An e with a call or receive tolerates only constants, types, nil and package-level functions elsewhere in S2, so a method callee (a receiver read), a function variable, a builtin or any variable read rejects it. No call on the path may be a builtin: unsafe.Sizeof(new(*p)) never evaluates *p, so x := *p; return unsafe.Sizeof(&x) would lose its nil-pointer panic (probed). In the message only, an initializer over 80 characters or spanning lines is shown as new(...)." -m "objident.PredeclaredAt single-sources the \"predeclared name is the builtin at pos\" lookup that newval (new) and clearloop (clear) each carried; clearloop now calls it, unchanged in behaviour." -m "RULES.md: TR-newval's Rule cell is rewritten and cites D143 and Phase 4 design §7.3; GS-86 and EG-D2 stay PARTIAL with Phase unscheduled, missing composite-literal initializers and var x T; &x. The current/ fixture appends s := fmt.Sprint(n); return &s at the end of gated.go (newval: gated.go:20), copied byte for byte to go118/. The upstream golden stays at 223 lines. Churn delta against main: stormglass 0, fleet-cli +1 (internal/expiry/expiry_test.go:136), diyddns +1 (internal/server/feed/snapshot.go:65), both true positives." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(newval): report non-constant initializers whose &x is in the next statement" -m "Phase 4 design §7.3, D143. Declarations: x := e, var x = e and, for a non-constant e of exactly x's type whose top level is a call, identifier, selector, index or instantiation, dereference, type assertion or slice expression, and which is not nil or a generic function left to type inference, var x T = e (a comparison or shift could be untyped, so new(e) would not be *T; new(g) of a generic g, or new(g[int]) of a g with two type parameters, does not compile, probed). newval's own ownType helper holds this test. Composite-literal and &T{...} initializers and var x T = <constant> are not reported. The constant path is unchanged and now covers var x = <constant>, at any distance; a var declaration never gets the fix (D132)." -m "A non-constant e is reported only under condition 6. (a) The &x is in the very next statement S2 of the same block, which is an expression statement, a return, an = or := assignment to plain identifiers, or a var declaration. (b) S2 reaches the &x only through call arguments, composite-literal elements, key-value values, &T{} and parentheses. (c) A call-free e (conversions, len and cap allowed) tolerates variable reads in S2 but no other call or receive. (d) An e with a call or receive tolerates only constants, types, nil and package-level functions elsewhere in S2, so a method callee (a receiver read), a function variable, a builtin or any variable read rejects it. No call on the path may be a builtin: unsafe.Sizeof(new(*p)) never evaluates *p, so x := *p; return unsafe.Sizeof(&x) would lose its nil-pointer panic (probed). In the message only, an initializer over 80 characters or spanning lines is shown as new(...)." -m "objident.PredeclaredAt single-sources the \"predeclared name is the builtin at pos\" lookup that newval (new) and clearloop (clear) each carried; clearloop now calls it, unchanged in behaviour. It takes the innermost scope at pos, which newval already holds for its identifier checks, and a nil scope finds nothing ((*types.Scope).LookupParent is nil-safe)." -m "RULES.md: TR-newval's Rule cell is rewritten and cites D143 and Phase 4 design §7.3; GS-86 and EG-D2 stay PARTIAL with Phase unscheduled, missing composite-literal initializers and var x T; &x. The current/ fixture appends s := fmt.Sprint(n); return &s at the end of gated.go (newval: gated.go:20), copied byte for byte to go118/. The upstream golden stays at 223 lines. Churn delta against main: stormglass 0, fleet-cli +1 (internal/expiry/expiry_test.go:136), diyddns +1 (internal/server/feed/snapshot.go:65), both true positives." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -3131,18 +3235,18 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 4: `exprident.OwnType`, `objident.PackageAt` and `cmpor` (design §6.1, D138; GS-77)
 
 **Files:**
-- Create: `analyzers/cmpor/cmpor.go`, `analyzers/cmpor/cmpor_test.go`, `analyzers/cmpor/doc.go`, `analyzers/cmpor/testdata/go121/a.go`, `analyzers/cmpor/testdata/go121/go.mod`, `analyzers/cmpor/testdata/go122/a.go`, `analyzers/cmpor/testdata/go122/a_test.go`, `analyzers/cmpor/testdata/go122/gen.go`, `analyzers/cmpor/testdata/go122/go.mod`, `analyzers/cmpor/testdata/go122/gocmp/cmp.go`, `analyzers/cmpor/testdata/go122/ignored.go`, `analyzers/cmpor/testdata/go122/othercmp.go`, `analyzers/cmpor/testdata/go122/shadow.go`, `e2e/testdata/current/cmpor.go`, `internal/exprident/testdata/a/owntype.go`, `internal/objident/testdata/pkgat/decl/decl.go`, `internal/objident/testdata/pkgat/go.mod`, `internal/objident/testdata/pkgat/gocmp/cmp.go`, `internal/objident/testdata/pkgat/other.go`, `internal/objident/testdata/pkgat/renamed.go`, `internal/objident/testdata/pkgat/std.go`, `internal/objident/testdata/pkgat/unbound.go`
+- Create: `analyzers/cmpor/cmpor.go`, `analyzers/cmpor/cmpor_test.go`, `analyzers/cmpor/doc.go`, `analyzers/cmpor/testdata/go121/a.go`, `analyzers/cmpor/testdata/go121/go.mod`, `analyzers/cmpor/testdata/go122/a.go`, `analyzers/cmpor/testdata/go122/a_test.go`, `analyzers/cmpor/testdata/go122/gen.go`, `analyzers/cmpor/testdata/go122/go.mod`, `analyzers/cmpor/testdata/go122/gocmp/cmp.go`, `analyzers/cmpor/testdata/go122/ignored.go`, `analyzers/cmpor/testdata/go122/othercmp.go`, `analyzers/cmpor/testdata/go122/shadow.go`, `e2e/testdata/current/cmpor.go`, `internal/exprident/testdata/a/callfree.go`, `internal/exprident/testdata/a/owntype.go`, `internal/objident/testdata/pkgat/decl/decl.go`, `internal/objident/testdata/pkgat/go.mod`, `internal/objident/testdata/pkgat/gocmp/cmp.go`, `internal/objident/testdata/pkgat/other.go`, `internal/objident/testdata/pkgat/renamed.go`, `internal/objident/testdata/pkgat/std.go`, `internal/objident/testdata/pkgat/unbound.go`
 - Modify: `RULES.md`, `analyzers/newval/newval.go`, `e2e/testdata/current/expected.txt`, `internal/exprident/doc.go`, `internal/exprident/exprident.go`, `internal/exprident/exprident_test.go`, `internal/objident/doc.go`, `internal/objident/objident.go`, `internal/objident/objident_test.go`, `tricorder.go`
 
 **Interfaces:**
 - Consumes: `exprident` and `stmtident` helpers, `typeident.IsError`, `scope.Files`, `gover.FileAtLeast` (existing).
-- Produces: `exprident.OwnType(info *types.Info, e ast.Expr) bool` (extracted from `newval`, which now calls it unchanged); `objident.PackageAt(pkg *types.Package, pos token.Pos, path string) bool` (whether writing the std package's name at `pos` means that package; used by Tasks 5–6); `cmpor.Analyzer` (name `cmpor`).
+- Produces: `exprident.OwnType(info *types.Info, e ast.Expr) bool` and `exprident.CallFree(info *types.Info, n ast.Node) bool` (both moved from `newval` unchanged, which now calls them); `objident.PackageAt(pkg *types.Package, pos token.Pos, path string) bool` (whether writing the std package's name at `pos` means that package; used by Tasks 5–6); `cmpor.Analyzer` (name `cmpor`).
 
-- [ ] **Step 1: Write the failing tests.** `exprident`'s probe test gains `OwnType` cases (`testdata/a/owntype.go`); `objident` gains the `testdata/pkgat` probe module. `cmpor` has `testdata/go122` (every message variant and every Ignores bullet, including the plan-level skips: captured or address-taken locals, float variables as fallbacks, interface zeros, type parameters, shadowed `cmp`) and `testdata/go121` (below the gate, silent).
+- [ ] **Step 1: Write the failing tests.** `exprident`'s probe test gains `OwnType` cases (`testdata/a/owntype.go`); `objident` gains the `testdata/pkgat` probe module. `cmpor` has `testdata/go122` (every message variant and every Ignores bullet, including plan rulings R7, R8 and R13: captured or address-taken locals, float variables as fallbacks, interface zeros, type parameters, shadowed `cmp`, and the unfolded message when the initializer has a call and a fallback is a variable) and `testdata/go121` (below the gate, silent).
 
-In `internal/exprident/exprident_test.go`, make these 2 replacements, in this order. Each "Replace" text appears exactly once in the file.
+In `internal/exprident/exprident_test.go`, make these 3 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
-Replacement 1 of 2. Replace
+Replacement 1 of 3. Replace
 
 ```go
 // Indexable, and the second pair(key, e) with a given key reports Same for the
@@ -3152,11 +3256,27 @@ Replacement 1 of 2. Replace
 with
 
 ```go
-// Indexable, owntype(e) OwnType, and the second pair(key, e) with a given key
-// reports Same for the two e.
+// Indexable, owntype(e) and owntypeOf[F](e) OwnType, callfree(e) CallFree,
+// and the second pair(key, e) with a given key reports Same for the two e.
 ```
 
-Replacement 2 of 2. Replace
+Replacement 2 of 3. Replace
+
+```go
+				id, ok := call.Fun.(*ast.Ident)
+```
+
+with
+
+```go
+				fun := call.Fun
+				if ix, ok := fun.(*ast.IndexExpr); ok {
+					fun = ix.X // owntypeOf[F](e)
+				}
+				id, ok := fun.(*ast.Ident)
+```
+
+Replacement 3 of 3. Replace
 
 ```go
 					pass.Reportf(call.Pos(), "%s", Indexable(call.Args[0]))
@@ -3166,8 +3286,10 @@ with
 
 ```go
 					pass.Reportf(call.Pos(), "%s", Indexable(call.Args[0]))
-				case "owntype":
+				case "owntype", "owntypeOf":
 					pass.Reportf(call.Pos(), "%s", verdict(OwnType(info, call.Args[0]), "own type"))
+				case "callfree":
+					pass.Reportf(call.Pos(), "%s", verdict(CallFree(info, call.Args[0]), "call free"))
 ```
 
 In `internal/objident/objident_test.go`, make this replacement. The "Replace" text appears exactly once in the file.
@@ -3449,7 +3571,7 @@ func nested(n int, name, dflt string) (string, func() string) {
 	}
 	return name, func() string {
 		local := os.Getenv("LOCAL")
-		if local == "" { // want `^local is set to dflt when zero; use local := cmp\.Or\(os\.Getenv\("LOCAL"\), dflt\) \(Go 1\.22\)$`
+		if local == "" { // want `^local is set to dflt when zero; use local = cmp\.Or\(local, dflt\) \(Go 1\.22\)$`
 			local = dflt
 		}
 		return local
@@ -3463,6 +3585,40 @@ func floats(f float64) float64 {
 	}
 	return f
 }
+
+func next() int { return 0 }
+
+// The spec leaves a variable read unordered against a call: cmp.Or(next(), d)
+// may read d before next() runs, and next may write d. An initializer with a
+// call or receive folds only when every fallback is a constant.
+func callOrder(v Val, n int, d int, ch chan int) (int, int, string, int64, int) {
+	x := next()
+	if x == 0 { // want `^x is set to d when zero; use x = cmp\.Or\(x, d\) \(Go 1\.22\)$`
+		x = d
+	}
+	y := next()
+	if y == 0 { // want `^y is set from 2 fallbacks in turn when zero; use y = cmp\.Or\(y, 3, d\) \(Go 1\.22\)$`
+		y = 3
+	}
+	if y == 0 {
+		y = d
+	}
+	name := v.Name
+	if name == "" { // want `^name is set to defaultName when zero; use name := cmp\.Or\(v\.Name, defaultName\) \(Go 1\.22\)$`
+		name = defaultName
+	}
+	wide := int64(n)
+	if wide == 0 { // want `^wide is set to w when zero; use wide := cmp\.Or\(int64\(n\), w\) \(Go 1\.22\)$`
+		wide = w
+	}
+	r := <-ch
+	if r == 0 { // want `^r is set to d when zero; use r = cmp\.Or\(r, d\) \(Go 1\.22\)$`
+		r = d
+	}
+	return x, y, name, wide, r
+}
+
+var w int64 = 9
 ```
 
 Create `analyzers/cmpor/testdata/go122/a_test.go`:
@@ -3812,18 +3968,54 @@ func localCmp(name string) string {
 }
 ```
 
+Create `internal/exprident/testdata/a/callfree.go`:
+
+```go
+package a
+
+func callfree(e any) {}
+
+func callfreeNext() int { return 0 }
+
+type cfT struct{ n int }
+
+func (cfT) get() int { return 0 }
+
+func callfrees(x int, s []int, t cfT, p *int, ch chan int, f func() int) {
+	callfree(x + 1)                   // want `^call free$`
+	callfree(t.n * *p)                // want `^call free$`
+	callfree(int64(x))                // want `^call free$`
+	callfree(len(s) + cap(s))         // want `^call free$`
+	callfree(s[x:])                   // want `^call free$`
+	callfree(callfreeNext())          // want `^not call free$`
+	callfree(t.get())                 // want `^not call free$`
+	callfree(f())                     // want `^not call free$`
+	callfree(min(x, 1))               // want `^not call free$`
+	callfree(<-ch)                    // want `^not call free$`
+	callfree(x + int(float64(<-ch)))  // want `^not call free$`
+	callfree(func() int { return x }) // want `^not call free$`
+}
+```
+
 Create `internal/exprident/testdata/a/owntype.go`:
 
 ```go
 package a
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 const typedConst time.Duration = 5
 
 func owntype(e any) {}
 
 type ownT struct{ f int }
+
+func ownG[T any](T) {}
+
+func ownG2[A, B any](A, B) {}
 
 func owntypes(n uint, x int, s []int, p *int, t ownT, i any, ch chan int, m map[string]int) {
 	owntype(x)             // want `^own type$`
@@ -3849,7 +4041,24 @@ func owntypes(n uint, x int, s []int, p *int, t ownT, i any, ch chan int, m map[
 	owntype(func() {})     // want `^not own type$`
 	owntype(complex(1, 2)) // want `^not own type$`
 	owntype(len("abc"))    // want `^not own type$`
+	owntype(nil)           // want `^not own type$`
 }
+
+// A generic function takes its type arguments from where it is written unless
+// they are all explicit. A partial instantiation counts even when constraint
+// inference completes it (slices.Sort[[]int]). owntypeOf's explicit type
+// argument gives the generic operand a type to infer from.
+func owntypesGeneric() {
+	owntype(ownG[int])                       // want `^own type$`
+	owntype(ownG2[int, string])              // want `^own type$`
+	owntype(slices.Sort[[]int, int])         // want `^own type$`
+	owntype(slices.Sort[[]int])              // want `^not own type$`
+	owntypeOf[func(int)](ownG)               // want `^not own type$`
+	owntypeOf[func([]int)](slices.Sort)      // want `^not own type$`
+	owntypeOf[func(int, string)](ownG2[int]) // want `^not own type$`
+}
+
+func owntypeOf[F any](e F) {}
 ```
 
 Create `internal/objident/testdata/pkgat/decl/decl.go`:
@@ -3957,13 +4166,13 @@ Run:
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
 rtk proxy go test -count=1 ./internal/exprident ./internal/objident ./analyzers/newval ./analyzers/cmpor
 ```
-Expected: `undefined: OwnType` (`internal/exprident`), `undefined: PackageAt` (`internal/objident`), `no non-test Go files` (for `analyzers/cmpor`), and three `[build failed]` lines; `ok  	github.com/jacaudi/tricorder/analyzers/newval`.
+Expected: `undefined: OwnType` and `undefined: CallFree` (`internal/exprident`), `undefined: PackageAt` (`internal/objident`), `no non-test Go files` (for `analyzers/cmpor`), and three `[build failed]` lines; `ok  	github.com/jacaudi/tricorder/analyzers/newval`.
 
 - [ ] **Step 3: Implement.**
 
-In `analyzers/newval/newval.go`, make these 3 replacements, in this order. Each "Replace" text appears exactly once in the file.
+In `analyzers/newval/newval.go`, make these 6 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
-Replacement 1 of 3. Replace
+Replacement 1 of 6. Replace
 
 ```go
 
@@ -3978,39 +4187,135 @@ with
 	"github.com/jacaudi/tricorder/internal/gover"
 ```
 
-Replacement 2 of 3. Replace
+Replacement 2 of 6. Replace
 
 ```go
-// follow-up, D143). With an explicit type T, only a non-constant value of
-// type T whose type cannot come from the context qualifies: a constant
-// (var x int64 = 5), a comparison or a shift would give new a different type.
+// a type of its own (ownType) qualifies: a constant (var x int64 = 5), a
+// comparison, a shift or a generic function (var f func(int) = g) would give
+// new a different type, or none.
 ```
 
 with
 
 ```go
-// follow-up, D143). With an explicit type T, only a value of type T that has
 // a type of its own (exprident.OwnType) qualifies: a constant (var x int64 =
-// 5), a comparison or a shift would give new a different type.
+// 5), a comparison, a shift or a generic function (var f func(int) = g) would
+// give new a different type, or none.
 ```
 
-Replacement 3 of 3. Replace
+Replacement 3 of 6. Replace
 
 ```go
-	if info.Types[value].Value != nil || !types.Identical(obj.Type(), info.TypeOf(value)) {
+	return types.Identical(obj.Type(), info.TypeOf(value)) && ownType(info, value)
+}
+
+// ownType reports whether e has a type of its own, which it keeps wherever it
+// is written: e is not a constant, nil or a generic function left to type
+// inference, and through parentheses it is a call, an identifier, a selector,
+// an index or instantiation, a dereference, a type assertion or a slice
+// expression. The others can take their type from where they are written:
+// var x int64 = 1 << n makes the shift an int64, where new(1 << n) does not,
+// and new(g) of a generic g does not compile.
+func ownType(info *types.Info, e ast.Expr) bool {
+	e = ast.Unparen(e)
+	if info.Types[e].Value != nil || objident.Predeclared(info, e, "nil") || inferred(info, e) {
 		return false
 	}
-	switch ast.Unparen(value).(type) {
-	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
+	switch e.(type) {
+	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
 		return true
 	}
 	return false
+}
+
+// inferred reports whether e names a generic function and leaves some of its
+// type arguments to inference: g or pkg.G, or g[int] when g has more type
+// parameters, which only the context may supply (new(g[int]) cannot infer the
+// rest; probed). A partial instantiation that constraint inference completes
+// (slices.Sort[[]int]) counts too: a miss, never a false positive.
+func inferred(info *types.Info, e ast.Expr) bool {
+	explicit := 0
+	switch x := e.(type) {
+	case *ast.IndexExpr:
+		e, explicit = x.X, 1
+	case *ast.IndexListExpr:
+		e, explicit = x.X, len(x.Indices)
+	}
+	if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
+		e = sel.Sel
+	}
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	inst, ok := info.Instances[id]
+	return ok && inst.TypeArgs.Len() > explicit
 ```
 
 with
 
 ```go
 	return types.Identical(obj.Type(), info.TypeOf(value)) && exprident.OwnType(info, value)
+```
+
+Replacement 4 of 6. Replace
+
+```go
+	pure := callFree(info, c.value)
+```
+
+with
+
+```go
+	pure := exprident.CallFree(info, c.value)
+```
+
+Replacement 5 of 6. Replace
+
+```go
+			ok = callFree(info, n) // (c)
+```
+
+with
+
+```go
+			ok = exprident.CallFree(info, n) // (c)
+```
+
+Replacement 6 of 6. Replace
+
+```go
+}
+
+// callFree reports whether n runs no call, receive or function literal, other
+// than conversions and the builtins len and cap: it only reads variables.
+func callFree(info *types.Info, n ast.Node) bool {
+	ok := true
+	ast.Inspect(n, func(m ast.Node) bool {
+		switch m := m.(type) {
+		case *ast.FuncLit:
+			ok = false
+		case *ast.UnaryExpr:
+			if m.Op == token.ARROW {
+				ok = false
+			}
+		case *ast.CallExpr:
+			if !info.Types[m.Fun].IsType() && !objident.Builtin(info, m, "len") && !objident.Builtin(info, m, "cap") {
+				ok = false
+			}
+		}
+		return ok
+	})
+	return ok
+}
+
+```
+
+with
+
+```go
+}
+
 ```
 
 In `internal/exprident/doc.go`, make this replacement. The "Replace" text appears exactly once in the file.
@@ -4027,8 +4332,9 @@ with
 
 ```go
 // written as a given integer literal, which operand's address it takes,
-// whether it is a part of a variable reached without a pointer, and whether
-// it has a type of its own; and how to print an operand a message indexes.
+// whether it is a part of a variable reached without a pointer, whether it
+// runs no call, and whether it has a type of its own; and how to print an
+// operand a message indexes.
 ```
 
 In `internal/exprident/exprident.go`, make this replacement. The "Replace" text appears exactly once in the file.
@@ -4046,21 +4352,69 @@ with
 	}
 }
 
+// CallFree reports whether n runs no call, receive or function literal, other
+// than conversions and the builtins len and cap: it only reads variables.
+func CallFree(info *types.Info, n ast.Node) bool {
+	ok := true
+	ast.Inspect(n, func(m ast.Node) bool {
+		switch m := m.(type) {
+		case *ast.FuncLit:
+			ok = false
+		case *ast.UnaryExpr:
+			if m.Op == token.ARROW {
+				ok = false
+			}
+		case *ast.CallExpr:
+			if !info.Types[m.Fun].IsType() && !objident.Builtin(info, m, "len") && !objident.Builtin(info, m, "cap") {
+				ok = false
+			}
+		}
+		return ok
+	})
+	return ok
+}
+
 // OwnType reports whether e has a type of its own, which it keeps wherever it
-// is written: e is not a constant, and through parentheses it is a call, an
-// identifier, a selector, an index, a dereference, a type assertion or a
-// slice expression. A constant, a comparison, a shift or an operation on them
-// can take its type from where it is written: var x int64 = 1 << n makes the
-// shift an int64, where new(1 << n) and cmp.Or(1 << n, 'a') do not.
+// is written: e is not a constant, nil or a generic function left to type
+// inference, and through parentheses it is a call, an identifier, a selector,
+// an index or instantiation, a dereference, a type assertion or a slice
+// expression. The others can take their type from where they are written:
+// var x int64 = 1 << n makes the shift an int64, where new(1 << n) does not,
+// and new(g) of a generic g does not compile.
 func OwnType(info *types.Info, e ast.Expr) bool {
-	if _, ok := constValue(info, e); ok {
+	e = ast.Unparen(e)
+	if info.Types[e].Value != nil || objident.Predeclared(info, e, "nil") || inferred(info, e) {
 		return false
 	}
-	switch ast.Unparen(e).(type) {
-	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
+	switch e.(type) {
+	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
 		return true
 	}
 	return false
+}
+
+// inferred reports whether e names a generic function and leaves some of its
+// type arguments to inference: g or pkg.G, or g[int] when g has more type
+// parameters, which only the context may supply (new(g[int]) cannot infer the
+// rest; probed). A partial instantiation that constraint inference completes
+// (slices.Sort[[]int]) counts too: a miss, never a false positive.
+func inferred(info *types.Info, e ast.Expr) bool {
+	explicit := 0
+	switch x := e.(type) {
+	case *ast.IndexExpr:
+		e, explicit = x.X, 1
+	case *ast.IndexListExpr:
+		e, explicit = x.X, len(x.Indices)
+	}
+	if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
+		e = sel.Sel
+	}
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	inst, ok := info.Instances[id]
+	return ok && inst.TypeArgs.Len() > explicit
 }
 ```
 
@@ -4124,6 +4478,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -4332,7 +4687,7 @@ func report(pass *analysis.Pass, list []ast.Stmt, i int, x ast.Expr, ds []ast.Ex
 		what = fmt.Sprintf("%s is set from %d fallbacks in turn when zero", xs, len(ds))
 	}
 	use := fmt.Sprintf("%s = cmp.Or(%s, %s)", xs, xs, strings.Join(args, ", "))
-	if a := declared(pass.TypesInfo, list, i, x); a != nil {
+	if a := declared(pass.TypesInfo, list, i, x, ds); a != nil {
 		src := types.ExprString(a)
 		if utf8.RuneCountInString(src) > maxFold {
 			src = "…"
@@ -4343,10 +4698,14 @@ func report(pass *analysis.Pass, list []ast.Stmt, i int, x ast.Expr, ds []ast.Ex
 }
 
 // declared returns a when the statement before list[i] is x := a, declaring
-// x (info.Defs has x only for a declaration, never for x = a), and a has a type of its own (exprident.OwnType): an untyped initializer
-// would take another type in cmp.Or, which infers its type from its
-// arguments (cmp.Or(0, 2.0) is a float64).
-func declared(info *types.Info, list []ast.Stmt, i int, x ast.Expr) ast.Expr {
+// x (info.Defs has x only for a declaration, never for x = a), so cmp.Or(a,
+// ds...) can replace both. a must have a type of its own (exprident.OwnType):
+// an untyped initializer would take another type in cmp.Or, which infers its
+// type from its arguments (cmp.Or(0, 2.0) is a float64). And a must run no
+// call or receive (exprident.CallFree) unless every fallback is a constant:
+// the spec leaves a variable read unordered against a call, so cmp.Or(f(), d)
+// may read d before f writes it.
+func declared(info *types.Info, list []ast.Stmt, i int, x ast.Expr, ds []ast.Expr) ast.Expr {
 	id, ok := ast.Unparen(x).(*ast.Ident)
 	if !ok || i == 0 {
 		return nil
@@ -4356,10 +4715,14 @@ func declared(info *types.Info, list []ast.Stmt, i int, x ast.Expr) ast.Expr {
 		return nil
 	}
 	def, ok := as.Lhs[0].(*ast.Ident)
-	if !ok || info.Defs[def] != info.Uses[id] || !exprident.OwnType(info, as.Rhs[0]) {
+	a := as.Rhs[0]
+	if !ok || info.Defs[def] != info.Uses[id] || !exprident.OwnType(info, a) {
 		return nil
 	}
-	return as.Rhs[0]
+	if !exprident.CallFree(info, a) && slices.ContainsFunc(ds, func(d ast.Expr) bool { return info.Types[d].Value == nil }) {
+		return nil
+	}
+	return a
 }
 ```
 
@@ -4554,7 +4917,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
 rtk proxy git add RULES.md analyzers/cmpor analyzers/cmpor/cmpor.go analyzers/cmpor/cmpor_test.go analyzers/cmpor/doc.go analyzers/newval/newval.go e2e/testdata/current/cmpor.go e2e/testdata/current/expected.txt internal/exprident internal/exprident/doc.go internal/exprident/exprident.go internal/exprident/exprident_test.go internal/objident internal/objident/doc.go internal/objident/objident.go internal/objident/objident_test.go tricorder.go
-rtk proxy git commit -m "feat(cmpor): report zero-value defaults that cmp.Or replaces" -m "Phase 4 design §6.1, D132, D134, D138: if x == <zero> { x = d }, with no init and no else and a body of exactly that one assignment, is reported at the if with x = cmp.Or(x, d), and a run of such ifs on the same x in one statement list is reported once, at the first, with every fallback in order. The zero is written as a literal of x's own type (\"\", 0, 0.0, 0x0, false) or is nil; a named constant, a conversion, and an interface compared with 0, false or \"\" (whose zero is nil, so cmp.Or would keep an interface holding 0) are not zeros. x is comparable, not error and not a type parameter, and is a local variable or parameter, or a field chain rooted in one that dereferences no pointer (exprident.Direct); a package-level or qualified variable is skipped, as is a local that a function literal captures or whose address, or a part's, is taken explicitly or implicitly (a pointer-receiver call), because cmp.Or writes x even when it is set and another goroutine may be reading it (probed with -race). d is a constant expression or a Direct reference other than x, of a type identical to x's; a float or complex x needs a constant d, because when x and a variable d are both zero the if leaves x as d, which may be -0.0, where cmp.Or returns +0.0 (probed). When the statement before the first if is x := a declaring x and a has a type of its own, the message folds it: x := cmp.Or(a, d), with a over 40 characters printed as an ellipsis; a constant, comparison or shift initializer is not folded, since cmp.Or infers its type from its arguments (cmp.Or(0, 2.0) is a float64, cmp.Or(1<<s, 'a') a rune; probed). Nothing is reported where cmp written at the if would not mean the standard library's cmp: a local cmp, or an import of another package named cmp." -m "Two helpers land with this first consumer. exprident.OwnType holds newval's \"non-constant call, identifier, selector, index, dereference, type assertion or slice expression\" test, which newval now calls (DRY tier A: one rule, \"this expression's type does not come from its context\", in two places). objident.PackageAt reports whether a suggestion that writes a standard package name at a position means that package. Both have analysistest probes." -m "The current/ fixture adds cmpor.go:5. RULES.md gains TR-cmpor, and GS-77 becomes PARTIAL with Phase —. The upstream golden stays at 223. Churn: stormglass 4, fleet-cli 2, diyddns 5; the design expected 4/2/4, and the fifth, store/sessions.go:62, guards a field of a value parameter, which §6.1 condition 3 reports." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git commit -m "feat(cmpor): report zero-value defaults that cmp.Or replaces" -m "Phase 4 design §6.1, D132, D134, D138: if x == <zero> { x = d }, with no init and no else and a body of exactly that one assignment, is reported at the if with x = cmp.Or(x, d), and a run of such ifs on the same x in one statement list is reported once, at the first, with every fallback in order. The zero is written as a literal of x's own type (\"\", 0, 0.0, 0x0, false) or is nil; a named constant, a conversion, and an interface compared with 0, false or \"\" (whose zero is nil, so cmp.Or would keep an interface holding 0) are not zeros. x is comparable, not error and not a type parameter, and is a local variable or parameter, or a field chain rooted in one that dereferences no pointer (exprident.Direct); a package-level or qualified variable is skipped, as is a local that a function literal captures or whose address, or a part's, is taken explicitly or implicitly (a pointer-receiver call), because cmp.Or writes x even when it is set and another goroutine may be reading it (probed with -race). d is a constant expression or a Direct reference other than x, of a type identical to x's; a float or complex x needs a constant d, because when x and a variable d are both zero the if leaves x as d, which may be -0.0, where cmp.Or returns +0.0 (probed). When the statement before the first if is x := a declaring x and a has a type of its own, the message folds it: x := cmp.Or(a, d), with a over 40 characters printed as an ellipsis; a constant, comparison or shift initializer is not folded, since cmp.Or infers its type from its arguments (cmp.Or(0, 2.0) is a float64, cmp.Or(1<<s, 'a') a rune; probed). An initializer that runs a call or receive is folded only when every fallback is a constant: the spec leaves a variable read unordered against a call, so cmp.Or(f(), d) may read d before f writes it. Nothing is reported where cmp written at the if would not mean the standard library's cmp: a local cmp, or an import of another package named cmp." -m "Three helpers land with this first consumer. exprident.OwnType is newval's ownType moved unchanged (a non-constant, non-nil call, identifier, selector, index or instantiation, dereference, type assertion or slice expression that is not a generic function left to type inference), which newval now calls (DRY tier A: one rule, \"this expression's type does not come from its context\", in two places). exprident.CallFree is newval's callFree moved unchanged (no call, receive or function literal, other than conversions, len and cap): the spec's evaluation-order rule that newval's condition 6 and cmpor's fold both apply. objident.PackageAt reports whether a suggestion that writes a standard package name at a position means that package. Both have analysistest probes." -m "The current/ fixture adds cmpor.go:5. RULES.md gains TR-cmpor, and GS-77 becomes PARTIAL with Phase —. The upstream golden stays at 223. Churn: stormglass 4, fleet-cli 2, diyddns 5; the design expected 4/2/4, and the fifth, store/sessions.go:62, guards a field of a value parameter, which §6.1 condition 3 reports." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -4564,17 +4927,63 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 ---
 
-### Task 5: `oncefunc` (design §6.2, D139; GS-74)
+### Task 5: `testident.CanStop` and `oncefunc` (design §6.2, D139; GS-74)
 
 **Files:**
-- Create: `analyzers/oncefunc/doc.go`, `analyzers/oncefunc/oncefunc.go`, `analyzers/oncefunc/oncefunc_test.go`, `analyzers/oncefunc/testdata/go120/a.go`, `analyzers/oncefunc/testdata/go120/go.mod`, `analyzers/oncefunc/testdata/go121/a.go`, `analyzers/oncefunc/testdata/go121/a_test.go`, `analyzers/oncefunc/testdata/go121/gen.go`, `analyzers/oncefunc/testdata/go121/go.mod`, `analyzers/oncefunc/testdata/go121/ignored.go`, `analyzers/oncefunc/testdata/go121/local.go`, `analyzers/oncefunc/testdata/go121/shadow.go`, `e2e/testdata/current/oncefunc.go`
-- Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `tricorder.go`
+- Create: `analyzers/oncefunc/doc.go`, `analyzers/oncefunc/oncefunc.go`, `analyzers/oncefunc/oncefunc_test.go`, `analyzers/oncefunc/testdata/go120/a.go`, `analyzers/oncefunc/testdata/go120/go.mod`, `analyzers/oncefunc/testdata/go121/a.go`, `analyzers/oncefunc/testdata/go121/a_test.go`, `analyzers/oncefunc/testdata/go121/cmd/main.go`, `analyzers/oncefunc/testdata/go121/gen.go`, `analyzers/oncefunc/testdata/go121/go.mod`, `analyzers/oncefunc/testdata/go121/ignored.go`, `analyzers/oncefunc/testdata/go121/local.go`, `analyzers/oncefunc/testdata/go121/shadow.go`, `e2e/testdata/current/oncefunc.go`, `internal/testident/testdata/stop/go.mod`, `internal/testident/testdata/stop/stop.go`
+- Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `internal/testident/doc.go`, `internal/testident/testident.go`, `internal/testident/testident_test.go`, `tricorder.go`
 
 **Interfaces:**
 - Consumes: `objident.PackageAt` (Task 4); `typeident`, `scope.Files`, `gover.FileAtLeast` (existing).
-- Produces: `oncefunc.Analyzer` (name `oncefunc`).
+- Produces: `testident.CanStop(t types.Type) bool` (whether a value of type `t` can stop its goroutine with `runtime.Goexit`: `*testing.T`, `*testing.B`, `*testing.F`, `testing.TB`); `oncefunc.Analyzer` (name `oncefunc`).
 
-- [ ] **Step 1: Write the failing tests.** `oncefunc` has `testdata/go121` (package-level and function-local shapes, every message variant, every Ignores bullet including struct fields, parameters, loops and literals around the `Do`, shadowed `sync`) and `testdata/go120` (below the gate, silent).
+- [ ] **Step 1: Write the failing tests.** `oncefunc` has `testdata/go121` (package-level and function-local shapes, every message variant, every Ignores bullet including struct fields, parameters, loops and literals around the `Do`, shadowed `sync`, and plan ruling R10's skips: a `Do` literal that touches a `testing` value or calls `runtime.Goexit`, `init`, `main` in package `main`, generic wrappers) and `testdata/go120` (below the gate, silent).
+
+In `internal/testident/testident_test.go`, make this replacement. The "Replace" text appears exactly once in the file.
+
+Replacement 1 of 1. Replace
+
+```go
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportMethods, "./...")
+}
+```
+
+with
+
+```go
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportMethods, "./...")
+}
+
+// reportCanStop reports, at every call canstop(e) in the testdata, whether
+// CanStop accepts e's type.
+var reportCanStop = &analysis.Analyzer{
+	Name: "reportcanstop",
+	Doc:  "reports what testident.CanStop finds",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "canstop" {
+					verdict := "cannot stop"
+					if CanStop(pass.TypesInfo.TypeOf(call.Args[0])) {
+						verdict = "can stop"
+					}
+					pass.Reportf(call.Pos(), "%s", verdict)
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestCanStop(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "stop"), reportCanStop, "./...")
+}
+```
 
 Create `analyzers/oncefunc/oncefunc_test.go`:
 
@@ -4736,6 +5145,13 @@ func inIf(ok bool, ch chan int) func() {
 	}
 	return nil
 }
+
+// main outside package main is an ordinary function.
+var mainOnce sync.Once
+
+func main() {
+	mainOnce.Do(func() {}) // want `^sync\.Once mainOnce only guards main; use sync\.OnceFunc\(`
+}
 ```
 
 Create `analyzers/oncefunc/testdata/go121/a_test.go`:
@@ -4762,6 +5178,81 @@ func TestFixture(t *testing.T) {
 	if sharedFixture() == nil {
 		t.Fatal("nil fixture")
 	}
+}
+
+// A Do literal that can stop the test is not reported: t.Skip, t.Fatal and
+// require.X(t, ...) call runtime.Goexit, which sync.OnceFunc and OnceValue
+// turn into panic(nil).
+func TestSkipInDo(t *testing.T) {
+	var once sync.Once
+	var c *Config
+	get := func() *Config {
+		once.Do(func() {
+			if testing.Short() {
+				t.Skip("no server")
+			}
+			c = load()
+		})
+		return c
+	}
+	_ = get()
+}
+
+func TestFatalInDo(t *testing.T) {
+	var once sync.Once
+	start := func() {
+		once.Do(func() {
+			if _, err := loadErr(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	start()
+}
+
+func mustLoad(tb testing.TB) *Config {
+	tb.Helper()
+	return load()
+}
+
+func TestHelperInDo(t *testing.T) {
+	var once sync.Once
+	var c *Config
+	get := func() *Config {
+		once.Do(func() { c = mustLoad(t) })
+		return c
+	}
+	_ = get()
+}
+
+// A package-level testing.TB counts too.
+var (
+	tbOnce sync.Once
+	tbVal  testing.TB
+)
+
+func useTB() { tbOnce.Do(func() { tbVal.Log("once") }) }
+```
+
+Create `analyzers/oncefunc/testdata/go121/cmd/main.go`:
+
+```go
+package main
+
+import "sync"
+
+var (
+	mainOnce sync.Once
+	helpOnce sync.Once
+)
+
+// main in package main is not a function a variable can replace.
+func main() {
+	mainOnce.Do(func() { help() })
+}
+
+func help() {
+	helpOnce.Do(func() {}) // want `^sync\.Once helpOnce only guards help; use sync\.OnceFunc\(`
 }
 ```
 
@@ -4794,7 +5285,10 @@ Create `analyzers/oncefunc/testdata/go121/ignored.go`:
 ```go
 package a
 
-import "sync"
+import (
+	"runtime"
+	"sync"
+)
 
 // Two wrappers share one Once.
 var (
@@ -4989,6 +5483,24 @@ func Dead() *Config {
 	return deadVal
 	panic("unreachable")
 }
+
+// A Do literal that calls runtime.Goexit: the Once* functions turn it into
+// panic(nil).
+var exitOnce sync.Once
+
+func exitOnly() { exitOnce.Do(func() { runtime.Goexit() }) }
+
+// init and a generic function: neither can become a package-level
+// sync.OnceFunc variable. A generic wrapper shares its Once across every
+// instantiation.
+var (
+	pkgInitOnce sync.Once
+	genericOnce sync.Once
+)
+
+func init() { pkgInitOnce.Do(func() { setup() }) }
+
+func Generic[T any]() { genericOnce.Do(func() {}) }
 ```
 
 Create `analyzers/oncefunc/testdata/go121/local.go`:
@@ -5128,17 +5640,91 @@ func shadowed() func() {
 }
 ```
 
+Create `internal/testident/testdata/stop/go.mod`:
+
+```
+module stop
+
+go 1.26
+```
+
+Create `internal/testident/testdata/stop/stop.go`:
+
+```go
+package stop
+
+import "testing"
+
+func canstop(e any) {}
+
+type embeds struct{ testing.TB }
+
+type wrapper struct{ *testing.T }
+
+func values(t *testing.T, b *testing.B, f *testing.F, tb testing.TB, e embeds, w wrapper, pb *testing.PB, m *testing.M) {
+	canstop(t)  // want `^can stop$`
+	canstop(b)  // want `^can stop$`
+	canstop(f)  // want `^can stop$`
+	canstop(tb) // want `^can stop$`
+	canstop(*t) // want `^cannot stop$`
+	canstop(e)  // want `^cannot stop$`
+	canstop(w)  // want `^cannot stop$`
+	canstop(pb) // want `^cannot stop$`
+	canstop(m)  // want `^cannot stop$`
+}
+```
+
 - [ ] **Step 2: Run them to verify they fail**
 
 Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy go test -count=1 ./analyzers/oncefunc
+rtk proxy go test -count=1 ./internal/testident ./analyzers/oncefunc
 ```
-Expected: `no non-test Go files` and `[build failed]` (for `analyzers/oncefunc`).
+Expected: `internal/testident/testident_test.go:…: undefined: CanStop` with `FAIL	github.com/jacaudi/tricorder/internal/testident [build failed]`, and `no non-test Go files` with `[build failed]` (for `analyzers/oncefunc`).
 
 - [ ] **Step 3: Implement.**
+
+In `internal/testident/doc.go`, make this replacement. The "Replace" text appears exactly once in the file.
+
+Replacement 1 of 1. Replace
+
+```go
+// Package testident identifies calls on the testing package's types and
+// names testify's assertion packages, for the analyzers that check tests.
+```
+
+with
+
+```go
+// Package testident identifies calls on the testing package's types and the
+// values that can stop a test, and names testify's assertion packages, for the
+// analyzers that check tests.
+```
+
+In `internal/testident/testident.go`, make this replacement. The "Replace" text appears exactly once in the file.
+
+Replacement 1 of 1. Replace
+
+```go
+	return ok && typeident.Is(ptr.Elem(), testingPath, string(recv))
+}
+```
+
+with
+
+```go
+	return ok && typeident.Is(ptr.Elem(), testingPath, string(recv))
+}
+
+// CanStop reports whether t is *testing.T, *testing.B, *testing.F or
+// testing.TB, whose Fatal, Skip and FailNow methods stop the running test
+// with runtime.Goexit. A struct that embeds one is not recognised (D115).
+func CanStop(t types.Type) bool {
+	return IsPtr(t, T) || IsPtr(t, B) || IsPtr(t, F) || typeident.Is(t, testingPath, string(TB))
+}
+```
 
 Create `analyzers/oncefunc/doc.go`:
 
@@ -5164,6 +5750,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/testident"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
@@ -5212,7 +5799,7 @@ func run(pass *analysis.Pass) (any, error) {
 			}
 			switch n := n.(type) {
 			case *ast.FuncDecl:
-				if n.Recv == nil && n.Body != nil {
+				if n.Recv == nil && n.Body != nil && replaceable(pass, n) {
 					c.check(n.Type, n.Body, n.Name.Name, nil)
 				}
 			case *ast.FuncLit:
@@ -5225,6 +5812,14 @@ func run(pass *analysis.Pass) (any, error) {
 		})
 	}
 	return nil, nil
+}
+
+// replaceable reports whether a package-level variable can replace fn: fn is
+// not init, not main in package main, and not generic, since a generic
+// wrapper shares its Once across every instantiation.
+func replaceable(pass *analysis.Pass, fn *ast.FuncDecl) bool {
+	name := fn.Name.Name
+	return name != "init" && (name != "main" || pass.Pkg.Name() != "main") && fn.Type.TypeParams == nil
 }
 
 // kept reports whether parent keeps a function literal for later calls: the
@@ -5247,7 +5842,7 @@ func (c *checker) check(ftype *ast.FuncType, body *ast.BlockStmt, wrapper string
 		return
 	}
 	call, once := c.doCall(body.List[0])
-	if call == nil || c.uses[once] != 1 || !c.owned(once, stack) {
+	if call == nil || c.uses[once] != 1 || !c.owned(once, stack) || mayExit(c.pass.TypesInfo, call.Args[0]) {
 		return
 	}
 	var results []string
@@ -5268,6 +5863,27 @@ func (c *checker) check(ftype *ast.FuncType, body *ast.BlockStmt, wrapper string
 		use = "sync.OnceValues(func() (" + strings.Join(results, ", ") + ") { … })"
 	}
 	c.pass.Reportf(call.Pos(), "sync.Once %s only guards %s; use %s, which re-panics on every call after a panic where Once.Do returns silently (Go 1.21)", once.Name(), wrapper, use)
+}
+
+// mayExit reports whether the Do literal lit can call runtime.Goexit, which
+// the Once functions turn into panic(nil): it calls runtime.Goexit or
+// mentions a value that can stop a test (testident.CanStop), as t.Skip,
+// t.Fatal and require.X(t, ...) do.
+func mayExit(info *types.Info, lit ast.Expr) bool {
+	found := false
+	ast.Inspect(lit, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			found = objident.PkgFunc(info, n, "runtime") == "Goexit"
+		case ast.Expr:
+			found = testident.CanStop(info.TypeOf(n))
+		}
+		return !found
+	})
+	return found
 }
 
 // doCall returns the call and its Once when stmt is once.Do(func() { ... })
@@ -5373,9 +5989,9 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy go test -count=1 ./analyzers/oncefunc
+rtk proxy go test -count=1 ./internal/testident ./analyzers/oncefunc
 ```
-Expected: `ok  	github.com/jacaudi/tricorder/analyzers/oncefunc` (one line per package).
+Expected: `ok  	github.com/jacaudi/tricorder/internal/testident`, `ok  	github.com/jacaudi/tricorder/analyzers/oncefunc` (one line per package).
 
 - [ ] **Step 5: Register it, and add its `current/` fixture, golden line and RULES.md rows.**
 
@@ -5412,7 +6028,7 @@ with
 
 ```markdown
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
-| <a id="tr-oncefunc"></a>TR-oncefunc | Package-level or local `sync.Once` that only guards one parameterless function → `sync.OnceFunc` / `OnceValue` / `OnceValues` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D139; Phase 4 design §6.2 | tricorder `oncefunc` | ENFORCED | P4 |
+| <a id="tr-oncefunc"></a>TR-oncefunc | Package-level or local `sync.Once` that only guards one parameterless function → `sync.OnceFunc` / `OnceValue` / `OnceValues` (no auto-fix). "Referenced nowhere else in the package" sees test files only under golangci-lint's `run.tests: true`, the default and this repo's config | modern-go-guidelines Go 1.21; D132, D139; Phase 4 design §6.2 | tricorder `oncefunc` | ENFORCED | P4 |
 ```
 
 Replacement 2 of 2. Replace
@@ -5554,8 +6170,8 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy git add RULES.md analyzers/oncefunc analyzers/oncefunc/doc.go analyzers/oncefunc/oncefunc.go analyzers/oncefunc/oncefunc_test.go e2e/testdata/current/expected.txt e2e/testdata/current/oncefunc.go tricorder.go
-rtk proxy git commit -m "feat(oncefunc): report a sync.Once that only guards one function" -m "Phase 4 design §6.2, D132, D134, D139: a wrapper with no parameters, no named results and one or two statements, whose first statement is once.Do(func() { ... }), is reported at the Do call. The wrapper is a package-level function without a receiver whose once is an unexported package-level variable, or a function literal that is assigned, declared or returned (not run at once, started or passed on) whose once is a local of the enclosing function. once is declared as var once sync.Once with no value, so never a field, a pointer, an embedded Once, a parameter (a Once passed in may already have run) or a := variable, and it is referenced nowhere else in the package. A second statement return v or return v, e asks for variables of the same kind, of exactly the corresponding result types, declared with no value and referenced only in the Do literal and that return. One statement suggests sync.OnceFunc, return v sync.OnceValue and return v, e sync.OnceValues, with the result types printed as written; the message names the one difference, that the Once functions re-panic on every call after a panic where Once.Do returns silently (probed). A literal that a loop or an enclosing function literal can evaluate more than once per once (or per result variable) is skipped: those closures share the one Once, where a sync.OnceFunc per evaluation would run the function once per closure (probed: 1 run against 3). A named function passed to Do, a method, three results, a bare return and an exported Once or result variable are ignored. Nothing is reported where sync written at the Do call would not mean the standard library's sync (objident.PackageAt)." -m "The current/ fixture adds oncefunc.go:12. RULES.md gains TR-oncefunc, and GS-74 becomes PARTIAL with Phase —, missing the declined struct-field shape. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 0, diyddns 0, as the design expected." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git add RULES.md analyzers/oncefunc analyzers/oncefunc/doc.go analyzers/oncefunc/oncefunc.go analyzers/oncefunc/oncefunc_test.go e2e/testdata/current/expected.txt e2e/testdata/current/oncefunc.go internal/testident internal/testident/doc.go internal/testident/testident.go internal/testident/testident_test.go tricorder.go
+rtk proxy git commit -m "feat(oncefunc): report a sync.Once that only guards one function" -m "Phase 4 design §6.2, D132, D134, D139: a wrapper with no parameters, no named results and one or two statements, whose first statement is once.Do(func() { ... }), is reported at the Do call. The wrapper is a package-level function without a receiver whose once is an unexported package-level variable, or a function literal that is assigned, declared or returned (not run at once, started or passed on) whose once is a local of the enclosing function. once is declared as var once sync.Once with no value, so never a field, a pointer, an embedded Once, a parameter (a Once passed in may already have run) or a := variable, and it is referenced nowhere else in the package. A second statement return v or return v, e asks for variables of the same kind, of exactly the corresponding result types, declared with no value and referenced only in the Do literal and that return. One statement suggests sync.OnceFunc, return v sync.OnceValue and return v, e sync.OnceValues, with the result types printed as written; the message names the one difference, that the Once functions re-panic on every call after a panic where Once.Do returns silently (probed). A literal that a loop or an enclosing function literal can evaluate more than once per once (or per result variable) is skipped: those closures share the one Once, where a sync.OnceFunc per evaluation would run the function once per closure (probed: 1 run against 3). A named function passed to Do, a method, three results, a bare return and an exported Once or result variable are ignored. Nothing is reported where sync written at the Do call would not mean the standard library's sync (objident.PackageAt). A Do literal that can call runtime.Goexit is skipped, because the Once functions turn it into panic(nil): one that calls runtime.Goexit, or mentions a value of type *testing.T, *testing.B, *testing.F or testing.TB (t.Skip, t.Fatal, require.X(t, ...), a helper taking t; the new testident.CanStop). init, main in package main and a generic wrapper, which shares its Once across instantiations, are not replaceable by a package-level variable and are skipped too." -m "The current/ fixture adds oncefunc.go:12. RULES.md gains TR-oncefunc, noting that \"referenced nowhere else in the package\" sees test files only under golangci-lint's run.tests: true (the default and this repo's config), and GS-74 becomes PARTIAL with Phase —, missing the declined struct-field shape. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 0, diyddns 0, as the design expected." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -6640,7 +7256,9 @@ with
   functions re-panic on every call after the function panics. A `sync.Once` struct field is not
   reported: the replacement needs a func field set in a constructor, which breaks zero-value use.
   The rewrite of the package-level shape still leaves one package-level variable, which
-  gochecknoglobals reports outside `cmd/` and tests.
+  gochecknoglobals reports outside `cmd/` and tests. A `Do` literal that can call
+  `runtime.Goexit` (`t.Fatal`, `t.Skip`) is not reported: the `Once*` functions turn it into a
+  panic.
 - **`cmp.Or` (Go 1.22).** `cmpor` reports `if x == <zero> { x = d }` and chains of them. `cmp.Or`
   writes `x` even when it is already set, so it is reported only for locals, parameters and
   fields of local values; a package-level variable or a field reached through a pointer may be
@@ -6663,7 +7281,7 @@ Replacement 1 of 4. Replace
 with
 
 ```markdown
-## Phase 4: Modern-idiom gaps (done 2026-10-14)
+## Phase 4: Modern-idiom gaps (done 2026-10-15)
 ```
 
 Replacement 2 of 4. Replace
@@ -6679,9 +7297,9 @@ with
 - **Slice 4b done** (`docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`): the
   Phase 1 forms (`sprintfbytes` spread calls and the form-2 nil note, D141; `benchloop` with
   `b.N` after the loop, D142; `newval` non-constant initializers, D143); the analyzers `cmpor`,
-  `oncefunc` and `sortedkeys`; `exprident.OwnType` and `objident.PackageAt`; their
-  `modern-go-guidelines` local deltas. Phase 4 is done: no RULES.md row is left GAP or PARTIAL
-  with Phase `P4`.
+  `oncefunc` and `sortedkeys`; `exprident.OwnType` and `CallFree`, `objident.PackageAt` and
+  `testident.CanStop`; their `modern-go-guidelines` local deltas. Phase 4 is done: no RULES.md
+  row is left GAP or PARTIAL with Phase `P4`.
 ```
 
 Replacement 3 of 4. Replace
@@ -6719,6 +7337,8 @@ Follow-ups (unscheduled):
   literal (`x := f(T{A: 1})`), whose field keys fail condition 5's scope lookup; and
   declarations in `case` and `select` clause bodies, which are never reported.
 - D132's fix candidates: `clear(m)` for maps whose key type cannot hold NaN, and `slices.Index`.
+- `objident.PackageAt` for the five slice-4a rules that name `slices`, `maps` or `bytes`
+  (`sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc`, `appendclone`).
 ```
 
 3. In `README.md` (design §12: the rule count), make this replacement. The "Replace" text appears exactly once in the file.
@@ -6795,9 +7415,9 @@ when the output is empty (`docs/designs/2026-10-14-go-tricorder-phase4-design.md
 
 ```
 
-5. In `docs/designs/2026-10-14-go-tricorder-phase4-design.md` (the carried slice-4a note on §5.2's known false positives), make this replacement. The "Replace" text appears exactly once in the file.
+5. In `docs/designs/2026-10-14-go-tricorder-phase4-design.md` (the carried slice-4a note on §5.2's known false positives), make these 4 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
-Replacement 1 of 1. Replace
+Replacement 1 of 4. Replace
 
 ```markdown
   `IndexFunc` searches the original. Suppress with a justified nolint.
@@ -6811,6 +7431,57 @@ with
   **Amended after slice 4a:** the same false positive also applies to `for i := range s` when
   `C` reads `s[i]` (the range evaluates `s` once, but each `s[i]` re-reads it), and to a call in
   `C` that mutates `s`.
+```
+
+Replacement 2 of 4. Replace
+
+```markdown
+
+### 6.2 `oncefunc` (GS-74; go1.21; D139)
+```
+
+with
+
+```markdown
+
+  **Amended after slice 4b:** D138's skip list misfiles diyddns `store/sessions.go:62`, a field
+  of a value parameter, which condition 3 reports; the measured churn is 4/2/5. The fold also
+  needs an `a` with no call or receive, unless every `d` is a constant: the spec leaves a
+  variable read unordered against a call, so `cmp.Or(f(), d)` may read `d` before `f` writes it.
+
+### 6.2 `oncefunc` (GS-74; go1.21; D139)
+```
+
+Replacement 3 of 4. Replace
+
+```markdown
+  named function passed to `Do`.
+```
+
+with
+
+```markdown
+  named function passed to `Do`.
+
+  **Amended after slice 4b:** also ignored: a `Do` literal that can call `runtime.Goexit` (it
+  calls it, or mentions a `*testing.T`, `*testing.B`, `*testing.F` or `testing.TB` value), which
+  the `Once*` functions turn into `panic(nil)`; and `init`, `main` in package `main` and generic
+  wrappers, which no package-level variable can replace.
+```
+
+Replacement 4 of 4. Replace
+
+```markdown
+  untyped, so `new(e)` could be `*bool` or `*int`, not `*T`.
+```
+
+with
+
+```markdown
+  untyped, so `new(e)` could be `*bool` or `*int`, not `*T`.
+
+  **Amended after slice 4b:** a generic function left to type inference (`var f func(int) = g`,
+  or `g2[int]` of a two-parameter `g2`) is excluded too, since `new(g)` does not compile.
 ```
 
 - [ ] **Step 2: Check the text.**
@@ -6842,7 +7513,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
 rtk proxy git add docs/proposed/modern-go-guidelines.md docs/roadmap.md README.md docs/designs/2026-09-27-go-tricorder-design.md docs/designs/2026-10-14-go-tricorder-phase4-design.md
-rtk proxy git commit -m "docs: slice-4b local deltas, Phase 4 done, README and amendment notes" -m "Phase 4 design §11 and §12: docs/proposed/modern-go-guidelines.md gains the three slice-4b local deltas (sync.OnceFunc, OnceValue and OnceValues; cmp.Or; slices.Collect and slices.Sorted with maps.Keys) and amends the b.Loop, fmt.Appendf and new(expr) bullets; the clear bullet now reads \"An array loop is not reported; write clear(a[:]).\" and the maps.DeleteFunc bullet is wrapped. The roadmap marks slice 4b and Phase 4 done, replaces the stale Phase 1 forms bullet, and adds a Follow-ups (unscheduled) sub-list: clear(a[:]) for arrays; newval's composite-literal and var x T; &x forms; the two newval misses found in slice 4b (a keyed composite inside a non-constant initializer, and declarations in case and select bodies); and D132's fix candidates. The README counts thirty-nine rules, wrapped to 100 columns. The Phase 1 design's §6.7, §6.9 and §6.10 gain amendment notes for D143, D142 and D141, and the Phase 4 design's §5.2 known false positive gains a note that it also applies to for i := range s with s[i] in the condition, and to a call in the condition that mutates s. No RULES.md row is left GAP or PARTIAL with Phase P4. No finding changes." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git commit -m "docs: slice-4b local deltas, Phase 4 done, README and amendment notes" -m "Phase 4 design §11 and §12: docs/proposed/modern-go-guidelines.md gains the three slice-4b local deltas (sync.OnceFunc, OnceValue and OnceValues; cmp.Or; slices.Collect and slices.Sorted with maps.Keys) and amends the b.Loop, fmt.Appendf and new(expr) bullets; the clear bullet now reads \"An array loop is not reported; write clear(a[:]).\" and the maps.DeleteFunc bullet is wrapped. The roadmap marks slice 4b and Phase 4 done (2026-10-15), replaces the stale Phase 1 forms bullet, and adds a Follow-ups (unscheduled) sub-list: clear(a[:]) for arrays; newval's composite-literal and var x T; &x forms; the two newval misses found in slice 4b (a keyed composite inside a non-constant initializer, and declarations in case and select bodies); D132's fix candidates; and objident.PackageAt for the five slice-4a rules that name slices, maps or bytes (sliceindex, minmaxloop, reverseloop, deletefunc, appendclone). The README counts thirty-nine rules, wrapped to 100 columns. The Phase 1 design's §6.7, §6.9 and §6.10 gain amendment notes for D143, D142 and D141, and the Phase 4 design's §5.2 known false positive gains a note that it also applies to for i := range s with s[i] in the condition, and to a call in the condition that mutates s; §6.1 notes that D138's skip list misfiles diyddns store/sessions.go:62 (a value parameter, reported per condition 3; churn 4/2/5) and the fold's call-order condition; §6.2 notes the runtime.Goexit, init, main and generic-wrapper ignores; §7.3 notes the generic-function exclusion. The oncefunc local delta notes that a Do literal that can call runtime.Goexit is not reported. No RULES.md row is left GAP or PARTIAL with Phase P4. No finding changes." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -6886,8 +7557,8 @@ Each is recorded here with why it is not fixed in this slice; the slice handoff 
 
 | Finding | Why parked |
 |---|---|
-| The six slice-4a rules name `slices`, `maps` and `bytes` in messages without `objident.PackageAt` (R12) | Report-only rules: a shadowed name makes the advice less literal, never wrong code. A follow-up once a fix is offered (D132's fix candidates) |
+| Five slice-4a rules name `slices`, `maps` and `bytes` in messages without `objident.PackageAt` (R12) | Report-only rules: a shadowed name makes the advice less literal, never wrong code. A follow-up once a fix is offered (D132's fix candidates) |
 | `newval` misses an initializer holding a keyed composite (`x := f(T{A: 1})`) and declarations inside `case`/`select` clause bodies | Present before this slice, not regressions; listed in the roadmap's follow-ups by Task 7 |
 | `benchloop` misses a helper that reads `b.N` before the loop (R6) | §7.2 is lexical by design; detecting it needs interprocedural analysis |
 | Churn totals (not per-rule counts) vary by one or two between runs on diyddns | revive's `package-naming` and `epoch-naming` are nondeterministic; tricorder counts are stable, and only those are compared |
-| Slice-4a deferred minors not touched here (`final-review-ledger-items.md` of the 4a run: `Same`/`Pure` accept allocating conversions, doc wording in `exprident`/`stmtident`, the `deletefunc` map-root reassignment false positive) | The 4a final review triaged each as fine to carry; none touches a file this slice changes except where noted in a task |
+| Slice-4a deferred minors not touched here (`~/src/github/go-tricorder/.superpowers/sdd/2026-10-14-go-tricorder-phase4a-implementation/final-review-ledger-items.md`: `Same`/`Pure` accept allocating conversions, doc wording in `exprident`/`stmtident`, the `deletefunc` map-root reassignment false positive) | The 4a final review triaged each as fine to carry; Task 3's `clearloop.go` edit only moves its shadowed-`clear` check onto `objident.PredeclaredAt` |
