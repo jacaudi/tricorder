@@ -125,3 +125,23 @@ func gomockLike(t reporter) func() {
 		once.Do(func() { t.Fatalf("x") })
 	}
 }
+
+// A method of package testing reached through an embedded field stops the
+// test as t.Fatal does.
+type embedsTB struct{ testing.TB }
+
+func embeddedTB(e embedsTB) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() { e.Fatal("x") })
+	}
+}
+
+type embedsT struct{ *testing.T }
+
+func embeddedT(h embedsT) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() { h.Skip("x") })
+	}
+}

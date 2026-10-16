@@ -129,7 +129,10 @@ func (c *checker) check(ftype *ast.FuncType, body *ast.BlockStmt, wrapper string
 // mayExit reports whether the Do literal lit can call runtime.Goexit, which
 // the Once functions turn into panic(nil): it calls runtime.Goexit, or any
 // expression in it, a call result included, has a type that can stop a test
-// (testident.CanStop), as t.Skip, s.T().Fatal and require.X(t, ...) do.
+// (testident.CanStop), as t.Skip, s.T().Fatal and require.X(t, ...) do, or it
+// calls a method of package testing or testify's require through any value
+// (testident.StopsVia), as an embedded testing.TB, require.New(t) and a
+// suite's s.Require() do.
 func mayExit(info *types.Info, lit ast.Expr) bool {
 	found := false
 	ast.Inspect(lit, func(n ast.Node) bool {
@@ -139,6 +142,9 @@ func mayExit(info *types.Info, lit ast.Expr) bool {
 		if e, ok := n.(ast.Expr); ok {
 			call, isCall := e.(*ast.CallExpr)
 			found = isCall && objident.PkgFunc(info, call, "runtime") == "Goexit" || testident.CanStop(info.TypeOf(e))
+			if sel, isSel := e.(*ast.SelectorExpr); isSel && testident.StopsVia(info, sel) {
+				found = true
+			}
 		}
 		return !found
 	})

@@ -73,3 +73,33 @@ var reportCanStop = &analysis.Analyzer{
 func TestCanStop(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "stop"), reportCanStop, "./...")
 }
+
+// reportStopsVia reports, at every call stopsvia(sel) in the testdata,
+// whether StopsVia accepts the selector sel.
+var reportStopsVia = &analysis.Analyzer{
+	Name: "reportstopsvia",
+	Doc:  "reports what testident.StopsVia finds",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "stopsvia" {
+					verdict := "does not stop"
+					if sel, ok := call.Args[0].(*ast.SelectorExpr); ok && StopsVia(pass.TypesInfo, sel) {
+						verdict = "stops"
+					}
+					pass.Reportf(call.Pos(), "%s", verdict)
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestStopsVia(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "stopsvia"), reportStopsVia, "./...")
+}
