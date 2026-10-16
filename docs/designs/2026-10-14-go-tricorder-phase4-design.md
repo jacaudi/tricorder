@@ -85,7 +85,7 @@ written, unless the row says otherwise.
 | D148 | `gcl:build` freshness | `.taskfiles/go.yml`'s `gcl:build` gains a `status:` check that the binary's Go version equals `go env GOVERSION` (§8). It lands as **task 4a-1**, not in 4b | jacaudi ("add parked to the phase 4 brainstorm"). Placement is Default; it was described to jacaudi as part of 4b, and it moves first because every later task in both runs builds through it. Root cause, 2026-10-13: after `brew upgrade go` (1.27.1 → 1.27.2), the stale binary silently dropped two type-aware revive findings, which broke the e2e golden. Task 3.53.1 behaviour verified in a scratch Taskfile: with both `sources` and `status`, the task is up to date only when both pass |
 | D149 | Churn corpora | D58 unchanged: stormglass `aef62c4`, fleet-cli `b06d236`, diyddns `0d476ac`, and go-tricorder itself. The golangci-lint and x/ module figures in this design are design evidence only; runs do not re-measure them | Default. The three corpora are already fairly modern (loop rules: 0 hits), so the wider sample is what showed precision |
 | D150 | Overlap with upstream | Re-checked as the roadmap requires, against x/tools v0.50.0 (the golangci-lint v2.14.0 pin), staticcheck v0.8.1, go-critic v0.15.0 and revive v1.17.0. None of the nine new rules is in `modernize.Suite`, and no enabled linter reports their shapes. Notes: modernize `appendclipped` and `fmtappendf` exist but are outside the suite; `slicessort` and revive `use-slices-sort` fire on the sort line `sortedkeys` also covers; prealloc flags `sortedkeys`' nil seeds; go-critic `badSyncOnceFunc` is complementary | Default. Roadmap Phase 4: "re-check that the current x/tools modernize suite (at the golangci-lint pin) hasn't added it" |
-| D151 | Test files | All nine new rules check `_test.go` files, as `newval` and `sprintfbytes` do | Default. The idioms apply equally in tests. prealloc is excluded in `_test.go`, so there `sortedkeys` is the only report on a nil seed |
+| D151 | Test files | All nine new rules check `_test.go` files (except `oncefunc`; see the §6.2 amendment), as `newval` and `sprintfbytes` do | Default. The idioms apply equally in tests. prealloc is excluded in `_test.go`, so there `sortedkeys` is the only report on a nil seed |
 
 ## 4. Slices and task order
 
@@ -121,7 +121,7 @@ test in the same commit. Each helper function lands with its first consumer: `st
 | 1 | `sprintfbytes`: spread arguments and the form-2 nil note (§7.1, D141) | fix | 0/0/0/0 | 223 |
 | 2 | `benchloop`: condition 2 (§7.2, D142) | fix | 0/0/0/0 | 223 |
 | 3 | `newval`: non-constant values (§7.3, D143) | fix | 0/1/1/0 | 223 |
-| 4 | `cmpor` (§6.1) | new | 4/2/4/0 | 223 |
+| 4 | `cmpor` (§6.1) | new | 4/2/5/0 | 223 |
 | 5 | `oncefunc` (§6.2) | new | 0/0/0/0 | 223 |
 | 6 | `sortedkeys` (§6.3) | new | 0/2/0/0 | 223 |
 | 7 | 4b closing: §11's 4b text, roadmap Phase 4 done, README rule count, Phase 1 design amendment notes (§12) | docs | — | 223 |
@@ -134,7 +134,7 @@ land. `cmpor`'s figures are the prototype's 5/2/8 minus the 5 hits D138 skips (s
 
 These points apply to every analyzer in this design (Phase 1 §4.2):
 - The rule ID is `Analyzer.Name`, and the message has the form `"<what is wrong>; <what to do> (Go 1.NN)"` (D135).
-- Generated files are skipped via `scope.Files`. `_test.go` files are checked (D151).
+- Generated files are skipped via `scope.Files`. `_test.go` files are checked (D151) (except `oncefunc`; see the §6.2 amendment).
 - `URL` is `https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-<name>`.
 - Each analyzer has the version gate D134 gives it, checked per file with `gover.FileAtLeast`.
   analysistest uses two sibling modules, as `sprintfbytes`, `benchloop` and `newval` do:
@@ -398,7 +398,7 @@ rules share: loops over every index of a slice, and statement lists"):
   A variable `d` is also skipped when its root is a local that a function literal captures or
   whose address is taken, and that is written after its declaration (named results count, since
   every return writes them): `cmp.Or` reads `d` even when `x` is set, where the `if` did not, so
-  the rewrite could race (probed with `-race`). A package-level `d` stays reported.
+  the rewrite could race (probed with `-race`). A package-level `d` is reported unless a function literal in the file reads it and the file writes it.
 
 ### 6.2 `oncefunc` (GS-74; go1.21; D139)
 - **Shapes reported**, in a file at go1.21 or later:

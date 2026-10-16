@@ -111,7 +111,7 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
   (`t.Fatal`, `t.Skip`) into a panic.
 - **`cmp.Or` (Go 1.22).** `cmpor` reports `if x == <zero> { x = d }` and chains of them. `cmp.Or`
   writes `x` even when it is already set, so it is reported only for locals, parameters and
-  fields of local values; a package-level variable or a field reached through a pointer may be
+  fields of local values, and not when a function literal captures `x` or its address is taken; a package-level variable or a field reached through a pointer may be
   shared, and the extra write can race. An `error` accumulator is not a default and is not
   reported.
 - **`slices.Collect` / `slices.Sorted` with `maps.Keys` (Go 1.23).** `sortedkeys` reports the
