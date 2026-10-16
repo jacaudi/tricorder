@@ -50,3 +50,21 @@ func PredeclaredAt(sc *types.Scope, pos token.Pos, name string) bool {
 	_, obj := sc.LookupParent(name, pos)
 	return obj != nil && obj == types.Universe.Lookup(name)
 }
+
+// PackageAt reports whether a suggestion that writes path.F at pos in pkg
+// (cmp.Or, slices.Sorted) means the standard library package path, whose name
+// is its path: the name is either unbound there, so the file can import the
+// package, or it already names that import. A local variable, a package-level
+// declaration or an import of another package with that name takes it.
+func PackageAt(pkg *types.Package, pos token.Pos, path string) bool {
+	sc := pkg.Scope().Innermost(pos)
+	if sc == nil {
+		return false
+	}
+	_, obj := sc.LookupParent(path, pos)
+	if obj == nil {
+		return true
+	}
+	name, ok := obj.(*types.PkgName)
+	return ok && name.Imported().Path() == path
+}

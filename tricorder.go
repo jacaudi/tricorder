@@ -13,6 +13,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/buildererr"
 	"github.com/jacaudi/tricorder/analyzers/chandir"
 	"github.com/jacaudi/tricorder/analyzers/clearloop"
+	"github.com/jacaudi/tricorder/analyzers/cmpor"
 	"github.com/jacaudi/tricorder/analyzers/cobractx"
 	"github.com/jacaudi/tricorder/analyzers/cobrahelp"
 	"github.com/jacaudi/tricorder/analyzers/cobraout"
@@ -55,6 +56,7 @@ func All() []*analysis.Analyzer {
 		buildererr.Analyzer,
 		chandir.Analyzer,
 		clearloop.Analyzer,
+		cmpor.Analyzer,
 		cobractx.Analyzer,
 		cobrahelp.Analyzer,
 		cobraout.Analyzer,

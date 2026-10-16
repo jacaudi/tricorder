@@ -13,6 +13,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/types/typeutil"
 
+	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
@@ -134,9 +135,9 @@ func singleVar(n ast.Node) (stmt ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
 // newable reports whether new(value) allocates a variable of obj's type
 // holding value. A composite literal is left to &T{...} (an unscheduled
 // follow-up, D143). With an explicit type T, only a value of type T that has
-// a type of its own (ownType) qualifies: a constant (var x int64 = 5), a
-// comparison, a shift or a generic function (var f func(int) = g) would give
-// new a different type, or none.
+// a type of its own (exprident.OwnType) qualifies: a constant (var x int64 =
+// 5), a comparison, a shift or a generic function (var f func(int) = g) would
+// give new a different type, or none.
 func newable(info *types.Info, obj types.Object, value, typ ast.Expr) bool {
 	switch v := ast.Unparen(value).(type) {
 	case *ast.CompositeLit:
@@ -149,50 +150,7 @@ func newable(info *types.Info, obj types.Object, value, typ ast.Expr) bool {
 	if typ == nil {
 		return true
 	}
-	return types.Identical(obj.Type(), info.TypeOf(value)) && ownType(info, value)
-}
-
-// ownType reports whether e has a type of its own, which it keeps wherever it
-// is written: e is not a constant, nil or a generic function left to type
-// inference, and through parentheses it is a call, an identifier, a selector,
-// an index or instantiation, a dereference, a type assertion or a slice
-// expression. The others can take their type from where they are written:
-// var x int64 = 1 << n makes the shift an int64, where new(1 << n) does not,
-// and new(g) of a generic g does not compile.
-func ownType(info *types.Info, e ast.Expr) bool {
-	e = ast.Unparen(e)
-	if info.Types[e].Value != nil || objident.Predeclared(info, e, "nil") || inferred(info, e) {
-		return false
-	}
-	switch e.(type) {
-	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
-		return true
-	}
-	return false
-}
-
-// inferred reports whether e names a generic function and leaves some of its
-// type arguments to inference: g or pkg.G, or g[int] when g has more type
-// parameters, which only the context may supply (new(g[int]) cannot infer the
-// rest; probed). A partial instantiation that constraint inference completes
-// (slices.Sort[[]int]) counts too: a miss, never a false positive.
-func inferred(info *types.Info, e ast.Expr) bool {
-	explicit := 0
-	switch x := e.(type) {
-	case *ast.IndexExpr:
-		e, explicit = x.X, 1
-	case *ast.IndexListExpr:
-		e, explicit = x.X, len(x.Indices)
-	}
-	if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
-		e = sel.Sel
-	}
-	id, ok := ast.Unparen(e).(*ast.Ident)
-	if !ok {
-		return false
-	}
-	inst, ok := info.Instances[id]
-	return ok && inst.TypeArgs.Len() > explicit
+	return types.Identical(obj.Type(), info.TypeOf(value)) && exprident.OwnType(info, value)
 }
 
 // recordUses appends each reference to a candidate to its uses and returns
@@ -402,7 +360,7 @@ func movable(info *types.Info, anc []ast.Node, c *candidate) bool {
 		return false // (a): not the next statement
 	}
 	path := anc[start+1:]
-	pure := callFree(info, c.value)
+	pure := exprident.CallFree(info, c.value)
 	onPath := map[ast.Node]bool{}
 	notRead := map[ast.Node]bool{} // assignment targets and struct field keys
 	for k := range len(path) - 1 {
@@ -420,7 +378,7 @@ func movable(info *types.Info, anc []ast.Node, c *candidate) bool {
 			return true
 		}
 		if pure {
-			ok = callFree(info, n) // (c)
+			ok = exprident.CallFree(info, n) // (c)
 		} else {
 			ok = inert(info, n) // (d)
 		}
@@ -472,28 +430,6 @@ func fieldKey(info *types.Info, kv *ast.KeyValueExpr) bool {
 	}
 	v, ok := info.Uses[id].(*types.Var)
 	return ok && v.IsField()
-}
-
-// callFree reports whether n runs no call, receive or function literal, other
-// than conversions and the builtins len and cap: it only reads variables.
-func callFree(info *types.Info, n ast.Node) bool {
-	ok := true
-	ast.Inspect(n, func(m ast.Node) bool {
-		switch m := m.(type) {
-		case *ast.FuncLit:
-			ok = false
-		case *ast.UnaryExpr:
-			if m.Op == token.ARROW {
-				ok = false
-			}
-		case *ast.CallExpr:
-			if !info.Types[m.Fun].IsType() && !objident.Builtin(info, m, "len") && !objident.Builtin(info, m, "cap") {
-				ok = false
-			}
-		}
-		return ok
-	})
-	return ok
 }
 
 // inert reports whether n reads no variable, runs no call or receive, and

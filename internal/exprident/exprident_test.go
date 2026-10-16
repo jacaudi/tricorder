@@ -16,8 +16,8 @@ import (
 // what this package decides about the call's arguments: same(a, b) reports
 // Same, pure(e) Pure, isint(e, n) IsInt, ref(e) IsRef and Direct, addr(e)
 // AddressOf, part(root, e) PartOf with root as the root, indexable(e)
-// Indexable, and the second pair(key, e) with a given key reports Same for the
-// two e.
+// Indexable, owntype(e) and owntypeOf[F](e) OwnType, callfree(e) CallFree,
+// and the second pair(key, e) with a given key reports Same for the two e.
 // analysistest checks each report.
 var reportJudgements = &analysis.Analyzer{
 	Name: "reportjudgements",
@@ -31,7 +31,11 @@ var reportJudgements = &analysis.Analyzer{
 				if !ok {
 					return true
 				}
-				id, ok := call.Fun.(*ast.Ident)
+				fun := call.Fun
+				if ix, ok := fun.(*ast.IndexExpr); ok {
+					fun = ix.X // owntypeOf[F](e)
+				}
+				id, ok := fun.(*ast.Ident)
 				if !ok {
 					return true
 				}
@@ -57,6 +61,10 @@ var reportJudgements = &analysis.Analyzer{
 					pass.Reportf(call.Pos(), "%s", verdict(PartOf(info, call.Args[1], isRoot), "part"))
 				case "indexable":
 					pass.Reportf(call.Pos(), "%s", Indexable(call.Args[0]))
+				case "owntype", "owntypeOf":
+					pass.Reportf(call.Pos(), "%s", verdict(OwnType(info, call.Args[0]), "own type"))
+				case "callfree":
+					pass.Reportf(call.Pos(), "%s", verdict(CallFree(info, call.Args[0]), "call free"))
 				case "pair":
 					key := constant.StringVal(info.Types[call.Args[0]].Value)
 					if first, ok := pairs[key]; ok {

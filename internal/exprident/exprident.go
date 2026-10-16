@@ -245,3 +245,68 @@ func Direct(info *types.Info, e ast.Expr) bool {
 		e = sel.X
 	}
 }
+
+// CallFree reports whether n runs no call, receive or function literal, other
+// than conversions and the builtins len and cap: it only reads variables.
+func CallFree(info *types.Info, n ast.Node) bool {
+	ok := true
+	ast.Inspect(n, func(m ast.Node) bool {
+		switch m := m.(type) {
+		case *ast.FuncLit:
+			ok = false
+		case *ast.UnaryExpr:
+			if m.Op == token.ARROW {
+				ok = false
+			}
+		case *ast.CallExpr:
+			if !info.Types[m.Fun].IsType() && !objident.Builtin(info, m, "len") && !objident.Builtin(info, m, "cap") {
+				ok = false
+			}
+		}
+		return ok
+	})
+	return ok
+}
+
+// OwnType reports whether e has a type of its own, which it keeps wherever it
+// is written: e is not a constant, nil or a generic function left to type
+// inference, and through parentheses it is a call, an identifier, a selector,
+// an index or instantiation, a dereference, a type assertion or a slice
+// expression. The others can take their type from where they are written:
+// var x int64 = 1 << n makes the shift an int64, where new(1 << n) does not,
+// and new(g) of a generic g does not compile.
+func OwnType(info *types.Info, e ast.Expr) bool {
+	e = ast.Unparen(e)
+	if info.Types[e].Value != nil || objident.Predeclared(info, e, "nil") || inferred(info, e) {
+		return false
+	}
+	switch e.(type) {
+	case *ast.CallExpr, *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr, *ast.StarExpr, *ast.TypeAssertExpr, *ast.SliceExpr:
+		return true
+	}
+	return false
+}
+
+// inferred reports whether e names a generic function and leaves some of its
+// type arguments to inference: g or pkg.G, or g[int] when g has more type
+// parameters, which only the context may supply (new(g[int]) cannot infer the
+// rest; probed). A partial instantiation that constraint inference completes
+// (slices.Sort[[]int]) counts too: a miss, never a false positive.
+func inferred(info *types.Info, e ast.Expr) bool {
+	explicit := 0
+	switch x := e.(type) {
+	case *ast.IndexExpr:
+		e, explicit = x.X, 1
+	case *ast.IndexListExpr:
+		e, explicit = x.X, len(x.Indices)
+	}
+	if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
+		e = sel.Sel
+	}
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	inst, ok := info.Instances[id]
+	return ok && inst.TypeArgs.Len() > explicit
+}

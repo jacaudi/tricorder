@@ -5,6 +5,7 @@ benchloop: gated_test.go:6
 buildererr: buildererr.go:13
 chandir: chan.go:3
 clearloop: clearloop.go:5
+cmpor: cmpor.go:5
 cobractx: cobractx.go:15
 cobrahelp: cobra.go:6
 cobrahelp: cobrahelp.go:8

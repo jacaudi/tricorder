@@ -94,6 +94,38 @@ var reportVisible = &analysis.Analyzer{
 	},
 }
 
+// reportPackage reports, at every return statement, whether PackageAt finds
+// that cmp written there would mean the standard library's cmp.
+var reportPackage = &analysis.Analyzer{
+	Name: "reportpackage",
+	Doc:  "reports whether PackageAt finds cmp usable at each return",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				if ret, ok := n.(*ast.ReturnStmt); ok {
+					if PackageAt(pass.Pkg, ret.Pos(), "cmp") {
+						pass.Reportf(ret.Pos(), "cmp usable")
+					} else {
+						pass.Reportf(ret.Pos(), "cmp not usable")
+					}
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestPackageAt(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "pkgat"), reportPackage, "./...")
+}
+
+func TestPackageAtOutsideAnyScope(t *testing.T) {
+	if PackageAt(types.NewPackage("p", "p"), token.NoPos, "cmp") {
+		t.Error(`PackageAt(empty package, NoPos, "cmp") = true, want false: no scope holds the position`)
+	}
+}
+
 func TestPredeclaredAt(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "at"), reportVisible, "./...")
 }
