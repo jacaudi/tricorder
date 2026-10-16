@@ -17,6 +17,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/stmtident"
 )
 
 const (
@@ -40,25 +41,12 @@ func run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 		for _, decl := range f.Decls {
-			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil && !hasLabel(fn.Body) {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil && !stmtident.HasGoto(fn.Body) {
 				checkFunc(pass, f, fn.Body)
 			}
 		}
 	}
 	return nil, nil
-}
-
-// hasLabel reports whether body contains a labeled statement (condition 4:
-// a backward goto could re-run &x).
-func hasLabel(body *ast.BlockStmt) bool {
-	found := false
-	ast.Inspect(body, func(n ast.Node) bool {
-		if _, ok := n.(*ast.LabeledStmt); ok {
-			found = true
-		}
-		return !found
-	})
-	return found
 }
 
 type candidate struct {

@@ -131,3 +131,17 @@ func Lists(root ast.Node, fn func(list []ast.Stmt)) {
 		return true
 	})
 }
+
+// HasGoto reports whether n contains a goto statement, nested function
+// literals included. Only a goto can jump backwards to re-run a statement
+// outside a loop; a labeled break or continue stays within its loop.
+func HasGoto(n ast.Node) bool {
+	found := false
+	ast.Inspect(n, func(m ast.Node) bool {
+		if b, ok := m.(*ast.BranchStmt); ok && b.Tok == token.GOTO {
+			found = true
+		}
+		return !found
+	})
+	return found
+}

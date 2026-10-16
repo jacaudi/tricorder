@@ -351,6 +351,9 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
      matching upstream's `lookup(info, cur, "new") == builtinNew`.
   4. The enclosing function contains **no labeled statement** (so no backward `goto` can re-run
      the `&x`; gate 2 N-B2: `goto` turned `7 7 7` into `7 0 0`).
+     **Amended after slice 4b (jacaudi, 2026-10-15):** no `goto` statement, via the shared
+     `stmtident.HasGoto` that `oncefunc` also uses. A label used only by `break` or `continue`
+     stays within its loop, which condition 2 already covers.
   5. Every identifier in `<expr>` resolves, via `Scope.LookupParent` at the `&x` position, to the
      **same object** it resolves to at the declaration (gate 2 N-B2: a shadowing `limit := 20`
      turned `10` into `20`).

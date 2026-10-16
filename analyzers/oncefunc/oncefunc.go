@@ -2,7 +2,6 @@ package oncefunc
 
 import (
 	"go/ast"
-	"go/token"
 	"go/types"
 	"strings"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/testident"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -209,25 +209,13 @@ func (c *checker) owned(v *types.Var, stack []ast.Node) bool {
 	}
 	for _, n := range stack {
 		if body, ok := n.(*ast.BlockStmt); ok {
-			if hasGoto(body) {
+			if stmtident.HasGoto(body) {
 				return false // a backward goto can evaluate the literal more than once
 			}
 			break
 		}
 	}
 	return true
-}
-
-// hasGoto reports whether n contains a goto, which can form a loop.
-func hasGoto(n ast.Node) bool {
-	found := false
-	ast.Inspect(n, func(m ast.Node) bool {
-		if b, ok := m.(*ast.BranchStmt); ok && b.Tok == token.GOTO {
-			found = true
-		}
-		return !found
-	})
-	return found
 }
 
 // memoized returns the wrapper's result types as written when stmt is return

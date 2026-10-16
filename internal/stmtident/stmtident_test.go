@@ -120,3 +120,31 @@ var ss [][]int
 		}
 	}
 }
+
+func TestHasGoto(t *testing.T) {
+	tests := []struct {
+		body string
+		want bool
+	}{
+		{"again: x++; if x < 3 { goto again }", true},
+		{"func() { goto end; end: }()", true}, // a goto in a nested literal counts
+		{"outer: for { break outer }", false},
+		{"outer: for { continue outer }", false},
+		{"for { break }", false},
+	}
+	for _, tt := range tests {
+		src := "package p\nfunc f(x int) {\n" + tt.body + "\n}\n"
+		file, err := parser.ParseFile(token.NewFileSet(), "p.go", src, 0)
+		if err != nil {
+			t.Fatalf("ParseFile(%q): %v", tt.body, err)
+		}
+		fn, ok := file.Decls[0].(*ast.FuncDecl)
+		if !ok {
+			t.Errorf("Decls[0] is %T, want *ast.FuncDecl", file.Decls[0])
+			continue
+		}
+		if got := HasGoto(fn.Body); got != tt.want {
+			t.Errorf("HasGoto(%q) = %v, want %v", tt.body, got, tt.want)
+		}
+	}
+}

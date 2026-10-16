@@ -114,3 +114,13 @@ func commentAbove() *int {
 	timeout := 30
 	return &timeout // want `timeout is declared only to take its address; use new\(30\)`
 }
+
+// A label used only by break cannot re-run &x; only a goto can.
+func labeledBreak(xs []int) *int {
+outer:
+	for range xs {
+		break outer
+	}
+	x := 1
+	return &x // want `x is declared only to take its address; use new\(1\)`
+}
