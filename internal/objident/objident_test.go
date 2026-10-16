@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/tools/go/analysis"
@@ -65,6 +66,42 @@ func reportIota(pass *analysis.Pass, gd *ast.GenDecl) {
 				pass.Reportf(value.Pos(), "not iota")
 			}
 		}
+	}
+}
+
+// reportVisible reports, at every return statement, which of new, clear and
+// nosuch PredeclaredAt finds to be the builtin there. nosuch is not
+// predeclared, so it is never listed.
+var reportVisible = &analysis.Analyzer{
+	Name: "reportvisible",
+	Doc:  "reports which predeclared names PredeclaredAt finds at each return",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				if ret, ok := n.(*ast.ReturnStmt); ok {
+					var names []string
+					for _, name := range []string{"new", "clear", "nosuch"} {
+						if PredeclaredAt(pass.Pkg.Scope().Innermost(ret.Pos()), ret.Pos(), name) {
+							names = append(names, name)
+						}
+					}
+					pass.Reportf(ret.Pos(), "visible: %s", strings.Join(names, " "))
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestPredeclaredAt(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "at"), reportVisible, "./...")
+}
+
+func TestPredeclaredAtOutsideAnyScope(t *testing.T) {
+	sc := types.NewPackage("p", "p").Scope().Innermost(token.NoPos) // nil: no scope holds NoPos
+	if PredeclaredAt(sc, token.NoPos, "new") {
+		t.Error(`PredeclaredAt(nil scope, NoPos, "new") = true, want false: no scope holds the position`)
 	}
 }
 

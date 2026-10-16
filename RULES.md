@@ -48,7 +48,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-integtag"></a>TR-integtag | `_integration_test.go` file whose `//go:build` line does not require the `integration` tag (a legacy `// +build` line alone is reported: go-standards §8.1 requires the `//go:build` form) | go-standards §8.1; Phase 3 design §7.1 | tricorder `integtag` | ENFORCED | P3 |
 | <a id="tr-libpanic"></a>TR-libpanic | `panic` in library code outside `Must*`, `init` and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
 | <a id="tr-minmaxloop"></a>TR-minmaxloop | Loop that scans a slice, seeded with its first element, for its largest or smallest integer or string element → `slices.Max` / `slices.Min` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D145; Phase 4 design §5.3 | tricorder `minmaxloop` | ENFORCED | P4 |
-| <a id="tr-newval"></a>TR-newval | `x := <constant>; … &x` → `new(<constant>)` (auto-fix for literals) | modern-go-guidelines Go 1.26; design §6.7 | tricorder `newval` | ENFORCED | P1 |
+| <a id="tr-newval"></a>TR-newval | Suggest `new(expr)` for a variable declared only to take its address: `x := <constant>` or `var x = <constant>` at any distance, or a non-constant initializer whose `&x` is in the next statement (Go 1.26; fix for basic literals in `:=` only) | modern-go-guidelines Go 1.26; D143; design §6.7; Phase 4 design §7.3 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | Goroutine started in a `New*` function or `Build` method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
 | <a id="tr-optionstyle"></a>TR-optionstyle | Option constructor not named `With…`, taking a pointer to a non-struct type, or taking no value | go-standards §5.1; D68, D121; Phase 3 design §8.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | <a id="tr-persistflag"></a>TR-persistflag | Persistent cobra flag other than `json`, `verbose`, `config` and `log-format` → define it with `cmd.Flags()` | go-standards §6, §7; D80; Phase 3 design §6.2 | tricorder `persistflag` | ENFORCED | P3 |
@@ -153,7 +153,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | GS-83 | `b.Loop()` | modern-go-guidelines Go 1.24 | tricorder `benchloop` (the three `b.N` loop forms; `b.N` after the loop is allowed unless it bounds another loop) — missing: loops that call `StopTimer`/`StartTimer`/`ResetTimer` (declined, Phase 1 D7, golang/go#74967), and benchmarks that use `b.N` before the loop (declined, D142: setup sized by `b.N` changes meaning under `b.Loop`) | PARTIAL | — |
 | GS-84 | `SplitSeq` / `FieldsSeq` | modern-go-guidelines Go 1.24 | stringsseq | ENFORCED | P1 (baseline) |
 | GS-85 | `wg.Go` | modern-go-guidelines Go 1.25 | waitgroupgo, revive `use-waitgroup-go` | ENFORCED | P1 (baseline) |
-| GS-86 | `new(expr)` | modern-go-guidelines Go 1.26 | tricorder `newval` (compile-time constant initializers only); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) — missing: non-constant values and other `&tmp` forms (P4) | PARTIAL | P4 |
+| GS-86 | `new(expr)` | modern-go-guidelines Go 1.26 | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) — missing: composite-literal initializers (`&T{…}`) and `var x T; &x` → `new(T)` (unscheduled) | PARTIAL | unscheduled |
 | GS-87 | `errors.AsType` | modern-go-guidelines Go 1.26 | errorsastype | ENFORCED | P1 (baseline) |
 | GS-88 | `strings.CutLast` | modern-go-guidelines Go 1.27 | modernize `stringscut` (x/tools v0.50.0 via golangci-lint v2.14.0) | ENFORCED | P1 |
 
@@ -229,7 +229,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-FN7 | `defer un(trace())` idiom | Effective Go #defer | — | NOT-STATIC | — |
 | EG-FN8 | Manual read loop | Effective Go #defer | os.ReadFile | DECLINED | — |
 | EG-D1 | Make the zero value useful | Effective Go #allocation_new | go-standards §5.4 (proposed): make the zero value useful | NOT-STATIC | — |
-| EG-D2 | `new(expr)` | Effective Go #allocation_new | tricorder `newval` (compile-time constant initializers only); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) — missing: non-constant values and other `&tmp` forms (P4) | PARTIAL | P4 |
+| EG-D2 | `new(expr)` | Effective Go #allocation_new | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) — missing: composite-literal initializers (`&T{…}`) and `var x T; &x` → `new(T)` (unscheduled) | PARTIAL | unscheduled |
 | EG-D3 | Composite literal over `new` + assignments | Effective Go #composite_literals | GAP #9 | GAP | P5 |
 | EG-D4 | Returning the address of a local is fine | Effective Go #composite_literals | — | NOT-STATIC | — |
 | EG-D5 | Keyed fields when omitting | Effective Go #composite_literals | vet composites for imported types (D31); local positional allowed | ENFORCED | P1 (baseline) |

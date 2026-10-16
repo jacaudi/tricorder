@@ -14,3 +14,8 @@ func render(n int) []byte {
 func renderAll(format string, args []any) []byte {
 	return []byte(fmt.Sprintf(format, args...))
 }
+
+func label(n int) *string {
+	s := fmt.Sprint(n)
+	return &s
+}

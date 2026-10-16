@@ -59,7 +59,7 @@ func checkMap(pass *analysis.Pass, loop *ast.RangeStmt) {
 	if call == nil || !objident.Builtin(info, call, "delete") {
 		return
 	}
-	if !exprident.Same(info, call.Args[0], loop.X) || !stmtident.IsVar(info, call.Args[1], info.Defs[key]) || !clearVisible(pass, loop.Pos()) {
+	if !exprident.Same(info, call.Args[0], loop.X) || !stmtident.IsVar(info, call.Args[1], info.Defs[key]) || !objident.PredeclaredAt(pass.Pkg.Scope().Innermost(loop.Pos()), loop.Pos(), "clear") {
 		return
 	}
 	x := types.ExprString(ast.Unparen(loop.X))
@@ -84,7 +84,7 @@ func checkSlice(pass *analysis.Pass, stmt ast.Stmt) {
 	if !ok || !exprident.Same(info, index.X, loop.Slice) || !stmtident.IsVar(info, index.Index, info.Defs[loop.Index]) {
 		return
 	}
-	if !isZero(info, assign.Rhs[0], info.TypeOf(index)) || !clearVisible(pass, stmt.Pos()) {
+	if !isZero(info, assign.Rhs[0], info.TypeOf(index)) || !objident.PredeclaredAt(pass.Pkg.Scope().Innermost(stmt.Pos()), stmt.Pos(), "clear") {
 		return
 	}
 	s := types.ExprString(loop.Slice)
@@ -103,13 +103,6 @@ func soleCall(body *ast.BlockStmt) *ast.CallExpr {
 	}
 	call, _ := stmt.X.(*ast.CallExpr)
 	return call
-}
-
-// clearVisible reports whether the name clear at pos is the builtin, so the
-// suggested clear(...) compiles there.
-func clearVisible(pass *analysis.Pass, pos token.Pos) bool {
-	_, obj := pass.Pkg.Scope().Innermost(pos).LookupParent("clear", pos)
-	return obj == types.Universe.Lookup("clear")
 }
 
 // mayHoldNaN reports whether a map key of type t can be NaN (design D144):

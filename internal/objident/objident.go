@@ -2,6 +2,7 @@ package objident
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 
 	"golang.org/x/tools/go/types/typeutil"
@@ -38,4 +39,14 @@ func PkgFunc(info *types.Info, call *ast.CallExpr, path string) string {
 		return ""
 	}
 	return fn.Name()
+}
+
+// PredeclaredAt reports whether name, looked up at pos in sc, the innermost
+// scope holding pos (pkg.Scope().Innermost(pos)), denotes the predeclared
+// identifier name, so a suggestion that writes name there (new(x), clear(m))
+// means the builtin. A declaration in scope at pos shadows it. A nil sc, for a
+// pos no scope holds, finds nothing.
+func PredeclaredAt(sc *types.Scope, pos token.Pos, name string) bool {
+	_, obj := sc.LookupParent(name, pos)
+	return obj != nil && obj == types.Universe.Lookup(name)
 }

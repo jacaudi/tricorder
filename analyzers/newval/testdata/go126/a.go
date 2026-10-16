@@ -68,9 +68,11 @@ func shadowedIdent() *int {
 	return nil
 }
 
+// A non-constant initializer whose &x is in the next statement (Phase 4
+// design §7.3, D143).
 func nonConstant() *time.Time {
 	start := time.Now()
-	return &start
+	return &start // want `start is declared only to take its address; use new\(time.Now\(\)\) \(Go 1.26\)$`
 }
 
 func usedTwice() *int {
