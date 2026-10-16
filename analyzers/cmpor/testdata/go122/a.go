@@ -230,3 +230,14 @@ func callOrder(v Val, n int, d int, ch chan int) (int, int, string, int64, int) 
 }
 
 var w int64 = 9
+
+// A fallback a function literal only reads is never written, so reading it
+// even when x is set cannot race.
+func readOnlyCapture(dflt string) func(string) string {
+	return func(name string) string {
+		if name == "" { // want `^name is set to dflt when zero; use name = cmp\.Or\(name, dflt\) \(Go 1\.22\)$`
+			name = dflt
+		}
+		return name
+	}
+}

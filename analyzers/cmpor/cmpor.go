@@ -41,8 +41,9 @@ func run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 		escaped := escapes(pass.TypesInfo, f)
+		written := writes(pass.TypesInfo, f)
 		stmtident.Lists(f, func(list []ast.Stmt) {
-			checkList(pass, list, escaped)
+			checkList(pass, list, escaped, written)
 		})
 	}
 	return nil, nil
@@ -55,9 +56,9 @@ type guard struct {
 
 // checkList reports each run of guards on the same x in list once, at its
 // first if.
-func checkList(pass *analysis.Pass, list []ast.Stmt, escaped map[types.Object]bool) {
+func checkList(pass *analysis.Pass, list []ast.Stmt, escaped, written map[types.Object]bool) {
 	for i := 0; i < len(list); {
-		g, ok := match(pass, list[i], escaped)
+		g, ok := match(pass, list[i], escaped, written)
 		if !ok {
 			i++
 			continue
@@ -65,7 +66,7 @@ func checkList(pass *analysis.Pass, list []ast.Stmt, escaped map[types.Object]bo
 		ds := []ast.Expr{g.d}
 		j := i + 1
 		for ; j < len(list); j++ {
-			next, ok := match(pass, list[j], escaped)
+			next, ok := match(pass, list[j], escaped, written)
 			if !ok || !exprident.Same(pass.TypesInfo, g.x, next.x) {
 				break
 			}
@@ -78,7 +79,7 @@ func checkList(pass *analysis.Pass, list []ast.Stmt, escaped map[types.Object]bo
 
 // match recognizes stmt as if x == <zero> { x = d } (design §6.1 conditions 1
 // to 6) where x = cmp.Or(x, d) is equivalent and compiles at stmt.
-func match(pass *analysis.Pass, stmt ast.Stmt, escaped map[types.Object]bool) (guard, bool) {
+func match(pass *analysis.Pass, stmt ast.Stmt, escaped, written map[types.Object]bool) (guard, bool) {
 	info := pass.TypesInfo
 	ifs, ok := stmt.(*ast.IfStmt)
 	if !ok || ifs.Init != nil || ifs.Else != nil || len(ifs.Body.List) != 1 {
@@ -93,7 +94,7 @@ func match(pass *analysis.Pass, stmt ast.Stmt, escaped map[types.Object]bool) (g
 		return guard{}, false
 	}
 	x, d := ast.Unparen(cond.X), as.Rhs[0]
-	if !local(info, x, escaped) || !fallback(info, x, d) || !objident.PackageAt(pass.Pkg, ifs.Pos(), "cmp") {
+	if !local(info, x, escaped) || !fallback(info, x, d, escaped, written) || !objident.PackageAt(pass.Pkg, ifs.Pos(), "cmp") {
 		return guard{}, false
 	}
 	return guard{x: x, d: d}, true
@@ -138,24 +139,41 @@ func local(info *types.Info, x ast.Expr, escaped map[types.Object]bool) bool {
 	if !exprident.Direct(info, x) {
 		return false
 	}
-	root := x
-	for {
-		sel, ok := ast.Unparen(root).(*ast.SelectorExpr)
-		if !ok {
-			break
-		}
-		root = sel.X
-	}
-	v, ok := info.Uses[ast.Unparen(root).(*ast.Ident)].(*types.Var)
+	v, ok := rootVar(info, x)
 	return ok && v.Parent() != v.Pkg().Scope() && !escaped[v]
+}
+
+// rootVar returns the variable at the root of e through field selections and
+// indexes (x, x.f, x[i].f).
+func rootVar(info *types.Info, e ast.Expr) (*types.Var, bool) {
+	for {
+		switch x := ast.Unparen(e).(type) {
+		case *ast.SelectorExpr:
+			e = x.X
+			continue
+		case *ast.IndexExpr:
+			e = x.X
+			continue
+		}
+		break
+	}
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return nil, false
+	}
+	v, ok := info.Uses[id].(*types.Var)
+	return v, ok
 }
 
 // fallback reports whether cmp.Or can evaluate d even when x is set: d is a
 // constant, or a reference other than x that dereferences no pointer, so it
-// has no effect and cannot panic; and d has x's type. A float or complex x
-// needs a constant d: when x and a variable d are both zero, the if leaves x
-// as d, which may be -0.0, where cmp.Or returns +0.0 (probed).
-func fallback(info *types.Info, x, d ast.Expr) bool {
+// has no effect and cannot panic, and whose root is not a local that other
+// code can reach and that is written after its declaration (D138: cmp.Or
+// reads d where the if did not, and a read races only with a write); and d
+// has x's type. A float or complex x needs a constant d: when x and a
+// variable d are both zero, the if leaves x as d, which may be -0.0, where
+// cmp.Or returns +0.0 (probed).
+func fallback(info *types.Info, x, d ast.Expr, escaped, written map[types.Object]bool) bool {
 	t := info.TypeOf(x)
 	if !types.Identical(info.TypeOf(d), t) {
 		return false
@@ -166,7 +184,11 @@ func fallback(info *types.Info, x, d ast.Expr) bool {
 	if b, ok := t.Underlying().(*types.Basic); ok && b.Info()&(types.IsFloat|types.IsComplex) != 0 {
 		return false
 	}
-	return exprident.Direct(info, d) && !exprident.Same(info, x, d)
+	if !exprident.Direct(info, d) || exprident.Same(info, x, d) {
+		return false
+	}
+	v, ok := rootVar(info, d)
+	return !ok || !escaped[v] || !written[v]
 }
 
 // escapes returns the variables of f that code other than their own function
@@ -200,6 +222,47 @@ func escapes(info *types.Info, f *ast.File) map[types.Object]bool {
 		return true
 	})
 	return escaped
+}
+
+// writes returns the variables of f that are written after their declaration:
+// assigned (including a := redeclaration), incremented, assigned by a range
+// with =, or whose address, or a part's, is taken.
+func writes(info *types.Info, f *ast.File) map[types.Object]bool {
+	written := map[types.Object]bool{}
+	root := func(e ast.Expr) {
+		if v, ok := rootVar(info, e); ok {
+			written[v] = true
+		}
+	}
+	mark := func(e ast.Expr) bool {
+		if id, ok := e.(*ast.Ident); ok {
+			written[info.Uses[id]] = true
+		}
+		return false
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if x := exprident.AddressOf(info, n); x != nil {
+			exprident.PartOf(info, x, mark)
+		}
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, l := range n.Lhs {
+				root(l)
+			}
+		case *ast.IncDecStmt:
+			root(n.X)
+		case *ast.RangeStmt:
+			if n.Tok == token.ASSIGN {
+				for _, e := range []ast.Expr{n.Key, n.Value} {
+					if e != nil {
+						root(e)
+					}
+				}
+			}
+		}
+		return true
+	})
+	return written
 }
 
 // report reports the guards list[i:] on x, with fallbacks ds in order. When

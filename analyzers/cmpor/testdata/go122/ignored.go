@@ -257,3 +257,36 @@ func compare(a, b, c, d int) int {
 	}
 	return r
 }
+
+// d is captured by a function literal: cmp.Or reads it even when x is set,
+// while other code may be writing it.
+func escapedFallback(name string) string {
+	dflt := "d"
+	set := func() { dflt = "y" }
+	set()
+	if name == "" {
+		name = dflt
+	}
+	return name
+}
+
+// A method value with a pointer receiver takes c's address implicitly.
+func methodValue() int {
+	var c counter
+	f := c.bump
+	f()
+	if c.n == 0 {
+		c.n = 1
+	}
+	return c.n
+}
+
+type celsius float64
+
+// A named float type needs a constant fallback: -0.0 (R8).
+func namedFloat(t, d celsius) celsius {
+	if t == 0 {
+		t = d
+	}
+	return t
+}
