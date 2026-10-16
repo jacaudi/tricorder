@@ -2,6 +2,7 @@ package oncefunc
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"strings"
 
@@ -180,8 +181,8 @@ func (c *checker) doCall(stmt ast.Stmt) (*ast.CallExpr, *types.Var) {
 // declaration (stack nil) can only reach package-level variables, and v is
 // unexported. For a literal, v is a local, so declared outside the literal
 // (the literal's own statements are the Do call and the return), and no loop
-// or other function literal between v's declaration and the literal can
-// evaluate the literal more than once per v.
+// or other function literal, or any goto in the function, between v's
+// declaration and the literal can evaluate the literal more than once per v.
 func (c *checker) owned(v *types.Var, stack []ast.Node) bool {
 	if !c.zero[v] {
 		return false
@@ -200,7 +201,27 @@ func (c *checker) owned(v *types.Var, stack []ast.Node) bool {
 			}
 		}
 	}
+	for _, n := range stack {
+		if body, ok := n.(*ast.BlockStmt); ok {
+			if hasGoto(body) {
+				return false // a backward goto can evaluate the literal more than once
+			}
+			break
+		}
+	}
 	return true
+}
+
+// hasGoto reports whether n contains a goto, which can form a loop.
+func hasGoto(n ast.Node) bool {
+	found := false
+	ast.Inspect(n, func(m ast.Node) bool {
+		if b, ok := m.(*ast.BranchStmt); ok && b.Tok == token.GOTO {
+			found = true
+		}
+		return !found
+	})
+	return found
 }
 
 // memoized returns the wrapper's result types as written when stmt is return

@@ -27,7 +27,13 @@ type (
 	skipNow interface{ SkipNow() }
 	fatal   interface{ Fatal(args ...any) }
 	skip    interface{ Skip(args ...any) }
-	errorf  interface {
+	fatalf  interface {
+		Fatalf(format string, args ...any)
+	}
+	skipf interface {
+		Skipf(format string, args ...any)
+	}
+	errorf interface {
 		Errorf(format string, args ...any)
 	}
 	embedded interface{ failNow }
@@ -38,7 +44,7 @@ type concrete struct{}
 
 func (concrete) FailNow() {}
 
-func interfaces(a failNow, b skipNow, c fatal, d skip, e embedded, f errorf, g error, h concrete) {
+func interfaces(a failNow, b skipNow, c fatal, d skip, e embedded, f errorf, g error, h concrete, i fatalf, j skipf) {
 	canstop(a) // want `^can stop$`
 	canstop(b) // want `^can stop$`
 	canstop(c) // want `^can stop$`
@@ -47,6 +53,8 @@ func interfaces(a failNow, b skipNow, c fatal, d skip, e embedded, f errorf, g e
 	canstop(f) // want `^cannot stop$`
 	canstop(g) // want `^cannot stop$`
 	canstop(h) // want `^cannot stop$`
+	canstop(i) // want `^can stop$`
+	canstop(j) // want `^can stop$`
 }
 
 // A type parameter whose constraint has a method that stops a test.

@@ -104,3 +104,20 @@ func paramResult(c *Config) func() *Config {
 		return c
 	}
 }
+
+// A backward goto evaluates the literal on every pass, as a loop does.
+func gotoLoop(chs []chan int) []func() {
+	var once sync.Once
+	var fns []func()
+	i := 0
+again:
+	f := func() {
+		once.Do(func() { setup() })
+	}
+	fns = append(fns, f)
+	i++
+	if i < len(chs) {
+		goto again
+	}
+	return fns
+}

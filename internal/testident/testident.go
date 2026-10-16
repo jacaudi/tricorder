@@ -75,8 +75,9 @@ func IsPtr(t types.Type, recv Receiver) bool {
 
 // CanStop reports whether a value of type t can stop the running test with
 // runtime.Goexit: t is *testing.T, *testing.B, *testing.F or testing.TB, or
-// an interface or type parameter whose method set has a FailNow, SkipNow,
-// Fatal or Skip method, as testify's require.TestingT and a type parameter
+// an interface or type parameter whose method set has a method that stops a
+// test (testing.TB's FailNow, Fatal, Fatalf, SkipNow, Skip or Skipf), as
+// testify's require.TestingT, gomock's TestReporter and a type parameter
 // constrained by testing.TB do. A struct that embeds a testing type is not
 // recognised (D115), nor is a concrete type with such a method.
 func CanStop(t types.Type) bool {
@@ -93,7 +94,7 @@ func CanStop(t types.Type) bool {
 	}
 	for m := range iface.Methods() {
 		switch m.Name() {
-		case "FailNow", "SkipNow", "Fatal", "Skip":
+		case "FailNow", "Fatal", "Fatalf", "SkipNow", "Skip", "Skipf":
 			return true
 		}
 	}

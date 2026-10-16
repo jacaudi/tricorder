@@ -111,3 +111,17 @@ func assertLike(t assertT) func() {
 		once.Do(func() { t.Errorf("x") }) // want `^sync\.Once once only guards the function literal; use sync\.OnceFunc\(`
 	}
 }
+
+// An interface whose only stopping method is Fatalf, as gomock's
+// TestReporter: Fatalf stops the test with runtime.Goexit.
+type reporter interface {
+	Errorf(format string, args ...any)
+	Fatalf(format string, args ...any)
+}
+
+func gomockLike(t reporter) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() { t.Fatalf("x") })
+	}
+}
