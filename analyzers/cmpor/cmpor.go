@@ -143,26 +143,18 @@ func local(info *types.Info, x ast.Expr, escaped map[types.Object]bool) bool {
 	return ok && v.Parent() != v.Pkg().Scope() && !escaped[v]
 }
 
-// rootVar returns the variable at the root of e through field selections and
-// indexes (x, x.f, x[i].f).
+// rootVar returns the variable that e is a part of (exprident.PartOf): x for
+// x, x.f and x[i].f with x an array, but not through a pointer.
 func rootVar(info *types.Info, e ast.Expr) (*types.Var, bool) {
-	for {
-		switch x := ast.Unparen(e).(type) {
-		case *ast.SelectorExpr:
-			e = x.X
-			continue
-		case *ast.IndexExpr:
-			e = x.X
-			continue
+	var v *types.Var
+	exprident.PartOf(info, e, func(r ast.Expr) bool {
+		id, ok := r.(*ast.Ident)
+		if ok {
+			v, _ = info.Uses[id].(*types.Var)
 		}
-		break
-	}
-	id, ok := ast.Unparen(e).(*ast.Ident)
-	if !ok {
-		return nil, false
-	}
-	v, ok := info.Uses[id].(*types.Var)
-	return v, ok
+		return ok
+	})
+	return v, v != nil
 }
 
 // fallback reports whether cmp.Or can evaluate d even when x is set: d is a
