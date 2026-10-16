@@ -481,4 +481,3 @@ func effectful(info *types.Info, m ast.Node) bool {
 	}
 	return false
 }
-
