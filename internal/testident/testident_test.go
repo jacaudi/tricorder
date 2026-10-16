@@ -43,3 +43,33 @@ var reportMethods = &analysis.Analyzer{
 func TestMethodAndIsPtr(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportMethods, "./...")
 }
+
+// reportCanStop reports, at every call canstop(e) in the testdata, whether
+// CanStop accepts e's type.
+var reportCanStop = &analysis.Analyzer{
+	Name: "reportcanstop",
+	Doc:  "reports what testident.CanStop finds",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "canstop" {
+					verdict := "cannot stop"
+					if CanStop(pass.TypesInfo.TypeOf(call.Args[0])) {
+						verdict = "can stop"
+					}
+					pass.Reportf(call.Pos(), "%s", verdict)
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestCanStop(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "stop"), reportCanStop, "./...")
+}

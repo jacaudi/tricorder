@@ -31,6 +31,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/minmaxloop"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/analyzers/oncefunc"
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
 	"github.com/jacaudi/tricorder/analyzers/reverseloop"
@@ -74,6 +75,7 @@ func All() []*analysis.Analyzer {
 		minmaxloop.Analyzer,
 		newval.Analyzer,
 		nogoinctor.Analyzer,
+		oncefunc.Analyzer,
 		optionstyle.Analyzer,
 		persistflag.Analyzer,
 		reverseloop.Analyzer,

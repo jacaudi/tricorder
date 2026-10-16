@@ -72,3 +72,30 @@ func IsPtr(t types.Type, recv Receiver) bool {
 	ptr, ok := types.Unalias(t).(*types.Pointer)
 	return ok && typeident.Is(ptr.Elem(), testingPath, string(recv))
 }
+
+// CanStop reports whether a value of type t can stop the running test with
+// runtime.Goexit: t is *testing.T, *testing.B, *testing.F or testing.TB, or
+// an interface or type parameter whose method set has a FailNow, SkipNow,
+// Fatal or Skip method, as testify's require.TestingT and a type parameter
+// constrained by testing.TB do. A struct that embeds a testing type is not
+// recognised (D115), nor is a concrete type with such a method.
+func CanStop(t types.Type) bool {
+	if t == nil {
+		return false
+	}
+	if IsPtr(t, T) || IsPtr(t, B) || IsPtr(t, F) {
+		return true
+	}
+	// A type parameter's underlying type is its constraint's interface.
+	iface, ok := t.Underlying().(*types.Interface)
+	if !ok {
+		return false
+	}
+	for m := range iface.Methods() {
+		switch m.Name() {
+		case "FailNow", "SkipNow", "Fatal", "Skip":
+			return true
+		}
+	}
+	return false
+}
