@@ -147,7 +147,7 @@ run as four slices, 3a–3d, each with its own plan and local merge.
     go-standards §13.1's `main` legitimately calls `Background`);
   - UP-83: argument count and option values (open conflict: builders vs option structs).
 
-## Phase 4: Modern-idiom gaps
+## Phase 4: Modern-idiom gaps (done 2026-10-15)
 
 These are the idioms from `modern-go-guidelines.md` with no existing analyzer. Each is
 version-gated.
@@ -158,6 +158,12 @@ run as two slices, 4a and 4b, each with its own plan and local merge.
   `gcl:build` toolchain-freshness check (D148); `internal/exprident` and `internal/stmtident`;
   the analyzers `clearloop`, `sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc` and
   `appendclone`; their `modern-go-guidelines` local deltas.
+- **Slice 4b done** (`docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`): the
+  Phase 1 forms (`sprintfbytes` spread calls and the form-2 nil note, D141; `benchloop` with
+  `b.N` after the loop, D142; `newval` non-constant initializers, D143); the analyzers `cmpor`,
+  `oncefunc` and `sortedkeys`; `exprident.OwnType` and `CallFree`, `objident.PackageAt` and
+  `testident.CanStop`; their `modern-go-guidelines` local deltas. Phase 4 is done: no RULES.md
+  row is left GAP or PARTIAL with Phase `P4`.
 
 - `clear(m)` / `clear(s)` (1.21)
 - `slices.Index` / `IndexFunc` loops (1.21)
@@ -169,12 +175,23 @@ run as two slices, 4a and 4b, each with its own plan and local merge.
 - `slices.Clone` / `bytes.Clone`: decided (D137) and shipped in slice 4a as `appendclone`, with
   no auto-fix, because the upstream fix isn't nil-preserving.
 - Missing forms of the Phase 1 idiom rules (RULES.md GS-63, GS-83, GS-86, EG-D2; Phase 2
-  D53): spread-argument `fmt.Sprint*(format, args...)` for `fmt.Appendf`; benchmarks where
-  `b.N` also appears outside the loop; `new(expr)` for non-constant values and other `&tmp`
-  forms.
+  D53): spread-argument `fmt.Sprint*(format, args...)` for `fmt.Appendf`, benchmarks that read
+  `b.N` after the loop, and `new(expr)` for non-constant values, all shipped in slice 4b. The
+  remaining `newval` forms are follow-ups, below.
 
 Before each one, re-check that the current x/tools modernize suite (at the golangci-lint pin)
 hasn't added it. If it has, mark it ENFORCED instead of writing it.
+
+Follow-ups (unscheduled):
+- `clear(a[:])` for arrays (`clearloop`, D144).
+- `newval`'s composite-literal form (`x := T{…}; f(&x)` → `&T{…}`) and `var x T; … &x` →
+  `new(T)` (D143).
+- `newval` misses found in slice 4b: a non-constant initializer holding a keyed composite
+  literal (`x := f(T{A: 1})`), whose field keys fail condition 5's scope lookup; and
+  declarations in `case` and `select` clause bodies, which are never reported.
+- D132's fix candidates: `clear(m)` for maps whose key type cannot hold NaN, and `slices.Index`.
+- `objident.PackageAt` for the five slice-4a rules that name `slices`, `maps` or `bytes`
+  (`sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc`, `appendclone`).
 
 ## Phase 5: Upstream-catalogue gaps
 

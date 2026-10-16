@@ -263,6 +263,10 @@ rules share: loops over every index of a slice, and statement lists"):
 - **Known false positive:** in the `range len(s)` and three-clause spellings, a `C` that reassigns
   `s` (a package-level or captured variable, through a call) makes the loop re-read `s`, while
   `IndexFunc` searches the original. Suppress with a justified nolint.
+
+  **Amended after slice 4a:** the same false positive also applies to `for i := range s` when
+  `C` reads `s[i]` (the range evaluates `s` once, but each `s[i]` re-reads it), and to a call in
+  `C` that mutates `s`.
 - **Evidence:** 0 on the corpora and golangci-lint; 1 true positive in x/tools
   (`go/ssa/interp/external.go:130`, IndexFunc).
 
@@ -387,6 +391,15 @@ rules share: loops over every index of a slice, and statement lists"):
   (`nodeimages/nodeimages.go:147`, `upstream/github.go:178`), diyddns 4 (`client/checkin/checkin.go:105`,
   `client/enroll/client.go:93`, `service/checkin.go:92, 96`), golangci-lint 3. All true positives. The builder re-measures; §6.1's literal-zero reading (condition 1) may lower these.
 
+  **Amended after slice 4b:** D138's skip list misfiles diyddns `store/sessions.go:62`, a field
+  of a value parameter, which condition 3 reports; the measured churn is 4/2/5. The fold also
+  needs an `a` with no call or receive, unless every `d` is a constant: the spec leaves a
+  variable read unordered against a call, so `cmp.Or(f(), d)` may read `d` before `f` writes it.
+  A variable `d` is also skipped when its root is a local that a function literal captures or
+  whose address is taken, and that is written after its declaration (named results count, since
+  every return writes them): `cmp.Or` reads `d` even when `x` is set, where the `if` did not, so
+  the rewrite could race (probed with `-race`). A package-level `d` stays reported.
+
 ### 6.2 `oncefunc` (GS-74; go1.21; D139)
 - **Shapes reported**, in a file at go1.21 or later:
   - **package-level:** a package-level `func` with no receiver and no parameters whose `once` is a
@@ -409,6 +422,19 @@ rules share: loops over every index of a slice, and statement lists"):
   `Shutdown(ctx)`, which `OnceFunc` cannot replace: stormglass `otel/setup.go:147`, fleet-cli
   `bmc/client.go:78`); more than two memoized values; a result variable read anywhere else; a
   named function passed to `Do`.
+
+  **Amended after slice 4b:** `_test.go` files are not checked, by jacaudi's 2026-10-15 ruling after
+  plan gate 2, which supersedes D151 for `oncefunc`: a test can stop inside a `Do` literal in ways
+  no type shows (a closure that calls `t.Skip`, `require.New(t)` made outside the literal, a
+  suite's `s.Require()`), and the `Once*` functions turn the `runtime.Goexit` that `t.Fatal` and
+  `t.Skip` call into `panic(nil)`. Elsewhere, also ignored: a `Do` literal that calls
+  `runtime.Goexit`, or in which any expression, a call result included, has type `*testing.T`,
+  `*testing.B`, `*testing.F` or `testing.TB`, or is an interface or type parameter whose method
+  set has a method that stops a test, `testing.TB`'s `FailNow`, `Fatal`, `Fatalf`, `SkipNow`,
+  `Skip` or `Skipf` (`require.TestingT`, gomock's `TestReporter`, a `testing.TB`-constrained type
+  parameter); a local `Once` in a function that contains a `goto`, which can evaluate the literal
+  more than once, as a loop does; and `init`, `main` in package `main` and generic wrappers, which
+  no package-level variable can replace.
 - **Reports at:** the `once.Do(…)` call.
 - **Message:** `sync.Once <once> only guards <wrapper>; use sync.<OnceFunc|OnceValue|OnceValues>(func() … { … }), which re-panics on every call after a panic where Once.Do returns silently (Go 1.21)`.
   The re-panic wording is from `go doc sync.OnceFunc`.
@@ -502,6 +528,15 @@ any distance, with the literal fix as it is.
   non-constant, `types.Identical(T, type of e)`, and the top-level `e` is a call, identifier,
   selector, index, dereference, type assertion or slice expression. A comparison or shift can be
   untyped, so `new(e)` could be `*bool` or `*int`, not `*T`.
+
+  **Amended after slice 4b:** a generic function left to type inference (`var f func(int) = g`,
+  or `g2[int]` of a two-parameter `g2`) is excluded too, since `new(g)` does not compile.
+
+  **Amended after slice 4b, task review:** condition (d) also rejects, among the other operands of
+  the next statement, a receive, a dereference, a slice expression, a type assertion and an index
+  that does not instantiate a generic function. A receive can block before `new(e)` runs, so `e`'s
+  effects would be lost (probed with `<-(chan int)(nil)`). The others can panic, which the spec
+  leaves unordered against the calls in `e`.
 - **Ignores:** composite-literal and `&T{}` initializers (unscheduled follow-up), and
   `var x T = <constant>` (`var x int64 = 5` would become `*int`).
 - **Condition 6**, for a non-constant `e` only:

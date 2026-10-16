@@ -74,16 +74,19 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
   `b.N` loop with **no auto-fix** (design D7). Do not convert a loop that calls `b.StopTimer`,
   `b.StartTimer` or `b.ResetTimer` (golang/go#74967), and keep `b.N` for nanosecond-scale
   benchmarks, where `b.Loop` overhead skews results; suppress those with
-  `//nolint:tricorder // benchloop: <why>`.
+  `//nolint:tricorder // benchloop: <why>`. After the loop, `b.N` holds the total iteration
+  count, so reading it there (for `b.ReportMetric`) is fine.
 - **`fmt.Appendf` (Go 1.19).** go-tricorder's `sprintfbytes` reports `[]byte(fmt.Sprintf(...))`
   without an auto-fix: upstream removed that rewrite (golang/go#77581), and the nil semantics
   differ (golang/go#77557). When the bytes go straight to a writer, prefer `fmt.Fprintf(w, ...)`.
   The append form `append(b, fmt.Sprintf(...)...)` is reported suggesting `fmt.Appendf(b, ...)`,
-  also without a fix.
+  also without a fix. `Appendf(nil, …)` returns nil, not an empty slice, when the output is
+  empty.
 - **`time.Tick` (Go 1.23).** Unreferenced tickers are only collected when the main module's
   `go.mod` says `go 1.23` or later.
-- **`new(expr)` (Go 1.26).** go-tricorder's `newval` reports `x := <constant>; ... &x` and
-  auto-fixes literal cases.
+- **`new(expr)` (Go 1.26).** go-tricorder's `newval` reports `x := <constant>; ... &x`, and
+  `x := <value>` immediately followed by the one statement that takes `&x`. It auto-fixes literal
+  cases only.
 - **`slices.Clone` / `bytes.Clone` (Go 1.21).** go-tricorder's `appendclone` reports
   `append(s[:0:0], s...)` and `append([]T(nil), s...)`, without a fix. The second differs for an
   empty non-nil `s`: `Clone` returns an empty non-nil slice, the append returns nil.
@@ -91,9 +94,27 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
   often deliberate (JSON `[]`), and upstream's rewrite of it broke callers (golang/go#73557).
 - **`clear` (Go 1.21).** `clearloop` reports a delete-every-key loop and a zero-every-element
   loop. Maps whose keys can hold NaN are not reported: `clear` also removes NaN keys, which a
-  `delete` loop cannot. For an array, write `clear(a[:])`; it is not reported.
+  `delete` loop cannot. An array loop is not reported; write `clear(a[:])`.
 - **`slices.Index` / `IndexFunc`, `slices.Max` / `Min`, `slices.Reverse` (Go 1.21).**
   `sliceindex`, `minmaxloop` and `reverseloop` report the canonical hand loops. Float Max/Min
   loops are not reported: a NaN makes the loop and `slices.Max` disagree. `slices.Max` panics on
   an empty slice, as `s[0]` does.
-- **`maps.DeleteFunc` (Go 1.21).** `deletefunc` reports `for k, v := range m { if cond { delete(m, k) } }`.
+- **`maps.DeleteFunc` (Go 1.21).** `deletefunc` reports
+  `for k, v := range m { if cond { delete(m, k) } }`.
+- **`sync.OnceFunc` / `OnceValue` / `OnceValues` (Go 1.21).** `oncefunc` reports a package-level
+  or local `sync.Once` that guards one parameterless getter. Unlike `Once.Do`, the `Once*`
+  functions re-panic on every call after the function panics. A `sync.Once` struct field is not
+  reported: the replacement needs a func field set in a constructor, which breaks zero-value use.
+  The rewrite of the package-level shape still leaves one package-level variable, which
+  gochecknoglobals reports outside `cmd/` and tests. Nothing is reported in `_test.go` files, nor
+  for a `Do` literal that can stop a test, because the `Once*` functions turn `runtime.Goexit`
+  (`t.Fatal`, `t.Skip`) into a panic.
+- **`cmp.Or` (Go 1.22).** `cmpor` reports `if x == <zero> { x = d }` and chains of them. `cmp.Or`
+  writes `x` even when it is already set, so it is reported only for locals, parameters and
+  fields of local values; a package-level variable or a field reached through a pointer may be
+  shared, and the extra write can race. An `error` accumulator is not a default and is not
+  reported.
+- **`slices.Collect` / `slices.Sorted` with `maps.Keys` (Go 1.23).** `sortedkeys` reports the
+  append-keys loop, sorted or not. Both functions return nil for an empty map, where a
+  `make(…)` seed gives an empty slice. A `[]K{}` seed is not reported, for the same reason as
+  `append([]T{}, …)`.

@@ -369,6 +369,10 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 - **Ignores:** `var` declarations and multi-assignments.
 - **Test files:** checked.
 
+**Amended by Phase 4 D143:** a non-constant initializer whose `&x` is in the very next statement
+is now reported, so "never reported" above holds only outside condition 6, and `var x = e` and
+`var x T = e` are no longer ignored (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.3).
+
 ### 6.8 `nogoinctor` (§13: no goroutines in library constructors; gate S2)
 - **Scope:** a **function** (no receiver) named `New` or matching `^[Nn]ew[A-Z0-9_]`, or a
   **method** named exactly `Build` (§5.2 says `Build()` only finalizes). Methods named `New…`
@@ -407,6 +411,10 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
   benchmarks, and gives the suppression `//nolint:tricorder // benchloop: <why>`.
 - **Fix:** none.
 
+**Amended by Phase 4 D142:** condition 2 is replaced by a three-part condition that allows a
+`b.N` after the loop unless it bounds another loop
+(`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.2).
+
 ### 6.10 `sprintfbytes` (modern Go 1.19: `fmt.Appendf`; D7, D32)
 - **Gate:** go1.19.
 - **Not flagged (D34):** a `[]byte(fmt.Sprintf(…))` conversion that is the sole argument of a
@@ -424,6 +432,10 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
   fix is emitted. (Execution ruling, Task 12: an earlier revision fixed form 1, contradicting
   D7 and §9.1; D7 is the user's decision and governs.)
 - **Test files:** checked.
+
+**Amended by Phase 4 D141:** a call with a spread final argument (`args...`) is reported like
+any other, and form 2's message adds that `Append*(nil, …)` returns nil, not an empty slice,
+when the output is empty (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.1).
 
 ## 7. `RULES.md`
 
