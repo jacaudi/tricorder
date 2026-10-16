@@ -16,7 +16,8 @@ import (
 // what this package decides about the call's arguments: same(a, b) reports
 // Same, pure(e) Pure, isint(e, n) IsInt, ref(e) IsRef and Direct, addr(e)
 // AddressOf, part(root, e) PartOf with root as the root, indexable(e)
-// Indexable, owntype(e) and owntypeOf[F](e) OwnType, callfree(e) CallFree,
+// Indexable, owntype(e) and owntypeOf[F](e) OwnType, instance(e) and
+// instanceOf[F](e) Instance and its type argument count, callfree(e) CallFree,
 // and the second pair(key, e) with a given key reports Same for the two e.
 // analysistest checks each report.
 var reportJudgements = &analysis.Analyzer{
@@ -63,6 +64,12 @@ var reportJudgements = &analysis.Analyzer{
 					pass.Reportf(call.Pos(), "%s", Indexable(call.Args[0]))
 				case "owntype", "owntypeOf":
 					pass.Reportf(call.Pos(), "%s", verdict(OwnType(info, call.Args[0]), "own type"))
+				case "instance", "instanceOf":
+					if inst, ok := Instance(info, call.Args[0]); ok {
+						pass.Reportf(call.Pos(), "instance %d", inst.TypeArgs.Len())
+					} else {
+						pass.Reportf(call.Pos(), "not instance")
+					}
 				case "callfree":
 					pass.Reportf(call.Pos(), "%s", verdict(CallFree(info, call.Args[0]), "call free"))
 				case "pair":

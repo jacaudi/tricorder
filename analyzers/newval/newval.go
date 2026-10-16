@@ -465,7 +465,8 @@ func effectful(info *types.Info, m ast.Node) bool {
 	case *ast.UnaryExpr:
 		return m.Op == token.ARROW // a receive runs before e's calls and may block
 	case *ast.IndexExpr:
-		return !instantiation(info, m.X)
+		_, inst := exprident.Instance(info, m.X)
+		return !inst
 	case *ast.CallExpr:
 		return !info.Types[m.Fun].IsType()
 	case *ast.Ident:
@@ -481,16 +482,3 @@ func effectful(info *types.Info, m ast.Node) bool {
 	return false
 }
 
-// instantiation reports whether x, the operand of an index expression, names
-// a generic function, so the index expression instantiates it.
-func instantiation(info *types.Info, x ast.Expr) bool {
-	if sel, ok := ast.Unparen(x).(*ast.SelectorExpr); ok {
-		x = sel.Sel
-	}
-	id, ok := ast.Unparen(x).(*ast.Ident)
-	if !ok {
-		return false
-	}
-	_, ok = info.Instances[id]
-	return ok
-}

@@ -287,6 +287,20 @@ func OwnType(info *types.Info, e ast.Expr) bool {
 	return false
 }
 
+// Instance returns the instantiation that e, a generic function's name (g or
+// pkg.G), records in info.Instances.
+func Instance(info *types.Info, e ast.Expr) (types.Instance, bool) {
+	if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
+		e = sel.Sel
+	}
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return types.Instance{}, false
+	}
+	inst, ok := info.Instances[id]
+	return inst, ok
+}
+
 // inferred reports whether e names a generic function and leaves some of its
 // type arguments to inference: g or pkg.G, or g[int] when g has more type
 // parameters, which only the context may supply (new(g[int]) cannot infer the
@@ -300,13 +314,6 @@ func inferred(info *types.Info, e ast.Expr) bool {
 	case *ast.IndexListExpr:
 		e, explicit = x.X, len(x.Indices)
 	}
-	if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
-		e = sel.Sel
-	}
-	id, ok := ast.Unparen(e).(*ast.Ident)
-	if !ok {
-		return false
-	}
-	inst, ok := info.Instances[id]
+	inst, ok := Instance(info, e)
 	return ok && inst.TypeArgs.Len() > explicit
 }
