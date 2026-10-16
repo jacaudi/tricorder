@@ -496,8 +496,9 @@ func callFree(info *types.Info, n ast.Node) bool {
 	return ok
 }
 
-// inert reports whether n reads no variable and runs no call or receive: it is
-// built from constants, types, nil, package-level functions and conversions.
+// inert reports whether n reads no variable, runs no call or receive, and
+// cannot panic: it is built from constants, types, nil, package-level
+// functions, explicit instantiations and conversions.
 func inert(info *types.Info, n ast.Node) bool {
 	ok := true
 	ast.Inspect(n, func(m ast.Node) bool {
@@ -509,30 +510,51 @@ func inert(info *types.Info, n ast.Node) bool {
 				return false
 			}
 		}
-		// A receive needs a channel operand, which is a variable read or a call
-		// unless it is a converted nil, and a receive on that never returns.
-		switch m := m.(type) {
-		case *ast.FuncLit:
-			ok = false
-		case *ast.CallExpr:
-			if !info.Types[m.Fun].IsType() {
-				ok = false
-			}
-		case *ast.KeyValueExpr:
-			if fieldKey(info, m) {
-				ok = inert(info, m.Value)
-				return false
-			}
-		case *ast.Ident:
-			if info.Defs[m] == nil {
-				switch info.Uses[m].(type) {
-				case *types.Func, *types.PkgName:
-				default:
-					ok = false // a variable read
-				}
-			}
+		if kv, isKV := m.(*ast.KeyValueExpr); isKV && fieldKey(info, kv) {
+			ok = inert(info, kv.Value)
+			return false
 		}
+		ok = !effectful(info, m)
 		return ok
 	})
+	return ok
+}
+
+// effectful reports whether evaluating m itself, not its operands, reads a
+// variable, runs a call or receive, or may panic.
+func effectful(info *types.Info, m ast.Node) bool {
+	switch m := m.(type) {
+	case *ast.FuncLit, *ast.StarExpr, *ast.SliceExpr, *ast.TypeAssertExpr:
+		return true // a StarExpr that denotes a type never gets here; the others may panic or run code
+	case *ast.UnaryExpr:
+		return m.Op == token.ARROW // a receive runs before e's calls and may block
+	case *ast.IndexExpr:
+		return !instantiation(info, m.X)
+	case *ast.CallExpr:
+		return !info.Types[m.Fun].IsType()
+	case *ast.Ident:
+		if info.Defs[m] != nil {
+			return false
+		}
+		switch info.Uses[m].(type) {
+		case *types.Func, *types.PkgName:
+			return false
+		}
+		return true // a variable read
+	}
+	return false
+}
+
+// instantiation reports whether x, the operand of an index expression, names
+// a generic function, so the index expression instantiates it.
+func instantiation(info *types.Info, x ast.Expr) bool {
+	if sel, ok := ast.Unparen(x).(*ast.SelectorExpr); ok {
+		x = sel.Sel
+	}
+	id, ok := ast.Unparen(x).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	_, ok = info.Instances[id]
 	return ok
 }

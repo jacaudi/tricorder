@@ -473,3 +473,29 @@ func arrayLength(p *[4]int) int {
 	var a [unsafe.Sizeof(&x)]byte
 	return len(a)
 }
+
+// (d): a receive next to &x runs before new(e) would, and may block forever.
+func nilReceiveSibling() (int, *int) {
+	x := compute()
+	return <-(chan int)(nil), &x
+}
+
+// (d): an operand that may panic is unordered against the calls in e.
+func derefSibling() (int, *int) {
+	x := compute()
+	return *(*int)(nil), &x
+}
+
+// (d): an index that may panic is unordered against the calls in e.
+func indexSibling() (int, *int) {
+	x := compute()
+	return []int(nil)[0], &x
+}
+
+func ptrOf[T any](p *T) *T { return p }
+
+// An explicitly instantiated generic callee reads no variable (R4).
+func genericCallee() *int {
+	x := compute()
+	return ptrOf[int](&x) // want `x is declared only to take its address; use new\(compute\(\)\)`
+}
