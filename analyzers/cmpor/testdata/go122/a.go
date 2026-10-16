@@ -241,3 +241,11 @@ func readOnlyCapture(dflt string) func(string) string {
 		return name
 	}
 }
+
+// A parenthesized fallback prints without its parentheses.
+func parenFallback(name, dflt string) string {
+	if name == "" { // want `^name is set to dflt when zero; use name = cmp\.Or\(name, dflt\) \(Go 1\.22\)$`
+		name = (dflt)
+	}
+	return name
+}

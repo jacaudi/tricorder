@@ -57,7 +57,7 @@ func check(pass *analysis.Pass, list []ast.Stmt, i int) {
 	if !ok || !objident.PackageAt(pass.Pkg, loop.Pos(), "slices") || !objident.PackageAt(pass.Pkg, loop.Pos(), "maps") {
 		return
 	}
-	m := types.ExprString(loop.X)
+	m := types.ExprString(ast.Unparen(loop.X))
 	what, use := "collected in a loop", "slices.Collect"
 	if i+1 < len(list) && sorts(info, list[i+1], s) {
 		what, use = "appended and sorted by hand", "slices.Sorted"

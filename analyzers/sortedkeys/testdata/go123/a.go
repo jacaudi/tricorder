@@ -161,3 +161,12 @@ func nested(m map[string]int, n int) func() []string {
 		return keys
 	}
 }
+
+// A parenthesized map prints without its parentheses.
+func parenMap(m map[string]int) []string {
+	var keys []string
+	for k := range (m) { // want `^keys of m are collected in a loop; use slices\.Collect\(maps\.Keys\(m\)\) \(Go 1\.23\)$`
+		keys = append(keys, k)
+	}
+	return keys
+}
