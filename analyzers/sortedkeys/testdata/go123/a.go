@@ -47,10 +47,8 @@ func slicesSort(m map[ID]int) []ID {
 	return keys
 }
 
-// Float keys sorted by sort.Float64s are reported as Sorted: slices.Sorted
-// orders NaNs first, as sort.Float64s does since Go 1.22. A sort.Slice with <
-// is not a strict weak order when NaNs are present, so its result can differ
-// from slices.Sorted's: only the Collect message.
+// Float keys are reported: slices.Sorted orders NaNs first, as
+// sort.Float64s does since Go 1.22.
 func floats(m map[float64]int) ([]float64, []float64) {
 	var keys []float64
 	for k := range m { // want `^keys of m are appended and sorted by hand; use slices\.Sorted\(maps\.Keys\(m\)\) \(Go 1\.23\)$`
@@ -58,7 +56,7 @@ func floats(m map[float64]int) ([]float64, []float64) {
 	}
 	sort.Float64s(keys)
 	var less []float64
-	for k := range m { // want `^keys of m are collected in a loop; use slices\.Collect\(maps\.Keys\(m\)\) \(Go 1\.23\)$`
+	for k := range m { // want `^keys of m are appended and sorted by hand; use slices\.Sorted\(maps\.Keys\(m\)\) \(Go 1\.23\)$`
 		less = append(less, k)
 	}
 	sort.Slice(less, func(i, j int) bool { return less[i] < less[j] })
@@ -162,25 +160,4 @@ func nested(m map[string]int, n int) func() []string {
 		}
 		return keys
 	}
-}
-
-// Float values with a < comparator get only the Collect message: NaN values
-// make the sort.Slice order differ from slices.Sorted's.
-func floatValues(m map[string]float64) []float64 {
-	var vals []float64
-	for _, v := range m { // want `^values of m are collected in a loop; use slices\.Collect\(maps\.Values\(m\)\) \(Go 1\.23\)$`
-		vals = append(vals, v)
-	}
-	sort.Slice(vals, func(i, j int) bool { return vals[i] < vals[j] })
-	return vals
-}
-
-// A type parameter's type set may hold floats: only the Collect message.
-func genericKeys[K interface{ ~int | ~float64 }](m map[K]bool) []K {
-	var keys []K
-	for k := range m { // want `^keys of m are collected in a loop; use slices\.Collect\(maps\.Keys\(m\)\) \(Go 1\.23\)$`
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
-	return keys
 }

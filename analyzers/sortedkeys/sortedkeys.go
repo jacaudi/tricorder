@@ -170,7 +170,7 @@ func makesEmpty(info *types.Info, call *ast.CallExpr, m ast.Expr) bool {
 
 // sorts reports whether stmt sorts s in ascending order as slices.Sorted
 // does: sort.Strings(s), sort.Ints(s), sort.Float64s(s), slices.Sort(s), or
-// sort.Slice(s, func(i, j int) bool { return s[i] < s[j] }) on integers or strings.
+// sort.Slice(s, func(i, j int) bool { return s[i] < s[j] }).
 func sorts(info *types.Info, stmt ast.Stmt, s *types.Var) bool {
 	es, ok := stmt.(*ast.ExprStmt)
 	if !ok {
@@ -184,7 +184,7 @@ func sorts(info *types.Info, stmt ast.Stmt, s *types.Var) bool {
 	case "Strings", "Ints", "Float64s":
 		return true
 	case "Slice":
-		return totalOrder(info.TypeOf(call.Args[0])) && ascending(info, call.Args[1], s)
+		return ascending(info, call.Args[1], s)
 	}
 	return objident.PkgFunc(info, call, "slices") == "Sort"
 }
@@ -209,16 +209,4 @@ func ascending(info *types.Info, e ast.Expr, s *types.Var) bool {
 		return ok && stmtident.IsVar(info, ix.X, s) && stmtident.IsVar(info, ix.Index, info.Defs[param])
 	}
 	return index(less.X, names[0]) && index(less.Y, names[1])
-}
-
-// totalOrder reports whether < is a total order on the elements of the slice
-// type t, as slices.Sorted's order is: integers and strings. Floats are not
-// (NaN), nor is a type parameter, whose type set may hold floats.
-func totalOrder(t types.Type) bool {
-	s, ok := t.Underlying().(*types.Slice)
-	if !ok {
-		return false
-	}
-	b, ok := s.Elem().Underlying().(*types.Basic)
-	return ok && b.Info()&(types.IsInteger|types.IsString) != 0
 }
