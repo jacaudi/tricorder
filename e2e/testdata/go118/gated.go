@@ -10,3 +10,7 @@ func timeout() *int {
 func render(n int) []byte {
 	return []byte(fmt.Sprintf("n=%d", n))
 }
+
+func renderAll(format string, args []any) []byte {
+	return []byte(fmt.Sprintf(format, args...))
+}

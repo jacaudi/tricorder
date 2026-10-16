@@ -93,14 +93,15 @@ func checkAppend(pass *analysis.Pass, call *ast.CallExpr, skip map[ast.Node]bool
 }
 
 // checkConversion handles form 2: any other []byte(fmt.Sprintf(...)). No fix:
-// []byte("") is non-nil while fmt.Appendf(nil, "") is nil (golang/go#77557).
+// []byte("") is non-nil while fmt.Appendf(nil, "") is nil (golang/go#77557),
+// so the message names the difference (D141).
 func checkConversion(pass *analysis.Pass, call *ast.CallExpr) {
 	inner, ok := byteConversion(pass, call)
 	if !ok {
 		return
 	}
 	if name, ok := sprintCall(pass, inner); ok {
-		pass.Reportf(call.Pos(), "[]byte(%s(...)) builds a throwaway string; use %s(nil, ...) (Go 1.19)", name, appendFor(name))
+		pass.Reportf(call.Pos(), "[]byte(%s(...)) builds a throwaway string; use %s(nil, ...), which returns nil, not an empty slice, when the output is empty (Go 1.19)", name, appendFor(name))
 	}
 }
 
@@ -117,10 +118,12 @@ func byteConversion(pass *analysis.Pass, e ast.Expr) (ast.Expr, bool) {
 	return ast.Unparen(call.Args[0]), true
 }
 
-// sprintCall returns the qualified name when e calls fmt.Sprint*.
+// sprintCall returns the qualified name when e calls fmt.Sprint*. A spread
+// call (fmt.Sprintf(format, args...)) matches too: fmt.Append* takes the same
+// ...any, so the rewrite compiles unchanged (D141).
 func sprintCall(pass *analysis.Pass, e ast.Expr) (string, bool) {
 	call, ok := e.(*ast.CallExpr)
-	if !ok || call.Ellipsis.IsValid() {
+	if !ok {
 		return "", false
 	}
 	// Only the qualified form fmt.Sprintf(...) is matched, not a dot import
