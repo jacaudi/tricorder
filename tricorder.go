@@ -37,6 +37,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/reverseloop"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
 	"github.com/jacaudi/tricorder/analyzers/sliceindex"
+	"github.com/jacaudi/tricorder/analyzers/sortedkeys"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
 	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
 	"github.com/jacaudi/tricorder/analyzers/strenumcodec"
@@ -81,6 +82,7 @@ func All() []*analysis.Analyzer {
 		reverseloop.Analyzer,
 		secretfield.Analyzer,
 		sliceindex.Analyzer,
+		sortedkeys.Analyzer,
 		sprintfbytes.Analyzer,
 		srvtimeout.Analyzer,
 		strenumcodec.Analyzer,

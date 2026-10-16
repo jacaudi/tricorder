@@ -34,6 +34,7 @@ persistflag: persistflag.go:7
 reverseloop: reverseloop.go:5
 secretfield: secretfield.go:6
 sliceindex: sliceindex.go:5
+sortedkeys: sortedkeys.go:8
 sprintfbytes: gated.go:11
 sprintfbytes: gated.go:15
 srvtimeout: srvtimeout.go:5
