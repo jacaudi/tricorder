@@ -123,7 +123,7 @@ func (c *checker) check(ftype *ast.FuncType, body *ast.BlockStmt, wrapper string
 	case 2:
 		use = "sync.OnceValues(func() (" + strings.Join(results, ", ") + ") { … })"
 	}
-	c.pass.Reportf(call.Pos(), "sync.Once %s only guards %s; use %s, which re-panics on every call after a panic where Once.Do returns silently (Go 1.21)", once.Name(), wrapper, use)
+	c.pass.Reportf(call.Pos(), "sync.Once %s only guards %s; use %s, which re-panics on every call after a panic, where Once.Do returns silently, and turns runtime.Goexit (t.Fatal, t.Skip) into a panic (Go 1.21)", once.Name(), wrapper, use)
 }
 
 // mayExit reports whether the Do literal lit can call runtime.Goexit, which

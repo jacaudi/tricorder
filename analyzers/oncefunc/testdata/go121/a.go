@@ -23,16 +23,16 @@ var (
 )
 
 func Init() {
-	initOnce.Do(func() { setup() }) // want `^sync\.Once initOnce only guards Init; use sync\.OnceFunc\(func\(\) { … }\), which re-panics on every call after a panic where Once\.Do returns silently \(Go 1\.21\)$`
+	initOnce.Do(func() { setup() }) // want `^sync\.Once initOnce only guards Init; use sync\.OnceFunc\(func\(\) { … }\), which re-panics on every call after a panic, where Once\.Do returns silently, and turns runtime\.Goexit \(t\.Fatal, t\.Skip\) into a panic \(Go 1\.21\)$`
 }
 
 func Get() *Config {
-	cfgOnce.Do(func() { cfg = load() }) // want `^sync\.Once cfgOnce only guards Get; use sync\.OnceValue\(func\(\) \*Config { … }\), which re-panics on every call after a panic where Once\.Do returns silently \(Go 1\.21\)$`
+	cfgOnce.Do(func() { cfg = load() }) // want `^sync\.Once cfgOnce only guards Get; use sync\.OnceValue\(func\(\) \*Config { … }\), which re-panics on every call after a panic, where Once\.Do returns silently, and turns runtime\.Goexit \(t\.Fatal, t\.Skip\) into a panic \(Go 1\.21\)$`
 	return cfg
 }
 
 func Pair() (*Config, error) {
-	pairOnce.Do(func() { pairCfg, pairErr = loadErr() }) // want `^sync\.Once pairOnce only guards Pair; use sync\.OnceValues\(func\(\) \(\*Config, error\) { … }\), which re-panics on every call after a panic where Once\.Do returns silently \(Go 1\.21\)$`
+	pairOnce.Do(func() { pairCfg, pairErr = loadErr() }) // want `^sync\.Once pairOnce only guards Pair; use sync\.OnceValues\(func\(\) \(\*Config, error\) { … }\), which re-panics on every call after a panic, where Once\.Do returns silently, and turns runtime\.Goexit \(t\.Fatal, t\.Skip\) into a panic \(Go 1\.21\)$`
 	return pairCfg, pairErr
 }
 
@@ -41,7 +41,7 @@ func Pair() (*Config, error) {
 func returned(ch chan int) func() {
 	var once sync.Once
 	return func() {
-		once.Do(func() { close(ch) }) // want `^sync\.Once once only guards the function literal; use sync\.OnceFunc\(func\(\) { … }\), which re-panics on every call after a panic where Once\.Do returns silently \(Go 1\.21\)$`
+		once.Do(func() { close(ch) }) // want `^sync\.Once once only guards the function literal; use sync\.OnceFunc\(func\(\) { … }\), which re-panics on every call after a panic, where Once\.Do returns silently, and turns runtime\.Goexit \(t\.Fatal, t\.Skip\) into a panic \(Go 1\.21\)$`
 	}
 }
 

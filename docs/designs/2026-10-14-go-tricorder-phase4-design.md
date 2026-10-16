@@ -437,8 +437,12 @@ rules share: loops over every index of a slice, and statement lists"):
   function called with any first argument, or testify's `assert.FailNow` / `FailNowf`; a local `Once` in a function that contains a `goto`, which can evaluate the literal
   more than once, as a loop does; and `init`, `main` in package `main` and generic wrappers, which
   no package-level variable can replace.
+
+  **Amended after slice 4b (jacaudi, 2026-10-15):** the message also names the `runtime.Goexit`
+  difference (D135), so a `Do` literal that stops a test through a closure defined outside it,
+  which no type shows, is warned about.
 - **Reports at:** the `once.Do(…)` call.
-- **Message:** `sync.Once <once> only guards <wrapper>; use sync.<OnceFunc|OnceValue|OnceValues>(func() … { … }), which re-panics on every call after a panic where Once.Do returns silently (Go 1.21)`.
+- **Message:** `sync.Once <once> only guards <wrapper>; use sync.<OnceFunc|OnceValue|OnceValues>(func() … { … }), which re-panics on every call after a panic, where Once.Do returns silently, and turns runtime.Goexit (t.Fatal, t.Skip) into a panic (Go 1.21)`.
   The re-panic wording is from `go doc sync.OnceFunc`.
 - **Known interplay:** outside `cmd/` and `_test.go`, gochecknoglobals already reports the
   package-level shape's variables. The rewrite leaves one package-level variable
