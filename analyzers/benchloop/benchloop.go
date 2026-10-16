@@ -41,11 +41,11 @@ func run(pass *analysis.Pass) (any, error) {
 
 func checkBenchmark(pass *analysis.Pass, fn *ast.FuncDecl) {
 	b := benchParam(pass, fn)
-	if b == nil || countBN(pass, fn.Body, b) != 1 || callsMethod(pass, fn.Body, b, "Loop") {
-		return // conditions 2 and 5
+	if b == nil || callsMethod(pass, fn.Body, b, "Loop") {
+		return // condition 5
 	}
 	for _, stmt := range fn.Body.List { // condition 1: directly in the body
-		if loop, ok := bnLoop(pass, stmt, b); ok && !callsTimer(pass, loop, b) {
+		if loop, ok := bnLoop(pass, stmt, b); ok && onlyAfter(pass, fn.Body, b, stmt) && !callsTimer(pass, loop, b) {
 			pass.Reportf(stmt.Pos(), "%s.N loop lets the compiler drop the measured code and reruns setup; use for %s.Loop() { ... } (Go 1.24). It can skew nanosecond-scale benchmarks: suppress those with //nolint:tricorder // benchloop: <why>", b.Name(), b.Name())
 		}
 	}
@@ -73,16 +73,57 @@ func isBN(pass *analysis.Pass, e ast.Expr, b types.Object) bool {
 	return ok && pass.TypesInfo.Uses[id] == b
 }
 
-func countBN(pass *analysis.Pass, body *ast.BlockStmt, b types.Object) int {
-	n := 0
-	ast.Inspect(body, func(node ast.Node) bool {
-		if e, ok := node.(ast.Expr); ok && isBN(pass, e, b) {
-			n++
-			return false
+// onlyAfter implements condition 2 (D142). The loop's own header b.N is the
+// only b.N inside loop (2a: under b.Loop, b.N is 0 there); no b.N comes before
+// loop (2b: before the first Loop call it is not the iteration count); and no
+// b.N after loop bounds another for or range statement (2c: Loop stops the
+// timer when it returns false, so that loop would run unmeasured). Any other
+// b.N after loop is allowed: once Loop returns false, b.N holds the total
+// iteration count (go doc testing.B.Loop). Function literals are searched too.
+func onlyAfter(pass *analysis.Pass, body *ast.BlockStmt, b types.Object, loop ast.Stmt) bool {
+	inside := 0
+	ok := true
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.ForStmt:
+			if n != loop && mentionsBN(pass, b, n.Init, n.Cond, n.Post) {
+				ok = false
+			}
+		case *ast.RangeStmt:
+			if n != loop && mentionsBN(pass, b, n.X) {
+				ok = false
+			}
+		case ast.Expr:
+			if isBN(pass, n, b) {
+				switch {
+				case n.Pos() < loop.Pos():
+					ok = false
+				case n.Pos() < loop.End():
+					inside++
+				}
+				return false
+			}
 		}
-		return true
+		return ok
 	})
-	return n
+	return ok && inside == 1
+}
+
+// mentionsBN reports whether any of the non-nil nodes contains b.N.
+func mentionsBN(pass *analysis.Pass, b types.Object, nodes ...ast.Node) bool {
+	found := false
+	for _, node := range nodes {
+		if node == nil { // a for statement's absent init, condition or post
+			continue
+		}
+		ast.Inspect(node, func(n ast.Node) bool {
+			if e, ok := n.(ast.Expr); ok && isBN(pass, e, b) {
+				found = true
+			}
+			return !found
+		})
+	}
+	return found
 }
 
 // bnLoop recognizes condition 3's loop shapes, with an unused index, and
