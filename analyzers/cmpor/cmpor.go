@@ -226,7 +226,8 @@ func escapes(info *types.Info, f *ast.File) map[types.Object]bool {
 
 // writes returns the variables of f that are written after their declaration:
 // assigned (including a := redeclaration), incremented, assigned by a range
-// with =, or whose address, or a part's, is taken.
+// with =, or whose address, or a part's, is taken, and named results, which
+// every return writes.
 func writes(info *types.Info, f *ast.File) map[types.Object]bool {
 	written := map[types.Object]bool{}
 	root := func(e ast.Expr) {
@@ -256,6 +257,14 @@ func writes(info *types.Info, f *ast.File) map[types.Object]bool {
 				for _, e := range []ast.Expr{n.Key, n.Value} {
 					if e != nil {
 						root(e)
+					}
+				}
+			}
+		case *ast.FuncType:
+			if n.Results != nil {
+				for _, field := range n.Results.List {
+					for _, name := range field.Names {
+						written[info.Defs[name]] = true // every return writes it
 					}
 				}
 			}

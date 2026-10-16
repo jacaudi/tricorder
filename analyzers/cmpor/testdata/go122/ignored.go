@@ -290,3 +290,16 @@ func namedFloat(t, d celsius) celsius {
 	}
 	return t
 }
+
+// A named result is written by every return, so a literal reading it may
+// race with the return.
+func namedResult(in string) (dflt string) {
+	go func() {
+		name := in
+		if name == "" {
+			name = dflt
+		}
+		_ = name
+	}()
+	return "x"
+}
