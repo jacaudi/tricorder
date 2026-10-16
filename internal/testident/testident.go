@@ -3,6 +3,7 @@ package testident
 import (
 	"go/ast"
 	"go/types"
+	"strings"
 
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -101,23 +102,26 @@ func CanStop(t types.Type) bool {
 	return false
 }
 
-// StopsVia reports whether sel selects a method of package testing or of
-// testify's require package, reached through any value: an embedded testing.TB
-// or *testing.T field, require.New(t), a suite's s.Require(). Such a call may
-// stop the test with runtime.Goexit. Methods that cannot (Log, Helper) count
-// too: a miss, never a false positive.
+// StopsVia reports whether sel names a function or method that may stop the
+// test with runtime.Goexit: any method of package testing or testify's
+// require, reached through any value (an embedded testing.TB or *testing.T
+// field, require.New(t), a suite's s.Require()), any function of require
+// called as require.X(v, …), and testify's assert.FailNow and FailNowf, as
+// function or method. Methods that cannot stop a test (Log, Helper) count too:
+// a miss, never a false positive. Package testing's own functions (Short) do
+// not stop a test.
 func StopsVia(info *types.Info, sel *ast.SelectorExpr) bool {
-	s, ok := info.Selections[sel]
-	if !ok {
-		return false
-	}
-	fn, ok := s.Obj().(*types.Func)
+	fn, ok := info.Uses[sel.Sel].(*types.Func)
 	if !ok || fn.Pkg() == nil {
 		return false
 	}
 	switch fn.Pkg().Path() {
-	case testingPath, RequirePath:
+	case testingPath:
+		return fn.Signature().Recv() != nil // a method, not testing.Short
+	case RequirePath:
 		return true
+	case AssertPath:
+		return strings.HasPrefix(fn.Name(), "FailNow")
 	}
 	return false
 }

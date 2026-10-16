@@ -4,6 +4,9 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // A Do literal that touches anything able to stop a test is not reported:
@@ -143,5 +146,29 @@ func embeddedT(h embedsT) func() {
 	var once sync.Once
 	return func() {
 		once.Do(func() { h.Skip("x") })
+	}
+}
+
+// testify's require functions stop the test whatever their first argument,
+// and assert.FailNow does through a TestingT that has FailNow.
+func requireFunc(h embedsT) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() { require.NoError(h, nil) })
+	}
+}
+
+func assertFailNow(t assertT) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() { assert.FailNow(t, "x") })
+	}
+}
+
+// assert's other functions only mark the test failed: reported.
+func assertNoError(t assertT) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() { assert.NoError(t, nil) }) // want `^sync\.Once once only guards the function literal; use sync\.OnceFunc\(`
 	}
 }

@@ -433,7 +433,8 @@ rules share: loops over every index of a slice, and statement lists"):
   set has a method that stops a test, `testing.TB`'s `FailNow`, `Fatal`, `Fatalf`, `SkipNow`,
   `Skip` or `Skipf` (`require.TestingT`, gomock's `TestReporter`, a `testing.TB`-constrained type
   parameter), or that calls a method of package `testing` or testify's `require` reached through
-  any value (an embedded `testing` field, `require.New(t)`, a suite's `s.Require()`); a local `Once` in a function that contains a `goto`, which can evaluate the literal
+  any value (an embedded `testing` field, `require.New(t)`, a suite's `s.Require()`), or a `require`
+  function called with any first argument, or testify's `assert.FailNow` / `FailNowf`; a local `Once` in a function that contains a `goto`, which can evaluate the literal
   more than once, as a loop does; and `init`, `main` in package `main` and generic wrappers, which
   no package-level variable can replace.
 - **Reports at:** the `once.Do(…)` call.
