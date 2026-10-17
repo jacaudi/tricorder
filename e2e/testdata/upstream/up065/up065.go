@@ -14,7 +14,7 @@ type Store struct {
 
 // Get reads a key.
 func (s *Store) Get(k string) int {
-	s.mu.Lock() // UP-65: Lock without defer Unlock
+	s.mu.Lock() // UP-65 declined (D180): short straight-line section (control)
 	v := s.m[k]
 	s.mu.Unlock()
 	return v
@@ -34,4 +34,16 @@ func HostsSize() (int64, error) {
 		return 0, err
 	}
 	return st.Size(), nil
+}
+
+// Pop removes k and returns its value, or reports that it is missing.
+func (s *Store) Pop(k string) (int, bool) {
+	s.mu.Lock() // UP-65: Lock still held at the early return
+	v, ok := s.m[k]
+	if !ok {
+		return 0, false
+	}
+	delete(s.m, k)
+	s.mu.Unlock()
+	return v, true
 }

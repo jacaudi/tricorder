@@ -29,6 +29,7 @@ inband: inband.go:9
 integtag: x_integration_test.go:1
 libloglevel: libloglevel.go:9
 libpanic: libpanic.go:5
+lockdefer: lockdefer.go:7
 logandreturn: logandreturn.go:11
 mainexit: cmd/mainexit/main.go:16
 minmaxloop: minmaxloop.go:5
