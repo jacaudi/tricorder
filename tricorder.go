@@ -28,6 +28,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/errunwrap"
 	"github.com/jacaudi/tricorder/analyzers/fatalloop"
 	"github.com/jacaudi/tricorder/analyzers/flagname"
+	"github.com/jacaudi/tricorder/analyzers/gofatal"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
 	"github.com/jacaudi/tricorder/analyzers/inband"
 	"github.com/jacaudi/tricorder/analyzers/integtag"
@@ -83,6 +84,7 @@ func All() []*analysis.Analyzer {
 		errunwrap.Analyzer,
 		fatalloop.Analyzer,
 		flagname.Analyzer,
+		gofatal.Analyzer,
 		httptimeout.Analyzer,
 		inband.Analyzer,
 		integtag.Analyzer,

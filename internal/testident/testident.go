@@ -5,6 +5,8 @@ import (
 	"go/types"
 	"strings"
 
+	"golang.org/x/tools/go/types/typeutil"
+
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
@@ -94,12 +96,35 @@ func CanStop(t types.Type) bool {
 		return false
 	}
 	for m := range iface.Methods() {
-		switch m.Name() {
-		case "FailNow", "Fatal", "Fatalf", "SkipNow", "Skip", "Skipf":
+		if stopsName(m.Name()) {
 			return true
 		}
 	}
 	return false
+}
+
+// stopsName reports whether name is a testing.TB method that stops the
+// test: FailNow, Fatal, Fatalf, SkipNow, Skip or Skipf.
+func stopsName(name string) bool {
+	switch name {
+	case "FailNow", "Fatal", "Fatalf", "SkipNow", "Skip", "Skipf":
+		return true
+	}
+	return false
+}
+
+// Stops reports whether call stops the running test with runtime.Goexit: a
+// method in CanStop's list (FailNow, Fatal, Fatalf, SkipNow, Skip, Skipf)
+// called on a testing type Method recognises; any function or method of
+// testify's require; or testify assert's FailNow or FailNowf, as function or
+// *assert.Assertions method. Unlike StopsVia, a testing method that only
+// marks a failure or logs (Error, Log) is not a stop.
+func Stops(info *types.Info, call *ast.CallExpr) bool {
+	if recv, name := Method(info, call); recv != "" {
+		return stopsName(name)
+	}
+	fn, ok := typeutil.Callee(info, call).(*types.Func)
+	return ok && testifyStops(fn)
 }
 
 // StopsVia reports whether sel names a function or method that may stop the
@@ -115,9 +140,19 @@ func StopsVia(info *types.Info, sel *ast.SelectorExpr) bool {
 	if !ok || fn.Pkg() == nil {
 		return false
 	}
-	switch fn.Pkg().Path() {
-	case testingPath:
+	if fn.Pkg().Path() == testingPath {
 		return fn.Signature().Recv() != nil // a method, not testing.Short
+	}
+	return testifyStops(fn)
+}
+
+// testifyStops reports whether fn is a testify function or method that stops
+// the test: any of require's, and assert's FailNow and FailNowf.
+func testifyStops(fn *types.Func) bool {
+	if fn.Pkg() == nil {
+		return false
+	}
+	switch fn.Pkg().Path() {
 	case RequirePath:
 		return true
 	case AssertPath:

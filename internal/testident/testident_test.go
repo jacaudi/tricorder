@@ -103,3 +103,25 @@ var reportStopsVia = &analysis.Analyzer{
 func TestStopsVia(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "stopsvia"), reportStopsVia, "./...")
 }
+
+// reportStops reports "stops" at every call Stops accepts. analysistest
+// checks the list; a call with no want comment must not stop the test.
+var reportStops = &analysis.Analyzer{
+	Name: "reportstops",
+	Doc:  "reports what testident.Stops finds",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok && Stops(pass.TypesInfo, call) {
+					pass.Reportf(call.Pos(), "stops")
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestStops(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "stops"), reportStops, "./...")
+}
