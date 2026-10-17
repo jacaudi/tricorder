@@ -105,7 +105,7 @@ func FuncsKey(k string) *template.Template {
 // files relative to the working directory, not input fixed at build time.
 
 func ParseFiles() *template.Template {
-	return template.Must(template.ParseFiles("a.html")) // want `^… reads files relative to the working directory inside ParseFiles; embed them with //go:embed and parse once with template\.ParseFS in a package-level var, or call the error-returning form and return the error \(Google style: Must functions\)$`
+	return template.Must(template.ParseFiles("a.html")) // want `^… reads files relative to the working directory inside ParseFiles; embed them with //go:embed and parse once with template\.ParseFS in a package-level var that callers only read or Execute, or call the error-returning form and return the error \(Google style: Must functions\)$`
 }
 
 func ParseGlob() *template.Template {

@@ -83,7 +83,7 @@ func (c *checker) check(fn string, call *ast.CallExpr) {
 		// every uuid.Must(uuid.NewV7()) in a package-level var is the same ID.
 		c.pass.Reportf(call.Pos(), "%s can panic at run time inside %s; call the error-returning form and return the error (Google style: Must functions)", exprident.Print(call), fn)
 	case readsFiles(info, in):
-		c.pass.Reportf(call.Pos(), "%s reads files relative to the working directory inside %s; embed them with //go:embed and parse once with template.ParseFS in a package-level var, or call the error-returning form and return the error (Google style: Must functions)", exprident.Print(call), fn)
+		c.pass.Reportf(call.Pos(), "%s reads files relative to the working directory inside %s; embed them with //go:embed and parse once with template.ParseFS in a package-level var that callers only read or Execute, or call the error-returning form and return the error (Google style: Must functions)", exprident.Print(call), fn)
 	case templateFunc(callee):
 		c.pass.Reportf(call.Pos(), "%s runs inside %s on input fixed at build time; build it once in a package-level var that callers only read or Execute, so a bad input fails at startup and in go test (Google style: Must functions)", exprident.Print(call), fn)
 	default:

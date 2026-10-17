@@ -63,7 +63,7 @@ It also brings the Phase 5 design's text in line with what slice 5a shipped (D18
 
 | # | Decision | Chosen | Why |
 |---|---|---|---|
-| D186 | `mustcall` fixed-input messages | Three classes replace §6.5's single fixed-input message (§4.1). The regexp-compile message and the runtime-input message are unchanged | jacaudi (decision 2). A file read is not input fixed at build time; a shared value is safe only while callers treat it as read-only |
+| D186 | `mustcall` fixed-input messages | Three classes replace §6.5's single fixed-input message (§4.1). The regexp-compile message and the runtime-input message are unchanged | jacaudi (decision 2). A file read is not input fixed at build time; a shared value is safe only while callers treat it as read-only. Amended 2026-10-16 (jacaudi): class 2 also says "that callers only read or Execute" (final review S1). |
 | D187 | `errstrcmp` coverage | Both arguments of `strings.EqualFold` and `strings.Compare` are checked; the other five `strings` functions stay first-argument-only; testify `EqualErrorf` and `ErrorContainsf` are matched exactly like `EqualError` and `ErrorContains` (§4.2) | jacaudi (decision 3.1–3.3) |
 | D188 | Phase 5 design text | The Phase 5 design's Status becomes Approved, and its §6.1, §6.3–§6.7 and §9 gain "Amended after slice 5a" notes from the source map in §4.3; the roadmap's cache-salt follow-up records jacaudi's decision (noted, not reported upstream) | jacaudi (decision 5, decision 4). Slice 5b's plan is written against this design; it must describe the shipped code |
 | D189 | Further `errstrcmp` shapes | `regexp.MatchString(p, x.Error())`, `(*regexp.Regexp).MatchString(x.Error())`, and testify `Equal`/`NotEqual` (either value), `Contains`/`NotContains` (container), `Regexp`/`NotRegexp` (string) with `x.Error()` are **not** in this branch. The controller runs a churn probe outside the slice and reports the numbers to jacaudi; no file in this slice records it | jacaudi (decision 3.4 waits for the probe) |
@@ -88,7 +88,7 @@ For clause 1 (Must call), the message is picked in this order, first match wins:
 1. **Runtime input** (the call has no inputs, or any input is not fixed): unchanged —
    `<call> can panic at run time inside <F>; call the error-returning form and return the error (Google style: Must functions)`.
 2. **File read** (fixed, with a `ParseFiles`/`ParseGlob` in the chain):
-   `<call> reads files relative to the working directory inside <F>; embed them with //go:embed and parse once with template.ParseFS in a package-level var, or call the error-returning form and return the error (Google style: Must functions)`.
+   `<call> reads files relative to the working directory inside <F>; embed them with //go:embed and parse once with template.ParseFS in a package-level var that callers only read or Execute, or call the error-returning form and return the error (Google style: Must functions)`.
    For an absolute path or a file outside the package directory, "relative to the working
    directory" is loose and `//go:embed` cannot reach the file; the second remedy still holds (D133
    holds).
