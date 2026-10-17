@@ -18,6 +18,9 @@ func newsletter() {}
 
 func renew() {}
 
+// A function named new, shadowing the builtin, is not New.
+func new() {}
+
 type Builder struct{}
 
 func (b *Builder) Build() *Worker { return nil } // want `^Build is a library constructor$`
