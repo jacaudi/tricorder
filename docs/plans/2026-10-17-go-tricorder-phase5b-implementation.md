@@ -320,6 +320,12 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
    `package fixture` — the design fixes substance, not wording — a wording edit.
 2. Churn totals move by ±1 between runs because revive's `epoch-naming`/`package-naming` findings
    are nondeterministic on the corpora; compare only per-rule counts — none.
+31. **Known design-literal false positives (plan gate 1; 0 corpus hits; D153):** `lockdefer` reports a
+    `fallthrough` case that unlocks only in the next clause, the re-`Lock` of an unlock-before-blocking
+    loop (`mu.Unlock(); c.Wait(); mu.Lock()`), and `unlock := mu.Unlock; defer unlock()`; `ctxtype`
+    reports a constraint interface such as `interface{ ~int; context.Context }`; `sigchan` reports a
+    `chan bool` field inside a type-parameter constraint's struct term — the design's text reports
+    them — suppress with a reason; the roadmap follow-ups (Task 10) record the unlock-before-blocking one.
 
 **`lockdefer` (Task 1)**
 3. **Narrows.** An exit is not a held-lock exit when the matching unlock (an expression statement on
@@ -439,13 +445,6 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
     `auth/hmac.go:43` `storeRejection`) get the cancellation message; suppress with
     `//nolint:tricorder // ctxerr: <why>`. Churn is 14/4/27: the design's 14/3/26 counted the swallows
     clause only — none.
-
-31. **Known design-literal false positives (plan gate 1; 0 corpus hits; D153):** `lockdefer` reports a
-    `fallthrough` case that unlocks only in the next clause, the re-`Lock` of an unlock-before-blocking
-    loop (`mu.Unlock(); c.Wait(); mu.Lock()`), and `unlock := mu.Unlock; defer unlock()`; `ctxtype`
-    reports a constraint interface such as `interface{ ~int; context.Context }`; `sigchan` reports a
-    `chan bool` field inside a type-parameter constraint's struct term — the design's text reports
-    them — suppress with a reason; the roadmap follow-ups (Task 10) record the `lockdefer` ones.
 
 **Plan file name**
 30. This plan is `docs/plans/2026-10-17-go-tricorder-phase5b-implementation.md`; Task 10's roadmap
@@ -1507,7 +1506,7 @@ func targetInside(info *types.Info, branch *ast.BranchStmt, stack []ast.Node) bo
 // statement list that holds it: its innermost one, or any enclosing one
 // inside the checked statement (stack never enters a function literal). An
 // unlock there runs on every path to n, so this narrows design §7.1's "its
-// own innermost statement list" (controller ruling): the inner return in
+// own innermost statement list" (plan-level ruling 3): the inner return in
 // if err != nil { mu.Unlock(); if x { return a }; return b } holds no lock.
 func (l lock) unlockedBefore(info *types.Info, n ast.Node, stack []ast.Node) bool {
 	child := n
@@ -1595,7 +1594,7 @@ with
 
 ```markdown
 | <a id="tr-libpanic"></a>TR-libpanic | `panic` in library code outside `Must*`, `init` and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
-| <a id="tr-lockdefer"></a>TR-lockdefer | `Lock` / `RLock` of a `sync.Mutex`, `sync.RWMutex` or `sync.Locker` on an effect-free receiver (a lock reached through a call is skipped) still held at a `return`, `goto`, `panic` or a `break` / `continue` that leaves the checked statements, with no unlock before it in its own statement list, or past the end of its statement list with no later unlock, deferred unlock (`defer x.Unlock()` or a deferred closure that calls it), `if`/`else` chain ending in `else` or `switch` with `default` that unlocks in every branch; in a loop the advice is a function or closure that defers the unlock. Straight-line `Lock`…`Unlock` with no exit between is not reported (D180) | U#defer-to-clean-up, Effective Go #defer; D180; Phase 5 design §7.1 | tricorder `lockdefer` | ENFORCED | P5 |
+| <a id="tr-lockdefer"></a>TR-lockdefer | `Lock` / `RLock` of a `sync.Mutex`, `sync.RWMutex` or `sync.Locker` on an effect-free receiver (a lock reached through a call is skipped) still held at a `return`, `goto`, `panic` or a `break` / `continue` that leaves the checked statements, with no unlock before it in its own or an enclosing statement list, or past the end of its statement list with no later unlock, deferred unlock (`defer x.Unlock()` or a deferred closure that calls it), `if`/`else` chain ending in `else` or `switch` with `default` that unlocks in every branch; in a loop the advice is a function or closure that defers the unlock. Straight-line `Lock`…`Unlock` with no exit between is not reported (D180) | U#defer-to-clean-up, Effective Go #defer; D180; Phase 5 design §7.1 | tricorder `lockdefer` | ENFORCED | P5 |
 ```
 
 Replacement 2 of 3. Replace
@@ -4471,7 +4470,6 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 **Files:**
 - Create: `analyzers/sigchan/doc.go`, `analyzers/sigchan/sigchan.go`, `analyzers/sigchan/sigchan_test.go`, `analyzers/sigchan/testdata/a/a_test.go`, `analyzers/sigchan/testdata/a/gen.go`, `analyzers/sigchan/testdata/a/go.mod`, `analyzers/sigchan/testdata/a/ignored.go`, `analyzers/sigchan/testdata/a/reported.go`, `e2e/testdata/current/sigchan.go`
 - Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `tricorder.go`
-- Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
 - Consumes: `objident.Builtin`, `scope.Files`.
@@ -7407,6 +7405,18 @@ func start(ctx context.Context) {
 	go fetch(ctx, "a")
 }
 
+// A call in a go statement's arguments runs here, so it counts.
+func startArg(ctx context.Context) { // want `^startArg takes a context and calls fetch, which can fail, but returns no error`
+	go use(fetch(ctx, "a"))
+}
+
+func use(error) {}
+
+// A deferred call's error is dropped too.
+func deferred(ctx context.Context) { // want `^deferred takes a context and calls fetch, which can fail, but returns no error`
+	defer fetch(ctx, "a")
+}
+
 // Not reported: an error result.
 
 func Load(ctx context.Context) error {
@@ -8010,7 +8020,7 @@ with
 
 ```markdown
 | <a id="tr-cobravar"></a>TR-cobravar | Package-level `cobra.Command` / `*cobra.Command` var → build it in a `newXxxCmd()` constructor | go-standards §6; Phase 3 design §5.1 | tricorder `cobravar` | ENFORCED | P3 |
-| <a id="tr-ctxerr"></a>TR-ctxerr | Function declaration with a `context.Context` parameter and no `error` result whose body, outside function literals, reads `ctx.Err()` or `context.Cause` (cancellation message), or calls a function, method or function value that takes a `context.Context` and returns `error` last (swallows message, naming the callee); skips methods whose name and signature match a method of an exported interface in a directly imported package (a `slog.Handler`'s `Enabled`) and functions with a parameter that can stop a test (`*testing.T`, `testing.TB`); `ctx.Done()` alone, `ctx.Value` and logger calls are not reported; `_test.go` files included | GD#returning-errors; D153, D181; Phase 5 design §7.9 | tricorder `ctxerr` | ENFORCED | P5 |
+| <a id="tr-ctxerr"></a>TR-ctxerr | Function declaration with a `context.Context` parameter and no `error` result whose body, outside function literals, reads `ctx.Err()` or `context.Cause` (cancellation message), or calls a function, method or function value that takes a `context.Context` and returns `error` last (swallows message, naming the callee); skips methods whose name and signature match a method of an exported interface in a directly imported package (a `slog.Handler`'s `Enabled`) and functions with a parameter that can stop a test (`*testing.T`, `testing.TB`); `ctx.Done()` alone, `ctx.Value` and logger calls are not reported; the call a `go` statement starts is not counted (calls in its arguments are); `_test.go` files included | GD#returning-errors; D153, D181; Phase 5 design §7.9 | tricorder `ctxerr` | ENFORCED | P5 |
 ```
 
 Replacement 2 of 2. Replace
