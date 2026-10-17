@@ -26,6 +26,16 @@ type aliased struct {
 	mu *mutex // want `field mu is a \*sync.Mutex`
 }
 
+// An alias of the pointer type, generic or not, is resolved too.
+type mutexPtr = *sync.Mutex
+
+type ptrTo[T any] = *T
+
+type pointerAliased struct {
+	mu mutexPtr            // want `field mu is a \*sync.Mutex`
+	rw ptrTo[sync.RWMutex] // want `field rw is a \*sync.RWMutex`
+}
+
 // Anonymous structs and local types are struct types too.
 var global struct {
 	mu *sync.Mutex // want `field mu is a \*sync.Mutex`
