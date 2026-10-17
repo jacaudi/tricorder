@@ -42,6 +42,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-cobrarune"></a>TR-cobrarune | `cobra.Command` sets `Run` instead of `RunE` | go-standards §6; design §6.1 | tricorder `cobrarune` | ENFORCED | P1 |
 | <a id="tr-cobravar"></a>TR-cobravar | Package-level `cobra.Command` / `*cobra.Command` var → build it in a `newXxxCmd()` constructor | go-standards §6; Phase 3 design §5.1 | tricorder `cobravar` | ENFORCED | P3 |
 | <a id="tr-ctxname"></a>TR-ctxname | `context.Context` parameter not named `ctx` | go-standards §13; design §6.2 | tricorder `ctxname` | ENFORCED | P1 |
+| <a id="tr-ctxtype"></a>TR-ctxtype | Named interface declared in the package, other than `context.Context`, that embeds `context.Context` or whose method set includes all of its methods; a parameter of a function, method or function literal (not a receiver) whose type, after one pointer, is a named type declared in the package whose value or pointer implements `context.Context` → take `ctx context.Context` | CRC#contexts, GD#custom-contexts; Phase 5 design §7.8 | tricorder `ctxtype` | ENFORCED | P5 |
 | <a id="tr-deletefunc"></a>TR-deletefunc | Map loop that deletes only the entries matching a condition → `maps.DeleteFunc` (no auto-fix) | modern-go-guidelines Go 1.21; D132; Phase 4 design §5.5 | tricorder `deletefunc` | ENFORCED | P4 |
 | <a id="tr-enumstringer"></a>TR-enumstringer | Sequential iota enum type without `String()` | go-standards §4.2; D21, D30; design §6.6 | tricorder `enumstringer` | ENFORCED | P1 |
 | <a id="tr-enumtext"></a>TR-enumtext | Exported sequential iota enum outside `package main` without `MarshalText` / `UnmarshalText` | go-standards §4.2; D62, D78, D86; Phase 3 design §5.2 | tricorder `enumtext` | ENFORCED | P3 |
@@ -398,7 +399,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-50 | Don't exit in a function that has pending defers (they are skipped) | U#exit-in-main, GB#cleanup (cites GoTip #110) | gocritic `exitAfterDefer` | ENFORCED | P2 |
 | UP-51 | `ctx context.Context` is the first parameter; test helpers use ctx, then t, then the rest | CRC#contexts, GD#contexts, GD#test-helpers | revive `context-as-argument` | ENFORCED | P2 |
 | UP-52 | No `context.Context` struct fields, including option structs (exemption: signature forced by an interface) | CRC#contexts, GD#contexts, GB#option-structure | containedctx | ENFORCED | P2 |
-| UP-53 | No custom context types, and no interfaces other than `context.Context` in signatures | CRC#contexts, GD#custom-contexts | containedctx — missing: custom context interface; custom context type in a signature (P5) | PARTIAL | P5 |
+| UP-53 | No custom context types, and no interfaces other than `context.Context` in signatures | CRC#contexts, GD#custom-contexts | containedctx; tricorder `ctxtype` | ENFORCED | P5 |
 | UP-54 | No `context.Background()` mid-callchain in libraries; tests use `t.Context()`; cobra uses `cmd.Context()` | GD#contexts, GB#complex-command-line-interfaces | contextcheck; usetesting; tricorder `cobractx` | ENFORCED | P3 |
 | UP-55 | A func taking ctx should usually return `error` | GD#returning-errors | — (ctx param without an `error` result) | GAP | P5 |
 | UP-56 | Channel buffer size is 0 or 1 | U#channel-size-is-one-or-none | — (C17) | DECLINED | — |

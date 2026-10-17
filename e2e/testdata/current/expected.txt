@@ -15,6 +15,7 @@ cobrarune: cobra.go:8
 cobravar: cobravar.go:5
 ctxname: ctx.go:5
 ctxname: ctx.go:9
+ctxtype: ctxtype.go:12
 deletefunc: deletefunc.go:5
 enumstringer: enum.go:4
 enumtext: enum.go:4
