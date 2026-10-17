@@ -286,3 +286,29 @@ func (m *mirror) wait() { <-m.ch }
 func newMirror() *mirror { return &mirror{ch: make(chan bool)} }
 
 func sendShared() { shared <- true }
+
+// A local stored in two fields shares one channel: values read through one
+// field are values sent through the other, so neither is judged alone.
+type reader struct{ ch chan bool }
+
+type sender struct{ ch chan bool }
+
+func newPair() (reader, sender) {
+	ch := make(chan bool, 1)
+	return reader{ch: ch}, sender{ch: ch}
+}
+
+func (r reader) read() bool { return <-r.ch }
+
+func (s sender) send() { s.ch <- true }
+
+type both struct{ sig, data chan bool }
+
+func newBoth() *both {
+	ch := make(chan bool, 1)
+	return &both{sig: ch, data: ch}
+}
+
+func (b *both) signal() { b.sig <- true }
+
+func (b *both) value() bool { return <-b.data }

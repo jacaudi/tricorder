@@ -5,5 +5,7 @@
 // go-standards §13; Phase 5 design §7.5).
 //
 // A field given a local channel, as a constructor stores one it has just
-// made, counts as made there; the local is handed on and not reported.
+// made, counts as made there; the local is handed on and not reported. A
+// local stored in two fields shares its channel between them, so neither
+// field is reported.
 package sigchan

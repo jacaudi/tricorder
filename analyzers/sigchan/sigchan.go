@@ -122,9 +122,15 @@ func (c *checker) placed(v *types.Var, id *ast.Ident, stack []ast.Node) bool {
 		return true
 	}
 	// A channel stored in a signal field is handed on and never reported
-	// itself; the field's own reference judges whether it is fresh.
+	// itself; the field's own reference judges whether it is fresh. A second
+	// store shares the channel between fields, each judged on its own uses,
+	// so it counts as a use that may read a value: no field given it is
+	// reported (plan ruling 21's one hop, into one field).
 	if field := c.field(ref, stack[i]); field != nil {
 		c.sources[field] = append(c.sources[field], v)
+		if c.handed[v] {
+			c.unplaced[v] = true
+		}
 		c.handed[v] = true
 		return true
 	}
@@ -231,9 +237,13 @@ func (c *checker) positional(lit *ast.CompositeLit) {
 }
 
 // structOf returns the struct type of lit, a struct literal, its &T elided
-// in an element literal included, or nil for any other literal.
+// in an element literal included, or nil for any other literal or one with no
+// recorded type.
 func structOf(info *types.Info, lit *ast.CompositeLit) *types.Struct {
 	t := info.TypeOf(lit)
+	if t == nil {
+		return nil
+	}
 	if ptr, ok := t.Underlying().(*types.Pointer); ok {
 		t = ptr.Elem()
 	}
