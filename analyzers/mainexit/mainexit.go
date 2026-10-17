@@ -60,15 +60,18 @@ func (c *checker) exitOnce(main *ast.FuncDecl) {
 }
 
 // decodeOnce reports each os.Exit call, in main or in a same-package
-// function main calls directly, whose unit (main and that function) leaves a
-// cobra Execute error undecoded. An exit with a constant code above 2 is a
-// documented extra code (D159) and is not reported.
+// function main calls directly, whose unit leaves a cobra Execute error
+// undecoded. The unit of an exit in main is main and every function it calls
+// directly; the unit of an exit in a callee is main and that callee. An exit
+// with a constant code above 2 is a documented extra code (D159) and is not
+// reported.
 func (c *checker) decodeOnce(main *ast.FuncDecl) {
 	info := c.pass.TypesInfo
-	for _, fn := range c.withCallees(main) {
-		unit := []*ast.FuncDecl{main}
+	all := c.withCallees(main)
+	for _, fn := range all {
+		unit := all
 		if fn != main {
-			unit = append(unit, fn)
+			unit = []*ast.FuncDecl{main, fn}
 		}
 		if !c.undecoded(unit) {
 			continue
