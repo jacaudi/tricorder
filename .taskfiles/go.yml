@@ -3,10 +3,12 @@
 # binary built with the tricorder plugin, because the stock binary cannot load it.
 version: '3'
 
-env:
+vars:
   # Repo-local lint cache: golangci-lint custom's version hash ignores subdirectories, so a
-  # rebuilt plugin would reuse stale issues and facts from a shared cache (D171).
-  GOLANGCI_LINT_CACHE: '{{.ROOT_DIR}}/bin/gcl-cache'
+  # rebuilt plugin would reuse stale issues and facts from a shared cache (D171). Each
+  # bin/custom-gcl command sets GOLANGCI_LINT_CACHE itself: a task env: loses to a value
+  # already exported in the shell.
+  GCL_CACHE: '{{.ROOT_DIR}}/bin/gcl-cache'
 
 tasks:
   ci:
@@ -37,25 +39,25 @@ tasks:
     cmds:
       # Clones golangci-lint over the network; sources/generates skip it when nothing changed.
       - golangci-lint custom
-      - rm -rf bin/gcl-cache
+      - rm -rf '{{.GCL_CACHE}}'
 
   lint:
     desc: golangci-lint with the tricorder plugin
     deps: [gcl:build]
     cmds:
-      - bin/custom-gcl run
+      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run
 
   fmt:
     desc: Format Go sources
     deps: [gcl:build]
     cmds:
-      - bin/custom-gcl fmt
+      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl fmt
 
   fmt:check:
     desc: Fail if sources are unformatted
     deps: [gcl:build]
     cmds:
-      - bin/custom-gcl fmt --diff
+      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl fmt --diff
 
   tidy:check:
     desc: Fail if go.mod/go.sum are not tidy
