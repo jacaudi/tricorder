@@ -43,6 +43,7 @@ nogoinctor: ctor.go:8
 oncefunc: oncefunc.go:12
 optionstyle: optionstyle.go:9
 persistflag: persistflag.go:7
+refrecv: refrecv.go:6
 reverseloop: reverseloop.go:5
 secretfield: secretfield.go:6
 sigchan: sigchan.go:6

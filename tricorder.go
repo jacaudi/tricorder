@@ -46,6 +46,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/oncefunc"
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
+	"github.com/jacaudi/tricorder/analyzers/refrecv"
 	"github.com/jacaudi/tricorder/analyzers/reverseloop"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
 	"github.com/jacaudi/tricorder/analyzers/sigchan"
@@ -105,6 +106,7 @@ func All() []*analysis.Analyzer {
 		oncefunc.Analyzer,
 		optionstyle.Analyzer,
 		persistflag.Analyzer,
+		refrecv.Analyzer,
 		reverseloop.Analyzer,
 		secretfield.Analyzer,
 		sigchan.Analyzer,

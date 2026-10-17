@@ -233,6 +233,7 @@ tricorder/mustcall up019/up019.go:25
 tricorder/nocopy up058/up058.go:30
 tricorder/optionstyle up083/up083.go:19
 tricorder/optionstyle up083/up083.go:19
+tricorder/refrecv up059/up059.go:25
 tricorder/testpanic up048/up048_test.go:12
 tricorder/typednilerr up038/up038.go:17
 typecheck up124/up124.go:1
