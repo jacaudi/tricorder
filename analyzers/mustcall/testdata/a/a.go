@@ -3,6 +3,7 @@ package a
 import (
 	"embed"
 	htmltemplate "html/template"
+	"net/netip"
 	"regexp"
 	"strings"
 	"text/template"
@@ -35,6 +36,8 @@ func MustAt(t time.Time) int { return t.Second() }
 func MustLoad() int { return 0 }
 
 func upper(s string) string { return strings.ToUpper(s) }
+
+func funcMap() template.FuncMap { return template.FuncMap{"upper": upper} }
 
 // Runtime input.
 
@@ -98,34 +101,99 @@ func FuncsKey(k string) *template.Template {
 	return template.Must(template.New("x").Funcs(template.FuncMap{k: upper}).Parse(page)) // want `^… can panic at run time inside FuncsKey;`
 }
 
-// Fixed input.
+// File reads: a ParseFiles or ParseGlob call anywhere in a fixed chain reads
+// files relative to the working directory, not input fixed at build time.
 
-func Constant() int {
-	return MustParse("42") // want `^MustParse\("42"\) runs inside Constant on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test \(Google style: Must functions\)$`
+func ParseFiles() *template.Template {
+	return template.Must(template.ParseFiles("a.html")) // want `^… reads files relative to the working directory inside ParseFiles; embed them with //go:embed and parse once with template\.ParseFS in a package-level var, or call the error-returning form and return the error \(Google style: Must functions\)$`
 }
 
-func ConstantExpr() int {
-	return MustParse(word + "x") // want `^MustParse\(word \+ "x"\) runs inside ConstantExpr on input fixed at build time;`
+func ParseGlob() *template.Template {
+	return template.Must(template.New("x").ParseGlob("*.tmpl")) // want `^… reads files relative to the working directory inside ParseGlob;`
 }
 
-func Embedded() int {
-	return MustParse(page) + MustParse(grouped) // want `^MustParse\(page\) runs inside Embedded on input fixed` `^MustParse\(grouped\) runs inside Embedded on input fixed`
+func HTMLParseFiles() *htmltemplate.Template {
+	return htmltemplate.Must(htmltemplate.ParseFiles("a.html", "b.html")) // want `^… reads files relative to the working directory inside HTMLParseFiles;`
 }
+
+func HTMLParseGlob() *htmltemplate.Template {
+	return htmltemplate.Must(htmltemplate.New("x").ParseGlob("*.html")) // want `^… reads files relative to the working directory inside HTMLParseGlob;`
+}
+
+// Each Must call gets its own class: the inner one parses a compiled-in
+// template, the outer one's chain reads files.
+func ParseThenGlob() *template.Template {
+	return template.Must(template.Must(template.New("x").Parse(page)).ParseGlob("*.tmpl")) // want `^… reads files relative to the working directory inside ParseThenGlob;` `^… runs inside ParseThenGlob on input fixed at build time;`
+}
+
+// A file read deep in the receiver chain still reads files.
+func CloneParsed() *template.Template {
+	return template.Must(template.Must(template.ParseFiles("a.html")).Clone()) // want `^… reads files relative to the working directory inside CloneParsed;` `^… reads files relative to the working directory inside CloneParsed;`
+}
+
+// A file read on runtime input is runtime input.
+func ParseFilesParam(name string) *template.Template {
+	return template.Must(template.ParseFiles(name)) // want `^template\.Must\(template\.ParseFiles\(name\)\) can panic at run time inside ParseFilesParam;`
+}
+
+func ParseFilesReceiver(t *template.Template) *template.Template {
+	return template.Must(t.ParseFiles("a")) // want `^template\.Must\(t\.ParseFiles\("a"\)\) can panic at run time inside ParseFilesReceiver;`
+}
+
+func ParseGlobFuncs() *template.Template {
+	return template.Must(template.New("x").Funcs(funcMap()).ParseGlob("*.tmpl")) // want `^… can panic at run time inside ParseGlobFuncs;`
+}
+
+// Compiled-in templates: a text/template or html/template Must on input
+// fixed at build time that reads no files.
 
 func ParseFS() *template.Template {
-	return template.Must(template.ParseFS(files, "tmpl/*.tmpl")) // want `^… runs inside ParseFS on input fixed at build time;`
+	return template.Must(template.ParseFS(files, "tmpl/*.tmpl")) // want `^… runs inside ParseFS on input fixed at build time; build it once in a package-level var that callers only read or Execute, so a bad input fails at startup and in go test \(Google style: Must functions\)$`
 }
 
 func HTMLParseFS() *htmltemplate.Template {
-	return htmltemplate.Must(htmltemplate.ParseFS(files, "tmpl/*.tmpl")) // want `^… runs inside HTMLParseFS on input fixed at build time;`
+	return htmltemplate.Must(htmltemplate.ParseFS(files, "tmpl/*.tmpl")) // want `^… runs inside HTMLParseFS on input fixed at build time; build it once in a package-level var that callers only read or Execute,`
 }
 
 func Chain() *template.Template {
-	return template.Must(template.New("x").Funcs(template.FuncMap{"upper": upper, "lower": strings.ToLower}).Parse(page)) // want `^… runs inside Chain on input fixed at build time;`
+	return template.Must(template.New("x").Funcs(template.FuncMap{"upper": upper, "lower": strings.ToLower}).Parse(page)) // want `^… runs inside Chain on input fixed at build time; build it once in a package-level var that callers only read or Execute,`
 }
 
 func HTMLChain() *htmltemplate.Template {
-	return htmltemplate.Must(htmltemplate.New("x").Funcs(htmltemplate.FuncMap{"upper": upper}).Parse("{{.}}")) // want `^… runs inside HTMLChain on input fixed at build time;`
+	return htmltemplate.Must(htmltemplate.New("x").Funcs(htmltemplate.FuncMap{"upper": upper}).Parse("{{.}}")) // want `^… runs inside HTMLChain on input fixed at build time; build it once in a package-level var that callers only read or Execute,`
+}
+
+// Other Must* calls on fixed input: a user's own MustX, a method Must, and a
+// non-template standard-library Must*, regexp's on a fixed pattern that is not
+// a constant included.
+
+func Constant() int {
+	return MustParse("42") // want `^MustParse\("42"\) runs inside Constant on constant arguments; unless it reads files or the environment or Constant changes the result, build it once in a package-level var so a bad input fails at startup and in go test; otherwise call the error-returning form and return the error \(Google style: Must functions\)$`
+}
+
+func ConstantExpr() int {
+	return MustParse(word + "x") // want `^MustParse\(word \+ "x"\) runs inside ConstantExpr on constant arguments;`
+}
+
+func Embedded() int {
+	return MustParse(page) + MustParse(grouped) // want `^MustParse\(page\) runs inside Embedded on constant arguments;` `^MustParse\(grouped\) runs inside Embedded on constant arguments;`
+}
+
+// Code has a Must method; a constant receiver is fixed.
+type Code string
+
+func (c Code) Must(s string) int { return len(c) + len(s) }
+
+func Method() int {
+	return Code("a").Must("b") // want `^Code\("a"\)\.Must\("b"\) runs inside Method on constant arguments;`
+}
+
+func EmbeddedPattern() *regexp.Regexp {
+	return regexp.MustCompile(page) // want `^regexp\.MustCompile\(page\) runs inside EmbeddedPattern on constant arguments;`
+}
+
+func Stdlib() netip.Addr {
+	return netip.MustParseAddr("127.0.0.1") // want `^netip\.MustParseAddr\("127\.0\.0\.1"\) runs inside Stdlib on constant arguments;`
 }
 
 // Constant regexp patterns.
@@ -145,23 +213,23 @@ func Compiles() {
 type Server struct{}
 
 func (*Server) Serve() int {
-	return MustParse("1") // want `^MustParse\("1"\) runs inside Serve on input fixed`
+	return MustParse("1") // want `^MustParse\("1"\) runs inside Serve on constant arguments;`
 }
 
 func Later() func() int {
 	return func() int {
-		return MustParse("1") // want `^MustParse\("1"\) runs inside Later on input fixed`
+		return MustParse("1") // want `^MustParse\("1"\) runs inside Later on constant arguments;`
 	}
 }
 
 // main and init are allowed places only as package main's main and the
 // package's init function.
 func main() {
-	_ = MustParse("1") // want `^MustParse\("1"\) runs inside main on input fixed`
+	_ = MustParse("1") // want `^MustParse\("1"\) runs inside main on constant arguments;`
 }
 
 type T struct{}
 
 func (T) init() {
-	_ = MustParse("1") // want `^MustParse\("1"\) runs inside init on input fixed`
+	_ = MustParse("1") // want `^MustParse\("1"\) runs inside init on constant arguments;`
 }

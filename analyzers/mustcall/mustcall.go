@@ -74,13 +74,45 @@ func (c *checker) check(fn string, call *ast.CallExpr) {
 	if !ok || !panicident.IsMust(callee.Name()) {
 		return
 	}
-	if in := inputs(info, call); len(in) > 0 && c.allFixed(in) {
-		c.pass.Reportf(call.Pos(), "%s runs inside %s on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)", exprident.Print(call), fn)
-		return
+	// The message classes, in the order the slice 5a.1 addendum §4.1 picks
+	// them.
+	in := inputs(info, call)
+	switch {
+	case len(in) == 0 || !c.allFixed(in):
+		// Hoisting a call on runtime input would change what it computes:
+		// every uuid.Must(uuid.NewV7()) in a package-level var is the same ID.
+		c.pass.Reportf(call.Pos(), "%s can panic at run time inside %s; call the error-returning form and return the error (Google style: Must functions)", exprident.Print(call), fn)
+	case readsFiles(info, in):
+		c.pass.Reportf(call.Pos(), "%s reads files relative to the working directory inside %s; embed them with //go:embed and parse once with template.ParseFS in a package-level var, or call the error-returning form and return the error (Google style: Must functions)", exprident.Print(call), fn)
+	case templateFunc(callee):
+		c.pass.Reportf(call.Pos(), "%s runs inside %s on input fixed at build time; build it once in a package-level var that callers only read or Execute, so a bad input fails at startup and in go test (Google style: Must functions)", exprident.Print(call), fn)
+	default:
+		c.pass.Reportf(call.Pos(), "%s runs inside %s on constant arguments; unless it reads files or the environment or %s changes the result, build it once in a package-level var so a bad input fails at startup and in go test; otherwise call the error-returning form and return the error (Google style: Must functions)", exprident.Print(call), fn, fn)
 	}
-	// Hoisting a call on runtime input would change what it computes: every
-	// uuid.Must(uuid.NewV7()) in a package-level var is the same ID.
-	c.pass.Reportf(call.Pos(), "%s can panic at run time inside %s; call the error-returning form and return the error (Google style: Must functions)", exprident.Print(call), fn)
+}
+
+// readsFiles reports whether the fixed inputs es call ParseFiles or ParseGlob
+// of text/template or html/template, as a function or a method. Every call in
+// a fixed input is part of the chain, except inside a constant expression such
+// as an unsafe.Sizeof operand, which the fixed-input test never walks.
+func readsFiles(info *types.Info, es []ast.Expr) bool {
+	found := false
+	for _, e := range es {
+		ast.Inspect(e, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				fn, _ := typeutil.Callee(info, call).(*types.Func)
+				found = found || templateFunc(fn) && (fn.Name() == "ParseFiles" || fn.Name() == "ParseGlob")
+			}
+			return !found
+		})
+	}
+	return found
+}
+
+// templateFunc reports whether fn, which may be nil, is a function or method
+// declared in text/template or html/template.
+func templateFunc(fn *types.Func) bool {
+	return fn != nil && fn.Pkg() != nil && (fn.Pkg().Path() == "text/template" || fn.Pkg().Path() == "html/template")
 }
 
 // inputs returns call's arguments, preceded by its receiver when call is a
@@ -112,11 +144,8 @@ func (c *checker) fixed(e ast.Expr) bool {
 	case *ast.Ident:
 		return c.embedded[info.Uses[e]]
 	case *ast.CallExpr:
-		fn, ok := typeutil.Callee(info, e).(*types.Func)
-		if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "text/template" && fn.Pkg().Path() != "html/template" {
-			return false
-		}
-		return c.allFixed(inputs(info, e))
+		fn, _ := typeutil.Callee(info, e).(*types.Func)
+		return templateFunc(fn) && c.allFixed(inputs(info, e))
 	case *ast.CompositeLit:
 		// html/template.FuncMap is an alias of text/template's.
 		return typeident.Is(info.TypeOf(e), "text/template", "FuncMap") && !slices.ContainsFunc(e.Elts, func(elt ast.Expr) bool { return !packageFunc(info, elt) })
