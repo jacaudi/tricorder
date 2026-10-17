@@ -31,6 +31,14 @@ type valued[T any] interface { // want `interface valued includes context.Contex
 	Get() T
 }
 
+// A constraint interface whose methods include context.Context's is
+// reported as the design's text reads; a known false positive (plan
+// ruling 31): no value has this type.
+type intCtx interface { // want `interface intCtx includes context.Context;`
+	~int
+	context.Context
+}
+
 // A defined type over context.Context is not context.Context.
 type defined context.Context // want `interface defined includes context.Context;`
 

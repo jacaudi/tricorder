@@ -76,7 +76,13 @@ func (c *checker) checkInterface(ts *ast.TypeSpec) {
 		return
 	}
 	// The underlying interface, so a generic interface needs no instance.
-	if iface, ok := tn.Type().Underlying().(*types.Interface); ok && types.Implements(iface, c.iface) {
+	// MissingMethod compares methods only: types.Implements also holds for
+	// an interface whose type set is empty, such as interface{ int; string }.
+	iface, ok := tn.Type().Underlying().(*types.Interface)
+	if !ok {
+		return
+	}
+	if missing, _ := types.MissingMethod(iface, c.iface, true); missing == nil {
 		c.pass.Reportf(ts.Name.Pos(), "interface %s includes context.Context; pass a context.Context and carry the extra values as explicit parameters (Google style: custom contexts)", ts.Name.Name)
 	}
 }

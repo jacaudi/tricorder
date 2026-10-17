@@ -66,3 +66,10 @@ type aliasIface = interface {
 }
 
 func aliased(c aliasIface) {}
+
+// An interface with an empty type set implements every interface, but its
+// methods do not include context.Context's.
+type noTypes interface {
+	int
+	string
+}
