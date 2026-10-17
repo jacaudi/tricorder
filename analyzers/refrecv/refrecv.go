@@ -2,7 +2,9 @@ package refrecv
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
+	"slices"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -29,7 +31,8 @@ func run(pass *analysis.Pass) (any, error) {
 			if !ok || fn.Body == nil {
 				continue
 			}
-			if recv, t, _ := receiver(info, fn); t != nil && reassigns(info, fn.Body, recv) {
+			// A value receiver passed on cannot reassign the caller's value.
+			if recv, t, ptr := receiver(info, fn); ptr && reassigns(info, fn.Body, recv) {
 				reassigned[t] = true
 			}
 		}
@@ -92,19 +95,56 @@ func refKind(t *types.TypeName) string {
 	return ""
 }
 
-// reassigns reports whether body assigns through recv, as *recv = …, alone
-// or in a multi-assignment, function literals included.
+// reassigns reports whether body may assign through recv, function literals
+// included: *recv on the left of an assignment, alone or in a
+// multi-assignment, or as a range key or value; or a use of recv that passes
+// the pointer on (passesOn), since the code it reaches may assign through
+// it, as a decoder's json.Unmarshal(b, (*map[string]string)(recv)) does.
+// Counting passing the receiver on as a reassignment narrows design §7.6 and
+// reverses plan ruling 23's "passing r to a decoder does not count".
 func reassigns(info *types.Info, body *ast.BlockStmt, recv *types.Var) bool {
+	deref := func(e ast.Expr) bool {
+		star, ok := ast.Unparen(e).(*ast.StarExpr)
+		return ok && stmtident.IsVar(info, star.X, recv)
+	}
 	found := false
-	ast.Inspect(body, func(n ast.Node) bool {
-		if as, ok := n.(*ast.AssignStmt); ok {
-			for _, lhs := range as.Lhs {
-				if star, ok := ast.Unparen(lhs).(*ast.StarExpr); ok && stmtident.IsVar(info, star.X, recv) {
-					found = true
-				}
-			}
+	ast.PreorderStack(body, nil, func(n ast.Node, stack []ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			found = found || slices.ContainsFunc(n.Lhs, deref)
+		case *ast.RangeStmt:
+			found = found || deref(n.Key) || deref(n.Value)
+		case *ast.Ident:
+			found = found || info.Uses[n] == recv && passesOn(info, n, stack)
 		}
 		return !found
 	})
 	return found
+}
+
+// passesOn reports whether id, a use of the receiver with ancestors stack,
+// is anything but the operand of *id, the X of a selector id.x or an operand
+// of id == nil or id != nil: an argument, a conversion, an assignment, a
+// return, &id, or a copy p := id.
+func passesOn(info *types.Info, id *ast.Ident, stack []ast.Node) bool {
+	var e ast.Expr = id
+	i := len(stack) - 1
+	for ; i > 0; i-- {
+		p, ok := stack[i].(*ast.ParenExpr)
+		if !ok {
+			break
+		}
+		e = p
+	}
+	switch p := stack[i].(type) {
+	case *ast.StarExpr, *ast.SelectorExpr:
+		return false
+	case *ast.BinaryExpr:
+		other := p.X
+		if other == e {
+			other = p.Y
+		}
+		return p.Op != token.EQL && p.Op != token.NEQ || !info.Types[other].IsNil()
+	}
+	return true
 }

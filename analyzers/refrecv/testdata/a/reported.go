@@ -59,3 +59,15 @@ type pairs map[string]string
 type pairsAlias = pairs
 
 func (p *pairsAlias) First() string { return (*p)[""] } // want `^pairs is a map type;`
+
+// Comparing the receiver with nil and calling its methods do not pass it on.
+type registry map[string]int
+
+func (r *registry) Lookup(k string) int { // want `^registry is a map type;`
+	if r == nil || nil != (r) {
+		return 0
+	}
+	return r.count(k)
+}
+
+func (r *registry) count(k string) int { return (*r)[k] }

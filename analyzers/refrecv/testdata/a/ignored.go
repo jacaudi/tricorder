@@ -1,5 +1,7 @@
 package a
 
+import "encoding/json"
+
 // Slices: append needs the pointer.
 type list []int
 
@@ -61,3 +63,49 @@ func (s *sink) Reopen() {
 type lateInit map[string]bool
 
 func (n *lateInit) Has(k string) bool { return (*n)[k] }
+
+// A range assigning to *r reassigns the receiver.
+type pipe chan int
+
+func (q *pipe) Drain(chs chan pipe) {
+	for *q = range chs {
+	}
+}
+
+// Passing the receiver on counts as a reassignment: the callee may assign
+// through it, as a decoder does, and a value receiver would drop the decoded
+// data (narrows design §7.6).
+type decoded map[string]string
+
+func (p *decoded) Get(k string) string { return (*p)[k] }
+
+func (p *decoded) UnmarshalJSON(b []byte) error {
+	return json.Unmarshal(b, (*map[string]string)(p))
+}
+
+type row map[string]any
+
+func (m *row) Scan(src any) error { return json.Unmarshal(src.([]byte), m) }
+
+type cp map[string]int
+
+func (c *cp) Reset() {
+	p := c
+	*p = nil
+}
+
+// Every method of the type counts, a generic type's and one declared through
+// an alias included.
+type gcache[K comparable, V any] map[K]V
+
+func (g *gcache[K, V]) Get(k K) V { return (*g)[k] }
+
+func (g *gcache[K, V]) Reset() { *g = nil }
+
+type amap map[string]int
+
+type amapAlias = amap
+
+func (a *amap) Len() int { return len(*a) }
+
+func (a *amapAlias) Reset() { *a = nil }
