@@ -58,7 +58,7 @@ with Phase `—`).
 >   `PLAN: BLOCKED — security-sensitive: refusal` (feature-workflow boundaries): never retry or
 >   rephrase it.
 > - For Task 10, also paste **Slice done criteria**. The controller runs those criteria itself
->   after Task 11's review is clean; the builder does not.
+>   after Task 10's review is clean; the builder does not.
 > - **The final whole-branch review (owner's standing instructions, carried from Phase 3).** In
 >   addition to the usual integration review: (1) instruct the reviewer to verify every decision
 >   this slice rests on (design D152–D185 as they bear on §5, §5.0, §7, §10, §12, §13, the "Amended after slice 5a" notes,
@@ -335,7 +335,7 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
    else / a switch (type switches included) with default whose every branch unlocks; that branching
    statement is itself searched for exits; a `select` whose every clause unlocks is not recognized —
    the design names if/else and switch — reported past-the-list.
-6. A lock statement is an expression statement only; a labeled `Lock` is not checked — §7.1 — a
+6. **Narrows.** A lock statement is an expression statement only; a labeled `Lock` is not checked — §7.1 — a
    `goto`-retry around a labeled `Lock` is missed.
 7. Lock methods are matched by `FullName` (`(*sync.Mutex).Lock`, `(*sync.RWMutex).Lock`/`RLock`,
    `(sync.Locker).Lock`), so promoted methods and `sync.Locker`-constrained type parameters count;
@@ -350,7 +350,9 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
    `TestingT.Errorf` included — §5.0 — a false positive on `require.New(t)` inside a `wg.Go` literal
    (0 in the corpora); a guard would go in `Stops` only.
 10. The stop names (`stopsName`) and testify stop knowledge (`testifyStops`) are single-sourced for
-    `CanStop`, `StopsVia` and `Stops` (DRY tier A) — `StopsVia`'s probe is unchanged — none.
+    `CanStop`, `StopsVia` and `Stops` (DRY tier A) — `StopsVia`'s probe is unchanged — none. That
+    in-place change to `internal/testident/testident.go` is why Task 2 is `Kind: refactor`, where
+    design §4.3 lists the task as new.
 11. Message labels are "a wg.Go", "an errgroup.Go" and "an errgroup.TryGo"; `<call>` is
     `exprident.Print` of the whole call; only a function-literal argument is checked — §7.2 —
     `wg.Go(named)` is missed.
@@ -366,7 +368,7 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
     condition and no `return`, `break` or `goto` inside it outside function literals; any `break`
     counts as an exit — a `goto` out makes "forever" false — an inner `switch … break` gets the plain
     message, still reported.
-15. "Mentions" is type-based anywhere in the body (nested literals and type expressions included)
+15. **Narrows.** "Mentions" is type-based anywhere in the body (nested literals and type expressions included)
     plus any `select`; `context.Context` is matched exactly; `sync.Cond` and `errgroup.Group` count by
     value or pointer; in `go x.m()` the receiver is not judged, `m`'s body is; a func-variable callee
     is judged by its arguments alone — §7.3 — misses only.
@@ -376,13 +378,13 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
 **`nocopy` (Task 4)**
 17. "Types `copylocks` covers" is copylocks' own `lockPath` test, ported (x/tools v0.50.0
     `copylock.go`) — exact parity with the enabled linter — none.
-18. "A value parameter" is a non-interface parameter (type parameters count); builtins use the
+18. **Narrows.** "A value parameter" is a non-interface parameter (type parameters count); builtins use the
     call-site signature, so `append(h.bufs, *b)` is reported and `fmt.Println(*b)` is not — §7.4 —
     copies into `any` are missed.
 19. A dereference of any operand counts, `*f()` included (copylocks skips it); `_ = buf` is
     reported; a blank range value is not; the comma-ok map read's first value is used — §7.4 — a false
     positive on `x := *bytes.NewBuffer(b)` (none in the corpora).
-20. Clause 3 is slice, array or map only (`range &arr` and range-over-func are not reported); clause 4
+20. **Narrows.** Clause 3 is slice, array or map only (`range &arr` and range-over-func are not reported); clause 4
     covers `FuncDecl` and `FuncLit` parameters and value receivers, an unnamed one reported at its
     type; composite-literal elements and channel sends are not reported — §7.4's list — misses.
 
@@ -391,7 +393,7 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
     with `make`, and the local is handed on, one hop into a field only — the design's evidence
     (stormglass `internal/prometheus/writer.go:33`) has exactly this shape — one more report per
     constructor storing a fresh local.
-22. Parameters and named results are never reported; "exported" applies to package-level variables
+22. **Narrows.** Parameters and named results are never reported; "exported" applies to package-level variables
     and fields only; "chan bool" is an unnamed channel type (any direction, through aliases) whose
     element is `bool`; any use §7.5 does not list blocks the report; `case _ = <-ch` and
     `for _ = range ch` are discards; a declared-but-unvalued `var ch chan bool` counts as creation —
@@ -410,7 +412,7 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
     is reported — §7.7 — extra hits on local structs (0 in the corpora).
 
 **`ctxtype` (Task 8)**
-25. `context.Context` is found through `typeutil.Dependencies(pass.Pkg)`; clause 1 visits every
+25. **Narrows.** `context.Context` is found through `typeutil.Dependencies(pass.Pkg)`; clause 1 visits every
     `TypeSpec` (locals included, aliases skipped) with one `types.Implements` on the underlying
     interface; clause 2 checks `FuncDecl` and `FuncLit` parameters only, not interface method specs
     or func types; `...Context`, `[]Context` and `**T` are not reported; an unnamed parameter prints as
@@ -421,9 +423,12 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
     package-level interface in `pkg.Imports()`, by name and `types.Identical` (which ignores
     receivers) — §5.0 — none.
 27. The swallows clause matches on the callee's signature (`info.Types[call.Fun]`), so function values
-    count; "takes a context.Context argument" means the callee has such a parameter; `go f(ctx)` and
-    `defer f(ctx)` count — §7.9's smallest go/types reading — fleet-cli `applyMetadata`-style
-    function-value hits.
+    count; "takes a context.Context argument" means the callee has such a parameter; `defer f(ctx)`
+    counts — §7.9's smallest go/types reading — fleet-cli `applyMetadata`-style function-value hits.
+    **Narrows (plan gate 1, S1):** the call a `go` statement starts is not a swallows candidate (calls
+    in its arguments still are): its error has nowhere to go (D181), and "return the error" would
+    mean waiting for the goroutine, a change the message does not name (D133) — 0 corpus hits
+    change.
 28. One diagnostic per function; the cancellation message wins and reads "reads ctx.Err()" also for
     `context.Cause`; `Err` is matched by method object (promotion included); the `CanStop` exemption is
     for parameters, not the receiver; the logger and `ctx.Value` Ignores follow from the Reports clauses
@@ -434,6 +439,13 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
     `auth/hmac.go:43` `storeRejection`) get the cancellation message; suppress with
     `//nolint:tricorder // ctxerr: <why>`. Churn is 14/4/27: the design's 14/3/26 counted the swallows
     clause only — none.
+
+31. **Known design-literal false positives (plan gate 1; 0 corpus hits; D153):** `lockdefer` reports a
+    `fallthrough` case that unlocks only in the next clause, the re-`Lock` of an unlock-before-blocking
+    loop (`mu.Unlock(); c.Wait(); mu.Lock()`), and `unlock := mu.Unlock; defer unlock()`; `ctxtype`
+    reports a constraint interface such as `interface{ ~int; context.Context }`; `sigchan` reports a
+    `chan bool` field inside a type-parameter constraint's struct term — the design's text reports
+    them — suppress with a reason; the roadmap follow-ups (Task 10) record the `lockdefer` ones.
 
 **Plan file name**
 30. This plan is `docs/plans/2026-10-17-go-tricorder-phase5b-implementation.md`; Task 10's roadmap
@@ -456,7 +468,7 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
 ### Task 1: `lockdefer` (design §7.1, D180; UP-65, EG-FN4), with the `up065` planted case
 
 **Files:**
-- Create: `analyzers/lockdefer/doc.go`, `analyzers/lockdefer/lockdefer.go`, `analyzers/lockdefer/lockdefer_test.go`, `analyzers/lockdefer/testdata/a/a_test.go`, `analyzers/lockdefer/testdata/a/branches.go`, `analyzers/lockdefer/testdata/a/defers.go`, `analyzers/lockdefer/testdata/a/exits.go`, `analyzers/lockdefer/testdata/a/go.mod`, `analyzers/lockdefer/testdata/a/ignored.go`, `analyzers/lockdefer/testdata/a/kinds.go`, `analyzers/lockdefer/testdata/a/loops.go`, `e2e/testdata/current/lockdefer.go`
+- Create: `analyzers/lockdefer/doc.go`, `analyzers/lockdefer/lockdefer.go`, `analyzers/lockdefer/lockdefer_test.go`, `analyzers/lockdefer/testdata/a/a_test.go`, `analyzers/lockdefer/testdata/a/branches.go`, `analyzers/lockdefer/testdata/a/defers.go`, `analyzers/lockdefer/testdata/a/exits.go`, `analyzers/lockdefer/testdata/a/gen.go`, `analyzers/lockdefer/testdata/a/go.mod`, `analyzers/lockdefer/testdata/a/ignored.go`, `analyzers/lockdefer/testdata/a/kinds.go`, `analyzers/lockdefer/testdata/a/loops.go`, `e2e/testdata/current/lockdefer.go`
 - Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `e2e/testdata/upstream/up065/up065.go`, `tricorder.go`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
@@ -891,6 +903,21 @@ func (s *store) relock(k string, strict bool) int {
 	}
 	s.mu.Unlock()
 	return 1
+}
+```
+
+Create `analyzers/lockdefer/testdata/a/gen.go`:
+
+```go
+// Code generated by hand for the lockdefer test. DO NOT EDIT.
+
+package a
+
+import "sync"
+
+// Generated files are not checked: this lock is never unlocked.
+func generated(mu *sync.Mutex) {
+	mu.Lock()
 }
 ```
 
@@ -3626,7 +3653,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 4: `nocopy` (design §7.4, D182; UP-58)
 
 **Files:**
-- Create: `analyzers/nocopy/doc.go`, `analyzers/nocopy/nocopy.go`, `analyzers/nocopy/nocopy_test.go`, `analyzers/nocopy/testdata/a/a_test.go`, `analyzers/nocopy/testdata/a/assign.go`, `analyzers/nocopy/testdata/a/calls.go`, `analyzers/nocopy/testdata/a/go.mod`, `analyzers/nocopy/testdata/a/ignored.go`, `analyzers/nocopy/testdata/a/params.go`, `analyzers/nocopy/testdata/a/ranges.go`, `e2e/testdata/current/nocopy.go`
+- Create: `analyzers/nocopy/doc.go`, `analyzers/nocopy/nocopy.go`, `analyzers/nocopy/nocopy_test.go`, `analyzers/nocopy/testdata/a/a_test.go`, `analyzers/nocopy/testdata/a/assign.go`, `analyzers/nocopy/testdata/a/calls.go`, `analyzers/nocopy/testdata/a/gen.go`, `analyzers/nocopy/testdata/a/go.mod`, `analyzers/nocopy/testdata/a/ignored.go`, `analyzers/nocopy/testdata/a/params.go`, `analyzers/nocopy/testdata/a/ranges.go`, `e2e/testdata/current/nocopy.go`
 - Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `tricorder.go`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
@@ -3791,6 +3818,22 @@ func notArgs(b *bytes.Buffer, h *holder) {
 func fresh() bytes.Buffer { return bytes.Buffer{} }
 
 func usePtr(*bytes.Buffer) {}
+```
+
+Create `analyzers/nocopy/testdata/a/gen.go`:
+
+```go
+// Code generated by hand for the nocopy test. DO NOT EDIT.
+
+package a
+
+import "strings"
+
+// Generated files are not checked: this copies a strings.Builder.
+func generated(b *strings.Builder) {
+	c := *b
+	_ = c
+}
 ```
 
 Create `analyzers/nocopy/testdata/a/go.mod`:
@@ -6985,7 +7028,7 @@ func (c *checker) checkParams(ft *ast.FuncType) {
 // custom reports whether t, after removing one pointer and looking through
 // aliases, is a named type declared in the package, other than
 // context.Context, whose value or pointer implements context.Context. A type
-// parameter is not a named type, and a variadic parameter's type is nil.
+// parameter is not a named type, and a variadic parameter's type is a slice.
 func (c *checker) custom(t types.Type) bool {
 	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
 		t = ptr.Elem()
@@ -7358,8 +7401,9 @@ func twice(ctx context.Context, s *store) { // want `^twice takes a context and 
 	_ = fetch(ctx, "a")
 }
 
-// A call started with go drops its error just the same.
-func start(ctx context.Context) { // want `^start takes a context and calls fetch, which can fail, but returns no error`
+// A call started with go has nowhere to return its error (D181), so it is
+// not reported; returning it would mean waiting for the goroutine.
+func start(ctx context.Context) {
 	go fetch(ctx, "a")
 }
 
@@ -7691,7 +7735,7 @@ Create `internal/ifaceident/testdata/a/go.mod`:
 ```
 module a
 
-go 1.26
+go 1.27
 ```
 
 - [ ] **Step 2: Run them to verify they fail**
@@ -7776,19 +7820,24 @@ func inScope(pass *analysis.Pass, fn *ast.FuncDecl) bool {
 
 // check reports fn when its body, outside function literals, reads a
 // context's Err or calls a context-taking function that can fail. Reading
-// Err takes precedence; otherwise the first such call is named.
+// Err takes precedence; otherwise the first such call is named. The call a go
+// statement starts is not one: its error has nowhere to go (D181), and
+// returning it would mean waiting for the goroutine.
 func check(pass *analysis.Pass, fn *ast.FuncDecl) {
 	info := pass.TypesInfo
 	cancelled := false
-	var failing ast.Expr // the callee of the first call that can fail
+	var failing ast.Expr      // the callee of the first call that can fail
+	var started *ast.CallExpr // the call of the go statement just entered
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			return false // its body runs on its own terms, not as fn's
+		case *ast.GoStmt:
+			started = n.Call
 		case *ast.CallExpr:
 			if readsErr(info, n) {
 				cancelled = true
-			} else if failing == nil && fails(info, n) {
+			} else if failing == nil && n != started && fails(info, n) {
 				failing = n.Fun
 			}
 		}
@@ -8225,9 +8274,9 @@ judges the goroutines this rule skips; the rule's behaviour is unchanged
 ### 6.9 `benchloop` (modern Go 1.24: `b.Loop`; D7, D32; gate S1)
 ```
 
-In `docs/roadmap.md`, make this replacement. The "Replace" text appears exactly once in the file.
+In `docs/roadmap.md`, make these 2 replacements, in this order. Each "Replace" text appears exactly once in the file at the time it is made.
 
-Replace
+Replacement 1 of 2. Replace
 
 ```markdown
   Status and "Amended after slice 5a" notes (D188).
@@ -8242,6 +8291,26 @@ with
   the analyzers `lockdefer`, `gofatal`, `golife`, `nocopy`, `sigchan`, `refrecv`, `mutexfield`,
   `ctxtype` and `ctxerr`; UP-65 and EG-FN4 end PARTIAL (straight-line `Lock`…`Unlock` declined,
   D180) and UP-58 stays PARTIAL (other pointer-method types declined, D168).
+```
+
+Replacement 2 of 2. Replace
+
+```markdown
+  every tricorder upgrade.
+```
+
+with
+
+```markdown
+  every tricorder upgrade.
+- Slice 5b leftovers: `gofatal` and `nogoinctor` each spell the `WaitGroup.Go`/`errgroup` method
+  names, and `golife` and `mainexit` borrow `cobraident.FuncDecls`; give both one neutral home.
+- `lockdefer`: recognize a `select` whose every clause unlocks and a labeled `Lock`, and stop
+  reporting the re-`Lock` of an unlock-before-blocking loop (`mu.Unlock(); c.Wait(); mu.Lock()`),
+  which D180 cites as Go canon.
+- `nocopy`: copies boxed into an interface parameter (`fmt.Println(*b)`) are not reported.
+- `ctxerr`: functions whose job is to inspect cancellation (`context.Cause` classifiers) get the
+  cancellation message; consider exempting them.
 ```
 
 - [ ] **Step 2: Check the text.**
@@ -8267,6 +8336,8 @@ rtk proxy task ci
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
 
 Then run:
+
+Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5b
@@ -8282,7 +8353,7 @@ Run:
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5b
 rtk proxy git add README.md docs/designs/2026-09-27-go-tricorder-design.md docs/roadmap.md
-rtk proxy git commit -m "docs: close slice 5b: roadmap, README and the Phase 1 design note" -m "Phase 5 design §13: the roadmap marks slice 5b done with its plan link, helpers and analyzers, and records UP-65 and EG-FN4 ending PARTIAL (straight-line Lock…Unlock declined, D180) and UP-58 staying PARTIAL (D168). README: fifty-seven rules, testident's line names calls that stop a test, and internal/ctorident and internal/ifaceident join the layout list. The Phase 1 design's §6.8 gains an amendment note: nogoinctor's scope is ctorident.Library, shared with golife (D170)." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git commit -m "docs: close slice 5b: roadmap, README and the Phase 1 design note" -m "Phase 5 design §13: the roadmap marks slice 5b done with its plan link, helpers and analyzers, and records UP-65 and EG-FN4 ending PARTIAL (straight-line Lock…Unlock declined, D180) and UP-58 staying PARTIAL (D168). README: fifty-seven rules, testident's line names calls that stop a test, and internal/ctorident and internal/ifaceident join the layout list. The Phase 1 design's §6.8 gains an amendment note: nogoinctor's scope is ctorident.Library, shared with golife (D170). The roadmap's unscheduled follow-ups gain the slice-5b leftovers (shared method names and FuncDecls, lockdefer's select, labeled and unlock-before-blocking shapes, nocopy's interface boxing, ctxerr's cancellation classifiers)." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
