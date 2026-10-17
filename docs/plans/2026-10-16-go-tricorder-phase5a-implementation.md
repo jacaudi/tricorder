@@ -56,6 +56,9 @@ record them. It closes the 14 RULES.md rows design §4.1 gives slice 5a.
 >   §4.2): run the blind A/B on that one file only, after the task critic passes. The criterion is
 >   that the refactored analyzer's behaviour and messages are unchanged and the shared helper is
 >   called instead of the private copy. The new analyzer in the same task has no comparator.
+> - A subagent that returns a safety-classifier refusal instead of a result is
+>   `PLAN: BLOCKED — security-sensitive: refusal` (feature-workflow boundaries): never retry or
+>   rephrase it.
 > - For Task 11, also paste **Slice done criteria**. The controller runs those criteria itself
 >   after Task 11's review is clean; the builder does not.
 > - **The final whole-branch review (owner's standing instructions, carried from Phase 3).** In
@@ -276,8 +279,10 @@ done
     (each as its own line in a Run block that starts with `# raw output` and `cd $WT`), and run
     `rtk proxy task ci` again. Add the edited fixture file to the task's `git add` line, and list
     the line in your report. The reference build produced no such line beyond the ones this plan
-    already suppresses. A predicted line that does not appear is a defect in the rule: report it,
-    never force it.
+    already suppresses. **Never suppress a line that is evidence for the task's own row:** if
+    `<n>` is a row the task closes (its RULES.md step changes UP-`<n>`), do not suppress it; report
+    it as a design defect (design §10.1). A predicted line that does not appear is a defect in the
+    rule: report it, never force it.
   - If `task ci` fails after a task's changes, fix only within that task's files. If the failure
     is elsewhere, report BLOCKED with the failing command's output.
   - `git revert` of a task's commits undoes it. Never force-push; there is no remote.
@@ -347,7 +352,7 @@ text; "widens" means more. Each line is: what was decided — why — what it co
 7. A local's assignments are collected over the whole top-level declaration holding the use,
    nested literals included; address-taken uses `exprident.AddressOf` (implicit `&` through a
    pointer-receiver method, slicing an array) — conservative — only stricter.
-8. The guard accepts `nil != x`, and `x != nil` as any operand of a `&&` chain, and covers sites
+8. **Narrows.** The guard accepts `nil != x`, and `x != nil` as any operand of a `&&` chain, and covers sites
    anywhere in the `if` body by source position — the body runs only when `x` is non-nil — a
    contrived closure race is missed.
 9. **Narrows.** A value assigned to `_` is not a conversion, so `var _ error = (*T)(nil)` (the
@@ -364,8 +369,9 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     gets `<F> returns the concrete error type <T>; return error (Google style: returning errors)`;
     a nillable one keeps the design's message verbatim — "a nil <T>" is false for a type with no
     nil (D133 binds what a message says) — a wording edit.
-13. The declaration clause uses `ImplementsError` (`t` or `*t`), so `func F() P` reports where only
-    `*P` implements `error`; type parameters are skipped; receivers are judged after one pointer
+13. **Widens.** The declaration clause uses `ImplementsError` (`t` or `*t`), so `func F() P` reports
+    where only `*P` implements `error` (the message still calls `P` the concrete error type, which
+    is loose for that shape); type parameters are skipped; receivers are judged after one pointer
     and aliases — the shared helper — one exotic shape.
 14. Facts are exported for every function with a proven result, unexported ones included; the fact
     type is the unexported `nonNil` with an exported `Results` field and `String()` `nonNil[0]` /
@@ -373,15 +379,22 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     one code path — a few more facts encoded.
 15. `<T>` is `types.TypeString(t, types.RelativeTo(pass.Pkg))`, `<x>` is `exprident.Print` — matches
     `optionstyle`, `chandir`, `buildererr` — none.
-16. Known false positive beyond the design's: `if e == nil { return nil }; return e` is reported
-    (no corpus hit) — the guard is `!= nil` only — a nolint where it appears.
+16. Known false positives beyond the design's, each with no corpus hit (D153: suppress with
+    `//nolint:tricorder // typednilerr: <why>`): `if e == nil { return nil }; return e`; and a value
+    taken back out of an `error` and returned on its error path, which creates no new typed nil:
+    `if e, ok := errors.AsType[*E](err); ok { return e }`, `var t *E; if errors.As(err, &t) {
+    return t }`, and `switch e := err.(type) { case *E: return e }` — the guard is `!= nil` only and
+    the design's provable forms are closed — a nolint where one appears.
+16a. Destinations the design's list omits are not reported: a channel send (`errc <- e`) and a
+    composite-literal field (`result{Err: e}`) — design §6.1's list is exhaustive — those are
+    missed.
 
 **`logandreturn` (Task 3)**
 17. "Carries" is direct only: through parentheses, the returned identifier, a direct argument of
     `fmt.Errorf`/`errors.Join`, or a direct element or field value of a composite literal (or `&`
     of one); `return wrap(err)` and `fmt.Errorf("%s", err.Error())` are not reported — the
     design's list — those shapes are missed.
-18. `Fatal*`, `Panic*` and `Exit*` are excluded anywhere in a method chain (zerolog's
+18. **Narrows.** `Fatal*`, `Panic*` and `Exit*` are excluded anywhere in a method chain (zerolog's
     `log.Fatal().Err(err).Msg(…)` is skipped); `New*`, `Set*`, `With*`, `Default*` only as the
     outermost call — an exit anywhere in the chain ends the program — none.
 19. "Assigns `e`" is any assignment statement with `e` on its left (`=`, op-assign, or a `:=` that
@@ -396,8 +409,11 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     — it is always an identifier — none.
 22. Stubs for zap, zerolog (`zerolog/log`) and klog live inside `testdata/a/`; klog's stub module is
     `k8s.io/klog/v2 v2.0.0` (Go rejects `v0.0.0` for a `/v2` path); logr and logrus are matched by
-    import path but have no stub — klog is the only real API with an `Exit*` call — logr/logrus
-    paths are untested.
+    import path but have no stub — klog's stub covers the `Exit*` exclusion (logrus also has `Exit`,
+    excluded by the same name check) — logr/logrus paths are untested.
+22a. Candidates are collected by walking each logging call's arguments for variables whose type
+    implements `error`; `stmtident.Mentions` (which tests one known object) is not used — the
+    analyzer starts from the log, not from a known `e` — none.
 
 **`errunwrap` (Task 4)**
 23. A declared `Error() string` is a method in `Named.Methods()` (on `T` or `*T`); a promoted
@@ -419,14 +435,21 @@ text; "widens" means more. Each line is: what was decided — why — what it co
 **`mustcall` (Task 6)**
 27. `<F>` is the enclosing `FuncDecl`'s bare name, for methods too (`Serve`) — matches `nogoinctor`
     and `oncefunc` — a one-line change if a qualified name is wanted.
-28. A method call's receiver counts as an input ahead of its arguments, for Must calls and
-    template calls (`r.MustWith("1")` gets the runtime message); a Must call with no inputs at all
-    (`MustLoad()`) is runtime input — D153 forbids suggesting a hoist that can change behaviour — a
-    genuinely constant zero-argument `MustX()` gets the runtime message.
+28. **Narrows (the fixed-input message).** A method call's receiver counts as an input ahead of
+    its arguments, for Must calls and template calls (`r.MustWith("1")` gets the runtime message);
+    a Must call with no inputs at all (`MustLoad()`) is runtime input, although "every argument is
+    fixed" is vacuously true for it — D133 forbids suggesting a rewrite that can change behaviour,
+    and a zero-input Must can only fail on state it reads — a genuinely constant zero-argument
+    `MustX()` gets the runtime message.
+28a. Known false positive (D153): a helper called only from package-level `var` initializers, such
+    as diyddns `internal/server/notify/policy.go:12` `func mp(s string) netip.Prefix { return
+    netip.MustParsePrefix(s) }`, gets the runtime advice, which does not fit an initializer; the fix
+    is to name the helper `Must*` (then it is an allowed place) — the design's allowed places are
+    by name — one of diyddns' 3 hits.
 29. Allowed places are checked on the outermost `FuncDecl` only: `init` and `main` need no receiver,
     `main` counts only in package `main`, a `Must*` name is allowed for methods too — consistent
     with D155 and `libpanic` — a library `func main` is reported.
-30. A `FuncMap` literal is fixed only when every element has a constant key and a value that names
+30. **Narrows.** A `FuncMap` literal is fixed only when every element has a constant key and a value that names
     a function without a receiver (any package); `html/template.FuncMap` is matched through
     `text/template.FuncMap`, an alias in go1.27 — design's "values are package-level functions" —
     a method value or literal in a `FuncMap` makes the input runtime.
@@ -455,6 +478,10 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     whose `typeutil.Callee` is declared with a body in the package's non-test, non-generated files;
     the other-package skip fires for any callee `*types.Func` of another non-nil package; the cobra
     guard is `pass.Pkg.Imports()` — consistent with exit-once — none known.
+36a. Known false positive (D153): an exit code computed outside the `os.Exit` argument,
+    `code := exitCode(err); os.Exit(code)` with a same-package `exitCode` that decodes, is reported
+    with the decode-once message — design §6.6's decoders are the functions called inside an exit
+    argument — a nolint, or `os.Exit(exitCode(err))`.
 36. Exit-once's `<n>` is the total number of exit calls in `main`, and the first in source order is
     the one not reported; `func main` is found in a non-test, non-generated file — design's
     Files line — none.
@@ -464,9 +491,10 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     (`pass.Pkg.Path()` minus `pass.Module.Path` and its `/`; the whole import path when
     `pass.Module` is nil), not the absolute file path — the absolute path silenced the whole repo
     for a checkout under any directory named `cmd`; forbidigo's `(^|/)cmd/` exclusion is applied
-    to repo-relative paths, so for a module at the repo root this is the same boundary (golangci-lint
+    to paths relative to `go.mod` (`config/golangci.yml` sets `relative-path-mode: gomod`), so this
+    is the same boundary (golangci-lint
     v2.14.0's custom binary and analysistest both populate `pass.Module`, probed) — a module nested
-    below its repo root draws the boundary from the module root.
+    — none known.
 38. `<call>` is `exprident.Print(call.Fun)`, the callee as written (`slog.Log`, `logger.LogAttrs`);
     the level is argument 1, so a method expression `(*slog.Logger).Log(l, ctx, …)` is not
     reported; the level goes through `constant.ToInt`, compared with `slog.LevelInfo` and printed
@@ -495,15 +523,19 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     tests are checked — none.
 
 **`inband` (Task 10)**
-45. The guard is design §6.9's as written: `!ok` for any boolean variable, parameters included.
+45. The guard is design §6.9's as written: `!ok` for any boolean variable, parameters included,
+    and `X != nil` for any expression `X` whose type implements `error` (`s.err != nil` too, not only
+    an identifier).
     fleet-cli `internal/forgejo/metadata.go:179` (`intervalNote`: `if !archived { return "" }`,
     where `""` means "nothing to mention") is reported, so churn is 0/1/1, not 0/0/1 — design
     binds, and D153 accepts a heuristic false positive with a justified nolint — one fleet-cli
     nolint at adoption.
-46. The slot-c prototyper was stopped by an API safeguard flag (`reasoning_extraction`) during
-    `inband`'s churn step; the controller finished and verified `inband` itself from the working
-    tree — the flag was on Go lint code, not a security matter, and nothing was re-dispatched —
-    none.
+46. **Shared knowledge single-sourced (DRY tier A).** `cobraident` exports `Path`
+    (`"github.com/spf13/cobra"`), used by its own `IsCommand` and by `mainexit` (Task 7) — the import
+    path is an external contract with two consumers — none.
+46a. The shared helpers' tests are table tests where the helper takes a name or a `types.Type`
+    (`IsMust`, `ImplementsError`, `Nillable`) and an analysistest probe where it takes syntax
+    (`Print`) — design §5.0 says probe tests; a table test pins a pure function more directly — none.
 
 **Plan file name**
 47. This plan is `docs/plans/2026-10-16-go-tricorder-phase5a-implementation.md`; Task 11's
@@ -522,9 +554,11 @@ not spell out, with where each is pinned:
 3. **Shadowed or aliased package names** (`slog`, `template`, `regexp`, `cobra`): every rule
    matches by object (`typeutil.Callee`, `types.Func.FullName`), never by identifier text; pinned in
    each fixture by calls through renamed imports where the reference build added them.
-4. **Generated files and `_test.go` files**: generated files are skipped by every rule (each
-   fixture has a `gen.go`); test files are checked or skipped per design §6.x's Files line, pinned
-   by each fixture's `_test.go`.
+4. **Generated files and `_test.go` files**: generated files are skipped by every rule through
+   `scope.Files`; a `gen.go` negative case pins it in the `typednilerr`, `errstrcmp`, `mustcall`,
+   `libloglevel` and `inband` fixtures (the other four rely on `scope.Files`' own tests). Test files
+   are checked or skipped per design §6.x's Files line, pinned by a `_test.go` file in every fixture
+   except `mainexit`'s (a `_test.go` file cannot hold anything a non-test `main` calls).
 5. **Self-lint**: every new analyzer runs over go-tricorder itself from the task that adds it, so a
    later rule cannot leave an earlier rule's code with findings (each task's Step 7).
 
@@ -646,8 +680,7 @@ signing error, follow the Commits rule).
 ---
 
 ### Task 2: `typednilerr` (design §6.1; SR-5, UP-38), with `typeident.ImplementsError`/`Nillable` and `exprident.Print`
-
-Kind: refactor (`analyzers/cmpor/cmpor.go`)
+Kind: refactor
 
 **Files:**
 - Create: `analyzers/typednilerr/doc.go`, `analyzers/typednilerr/testdata/a/decl/decl.go`, `analyzers/typednilerr/testdata/a/decl/gen.go`, `analyzers/typednilerr/testdata/a/go.mod`, `analyzers/typednilerr/testdata/a/use/gen.go`, `analyzers/typednilerr/testdata/a/use/sentinel.go`, `analyzers/typednilerr/testdata/a/use/use.go`, `analyzers/typednilerr/testdata/a/use/use_test.go`, `analyzers/typednilerr/typednilerr.go`, `analyzers/typednilerr/typednilerr_test.go`, `e2e/testdata/current/typednilerr.go`, `internal/exprident/testdata/a/print.go`
@@ -655,7 +688,7 @@ Kind: refactor (`analyzers/cmpor/cmpor.go`)
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `typeident.IsError`, `exprident.AddressOf`, `objident`, `scope.Files`.
+- Consumes: `typeident.IsError`, `exprident.AddressOf`, `objident.Builtin`, `objident.Predeclared`, `stmtident.IsVar`, `typeutil`, `scope.Files`.
 - Produces: `typeident.ImplementsError(t types.Type) bool`, `typeident.Nillable(t types.Type) bool`,
   `exprident.Print(e ast.Expr) string`; `typednilerr.Analyzer` with the object fact `nonNil`.
   `cmpor` calls `exprident.Print`; its messages are unchanged (`Kind: refactor`).
@@ -2307,7 +2340,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `stmtident.Lists`, `stmtident.Mentions`, `typeident.ImplementsError`, `typeutil.Callee`.
+- Consumes: `stmtident.Lists`, `stmtident.IsVar`, `typeident.ImplementsError`, `objident.PkgFunc`, `typeutil.Callee`.
 - Produces: `logandreturn.Analyzer`.
 
 - [ ] **Step 1: Write the failing tests.** Stub modules for zap, zerolog (with `zerolog/log`) and klog live inside `testdata/a/`, each through a `replace` (Plan-level ruling 22).
@@ -3845,7 +3878,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `testident` (testify packages), `typeident.ImplementsError`, `varident`, `objident`.
+- Consumes: `testident.AssertPath`/`RequirePath`, `typeident.ImplementsError`, `varident.SoleValue`, `objident.PkgFunc`, `typeutil`.
 - Produces: `errstrcmp.Analyzer`; the testify stub's `EqualError` and `ErrorContains`.
 
 - [ ] **Step 1: Write the failing tests.** The fixture's testify calls use the shared stub through `replace github.com/stretchr/testify => ../../../../internal/testident/testdata/testify` (design §5); the stub gains `EqualError` and `ErrorContains` (Plan-level ruling 25).
@@ -4781,8 +4814,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ---
 
 ### Task 6: `mustcall` (design §6.5; UP-19, SR-15), with `panicident.IsMust`
-
-Kind: refactor (`analyzers/libpanic/libpanic.go`)
+Kind: refactor
 
 **Files:**
 - Create: `analyzers/mustcall/doc.go`, `analyzers/mustcall/mustcall.go`, `analyzers/mustcall/mustcall_test.go`, `analyzers/mustcall/testdata/a/a.go`, `analyzers/mustcall/testdata/a/a_test.go`, `analyzers/mustcall/testdata/a/allowed.go`, `analyzers/mustcall/testdata/a/cmd/tool/main.go`, `analyzers/mustcall/testdata/a/gen.go`, `analyzers/mustcall/testdata/a/go.mod`, `analyzers/mustcall/testdata/a/tmpl/page.tmpl`, `analyzers/mustcall/testdata/a/uuid/go.mod`, `analyzers/mustcall/testdata/a/uuid/uuid.go`, `e2e/testdata/current/mustcall.go`
@@ -4790,7 +4822,7 @@ Kind: refactor (`analyzers/libpanic/libpanic.go`)
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `objident`, `scope.Files`.
+- Consumes: `objident.PkgFunc`, `typeident.Is`, `exprident.Print`, `typeutil`, `scope.Files`.
 - Produces: `panicident.IsMust(name string) bool` (moved from `libpanic`'s `isMust`, unchanged);
   `mustcall.Analyzer`. `libpanic` calls `panicident.IsMust`; its behaviour is unchanged (`Kind: refactor`).
 
@@ -5749,12 +5781,12 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 **Files:**
 - Create: `analyzers/mainexit/doc.go`, `analyzers/mainexit/mainexit.go`, `analyzers/mainexit/mainexit_test.go`, `analyzers/mainexit/testdata/a/cmd/astype/main.go`, `analyzers/mainexit/testdata/a/cmd/bmc/main.go`, `analyzers/mainexit/testdata/a/cmd/callee/main.go`, `analyzers/mainexit/testdata/a/cmd/client/main.go`, `analyzers/mainexit/testdata/a/cmd/client/root.go`, `analyzers/mainexit/testdata/a/cmd/exitcode/main.go`, `analyzers/mainexit/testdata/a/cmd/hops/main.go`, `analyzers/mainexit/testdata/a/cmd/indirect/main.go`, `analyzers/mainexit/testdata/a/cmd/inmain/main.go`, `analyzers/mainexit/testdata/a/cmd/inner/main.go`, `analyzers/mainexit/testdata/a/cmd/kinds/main.go`, `analyzers/mainexit/testdata/a/cmd/lookalike/main.go`, `analyzers/mainexit/testdata/a/cmd/notcobra/main.go`, `analyzers/mainexit/testdata/a/cmd/othercode/main.go`, `analyzers/mainexit/testdata/a/cmd/outside/main.go`, `analyzers/mainexit/testdata/a/cmd/recursive/main.go`, `analyzers/mainexit/testdata/a/cmd/server/main.go`, `analyzers/mainexit/testdata/a/cmd/twice/main.go`, `analyzers/mainexit/testdata/a/go.mod`, `analyzers/mainexit/testdata/a/internal/cli/cli.go`, `analyzers/mainexit/testdata/cobra/cobra.go`, `analyzers/mainexit/testdata/cobra/go.mod`, `e2e/testdata/current/cmd/mainexit/main.go`
-- Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `tricorder.go`
+- Modify: `RULES.md`, `e2e/testdata/current/expected.txt`, `internal/cobraident/cobraident.go`, `tricorder.go`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `objident`, `typeutil.Callee`, `scope.Files`.
-- Produces: `mainexit.Analyzer`.
+- Consumes: `cobraident.IsCommand`, `cobraident.FuncDecls`, `objident.PkgFunc`, `typeident.IsOrPtr`, `typeutil.Callee`, `scope.Files`.
+- Produces: `cobraident.Path` (cobra's import path, single-sourced: Plan-level ruling 46); `mainexit.Analyzer`.
 
 - [ ] **Step 1: Write the failing tests.** The cobra stub is a module beside the test module (`testdata/cobra`), and the fixture's `package main` packages live under `testdata/a/cmd/`.
 
@@ -6394,7 +6426,7 @@ FAIL
 github.com/jacaudi/tricorder/analyzers/mainexit: no non-test Go files in ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a/analyzers/mainexit
 ```
 
-- [ ] **Step 3: Implement.** The analyzer and the `All()` line.
+- [ ] **Step 3: Implement.** `cobraident.Path`, the analyzer and the `All()` line.
 
 Create `analyzers/mainexit/doc.go`:
 
@@ -6430,8 +6462,6 @@ import (
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
-const cobraPath = "github.com/spf13/cobra"
-
 // Analyzer reports a func main that exits in more than one place, and a
 // cobra main that exits every Execute error with the same code.
 var Analyzer = &analysis.Analyzer{
@@ -6457,7 +6487,7 @@ func run(pass *analysis.Pass) (any, error) {
 	}
 	main := c.decls[fn]
 	c.exitOnce(main)
-	if slices.ContainsFunc(pass.Pkg.Imports(), func(p *types.Package) bool { return p.Path() == cobraPath }) {
+	if slices.ContainsFunc(pass.Pkg.Imports(), func(p *types.Package) bool { return p.Path() == cobraident.Path }) {
 		c.decodeOnce(main)
 	}
 	return nil, nil
@@ -6565,7 +6595,7 @@ func isOSExit(info *types.Info, call *ast.CallExpr) bool {
 // log.Fatal*, (*log.Logger).Fatal* or cobra.CheckErr.
 func isExit(info *types.Info, call *ast.CallExpr) bool {
 	if isOSExit(info, call) || objident.PkgFunc(info, call, "syscall") == "Exit" ||
-		objident.PkgFunc(info, call, cobraPath) == "CheckErr" || isFatal(objident.PkgFunc(info, call, "log")) {
+		objident.PkgFunc(info, call, cobraident.Path) == "CheckErr" || isFatal(objident.PkgFunc(info, call, "log")) {
 		return true
 	}
 	fn := typeutil.StaticCallee(info, call)
@@ -6603,6 +6633,27 @@ func isDecode(info *types.Info, call *ast.CallExpr) bool {
 	}
 	return false
 }
+```
+
+In `internal/cobraident/cobraident.go`, make this replacement. The "Replace" text appears exactly once in the file.
+
+Replace
+
+```go
+// IsCommand reports whether t is cobra.Command or *cobra.Command.
+func IsCommand(t types.Type) bool {
+	return typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")
+```
+
+with
+
+```go
+// Path is cobra's import path.
+const Path = "github.com/spf13/cobra"
+
+// IsCommand reports whether t is cobra.Command or *cobra.Command.
+func IsCommand(t types.Type) bool {
+	return typeident.IsOrPtr(t, Path, "Command")
 ```
 
 In `tricorder.go`, make these 2 replacements, in this order. Each "Replace" text appears exactly once in the file at the time it is made.
@@ -6830,8 +6881,8 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a
-rtk proxy git add RULES.md analyzers/mainexit/doc.go analyzers/mainexit/mainexit.go analyzers/mainexit/mainexit_test.go analyzers/mainexit/testdata e2e/testdata/current/cmd/mainexit/main.go e2e/testdata/current/expected.txt e2e/testdata/upstream/expected.txt tricorder.go
-rtk proxy git commit -m "feat(mainexit): report a main that exits more than once or never decodes its error" -m "Phase 5 design §6.6 (UP-49, SR-6; D159): in package main, every exit call (os.Exit, syscall.Exit, log.Fatal*, (*log.Logger).Fatal*, cobra.CheckErr) in func main after the first is reported; and in a cobra main whose Execute error reaches os.Exit with no errors.Is/As/AsType decoding in main, the exiting function or the same-package functions in the exit argument, the os.Exit is reported. Codes above 2 and exits behind other-package calls are skipped." -m "RULES.md: TR-mainexit, UP-49 and SR-6 ENFORCED. The upstream golden gains mainexit up049/cmd/up049/main.go:14 (229 lines). Churn: stormglass 0, fleet-cli 0, diyddns 2." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+rtk proxy git add RULES.md analyzers/mainexit/doc.go analyzers/mainexit/mainexit.go analyzers/mainexit/mainexit_test.go analyzers/mainexit/testdata e2e/testdata/current/cmd/mainexit/main.go e2e/testdata/current/expected.txt e2e/testdata/upstream/expected.txt internal/cobraident/cobraident.go tricorder.go
+rtk proxy git commit -m "feat(mainexit): report a main that exits more than once or never decodes its error" -m "Phase 5 design §6.6 (UP-49, SR-6; D159): in package main, every exit call (os.Exit, syscall.Exit, log.Fatal*, (*log.Logger).Fatal*, cobra.CheckErr) in func main after the first is reported; and in a cobra main whose Execute error reaches os.Exit with no errors.Is/As/AsType decoding in main, the exiting function or the same-package functions in the exit argument, the os.Exit is reported. Codes above 2 and exits behind other-package calls are skipped." -m "cobraident exports Path, cobra's import path, now used by IsCommand and mainexit (DRY: one external contract). RULES.md: TR-mainexit, UP-49 and SR-6 ENFORCED. The upstream golden gains mainexit up049/cmd/up049/main.go:14 (229 lines). Churn: stormglass 0, fleet-cli 0, diyddns 2." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
@@ -7436,7 +7487,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `objident`, `typeident.ImplementsError`, `scope.Files`.
+- Consumes: `constident.String`, `objident.PkgFunc`, `typeident.ImplementsError`, `scope.Files`.
 - Produces: `errstring.Analyzer`, with its private format scanner.
 
 - [ ] **Step 1: Write the failing tests.** The scanner has its own table test (`format_test.go`, package `errstring`).
@@ -8207,8 +8258,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ---
 
 ### Task 10: `inband` (design §6.9; UP-40), with `nogoinctor`'s `spawner` returning `(string, bool)` (D184)
-
-Kind: refactor (`analyzers/nogoinctor/nogoinctor.go`)
+Kind: refactor
 
 **Files:**
 - Create: `analyzers/inband/doc.go`, `analyzers/inband/inband.go`, `analyzers/inband/inband_test.go`, `analyzers/inband/testdata/a/a.go`, `analyzers/inband/testdata/a/a_test.go`, `analyzers/inband/testdata/a/gen.go`, `analyzers/inband/testdata/a/go.mod`, `e2e/testdata/current/inband.go`
@@ -9008,7 +9058,7 @@ rtk proxy git status --porcelain
 rtk proxy sh -c "git cat-file -p HEAD | grep -c '^gpgsig '"
 ```
 
-Expected: the subject line `feat(inband): report -1 or \"\" returned under an error or ok guard`, then nothing from `git status --porcelain`, then `1` (or `0` after the Commits rule's unsigned fallback, which your report names).
+Expected: the subject line `feat(inband): report -1 or "" returned under an error or ok guard`, then nothing from `git status --porcelain`, then `1` (or `0` after the Commits rule's unsigned fallback, which your report names).
 If the subject is a different commit's, the commit failed: read the `git commit` output (for a signing error, follow the Commits rule).
 
 ---
@@ -9240,9 +9290,9 @@ with
 | 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
 ```
 
-In `docs/roadmap.md`, make these 2 replacements, in this order. Each "Replace" text appears exactly once in the file at the time it is made.
+In `docs/roadmap.md`, make these 4 replacements, in this order. Each "Replace" text appears exactly once in the file at the time it is made.
 
-Replacement 1 of 2. Replace
+Replacement 1 of 4. Replace
 
 ```markdown
 could have covered several of them but races (Phase 2 D54), so they need analyzers.
@@ -9262,6 +9312,34 @@ addendum (D152).
   `errstrcmp`, `mustcall` (which replaces the planned `regexpinfunc`, D156), `mainexit`,
   `libloglevel`, `errstring` and `inband`; go-standards §5.4 settled for Go canon (D155), with
   §4.5 and §6.3 to match; UP-11 and UP-91 declined (D160, D163).
+```
+
+Replacement 2 of 4. Replace
+
+```markdown
+  (UP-19; the naming clause is enforced by `libpanic` since Phase 3; open conflict: validate
+  at first use); value-returning printf wrappers ending
+```
+
+with
+
+```markdown
+  (UP-19; the naming clause is enforced by `libpanic` since Phase 3; the call-site clause by
+  `mustcall` since slice 5a); value-returning printf wrappers ending
+```
+
+Replacement 3 of 4. Replace
+
+```markdown
+(`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`, Phase 2).)
+
+## Phase 6: Module-wide analysis
+```
+
+with
+
+```markdown
+(`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`, Phase 2).)
 
 Follow-ups (unscheduled):
 - A tricorder replacement for `gochecknoglobals` that knows `Must*` initializers, so a hoisted
@@ -9274,9 +9352,11 @@ Follow-ups (unscheduled):
 - Fleet integration: a consumer that pins tricorder by `version:` without `path:` gets no plugin
   hash in the cache salt at all (source reading, not tested), so its lint cache must be cleared on
   every tricorder upgrade.
+
+## Phase 6: Module-wide analysis
 ```
 
-Replacement 2 of 2. Replace
+Replacement 4 of 4. Replace
 
 ```markdown
 | Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast. Stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | P5 (`Must*` naming) |
@@ -9312,6 +9392,15 @@ cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
+
+Then run:
+```bash
+# raw output
+cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a
+rtk proxy mkdir -p /tmp/go-tricorder-phase5a
+rtk proxy sh -c 'GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase5a/lint-cache.XXXXXX) bin/custom-gcl run'
+```
+Expected: `0 issues.`
 
 - [ ] **Step 4: Commit**
 
@@ -9369,4 +9458,19 @@ Expected: `stormglass … typednilerr=0 logandreturn=6 errunwrap=0 errstrcmp=22 
 
 ## Parked gate findings
 
-None yet.
+From plan gate 1 (2026-10-16). Each is recorded here instead of changing the plan, with the reason.
+
+1. **For jacaudi (settled design, D133 tension).** `mustcall`'s fixed-input message says "build it
+   once in a package-level var". For a `Must*` whose result is mutable (a `*template.Template`
+   later given `.Funcs`/`.Parse`, or any `MustNewX(const)` returning mutable state), the hoist
+   shares one value across all calls, a difference the message does not name. The message text is
+   design §6.5's, settled with D155/D156; changing it is jacaudi's call, not a ruling. Low frequency:
+   `regexp` and parse-once templates are safe.
+2. **Minor, cosmetic.** Each task's Step 7 has two Run blocks ("Run:" then "Then run:"), inherited
+   from the Phase 4b template; both are explicit.
+3. **Minor, inherited.** Global Constraints' "fix only within that task's files" and "report the
+   actual output" read together as: an `Expected:` mismatch is reported, never forced; a `task ci`
+   failure caused by the task's own files is fixed within them. Kept as in Phase 4b.
+4. **Minor, provenance.** The design file's Status line still says "Draft"; jacaudi approved the
+   design and the run contract together on 2026-10-16 (handoff of that session). Updating the
+   design's Status line is left to the slice handoff, not a builder task.
