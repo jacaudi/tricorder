@@ -48,6 +48,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
 	"github.com/jacaudi/tricorder/analyzers/reverseloop"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
+	"github.com/jacaudi/tricorder/analyzers/sigchan"
 	"github.com/jacaudi/tricorder/analyzers/sliceindex"
 	"github.com/jacaudi/tricorder/analyzers/sortedkeys"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
@@ -106,6 +107,7 @@ func All() []*analysis.Analyzer {
 		persistflag.Analyzer,
 		reverseloop.Analyzer,
 		secretfield.Analyzer,
+		sigchan.Analyzer,
 		sliceindex.Analyzer,
 		sortedkeys.Analyzer,
 		sprintfbytes.Analyzer,

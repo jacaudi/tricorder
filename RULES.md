@@ -70,6 +70,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-persistflag"></a>TR-persistflag | Persistent cobra flag other than `json`, `verbose`, `config` and `log-format` → define it with `cmd.Flags()` | go-standards §6, §7; D80; Phase 3 design §6.2 | tricorder `persistflag` | ENFORCED | P3 |
 | <a id="tr-reverseloop"></a>TR-reverseloop | Loop that reverses a slice one swap at a time → `slices.Reverse` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D146; Phase 4 design §5.4 | tricorder `reverseloop` | ENFORCED | P4 |
 | <a id="tr-secretfield"></a>TR-secretfield | `Secret` in an unexported field of a struct without `Format`/`LogValue`; `%p` on a string `Secret`; secret-named plain field in a `mapstructure` config struct | go-standards §15.2; D40, D60; Phase 3 design §5.5 | tricorder `secretfield` | ENFORCED | P3 |
+| <a id="tr-sigchan"></a>TR-sigchan | `chan bool` local, unexported package-level variable or unexported field whose every send is a constant and every receive discards its value (`close` allowed), and which is never handed on except where it is made with `make` (a field may be given a local made so, as a constructor does) → `chan struct{}`, `close` or a `context.Context`; parameters, results and exported objects skipped | Effective Go #channels; go-standards §13; Phase 5 design §7.5 | tricorder `sigchan` | ENFORCED | P5 |
 | <a id="tr-sliceindex"></a>TR-sliceindex | Loop that returns the index of the first matching slice element, or -1 → `slices.Index` / `slices.IndexFunc` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D146; Phase 4 design §5.2 | tricorder `sliceindex` | ENFORCED | P4 |
 | <a id="tr-sortedkeys"></a>TR-sortedkeys | Loop that appends every key or value of a map to an empty slice, optionally sorted → `slices.Collect` / `slices.Sorted` with `maps.Keys` / `maps.Values` (no auto-fix) | modern-go-guidelines Go 1.23; D132, D140; Phase 4 design §6.3 | tricorder `sortedkeys` | ENFORCED | P4 |
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | `[]byte(fmt.Sprintf(…))` / `append(b, fmt.Sprintf(…)...)` → `fmt.Append*` (no auto-fix, D7) | modern-go-guidelines Go 1.19; D7, D34, D141; design §6.10; Phase 4 design §7.1 | tricorder `sprintfbytes` | ENFORCED | P1 |
@@ -309,7 +310,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-CC4 | Buffered channel as semaphore | Effective Go #channels | §13 errgroup (SetLimit) | NOT-STATIC | — |
 | EG-CC5 | Bound goroutine creation | Effective Go #channels | §13 | NOT-STATIC | — |
 | EG-CC6 | Worker pool over a channel | Effective Go #channels | tricorder `chandir` (flags `handle(queue chan *Request)`) | ENFORCED | P1 |
-| EG-CC6b | `quit chan bool` | Effective Go #channels | GAP #12 | GAP | P5 |
+| EG-CC6b | `quit chan bool` | Effective Go #channels | tricorder `sigchan` | ENFORCED | P5 |
 | EG-CC7 | Channels of channels | Effective Go #chan_of_chan | — | NOT-STATIC | — |
 | EG-CC8 | GOMAXPROCS(0) | Effective Go #parallel | forbidigo `^runtime\.NumCPU$` (D37) | ENFORCED | P1 (baseline) |
 | EG-CC9 | Concurrency ≠ parallelism | Effective Go #parallel | — | NOT-STATIC | — |

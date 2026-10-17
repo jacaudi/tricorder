@@ -45,6 +45,7 @@ optionstyle: optionstyle.go:9
 persistflag: persistflag.go:7
 reverseloop: reverseloop.go:5
 secretfield: secretfield.go:6
+sigchan: sigchan.go:6
 sliceindex: sliceindex.go:5
 sortedkeys: sortedkeys.go:8
 sprintfbytes: gated.go:11
