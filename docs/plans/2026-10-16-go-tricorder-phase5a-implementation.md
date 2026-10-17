@@ -276,13 +276,16 @@ done
     `<code> //nolint:tricorder // <rule>: incidental, not UP-<n> evidence; <original comment text without its //>`.
     Then re-run `rtk proxy task go:gcl:build` and
     `rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update`
-    (each as its own line in a Run block that starts with `# raw output` and `cd $WT`), and run
+    (each as its own line in a Run block that starts with `# raw output` and
+    `cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a`), and run
     `rtk proxy task ci` again. Add the edited fixture file to the task's `git add` line, and list
     the line in your report. The reference build produced no such line beyond the ones this plan
     already suppresses. **Never suppress a line that is evidence for the task's own row:** if
-    `<n>` is a row the task closes (its RULES.md step changes UP-`<n>`), do not suppress it; report
-    it as a design defect (design §10.1). A predicted line that does not appear is a defect in the
-    rule: report it, never force it.
+    UP-`<n>` is a row the task closes (its RULES.md step changes UP-`<n>`), do not suppress it:
+    stop after Step 6 and report BLOCKED with the line, as a design defect (design §10.1). A
+    predicted line that does not appear is a defect in the rule, fixed within the task (D185): stop
+    after Step 6 and report it with the output, so the controller rules on the fix as a fix round;
+    never force the golden.
   - If `task ci` fails after a task's changes, fix only within that task's files. If the failure
     is elsewhere, report BLOCKED with the failing command's output.
   - `git revert` of a task's commits undoes it. Never force-push; there is no remote.
@@ -324,12 +327,15 @@ The slice handoff lists them for jacaudi. "Narrows" means fewer reports than the
 text; "widens" means more. Each line is: what was decided — why — what it costs if wrong.
 
 **Whole slice**
-1. **The shared helpers are exactly design §5.0's**, with `typeident.ImplementsError(t)` as
+1. **The shared helpers are exactly design §5.0's, plus `cobraident.Path` (ruling 46)**, with `typeident.ImplementsError(t)` as
    `types.Implements(t, error) || types.Implements(*t, error)`, and `typeident.Nillable` false for
    type parameters and interfaces — the design's definitions — none.
 2. **Every analyzer's `doc.go`, TR-row Rule text and `current/` fixture were written for this
    plan**; the design fixes their substance, not their wording — the design leaves them open — a
    wording edit.
+46a. The shared helpers' tests are table tests where the helper takes a name or a `types.Type`
+    (`IsMust`, `ImplementsError`, `Nillable`) and an analysistest probe where it takes syntax
+    (`Print`) — design §5.0 says probe tests; a table test pins a pure function more directly — none.
 
 **`typednilerr` (Task 2)**
 3. **Narrows. An unexported package-level variable of the package is provably non-nil** when
@@ -478,23 +484,28 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     whose `typeutil.Callee` is declared with a body in the package's non-test, non-generated files;
     the other-package skip fires for any callee `*types.Func` of another non-nil package; the cobra
     guard is `pass.Pkg.Imports()` — consistent with exit-once — none known.
+36. Exit-once's `<n>` is the total number of exit calls in `main`, and the first in source order is
+    the one not reported; `func main` is found in a non-test, non-generated file — design's
+    Files line — none.
 36a. Known false positive (D153): an exit code computed outside the `os.Exit` argument,
     `code := exitCode(err); os.Exit(code)` with a same-package `exitCode` that decodes, is reported
     with the decode-once message — design §6.6's decoders are the functions called inside an exit
     argument — a nolint, or `os.Exit(exitCode(err))`.
-36. Exit-once's `<n>` is the total number of exit calls in `main`, and the first in source order is
-    the one not reported; `func main` is found in a non-test, non-generated file — design's
-    Files line — none.
+46. **Shared knowledge single-sourced (DRY tier A).** `cobraident` exports `Path`
+    (`"github.com/spf13/cobra"`), used by its own `IsCommand` and by `mainexit` (Task 7) — the import
+    path is an external contract with two consumers — none. Task 7 stays unmarked (design §4.2
+    calls it new): the edit swaps one literal for the constant, the cobra analyzers' tests in
+    `task ci` pin `IsCommand`, and no A/B is run.
 
 **`libloglevel` (Task 8)**
-37. **The `cmd` boundary is the package's import path below its module path**
+37. **Reading (forbidigo's boundary, as design §6.7 names it; widens against an absolute-path
+    reading).** **The `cmd` boundary is the package's import path below its module path**
     (`pass.Pkg.Path()` minus `pass.Module.Path` and its `/`; the whole import path when
     `pass.Module` is nil), not the absolute file path — the absolute path silenced the whole repo
     for a checkout under any directory named `cmd`; forbidigo's `(^|/)cmd/` exclusion is applied
     to paths relative to `go.mod` (`config/golangci.yml` sets `relative-path-mode: gomod`), so this
     is the same boundary (golangci-lint
-    v2.14.0's custom binary and analysistest both populate `pass.Module`, probed) — a module nested
-    — none known.
+    v2.14.0's custom binary and analysistest both populate `pass.Module`, probed) — none known.
 38. `<call>` is `exprident.Print(call.Fun)`, the callee as written (`slog.Log`, `logger.LogAttrs`);
     the level is argument 1, so a method expression `(*slog.Logger).Log(l, ctx, …)` is not
     reported; the level goes through `constant.ToInt`, compared with `slog.LevelInfo` and printed
@@ -530,12 +541,6 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     where `""` means "nothing to mention") is reported, so churn is 0/1/1, not 0/0/1 — design
     binds, and D153 accepts a heuristic false positive with a justified nolint — one fleet-cli
     nolint at adoption.
-46. **Shared knowledge single-sourced (DRY tier A).** `cobraident` exports `Path`
-    (`"github.com/spf13/cobra"`), used by its own `IsCommand` and by `mainexit` (Task 7) — the import
-    path is an external contract with two consumers — none.
-46a. The shared helpers' tests are table tests where the helper takes a name or a `types.Type`
-    (`IsMust`, `ImplementsError`, `Nillable`) and an analysistest probe where it takes syntax
-    (`Print`) — design §5.0 says probe tests; a table test pins a pure function more directly — none.
 
 **Plan file name**
 47. This plan is `docs/plans/2026-10-16-go-tricorder-phase5a-implementation.md`; Task 11's
@@ -2340,7 +2345,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `stmtident.Lists`, `stmtident.IsVar`, `typeident.ImplementsError`, `objident.PkgFunc`, `typeutil.Callee`.
+- Consumes: `stmtident.Lists`, `stmtident.IsVar`, `typeident.ImplementsError`, `objident.PkgFunc`, `typeutil.Callee`, `scope.Files`.
 - Produces: `logandreturn.Analyzer`.
 
 - [ ] **Step 1: Write the failing tests.** Stub modules for zap, zerolog (with `zerolog/log`) and klog live inside `testdata/a/`, each through a `replace` (Plan-level ruling 22).
@@ -3332,7 +3337,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `typeident.ImplementsError`, `typeident.IsError`.
+- Consumes: `typeident.ImplementsError`, `typeident.IsError`, `scope.Files`.
 - Produces: `errunwrap.Analyzer`.
 
 - [ ] **Step 1: Write the failing tests.** 
@@ -3878,7 +3883,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Regenerated (never hand-edited): `e2e/testdata/upstream/expected.txt`
 
 **Interfaces:**
-- Consumes: `testident.AssertPath`/`RequirePath`, `typeident.ImplementsError`, `varident.SoleValue`, `objident.PkgFunc`, `typeutil`.
+- Consumes: `testident.AssertPath`/`RequirePath`, `typeident.ImplementsError`, `varident.SoleValue`, `objident.PkgFunc`, `typeutil`, `scope.Files`.
 - Produces: `errstrcmp.Analyzer`; the testify stub's `EqualError` and `ErrorContains`.
 
 - [ ] **Step 1: Write the failing tests.** The fixture's testify calls use the shared stub through `replace github.com/stretchr/testify => ../../../../internal/testident/testdata/testify` (design §5); the stub gains `EqualError` and `ErrorContains` (Plan-level ruling 25).
@@ -9474,3 +9479,7 @@ From plan gate 1 (2026-10-16). Each is recorded here instead of changing the pla
 4. **Minor, provenance.** The design file's Status line still says "Draft"; jacaudi approved the
    design and the run contract together on 2026-10-16 (handoff of that session). Updating the
    design's Status line is left to the slice handoff, not a builder task.
+5. **Minor, wording (gate pass 2).** After Task 11, the roadmap's Phase 5 theme list still names
+   `regexpinfunc` and UP-11's plural package names as planned; the new "Slice 5a done" status
+   bullet records that `mustcall` replaced `regexpinfunc` and UP-11 was declined. Phase 4's section
+   kept its theme list the same way.
