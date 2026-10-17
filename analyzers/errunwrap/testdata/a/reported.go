@@ -41,6 +41,12 @@ type badUnwrap struct{ err error } // want `error type badUnwrap holds a cause i
 func (b badUnwrap) Error() string         { return "bad" }
 func (b badUnwrap) Unwrap() *os.PathError { return nil }
 
+// An Is that errors.Is does not call (wrong signature).
+type badIs struct{ err error } // want `error type badIs holds a cause in field err but`
+
+func (b badIs) Error() string { return "bad" }
+func (b badIs) Is() bool      { return false }
+
 type genericErr[T any] struct { // want `error type genericErr holds a cause in field err but`
 	val T
 	err error

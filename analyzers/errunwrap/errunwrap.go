@@ -13,7 +13,7 @@ import (
 // Analyzer reports a struct error type holding a cause without Unwrap.
 var Analyzer = &analysis.Analyzer{
 	Name: "errunwrap",
-	Doc:  "reports a struct error type that holds a cause in an error field but has no Unwrap method (Effective Go: errors)",
+	Doc:  "reports a struct error type that holds a cause in an error field but has no Unwrap, Is or As method (Effective Go: errors)",
 	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errunwrap",
 	Run:  run,
 }
@@ -36,11 +36,12 @@ func run(pass *analysis.Pass) (any, error) {
 }
 
 // check reports the type ts declares when it declares Error() string on T or
-// *T, holds a cause, and has no Unwrap. Only package-level types can have
-// methods, so local type declarations are not visited.
+// *T, holds a cause, and has no Unwrap, Is or As method that reaches it. Only
+// package-level types can have methods, so local type declarations are not
+// visited.
 func check(pass *analysis.Pass, ts *ast.TypeSpec) {
 	named, ok := pass.TypesInfo.Defs[ts.Name].Type().(*types.Named) // an alias is a *types.Alias
-	if !ok || !declaresError(named) || unwraps(pass.Pkg, named) {
+	if !ok || !declaresError(named) || reaches(pass.Pkg, named) {
 		return
 	}
 	if field := cause(named); field != nil {
@@ -59,6 +60,28 @@ func declaresError(named *types.Named) bool {
 		}
 	}
 	return false
+}
+
+// reaches reports whether errors.Is and errors.As can reach T's cause: T or
+// *T has, declared or promoted, an Unwrap, an Is(error) bool or an As(any)
+// bool method, the three methods those functions call.
+func reaches(pkg *types.Package, named *types.Named) bool {
+	return unwraps(pkg, named) ||
+		takes(pkg, named, "Is", types.Universe.Lookup("error").Type()) ||
+		takes(pkg, named, "As", types.Universe.Lookup("any").Type())
+}
+
+// takes reports whether T or *T has a method, declared or promoted, with the
+// exact signature name(param) bool.
+func takes(pkg *types.Package, named *types.Named, name string, param types.Type) bool {
+	obj, _, _ := types.LookupFieldOrMethod(named, true, pkg, name)
+	fn, ok := obj.(*types.Func)
+	if !ok {
+		return false
+	}
+	sig := fn.Signature()
+	return sig.Params().Len() == 1 && types.Identical(sig.Params().At(0).Type(), param) &&
+		sig.Results().Len() == 1 && types.Identical(sig.Results().At(0).Type(), types.Typ[types.Bool])
 }
 
 // unwraps reports whether T or *T has a method, declared or promoted,

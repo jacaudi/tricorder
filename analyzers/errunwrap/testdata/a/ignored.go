@@ -1,6 +1,9 @@
 package a
 
-import "os"
+import (
+	"errors"
+	"os"
+)
 
 // Unwrap() error on T.
 type withUnwrap struct{ err error }
@@ -19,6 +22,18 @@ type joined struct{ errs []error }
 
 func (j joined) Error() string   { return "joined" }
 func (j joined) Unwrap() []error { return j.errs }
+
+// Is(error) bool and As(any) bool are what errors.Is and errors.As call, so
+// either one reaches the cause.
+type isOnly struct{ err error }
+
+func (i isOnly) Error() string        { return "is" }
+func (i isOnly) Is(target error) bool { return errors.Is(i.err, target) }
+
+type asOnly struct{ err error }
+
+func (a *asOnly) Error() string      { return "as" }
+func (a *asOnly) As(target any) bool { return errors.As(a.err, target) }
 
 // An Unwrap promoted from an embedded field is in the method set.
 type pathWrapper struct {
