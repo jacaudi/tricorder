@@ -1,31 +1,62 @@
 # go-tricorder rules
 
-The codified standard: every rule go-tricorder's lint setup knows about, where it comes from, what
-enforces it, and its status. Generated on 2026-09-27 from the verified research in
-`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42),
-`docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56),
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130),
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151),
-`docs/designs/2026-10-16-go-tricorder-phase5-design.md` and its addendum
-`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md` (D152–D189).
-Update a row in the same commit as the analyzer or config change that moves it (roadmap,
+Every rule go-tricorder's lint setup knows about: where it comes from, what enforces it, and how
+far. Enforcement comes from a linter in the baseline config (`config/golangci.yml`) or from a
+tricorder analyzer. "go-standards" in the tables is the personal Go standards document; its
+proposed corrections are in [`docs/proposed/go-standards.md`](docs/proposed/go-standards.md).
+
+The rows come from the research in [`docs/research/`](docs/research/) and from the decisions in
+the design documents:
+[Phase 1](docs/designs/2026-09-27-go-tricorder-design.md) (D1–D42),
+[Phase 2](docs/designs/2026-09-28-go-tricorder-phase2-design.md) (D43–D56),
+[Phase 3](docs/designs/2026-09-28-go-tricorder-phase3-design.md) (D57–D130),
+[Phase 4](docs/designs/2026-10-14-go-tricorder-phase4-design.md) (D131–D151), and
+[Phase 5](docs/designs/2026-10-16-go-tricorder-phase5-design.md) with its
+[slice 5a.1 addendum](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) (D152–D189).
+A row changes in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
-**Status values:** `ENFORCED` (every statically checkable clause is reported; clauses no static
-check can judge are noted, not counted) · `PARTIAL` (what is missing is noted) · `GAP` (no enforcement yet;
-the phase column says when) · `NOT-STATIC` (not checkable by go/analysis; standards text, CI, or
-the repo-structure checker) · `DECLINED` (deliberately not enforced; decision cited). Phase 2
-retired `UNMAPPED`; `TestUpstreamStatusMatchesEvidence` rejects it.
+**Columns.** Every rule table has the same six columns.
+- **ID:** the row's prefix names its section. `TR-` go-tricorder analyzers, one per rule, with a
+  `tr-<rule>` anchor that the analyzer's URL points at · `GS-` go-standards and modern-Go rules,
+  in `coverage.md` order · `SR-` samber-review additions (`samber-review.md` §3 `#`) · `EG-`
+  Effective Go practices (`effective-go-audit.md` §5 IDs) · `UP-` upstream style-guide rules, in
+  `upstream-rules.md` order. The last table uses `C01`–`C17` for conflicts between upstream
+  guides.
+- **Rule:** what the rule asks for.
+- **Source(s):** where it comes from: a go-standards or modern-go-guidelines section, an upstream
+  guide anchor, and the design decisions (`D<n>`) and sections that shaped it.
+- **Enforced by:** the linter, linter setting or tricorder analyzer that reports it. `—` means
+  nothing does; `missing:` names the clauses nothing reports yet, often with their phase.
+- **Status:** one of the values below.
+- **Phase:** for an ENFORCED row, the phase that completed it (`P1 (baseline)` when an existing
+  linter in the Phase 1 baseline config covers it); for a PARTIAL row, the phase planned for its
+  missing clause; for a GAP row, its planned phase. `—` means nothing is planned: the missing
+  clause is declined or not statically decidable, or the row is DECLINED or NOT-STATIC.
+  `unscheduled` means a clause is wanted but no phase holds it yet. A few NOT-STATIC rows name
+  where the check lives instead (`repo checker`, `go-standards text`, the taskfile), and UP-82
+  names the phase that revisits it (`P6`).
 
-**ID prefixes:** `TR-` go-tricorder analyzers · `GS-` go-standards and modern-Go rows
-(`coverage.md` order) · `SR-` samber-review additions (`samber-review.md` §3 `#`) · `EG-` Effective
-Go practices (`effective-go-audit.md` §5 IDs) · `UP-` upstream style-guide rules
-(`upstream-rules.md` order) · `C` upstream conflicts.
+**Status values.**
+- `ENFORCED`: every statically checkable clause is reported. A clause no static check can judge
+  is noted, not counted.
+- `PARTIAL`: some clauses are reported; the Enforced by cell names what is missing.
+- `GAP`: nothing reports it yet; the Phase cell says which phase will, or `unscheduled`.
+- `NOT-STATIC`: go/analysis cannot check it. Standards text, CI or the repo-structure checker
+  carries it.
+- `DECLINED`: deliberately not enforced; the cell cites the decision.
 
-Suppress a tricorder rule only with `//nolint:tricorder // <rule>: <why>`; `//nolint:<rule>` does
-not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin settings.
+Phase 2 retired `UNMAPPED`; `TestUpstreamStatusMatchesEvidence` rejects it.
+
+**Suppression.** Suppress a tricorder finding only with `//nolint:tricorder // <rule>: <why>`;
+`//nolint:<rule>` does not work. A repo can switch a rule off with `disable: [<rule>]` in the
+plugin settings.
 
 ## go-tricorder analyzers
+
+One row per analyzer in `All()` (`tricorder.go`). golangci-lint reports each one as the linter
+`tricorder`, with the rule ID as the message prefix. The tables below name the analyzer as
+`tricorder <rule>` where one enforces their row.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
@@ -88,6 +119,10 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-versionvars"></a>TR-versionvars | `main` package without package-level `version`, `commit` and `date` variables (outside `examples/`, `tools/`, `hack/`, `internal/`) | go-standards §9.2; D70, D76, D81, D123, D124; Phase 3 design §8.3 | tricorder `versionvars` | ENFORCED | P3 |
 
 ## go-standards and modern-Go rules
+
+Rules from go-standards and from modern-go-guidelines, mapped to existing linters in
+`docs/research/coverage.md`. A modern-Go row's Source names the Go version that introduced the
+idiom; tricorder's idiom rules report only in files whose Go version has it.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
@@ -182,6 +217,9 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 
 ## samber-review additions
 
+Practices the review of samber/cc-skills-golang recommended adopting
+(`docs/research/samber-review.md` §3). The Source cell cites the skill file and line.
+
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
 | SR-1 | Close response bodies and `sql.Rows`/`Stmt`; check `rows.Err()`; never return nil when `err != nil`; flag ineffectual assignments | samber/cc-skills-golang `security SKILL.md:125; database SKILL.md:43,162; lint assets` | `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `nilerr`, `ineffassign` (baseline, design §8) | ENFORCED | P1 (baseline) |
@@ -203,7 +241,10 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 
 ## Effective Go practices
 
-Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are conflicts resolved in favor of go-standards (D36–D40) or advice outdated by modern Go; see `docs/research/effective-go-audit.md`.
+Practices from [Effective Go](https://go.dev/doc/effective_go), with IDs from
+`docs/research/effective-go-audit.md` §5; the Source cell gives the anchor. A `DECLINED` row is
+either a conflict settled in favor of go-standards (D36–D40) or advice that modern Go has
+outdated (audit §4).
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
@@ -342,9 +383,18 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 
 ## Upstream style-guide rules (mapped in Phase 2)
 
-Sources: Go Code Review Comments, Go Test Comments, Go Doc Comments, Effective Go, the Google Go Style Guide and the Uber Go Style Guide; anchors are in `docs/research/upstream-rules.md`.
+The upstream catalogue from `docs/research/upstream-rules.md`. Source cells cite `KEY#anchor`:
+`CRC` Go Code Review Comments · `TC` Go Test Comments · `DC` Go Doc Comments · `EG` Effective Go
+· `GG`, `GD` and `GB` the Google Go Style Guide's guide, decisions and best practices · `U` the
+Uber Go Style Guide.
 
-The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/testdata/upstream/expected.txt` and `TestUpstreamStatusMatchesEvidence`; a golden update that removes a line under an ENFORCED row re-statuses that row in the same commit. The mapping is documented in `docs/research/upstream-probe.md`.
+Each row's evidence is its fixture directory, `e2e/testdata/upstream/up<NNN>/`. The golden file
+`e2e/testdata/upstream/expected.txt` pins what the baseline reports there, one `linter file:line`
+per finding. `TestUpstreamStatusMatchesEvidence` checks that there are 124 rows, each with a
+fixture directory; that every ENFORCED or PARTIAL row has a golden line; and that no GAP,
+DECLINED or NOT-STATIC row has one. A golden update that removes a line under an ENFORCED row
+re-statuses that row in the same commit. `docs/research/upstream-probe.md` records how each row
+was mapped.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
@@ -474,6 +524,10 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-124 | Same-package tests don't import the package under test | GD#tests-in-the-same-package | the Go compiler (`typecheck`: import cycle not allowed in test) | ENFORCED | P2 |
 
 ## Upstream conflicts
+
+Places where the upstream guides disagree with each other (`upstream-rules.md`, "Conflicts
+between sources"). go-standards settles a conflict where it speaks; the rest take the defaults
+of the Phase 1 design §5 (D31).
 
 | ID | Conflict | Resolution |
 |---|---|---|
