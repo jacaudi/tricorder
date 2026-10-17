@@ -291,8 +291,15 @@ the addendum or these rulings say otherwise.
 1. `mustcall`'s file-read test (`readsFiles`) walks the already-fixed inputs with `ast.Inspect`
    instead of recording what the fixed-input test visited — a fixed input holds only constants,
    embed variables, template calls whose receiver and arguments the test visits, and `FuncMap`
-   values that are identifiers or selectors, so every call found is one the test visited — message
-   text only, never a count.
+   values that are identifiers or selectors, so every call found is one the test visited, except
+   calls inside a constant expression the test never walks (an `unsafe.Sizeof` operand: a contrived
+   `MustX(unsafe.Sizeof(template.Must(template.ParseFiles("a"))))` gets the file-read message) —
+   message text only, never a count.
+1a. The zero-input rule (a call with no inputs is runtime input) applies to the Must call itself,
+   as slice 5a ruling 28 scopes it; a nested `template.ParseFiles()` with no names inside a fixed
+   chain still marks a file read, so `template.Must(template.ParseFiles())` gets the file-read
+   message although it reads nothing and always fails — degenerate code, unchanged in kind from
+   slice 5a — message text only.
 2. `templateFunc` single-sources "declared in `text/template` or `html/template`" for the
    fixed-input test and the two new classes (DRY tier A) — one helper, three users — none.
 3. `ParseFiles`/`ParseGlob` are matched by object through `typeutil.Callee`, covering the package
@@ -303,15 +310,15 @@ the addendum or these rulings say otherwise.
    one fixture line.
 5. `analyzers/mustcall/doc.go` is unchanged (it states no message); `analyzers/errstrcmp/doc.go` is
    updated (it named the old testify coverage) — addendum §5's file lists name the files a task may
-   touch, not files it must change — a one-line edit if wanted.
+   touch, not files it must change — cost if wrong: a one-line edit.
 6. testify's four new names are listed explicitly rather than by stripping a trailing `f` —
    D187's exact set — none.
 7. RULES.md Source(s) cells gain the addendum's text after their last entry — easier to transcribe
    and check — a cosmetic reorder.
 8. The Phase 5 design's Status paragraph keeps its later sentences ("Decisions D152–D185 were made
    with jacaudi…", the "settled here" rule); only the status sentence is replaced by addendum §4.3's
-   text — the kept text still describes that design's own decisions — replace the whole paragraph if
-   wanted.
+   text — the kept text still describes that design's own decisions — cost if wrong: the whole
+   paragraph is replaced instead.
 9. The roadmap's "run as seven slices, 5a–5g" stays — 5a.1 is a follow-up branch, not a slice of
    the count (the addendum amends D152 for it) — one word.
 10. Churn totals move by ±1 between runs because revive's `epoch-naming` and `package-naming`
@@ -553,7 +560,7 @@ rtk proxy go test -count=1 ./analyzers/mustcall
 Expected: the command fails, and its output contains each of these lines, in any order (other lines may appear too):
 
 ```
---- FAIL: TestMustcall (0.33s)
+--- FAIL: TestMustcall (0.32s)
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:108:9: diagnostic "… runs inside ParseFiles on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^… reads files relative to the working directory inside ParseFiles; embed them with //go:embed and parse once with template\.ParseFS in a package-level var, or call the error-returning form and return the error \(Google style: Must functions\)$`
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:112:9: diagnostic "… runs inside ParseGlob on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^… reads files relative to the working directory inside ParseGlob;`
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:116:9: diagnostic "… runs inside HTMLParseFiles on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^… reads files relative to the working directory inside HTMLParseFiles;`
@@ -569,6 +576,20 @@ Expected: the command fails, and its output contains each of these lines, in any
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:175:9: diagnostic "MustParse(word + \"x\") runs inside ConstantExpr on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^MustParse\(word \+ "x"\) runs inside ConstantExpr on constant arguments;`
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:179:9: diagnostic "MustParse(page) runs inside Embedded on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^MustParse\(page\) runs inside Embedded on constant arguments;` or `^MustParse\(grouped\) runs inside Embedded on constant arguments;`
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:179:27: diagnostic "MustParse(grouped) runs inside Embedded on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^MustParse\(page\) runs inside Embedded on constant arguments;` or `^MustParse\(grouped\) runs inside Embedded on constant arguments;`
+    analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:188:9: diagnostic "Code(\"a\").Must(\"b\") runs inside Method on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^Code\("a"\)\.Must\("b"\) runs inside Method on constant arguments;`
+    analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:192:9: diagnostic "regexp.MustCompile(page) runs inside EmbeddedPattern on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^regexp\.MustCompile\(page\) runs inside EmbeddedPattern on constant arguments;`
+    analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:196:9: diagnostic "netip.MustParseAddr(\"127.0.0.1\") runs inside Stdlib on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^netip\.MustParseAddr\("127\.0\.0\.1"\) runs inside Stdlib on constant arguments;`
+    analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:216:9: diagnostic "MustParse(\"1\") runs inside Serve on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^MustParse\("1"\) runs inside Serve on constant arguments;`
+    analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:221:10: diagnostic "MustParse(\"1\") runs inside Later on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^MustParse\("1"\) runs inside Later on constant arguments;`
+    analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:228:6: diagnostic "MustParse(\"1\") runs inside main on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^MustParse\("1"\) runs inside main on constant arguments;`
+    analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:234:6: diagnostic "MustParse(\"1\") runs inside init on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^MustParse\("1"\) runs inside init on constant arguments;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:108: no diagnostic was reported matching `^… reads files relative to the working directory inside ParseFiles; embed them with //go:embed and parse once with template\.ParseFS in a package-level var, or call the error-returning form and return the error \(Google style: Must functions\)$`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:112: no diagnostic was reported matching `^… reads files relative to the working directory inside ParseGlob;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:116: no diagnostic was reported matching `^… reads files relative to the working directory inside HTMLParseFiles;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:120: no diagnostic was reported matching `^… reads files relative to the working directory inside HTMLParseGlob;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:126: no diagnostic was reported matching `^… reads files relative to the working directory inside ParseThenGlob;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:131: no diagnostic was reported matching `^… reads files relative to the working directory inside CloneParsed;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:131: no diagnostic was reported matching `^… reads files relative to the working directory inside CloneParsed;`
 ```
 
 - [ ] **Step 3: Implement.** The message `switch` in addendum §4.1's order, with `readsFiles` and `templateFunc`.
@@ -691,7 +712,7 @@ rtk proxy wc -l e2e/testdata/upstream/expected.txt
 rtk proxy go test -tags e2e -count=1 ./e2e
 ```
 
-Expected: the build output, then `ok  	github.com/jacaudi/tricorder/e2e` from the `-update` run, then no diff output, then `235 e2e/testdata/upstream/expected.txt`, then `ok  	github.com/jacaudi/tricorder/e2e`. Any new golden line is the Global Constraints' "One exception" case.
+Expected: the build output with no `task: Failed to run task` line, then `ok  	github.com/jacaudi/tricorder/e2e` from the `-update` run, then no diff output, then `235 e2e/testdata/upstream/expected.txt`, then `ok  	github.com/jacaudi/tricorder/e2e`. Any new golden line is the Global Constraints' "One exception" case.
 
 - [ ] **Step 7: Run the gate**
 
@@ -794,6 +815,13 @@ func sameVar(err error) bool {
 	msg := err.Error() // want `^error compared by its text;`
 	return strings.EqualFold(msg, msg)
 }
+
+// One multi-value call passes both arguments; neither is an Error() call.
+func spread(a, b error) bool {
+	return strings.EqualFold(texts(a, b))
+}
+
+func texts(a, b error) (string, string) { return a.Error(), b.Error() }
 
 // The other matchers' second argument searches for the error's text inside
 // other text, which does not distinguish errors.
@@ -954,7 +982,7 @@ rtk proxy go test -count=1 ./analyzers/errstrcmp
 Expected: the command fails, and its output contains each of these lines, in any order (other lines may appear too):
 
 ```
---- FAIL: TestErrstrcmp (0.33s)
+--- FAIL: TestErrstrcmp (0.32s)
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/a.go:50: no diagnostic was reported matching `^error compared by its text;`
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/a.go:52: no diagnostic was reported matching `^error compared by its text;`
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/a.go:53: no diagnostic was reported matching `^error compared by its text;`
@@ -970,6 +998,14 @@ Expected: the command fails, and its output contains each of these lines, in any
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:18: no diagnostic was reported matching `^error compared by its text;`
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:19: no diagnostic was reported matching `^error compared by its text;`
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:20: no diagnostic was reported matching `^error compared by its text;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:21: no diagnostic was reported matching `^error compared by its text;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:25: no diagnostic was reported matching `^error compared by its text;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:26: no diagnostic was reported matching `^error compared by its text;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:30: no diagnostic was reported matching `^error compared by its text;`
+    analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:31: no diagnostic was reported matching `^error compared by its text;`
+FAIL
+FAIL	github.com/jacaudi/tricorder/analyzers/errstrcmp	0.598s
+FAIL
 ```
 
 - [ ] **Step 3: Implement.** Both arguments for `EqualFold`/`Compare`, and the two `…f` names.
@@ -1018,8 +1054,10 @@ func (c *checker) call(call *ast.CallExpr) {
 		c.report(c.text(call.Args[0]))
 		return
 	case "EqualFold", "Compare":
-		c.report(c.text(call.Args[0]))
-		c.report(c.text(call.Args[1]))
+		// One multi-value argument, EqualFold(pair()), is not an Error() call.
+		for _, arg := range call.Args {
+			c.report(c.text(arg))
+		}
 ```
 
 Replacement 2 of 3. Replace
@@ -1110,7 +1148,7 @@ rtk proxy wc -l e2e/testdata/upstream/expected.txt
 rtk proxy go test -tags e2e -count=1 ./e2e
 ```
 
-Expected: the build output, then `ok  	github.com/jacaudi/tricorder/e2e` from the `-update` run, then no diff output, then `235 e2e/testdata/upstream/expected.txt`, then `ok  	github.com/jacaudi/tricorder/e2e`. Any new golden line is the Global Constraints' "One exception" case.
+Expected: the build output with no `task: Failed to run task` line, then `ok  	github.com/jacaudi/tricorder/e2e` from the `-update` run, then no diff output, then `235 e2e/testdata/upstream/expected.txt`, then `ok  	github.com/jacaudi/tricorder/e2e`. Any new golden line is the Global Constraints' "One exception" case.
 
 - [ ] **Step 7: Run the gate**
 
@@ -1483,4 +1521,10 @@ passes; churn `stormglass … mustcall=39 errstrcmp=22`, `fleet-cli … mustcall
 
 ## Parked gate findings
 
-None yet.
+From plan gate 1 (2026-10-16). B1 (an `EqualFold(pair())` spread call indexed `Args[1]` and
+panicked) is fixed in Task 2's code and pinned by the `spread` fixture; minors 1–5 are folded into
+the rulings and steps above.
+
+1. **Minor, style.** `readsFiles` uses a `found` flag with `ast.Inspect`; `slices.ContainsFunc` with
+   an early-returning `ast.Preorder` loop would be the tree's tighter idiom. Lint-clean either way;
+   kept as the reference built it.
