@@ -117,9 +117,8 @@ func enclosingBody(stack []ast.Node) *ast.BlockStmt {
 
 // call reports a strings matcher whose first argument is an error's text,
 // either argument for the symmetric EqualFold and Compare, and testify's
-// EqualError and ErrorContains with their …f forms. The other matchers'
-// second argument looks for the error's text inside other text, which does
-// not tell errors apart.
+// assertions (see testify). The other matchers' second argument looks for the
+// error's text inside other text, which does not tell errors apart.
 func (c *checker) call(call *ast.CallExpr) {
 	info := c.pass.TypesInfo
 	switch objident.PkgFunc(info, call, "strings") {
@@ -133,9 +132,7 @@ func (c *checker) call(call *ast.CallExpr) {
 		}
 		return
 	}
-	if testifyText(info, call) {
-		c.report(call)
-	}
+	c.testify(call)
 }
 
 // text returns the x.Error() call whose text e is, looking through the
@@ -185,20 +182,37 @@ func errorCall(info *types.Info, call *ast.CallExpr) bool {
 	return s != nil && s.Kind() == types.MethodVal && s.Obj().Name() == "Error" && typeident.ImplementsError(s.Recv())
 }
 
-// testifyText reports whether call is testify's EqualError, EqualErrorf,
-// ErrorContains or ErrorContainsf, an assert or require function or
-// *Assertions method.
-func testifyText(info *types.Info, call *ast.CallExpr) bool {
-	fn, ok := typeutil.Callee(info, call).(*types.Func)
+// testify reports a testify assertion, an assert or require function or
+// *Assertions method, that distinguishes an error by its text: EqualError and
+// ErrorContains with their …f forms, whatever they are given; Contains and
+// NotContains with an error's text as the container, not the needle; Equal and
+// NotEqual with it as either value.
+func (c *checker) testify(call *ast.CallExpr) {
+	fn, ok := typeutil.Callee(c.pass.TypesInfo, call).(*types.Func)
 	if !ok || fn.Pkg() == nil {
-		return false
+		return
 	}
 	switch fn.Pkg().Path() {
 	case testident.AssertPath, testident.RequirePath:
-		switch fn.Name() {
-		case "EqualError", "EqualErrorf", "ErrorContains", "ErrorContainsf":
-			return true
-		}
+	default:
+		return
 	}
-	return false
+	first, n := 1, 0 // the functions' first argument is t; the methods have none
+	if fn.Signature().Recv() != nil {
+		first = 0
+	}
+	switch fn.Name() {
+	case "EqualError", "EqualErrorf", "ErrorContains", "ErrorContainsf":
+		c.report(call)
+		return
+	case "Contains", "Containsf", "NotContains", "NotContainsf":
+		n = 1
+	case "Equal", "Equalf", "NotEqual", "NotEqualf":
+		n = 2
+	}
+	// One multi-value argument may stand for all of them, and is no Error() call.
+	last := min(first+n, len(call.Args))
+	for _, arg := range call.Args[min(first, last):last] {
+		c.report(c.text(arg))
+	}
 }

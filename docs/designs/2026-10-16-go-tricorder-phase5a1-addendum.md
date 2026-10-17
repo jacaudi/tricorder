@@ -66,7 +66,7 @@ It also brings the Phase 5 design's text in line with what slice 5a shipped (D18
 | D186 | `mustcall` fixed-input messages | Three classes replace §6.5's single fixed-input message (§4.1). The regexp-compile message and the runtime-input message are unchanged | jacaudi (decision 2). A file read is not input fixed at build time; a shared value is safe only while callers treat it as read-only. Amended 2026-10-16 (jacaudi): class 2 also says "that callers only read or Execute" (final review S1). |
 | D187 | `errstrcmp` coverage | Both arguments of `strings.EqualFold` and `strings.Compare` are checked; the other five `strings` functions stay first-argument-only; testify `EqualErrorf` and `ErrorContainsf` are matched exactly like `EqualError` and `ErrorContains` (§4.2) | jacaudi (decision 3.1–3.3) |
 | D188 | Phase 5 design text | The Phase 5 design's Status becomes Approved, and its §6.1, §6.3–§6.7 and §9 gain "Amended after slice 5a" notes from the source map in §4.3; the roadmap's cache-salt follow-up records jacaudi's decision (noted, not reported upstream) | jacaudi (decision 5, decision 4). Slice 5b's plan is written against this design; it must describe the shipped code |
-| D189 | Further `errstrcmp` shapes | `regexp.MatchString(p, x.Error())`, `(*regexp.Regexp).MatchString(x.Error())`, and testify `Equal`/`NotEqual` (either value), `Contains`/`NotContains` (container), `Regexp`/`NotRegexp` (string) with `x.Error()` are **not** in this branch. The controller runs a churn probe outside the slice and reports the numbers to jacaudi; no file in this slice records it | jacaudi (decision 3.4 waits for the probe) |
+| D189 | Further `errstrcmp` shapes | Resolved 2026-10-16 (jacaudi, after the probe of all 31 personal Go repos): testify `Contains`/`NotContains` (error text as the container) and `Equal`/`NotEqual` (error text as either value), as functions and `*Assertions` methods with their `…f` forms, are reported (§4.2); the regexp shapes stay deferred (0 hits) | Probe: `Contains` 112 hits in 5 repos, all distinguishing errors by text (the testify spelling of `strings.Contains`, already reported); `Equal` 1 (a stored message compared with the error text, a known false positive); regexp 0 |
 
 ## 4. Rules
 
@@ -138,6 +138,14 @@ comparator only orders errors by text and now gets two diagnostics; suppress wit
 22/64/27 (tests included), self-lint 0, upstream golden 235 lines and `current/expected.txt`
 unchanged. The builder confirms with the churn script and `-update`; a changed count is listed hit
 by hit in the task report, and an unpredicted golden line follows D185.
+
+**testify value assertions (D189, resolved 2026-10-16):** `assert`/`require` `Contains`,
+`Containsf`, `NotContains` and `NotContainsf` (function or `*Assertions` method) are reported when
+the container argument is an error's text, and `Equal`, `Equalf`, `NotEqual` and `NotEqualf` when
+either value argument is, resolved as above. The `Contains` needle is not checked. Known false
+positive: `Equal` comparing a stored or transmitted message with the error text, where the text is
+the data under test (fleet-api `internal/queue/classifier_test.go:410`); suppress with
+`//nolint:tricorder // errstrcmp: <why>`.
 
 ### 4.3 D188's source map (task 3)
 

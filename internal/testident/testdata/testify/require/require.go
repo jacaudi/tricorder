@@ -26,11 +26,47 @@ func EqualErrorf(t TestingT, theError error, errString, msg string, args ...any)
 // contains.
 func ErrorContainsf(t TestingT, theError error, contains, msg string, args ...any) {}
 
+// Contains stops the test when s does not contain contains.
+func Contains(t TestingT, s, contains any, msgAndArgs ...any) {}
+
+// Containsf stops the test when s does not contain contains.
+func Containsf(t TestingT, s, contains any, msg string, args ...any) {}
+
+// NotContains stops the test when s contains contains.
+func NotContains(t TestingT, s, contains any, msgAndArgs ...any) {}
+
+// Equal stops the test when expected and actual are not equal.
+func Equal(t TestingT, expected, actual any, msgAndArgs ...any) {}
+
+// Equalf stops the test when expected and actual are not equal.
+func Equalf(t TestingT, expected, actual any, msg string, args ...any) {}
+
+// NotEqual stops the test when expected and actual are equal.
+func NotEqual(t TestingT, expected, actual any, msgAndArgs ...any) {}
+
 // Assertions holds the TestingT the methods report to.
 type Assertions struct{ t TestingT }
 
 // New returns an Assertions for t.
 func New(t TestingT) *Assertions { return &Assertions{t: t} }
+
+// Contains stops the test when s does not contain contains.
+func (a *Assertions) Contains(s, contains any, msgAndArgs ...any) {}
+
+// Containsf stops the test when s does not contain contains.
+func (a *Assertions) Containsf(s, contains any, msg string, args ...any) {}
+
+// NotContains stops the test when s contains contains.
+func (a *Assertions) NotContains(s, contains any, msgAndArgs ...any) {}
+
+// Equal stops the test when expected and actual are not equal.
+func (a *Assertions) Equal(expected, actual any, msgAndArgs ...any) {}
+
+// Equalf stops the test when expected and actual are not equal.
+func (a *Assertions) Equalf(expected, actual any, msg string, args ...any) {}
+
+// NotEqual stops the test when expected and actual are equal.
+func (a *Assertions) NotEqual(expected, actual any, msgAndArgs ...any) {}
 
 // EqualError stops the test when theError's text is not errString.
 func (a *Assertions) EqualError(theError error, errString string, msgAndArgs ...any) {}
