@@ -219,6 +219,8 @@ tricorder/errstring up041/up041.go:17
 tricorder/errstring up041/up041.go:9
 tricorder/errstring up042/up042.go:15
 tricorder/fatalloop up117/up117_test.go:17
+tricorder/inband up040/up040.go:13
+tricorder/inband up040/up040.go:22
 tricorder/libpanic up019/up019.go:10
 tricorder/libpanic up047/up047.go:10
 tricorder/libpanic up047/up047.go:22

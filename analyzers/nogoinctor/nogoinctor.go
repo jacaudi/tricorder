@@ -54,7 +54,7 @@ func check(pass *analysis.Pass, fn *ast.FuncDecl) {
 		case *ast.GoStmt:
 			pass.Reportf(n.Pos(), "%s starts a goroutine; expose Start(ctx)/Stop() instead (go-standards §13)", fn.Name.Name)
 		case *ast.CallExpr:
-			if what := spawner(pass, n); what != "" {
+			if what, ok := spawner(pass, n); ok {
 				pass.Reportf(n.Pos(), "%s starts a goroutine via %s; expose Start(ctx)/Stop() instead (go-standards §13)", fn.Name.Name, what)
 			}
 		}
@@ -62,23 +62,24 @@ func check(pass *analysis.Pass, fn *ast.FuncDecl) {
 	})
 }
 
-// spawner names the goroutine-starting call, or returns "".
-func spawner(pass *analysis.Pass, call *ast.CallExpr) string {
+// spawner names the goroutine-starting call, or reports false for any other
+// call.
+func spawner(pass *analysis.Pass, call *ast.CallExpr) (string, bool) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
-		return ""
+		return "", false
 	}
 	fn, ok := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
 	if !ok || fn.Pkg() == nil {
-		return ""
+		return "", false
 	}
 	switch fn.FullName() {
 	case "(*sync.WaitGroup).Go":
-		return "sync.WaitGroup.Go"
+		return "sync.WaitGroup.Go", true
 	case "(*golang.org/x/sync/errgroup.Group).Go":
-		return "errgroup.Group.Go"
+		return "errgroup.Group.Go", true
 	case "time.AfterFunc":
-		return "time.AfterFunc"
+		return "time.AfterFunc", true
 	}
-	return ""
+	return "", false
 }

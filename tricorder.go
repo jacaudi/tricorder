@@ -29,6 +29,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/fatalloop"
 	"github.com/jacaudi/tricorder/analyzers/flagname"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/inband"
 	"github.com/jacaudi/tricorder/analyzers/integtag"
 	"github.com/jacaudi/tricorder/analyzers/libloglevel"
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
@@ -82,6 +83,7 @@ func All() []*analysis.Analyzer {
 		fatalloop.Analyzer,
 		flagname.Analyzer,
 		httptimeout.Analyzer,
+		inband.Analyzer,
 		integtag.Analyzer,
 		libloglevel.Analyzer,
 		libpanic.Analyzer,
