@@ -214,6 +214,10 @@ tricorder/chandir up063/up063.go:5
 tricorder/cobractx up054/cmd/up054.go:15
 tricorder/errstrcmp up043/up043.go:13
 tricorder/errstrcmp up043/up043.go:8
+tricorder/errstring up034/up034.go:21
+tricorder/errstring up041/up041.go:17
+tricorder/errstring up041/up041.go:9
+tricorder/errstring up042/up042.go:15
 tricorder/fatalloop up117/up117_test.go:17
 tricorder/libpanic up019/up019.go:10
 tricorder/libpanic up047/up047.go:10

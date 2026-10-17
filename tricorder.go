@@ -24,6 +24,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/enumtext"
 	"github.com/jacaudi/tricorder/analyzers/errstrcmp"
+	"github.com/jacaudi/tricorder/analyzers/errstring"
 	"github.com/jacaudi/tricorder/analyzers/errunwrap"
 	"github.com/jacaudi/tricorder/analyzers/fatalloop"
 	"github.com/jacaudi/tricorder/analyzers/flagname"
@@ -76,6 +77,7 @@ func All() []*analysis.Analyzer {
 		enumstringer.Analyzer,
 		enumtext.Analyzer,
 		errstrcmp.Analyzer,
+		errstring.Analyzer,
 		errunwrap.Analyzer,
 		fatalloop.Analyzer,
 		flagname.Analyzer,
