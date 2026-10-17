@@ -68,3 +68,11 @@ func (s *store) closureWithoutUnlock() {
 	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
 	defer func() { log.Print("done") }()
 }
+
+// An unlock in a literal nested inside the deferred one runs in another
+// goroutine, not when the deferred literal runs.
+
+func (s *store) deferredGoUnlock() {
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+	defer func() { go func() { s.mu.Unlock() }() }()
+}

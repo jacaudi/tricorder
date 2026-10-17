@@ -273,7 +273,7 @@ func targetInside(info *types.Info, branch *ast.BranchStmt, stack []ast.Node) bo
 func (l lock) unlockedBefore(info *types.Info, n ast.Node, stack []ast.Node) bool {
 	child := n
 	for _, parent := range slices.Backward(stack) {
-		if list, ok := body(parent); ok {
+		if list, ok := stmtident.Body(parent); ok {
 			i := slices.IndexFunc(list, func(s ast.Stmt) bool { return s == child })
 			if i > 0 && slices.ContainsFunc(list[:i], func(s ast.Stmt) bool { return l.unlocks(info, s) }) {
 				return true
@@ -282,18 +282,4 @@ func (l lock) unlockedBefore(info *types.Info, n ast.Node, stack []ast.Node) boo
 		child = parent
 	}
 	return false
-}
-
-// body returns the statement list n holds, as stmtident.Lists visits it: the
-// body of a block, a case clause or a select clause.
-func body(n ast.Node) ([]ast.Stmt, bool) {
-	switch n := n.(type) {
-	case *ast.BlockStmt:
-		return n.List, true
-	case *ast.CaseClause:
-		return n.Body, true
-	case *ast.CommClause:
-		return n.Body, true
-	}
-	return nil, false
 }

@@ -114,3 +114,39 @@ func (s *store) unlockBeforeExit(keys []string) int {
 	}
 	return n
 }
+
+func (s *store) unlockInSelectCase(ch <-chan int) int {
+	s.mu.Lock()
+	select {
+	case v := <-ch:
+		s.mu.Unlock()
+		return v
+	default:
+	}
+	s.mu.Unlock()
+	return 0
+}
+
+// An unlabeled break leaves the switch it is in, outside any loop; a
+// continue in a switch leaves the loop around it.
+
+func (s *store) breakInSwitch(mode int) {
+	s.mu.Lock()
+	switch mode {
+	case 1:
+		break
+	}
+	s.mu.Unlock()
+}
+
+func (s *store) continueInSwitch(keys []string) {
+	for _, k := range keys {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the continue on line 147;`
+		switch k {
+		case "":
+			continue
+		}
+		delete(s.m, k)
+		s.mu.Unlock()
+	}
+}
