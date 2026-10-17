@@ -120,16 +120,25 @@ func isSlice(info *types.Info, e ast.Expr) bool {
 // a switch or select body holds its clauses.
 func Lists(root ast.Node, fn func(list []ast.Stmt)) {
 	ast.Inspect(root, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.BlockStmt:
-			fn(n.List)
-		case *ast.CaseClause:
-			fn(n.Body)
-		case *ast.CommClause:
-			fn(n.Body)
+		if list, ok := Body(n); ok {
+			fn(list)
 		}
 		return true
 	})
+}
+
+// Body returns the statement list n holds, as Lists visits it: the body of a
+// block, a case clause or a select clause.
+func Body(n ast.Node) ([]ast.Stmt, bool) {
+	switch n := n.(type) {
+	case *ast.BlockStmt:
+		return n.List, true
+	case *ast.CaseClause:
+		return n.Body, true
+	case *ast.CommClause:
+		return n.Body, true
+	}
+	return nil, false
 }
 
 // HasGoto reports whether n contains a goto statement, nested function

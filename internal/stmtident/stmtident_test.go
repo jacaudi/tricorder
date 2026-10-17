@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"golang.org/x/tools/go/analysis"
@@ -145,6 +146,30 @@ func TestHasGoto(t *testing.T) {
 		}
 		if got := HasGoto(fn.Body); got != tt.want {
 			t.Errorf("HasGoto(%q) = %v, want %v", tt.body, got, tt.want)
+		}
+	}
+}
+
+func TestBody(t *testing.T) {
+	a, b := &ast.ExprStmt{X: ast.NewIdent("a")}, &ast.ExprStmt{X: ast.NewIdent("b")}
+	list := []ast.Stmt{a, b}
+	tests := []struct {
+		name string
+		n    ast.Node
+		want []ast.Stmt
+		ok   bool
+	}{
+		{"block", &ast.BlockStmt{List: list}, list, true},
+		{"case clause", &ast.CaseClause{Body: list}, list, true},
+		{"select clause", &ast.CommClause{Body: list}, list, true},
+		{"empty block", &ast.BlockStmt{}, nil, true},
+		{"if statement", &ast.IfStmt{Body: &ast.BlockStmt{List: list}}, nil, false},
+		{"expression statement", a, nil, false},
+	}
+	for _, tt := range tests {
+		got, ok := Body(tt.n)
+		if ok != tt.ok || !slices.Equal(got, tt.want) {
+			t.Errorf("Body(%s) = %v, %v; want %v, %v", tt.name, got, ok, tt.want, tt.ok)
 		}
 	}
 }
