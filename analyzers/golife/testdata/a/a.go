@@ -131,6 +131,14 @@ func loops(ready func() bool) {
 			}
 		}
 	}()
+	go func() { // want `^goroutine has no way to stop or be waited for;`
+	loop:
+		for {
+			if ready() {
+				break loop
+			}
+		}
+	}()
 }
 
 // A goroutine that mentions a context, a channel, a select, a WaitGroup, an
@@ -177,6 +185,14 @@ func signalled(ctx context.Context, done chan struct{}, results chan<- int, wg *
 	go func(stop <-chan struct{}) {
 		work()
 	}(done)
+	var group errgroup.Group
+	go func() {
+		_ = group.Wait()
+	}()
+	var cond sync.Cond
+	go func() {
+		cond.Broadcast()
+	}()
 	wg.Go(func() { // wg.Go and errgroup.Go are not go statements: they wait
 		for {
 			work()

@@ -37,7 +37,9 @@ func run(pass *analysis.Pass) (any, error) {
 				return true
 			}
 			body := goroutineBody(pass.TypesInfo, decls, stmt.Call)
-			if body != nil && signals(pass.TypesInfo, body) || slices.ContainsFunc(stmt.Call.Args, func(e ast.Expr) bool { return signals(pass.TypesInfo, e) }) {
+			bodySignals := body != nil && signals(pass.TypesInfo, body)
+			argSignals := slices.ContainsFunc(stmt.Call.Args, func(e ast.Expr) bool { return signals(pass.TypesInfo, e) })
+			if bodySignals || argSignals {
 				return true
 			}
 			if body != nil && loopsForever(body) {
