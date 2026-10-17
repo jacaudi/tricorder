@@ -213,6 +213,11 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
   compiled-in-template and other-`Must*` messages (D186); `errstrcmp` on either argument of
   `EqualFold`/`Compare` and testify's `EqualErrorf`/`ErrorContainsf` (D187); the Phase 5 design's
   Status and "Amended after slice 5a" notes (D188).
+- **Slice 5b done** (`docs/plans/2026-10-17-go-tricorder-phase5b-implementation.md`):
+  `testident.Stops`, `internal/ctorident` (which `nogoinctor` now calls) and `internal/ifaceident`;
+  the analyzers `lockdefer`, `gofatal`, `golife`, `nocopy`, `sigchan`, `refrecv`, `mutexfield`,
+  `ctxtype` and `ctxerr`; UP-65 and EG-FN4 end PARTIAL (straight-line `Lock`…`Unlock` declined,
+  D180) and UP-58 stays PARTIAL (other pointer-method types declined, D168).
 - **Naming:** getters without `Get` (UP-6); one-method interfaces named `-er` (UP-7);
   canonical method names and signatures (UP-8); plural package names (UP-11); constructor
   `NewT` → `New` (UP-13); names that repeat a receiver, param, result or variable type
@@ -296,6 +301,14 @@ Follow-ups (unscheduled):
 - Fleet integration: a consumer that pins tricorder by `version:` without `path:` gets no plugin
   hash in the cache salt at all (source reading, not tested), so its lint cache must be cleared on
   every tricorder upgrade.
+- Slice 5b leftovers: `gofatal` and `nogoinctor` each spell the `WaitGroup.Go`/`errgroup` method
+  names, and `golife` and `mainexit` borrow `cobraident.FuncDecls`; give both one neutral home.
+- `lockdefer`: recognize a `select` whose every clause unlocks and a labeled `Lock`, and stop
+  reporting the re-`Lock` of an unlock-before-blocking loop (`mu.Unlock(); c.Wait(); mu.Lock()`),
+  which D180 cites as Go canon.
+- `nocopy`: copies boxed into an interface parameter (`fmt.Println(*b)`) are not reported.
+- `ctxerr`: functions whose job is to inspect cancellation (`context.Cause` classifiers) get the
+  cancellation message; consider exempting them.
 
 ## Phase 6: Module-wide analysis
 

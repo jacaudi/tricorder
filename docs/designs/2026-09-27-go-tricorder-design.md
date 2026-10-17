@@ -394,6 +394,10 @@ is now reported, so "never reported" above holds only outside condition 6, and `
   Suppress with a justified nolint.
 - **Fix:** none.
 
+**Amended by Phase 5 D170:** the scope test is `ctorident.Library`, shared with `golife`, which
+judges the goroutines this rule skips; the rule's behaviour is unchanged
+(`docs/designs/2026-10-16-go-tricorder-phase5-design.md` §5.0, §7.3).
+
 ### 6.9 `benchloop` (modern Go 1.24: `b.Loop`; D7, D32; gate S1)
 - **Gate:** go1.24. `_test.go` files only.
 - **Conditions.** 1 and 2 come from upstream's `usesBenchmarkNOnce` (x/tools v0.50.0
