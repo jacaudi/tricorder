@@ -116,15 +116,24 @@ func stopsName(name string) bool {
 // Stops reports whether call stops the running test with runtime.Goexit: a
 // method in CanStop's list (FailNow, Fatal, Fatalf, SkipNow, Skip, Skipf)
 // called on a testing type Method recognises; any function or method of
-// testify's require; or testify assert's FailNow or FailNowf, as function or
+// testify's require but require.New and the require.TestingT methods other
+// than FailNow; or testify assert's FailNow or FailNowf, as function or
 // *assert.Assertions method. Unlike StopsVia, a testing method that only
-// marks a failure or logs (Error, Log) is not a stop.
+// marks a failure or logs (Error, Log) is not a stop, nor is require.New,
+// which only builds an *Assertions (this narrows design §5.0 and plan
+// ruling 9).
 func Stops(info *types.Info, call *ast.CallExpr) bool {
 	if recv, name := Method(info, call); recv != "" {
 		return stopsName(name)
 	}
 	fn, ok := typeutil.Callee(info, call).(*types.Func)
-	return ok && testifyStops(fn)
+	if !ok || !testifyStops(fn) {
+		return false
+	}
+	if recv := fn.Signature().Recv(); recv != nil {
+		return fn.Name() == "FailNow" || !typeident.Is(recv.Type(), RequirePath, "TestingT")
+	}
+	return fn.Pkg().Path() != RequirePath || fn.Name() != "New"
 }
 
 // StopsVia reports whether sel names a function or method that may stop the

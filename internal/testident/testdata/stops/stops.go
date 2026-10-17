@@ -46,12 +46,21 @@ func testingMethods(t *testing.T, b *testing.B, f *testing.F, tb testing.TB, e e
 	_ = testing.Short()
 }
 
+// A type parameter constrained by testing.TB reaches TB's methods.
+func typeParam[T testing.TB](t T) {
+	t.Fatal("x") // want `^stops$`
+	t.Log("x")
+}
+
 // Every function and method of testify's require stops the test (design
-// §5.0), require.New included; of assert's, only FailNow and FailNowf, as a
-// function or an *assert.Assertions method.
-func testify(t *testing.T) {
-	r := require.New(t) // want `^stops$`
+// §5.0) except require.New, which only builds an *Assertions, and the
+// require.TestingT methods other than FailNow; of assert's, only FailNow and
+// FailNowf, as a function or an *assert.Assertions method.
+func testify(t *testing.T, rt require.TestingT) {
+	r := require.New(t)
 	a := assert.New(t)
+	rt.FailNow() // want `^stops$`
+	rt.Errorf("x")
 	require.NoError(t, nil)      // want `^stops$`
 	require.Equalf(t, 1, 1, "x") // want `^stops$`
 	r.Equal(1, 1)                // want `^stops$`
