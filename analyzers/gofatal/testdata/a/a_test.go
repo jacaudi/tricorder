@@ -70,6 +70,17 @@ func helper(tb testing.TB, x *runner) {
 	})
 }
 
+// A promoted WaitGroup.Go is the same method.
+type group struct{ sync.WaitGroup }
+
+func TestPromoted(t *testing.T) {
+	var x group
+	x.Go(func() {
+		t.Fatal("boom") // want `^t\.Fatal\("boom"\) inside a wg\.Go goroutine`
+	})
+	x.Wait()
+}
+
 func BenchmarkGo(b *testing.B) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -101,6 +112,7 @@ func TestMarksOnly(t *testing.T) {
 		assert.NoError(t, errBoom)
 		a.NoError(errBoom)
 		a.Equal(1, 2)
+		_ = require.New(t) // builds an *Assertions; only its methods stop
 	})
 	wg.Wait()
 }
@@ -117,6 +129,7 @@ func TestNested(t *testing.T) {
 		func() {
 			t.Fatal("boom")
 		}()
+		go t.Fatal("boom")
 	})
 	wg.Wait()
 	go func() {

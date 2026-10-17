@@ -61,14 +61,15 @@ func spawner(info *types.Info, call *ast.CallExpr) (string, bool) {
 	return "", false
 }
 
-// check reports each call in body, the body of a function literal what runs
-// in a new goroutine, that stops the test. A nested function literal runs
-// wherever it is called or started: a t.Run subtest has a goroutine of its
-// own, and a go statement is govet testinggoroutine's and SA2002's.
+// check reports each call in body, the body of a function literal run in a
+// new goroutine by the spawner what names, that stops the test. A nested
+// function literal runs wherever it is called or started: a t.Run subtest has
+// a goroutine of its own, and a go statement, which starts a third goroutine,
+// is govet testinggoroutine's and SA2002's.
 func check(pass *analysis.Pass, body *ast.BlockStmt, what string) {
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
-		case *ast.FuncLit:
+		case *ast.FuncLit, *ast.GoStmt:
 			return false
 		case *ast.CallExpr:
 			if testident.Stops(pass.TypesInfo, n) {
