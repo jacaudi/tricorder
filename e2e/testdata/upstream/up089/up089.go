@@ -9,7 +9,7 @@ type Pair struct {
 }
 
 // Err builds an imported struct positionally.
-func Err() *time.ParseError {
+func Err() *time.ParseError { //nolint:tricorder // typednilerr: incidental, not UP-38 evidence
 	return &time.ParseError{"layout", "value", "elem", "rest", "msg"} // UP-89: unkeyed imported type
 }
 

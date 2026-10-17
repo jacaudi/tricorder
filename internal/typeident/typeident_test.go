@@ -1,6 +1,8 @@
 package typeident
 
 import (
+	"go/ast"
+	"go/parser"
 	"go/token"
 	"go/types"
 	"testing"
@@ -64,6 +66,84 @@ func TestIsError(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := IsError(tt.typ); got != tt.want {
 				t.Errorf("IsError(%s) = %t, want %t", tt.typ, got, tt.want)
+			}
+		})
+	}
+}
+
+// checkSource type-checks src, a package with no imports, for the tests that
+// need declared methods.
+func checkSource(t *testing.T, src string) *types.Package {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "src.go", src, 0)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	pkg, err := new(types.Config).Check("p", fset, []*ast.File{f}, nil)
+	if err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	return pkg
+}
+
+func TestImplementsErrorAndNillable(t *testing.T) {
+	pkg := checkSource(t, `package p
+
+type ValErr struct{}
+
+func (ValErr) Error() string { return "" }
+
+type PtrErr struct{}
+
+func (*PtrErr) Error() string { return "" }
+
+type MapErr map[string]int
+
+func (MapErr) Error() string { return "" }
+
+type Plain struct{}
+
+type Iface interface{ Error() string }
+
+type Fn func()
+
+type Generic[T any] struct{ v T }
+`)
+	named := func(name string) types.Type { return pkg.Scope().Lookup(name).Type() }
+	generic, ok := named("Generic").(*types.Named)
+	if !ok {
+		t.Fatalf("Generic is %T, want *types.Named", named("Generic"))
+	}
+	tparam := generic.TypeParams().At(0)
+	tests := []struct {
+		name         string
+		typ          types.Type
+		wantImpl     bool
+		wantNillable bool
+	}{
+		{name: "value_receiver", typ: named("ValErr"), wantImpl: true, wantNillable: false},
+		{name: "pointer_to_value_receiver", typ: types.NewPointer(named("ValErr")), wantImpl: true, wantNillable: true},
+		{name: "pointer_receiver_value", typ: named("PtrErr"), wantImpl: true, wantNillable: false},
+		{name: "pointer_receiver_pointer", typ: types.NewPointer(named("PtrErr")), wantImpl: true, wantNillable: true},
+		{name: "map_error", typ: named("MapErr"), wantImpl: true, wantNillable: true},
+		{name: "plain", typ: named("Plain"), wantImpl: false, wantNillable: false},
+		{name: "plain_pointer", typ: types.NewPointer(named("Plain")), wantImpl: false, wantNillable: true},
+		{name: "interface", typ: named("Iface"), wantImpl: true, wantNillable: false},
+		{name: "error", typ: types.Universe.Lookup("error").Type(), wantImpl: true, wantNillable: false},
+		{name: "func", typ: named("Fn"), wantImpl: false, wantNillable: true},
+		{name: "slice", typ: types.NewSlice(types.Typ[types.Int]), wantImpl: false, wantNillable: true},
+		{name: "chan", typ: types.NewChan(types.SendRecv, types.Typ[types.Int]), wantImpl: false, wantNillable: true},
+		{name: "type_param", typ: tparam, wantImpl: false, wantNillable: false},
+		{name: "basic", typ: types.Typ[types.String], wantImpl: false, wantNillable: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ImplementsError(tt.typ); got != tt.wantImpl {
+				t.Errorf("ImplementsError(%s) = %t, want %t", tt.typ, got, tt.wantImpl)
+			}
+			if got := Nillable(tt.typ); got != tt.wantNillable {
+				t.Errorf("Nillable(%s) = %t, want %t", tt.typ, got, tt.wantNillable)
 			}
 		})
 	}

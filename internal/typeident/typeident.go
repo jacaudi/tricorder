@@ -31,3 +31,27 @@ func IsOrPtr(t types.Type, path, name string) bool {
 func IsError(t types.Type) bool {
 	return types.Identical(t, types.Universe.Lookup("error").Type())
 }
+
+// ImplementsError reports whether t or *t implements the predeclared error
+// interface.
+func ImplementsError(t types.Type) bool {
+	errType, ok := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
+	if !ok {
+		return false
+	}
+	return types.Implements(t, errType) || types.Implements(types.NewPointer(t), errType)
+}
+
+// Nillable reports whether t's underlying type is a pointer, map, slice,
+// channel or function: a concrete type with a nil value. Interfaces and type
+// parameters are not.
+func Nillable(t types.Type) bool {
+	if _, ok := types.Unalias(t).(*types.TypeParam); ok {
+		return false
+	}
+	switch t.Underlying().(type) {
+	case *types.Pointer, *types.Map, *types.Slice, *types.Chan, *types.Signature:
+		return true
+	}
+	return false
+}

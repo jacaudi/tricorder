@@ -4,5 +4,5 @@
 // written as a given integer literal, which operand's address it takes,
 // whether it is a part of a variable reached without a pointer, whether it
 // runs no call, and whether it has a type of its own; and how to print an
-// operand a message indexes.
+// operand a message indexes, or any expression a message quotes.
 package exprident

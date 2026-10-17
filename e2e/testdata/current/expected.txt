@@ -43,4 +43,5 @@ testifymix: testifymix_test.go:12
 testpanic: testpanic_test.go:7
 testrelpath: testrelpath_test.go:9
 tlsfloor: net.go:10
+typednilerr: typednilerr.go:16
 versionvars: cmd/tool/main.go:3

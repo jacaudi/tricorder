@@ -8,7 +8,6 @@ import (
 	"go/types"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -21,10 +20,6 @@ import (
 )
 
 const gate = "go1.22"
-
-// maxFold is the longest initializer, in characters, a folded message quotes;
-// a longer one prints as an ellipsis.
-const maxFold = 40
 
 // Analyzer reports if x == <zero> { x = d }, singly or in a chain on the same
 // x, which x = cmp.Or(x, d, ...) replaces.
@@ -280,11 +275,7 @@ func report(pass *analysis.Pass, list []ast.Stmt, i int, x ast.Expr, ds []ast.Ex
 	}
 	use := fmt.Sprintf("%s = cmp.Or(%s, %s)", xs, xs, strings.Join(args, ", "))
 	if a := declared(pass.TypesInfo, list, i, x, ds); a != nil {
-		src := types.ExprString(a)
-		if utf8.RuneCountInString(src) > maxFold {
-			src = "…"
-		}
-		use = fmt.Sprintf("%s := cmp.Or(%s, %s)", xs, src, strings.Join(args, ", "))
+		use = fmt.Sprintf("%s := cmp.Or(%s, %s)", xs, exprident.Print(a), strings.Join(args, ", "))
 	}
 	pass.Reportf(list[i].Pos(), "%s; use %s (Go 1.22)", what, use)
 }

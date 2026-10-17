@@ -45,6 +45,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/testpanic"
 	"github.com/jacaudi/tricorder/analyzers/testrelpath"
 	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
+	"github.com/jacaudi/tricorder/analyzers/typednilerr"
 	"github.com/jacaudi/tricorder/analyzers/versionvars"
 )
 
@@ -90,6 +91,7 @@ func All() []*analysis.Analyzer {
 		testpanic.Analyzer,
 		testrelpath.Analyzer,
 		tlsfloor.Analyzer,
+		typednilerr.Analyzer,
 		versionvars.Analyzer,
 	}
 }

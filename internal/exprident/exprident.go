@@ -5,9 +5,24 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"unicode/utf8"
 
 	"github.com/jacaudi/tricorder/internal/objident"
 )
+
+// maxPrint is the longest source text, in characters, Print returns; a longer
+// expression prints as an ellipsis.
+const maxPrint = 40
+
+// Print returns e's source text for a message, or "…" when that text is
+// longer than 40 characters.
+func Print(e ast.Expr) string {
+	src := types.ExprString(e)
+	if utf8.RuneCountInString(src) > maxPrint {
+		return "…"
+	}
+	return src
+}
 
 // Same reports whether a and b are the same effect-free expression: the same
 // syntax, with every identifier resolving to the same object. Parentheses are
