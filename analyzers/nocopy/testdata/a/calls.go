@@ -41,6 +41,13 @@ func notArgs(b *bytes.Buffer, h *holder) {
 	usePtr(&h.buf)
 }
 
+// The same copy into an interface is reported when assigned (plan ruling 18
+// misses only the interface parameter above).
+func intoInterface(b *bytes.Buffer) any {
+	var a any = *b // want `^\*b copies a bytes.Buffer,`
+	return a
+}
+
 func fresh() bytes.Buffer { return bytes.Buffer{} }
 
 func usePtr(*bytes.Buffer) {}

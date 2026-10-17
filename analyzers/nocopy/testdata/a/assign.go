@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"hash/maphash"
 	"strings"
+	"sync"
 )
 
 // Every hazard type, copied by := from an identifier.
@@ -58,4 +59,26 @@ func nested(w *wrapper, r *ring) {
 	y := *r // want `^\*r copies a ring,`
 	z := w.inner // want `^w.inner copies a holder,`
 	_, _, _ = &x, &y, &z
+}
+
+// An alias is the type it names, and the message prints that type.
+
+type aliasBuf = bytes.Buffer
+
+func aliased(b *aliasBuf) {
+	c := *b // want `^\*b copies a bytes.Buffer,`
+	_ = &c
+}
+
+// An embedded sync.Locker interface gives the value Lock and Unlock too, so
+// copylocks does not cover the struct: it is reported.
+
+type lockerBuf struct {
+	sync.Locker
+	buf bytes.Buffer
+}
+
+func lockerHeld(l *lockerBuf) {
+	c := *l // want `^\*l copies a lockerBuf,`
+	_ = &c
 }

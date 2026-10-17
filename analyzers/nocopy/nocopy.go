@@ -143,12 +143,13 @@ func (c checker) params(fields *ast.FieldList) {
 	}
 }
 
-// report reports the copy at n, printed as expr, when t is a hazard type.
+// report reports the copy at n, printed as expr, when t is a hazard type. The
+// message prints the type an alias names, as mutexfield does.
 func (c checker) report(n ast.Node, expr string, t types.Type) {
 	if !holds(t) || c.locks(t) {
 		return
 	}
-	c.pass.Reportf(n.Pos(), "%s copies a %s, whose methods use a pointer receiver; the copy shares or corrupts its buffer (a copied strings.Builder panics on use); use a pointer (Go code review comments: copying)", expr, types.TypeString(t, types.RelativeTo(c.pass.Pkg)))
+	c.pass.Reportf(n.Pos(), "%s copies a %s, whose methods use a pointer receiver; the copy shares or corrupts its buffer (a copied strings.Builder panics on use); use a pointer (Go code review comments: copying)", expr, types.TypeString(types.Unalias(t), types.RelativeTo(c.pass.Pkg)))
 }
 
 // holds reports whether t is one of D182's types, or a struct or array type
