@@ -28,6 +28,7 @@ integtag: x_integration_test.go:1
 libpanic: libpanic.go:5
 logandreturn: logandreturn.go:11
 minmaxloop: minmaxloop.go:5
+mustcall: mustcall.go:6
 newval: gated.go:20
 newval: gated.go:7
 nogoinctor: ctor.go:8

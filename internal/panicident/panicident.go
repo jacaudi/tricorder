@@ -3,9 +3,29 @@ package panicident
 import (
 	"go/ast"
 	"go/types"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jacaudi/tricorder/internal/objident"
 )
+
+// IsMust reports whether name is Must or must, or starts with either followed
+// by an upper-case letter or a digit: the name of a function allowed to panic.
+func IsMust(name string) bool {
+	rest, ok := strings.CutPrefix(name, "Must")
+	if !ok {
+		rest, ok = strings.CutPrefix(name, "must")
+	}
+	if !ok {
+		return false
+	}
+	if rest == "" {
+		return true
+	}
+	r, _ := utf8.DecodeRuneInString(rest)
+	return unicode.IsUpper(r) || unicode.IsDigit(r)
+}
 
 // Recovered reports whether a function around a node calls the builtin
 // recover. stack holds the node's ancestors, outermost first, as

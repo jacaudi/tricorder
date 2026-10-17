@@ -39,3 +39,27 @@ var reportPanics = &analysis.Analyzer{
 func TestPanicident(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportPanics, "./...")
 }
+
+func TestIsMust(t *testing.T) {
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{name: "Must", want: true},
+		{name: "must", want: true},
+		{name: "MustParse", want: true},
+		{name: "mustRun", want: true},
+		{name: "Must2", want: true},
+		{name: "Mustard", want: false},
+		{name: "mustang", want: false},
+		{name: "Must_x", want: false},
+		{name: "MUST", want: false},
+		{name: "Parse", want: false},
+		{name: "", want: false},
+	}
+	for _, tt := range tests {
+		if got := IsMust(tt.name); got != tt.want {
+			t.Errorf("IsMust(%q) = %t, want %t", tt.name, got, tt.want)
+		}
+	}
+}

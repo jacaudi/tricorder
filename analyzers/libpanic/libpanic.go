@@ -2,9 +2,6 @@ package libpanic
 
 import (
 	"go/ast"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -41,26 +38,9 @@ func run(pass *analysis.Pass) (any, error) {
 // function, or in any enclosing function that calls recover.
 func exempt(pass *analysis.Pass, stack []ast.Node) bool {
 	for _, n := range stack {
-		if fn, ok := n.(*ast.FuncDecl); ok && (isMust(fn.Name.Name) || (fn.Recv == nil && fn.Name.Name == "init")) {
+		if fn, ok := n.(*ast.FuncDecl); ok && (panicident.IsMust(fn.Name.Name) || (fn.Recv == nil && fn.Name.Name == "init")) {
 			return true
 		}
 	}
 	return panicident.Recovered(pass.TypesInfo, stack)
-}
-
-// isMust reports whether name is Must or must, or starts with either followed
-// by an upper-case letter or a digit.
-func isMust(name string) bool {
-	rest, ok := strings.CutPrefix(name, "Must")
-	if !ok {
-		rest, ok = strings.CutPrefix(name, "must")
-	}
-	if !ok {
-		return false
-	}
-	if rest == "" {
-		return true
-	}
-	r, _ := utf8.DecodeRuneInString(rest)
-	return unicode.IsUpper(r) || unicode.IsDigit(r)
 }
