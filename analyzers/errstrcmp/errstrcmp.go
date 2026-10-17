@@ -115,13 +115,22 @@ func enclosingBody(stack []ast.Node) *ast.BlockStmt {
 	return nil
 }
 
-// call reports a strings matcher whose first argument is an error's text, and
-// testify's EqualError and ErrorContains.
+// call reports a strings matcher whose first argument is an error's text,
+// either argument for the symmetric EqualFold and Compare, and testify's
+// EqualError and ErrorContains with their …f forms. The other matchers'
+// second argument looks for the error's text inside other text, which does
+// not tell errors apart.
 func (c *checker) call(call *ast.CallExpr) {
 	info := c.pass.TypesInfo
 	switch objident.PkgFunc(info, call, "strings") {
-	case "Contains", "ContainsAny", "HasPrefix", "HasSuffix", "EqualFold", "Index", "Compare":
+	case "Contains", "ContainsAny", "HasPrefix", "HasSuffix", "Index":
 		c.report(c.text(call.Args[0]))
+		return
+	case "EqualFold", "Compare":
+		// One multi-value argument, EqualFold(pair()), is not an Error() call.
+		for _, arg := range call.Args {
+			c.report(c.text(arg))
+		}
 		return
 	}
 	if testifyText(info, call) {
@@ -176,8 +185,9 @@ func errorCall(info *types.Info, call *ast.CallExpr) bool {
 	return s != nil && s.Kind() == types.MethodVal && s.Obj().Name() == "Error" && typeident.ImplementsError(s.Recv())
 }
 
-// testifyText reports whether call is testify's EqualError or ErrorContains,
-// an assert or require function or *Assertions method.
+// testifyText reports whether call is testify's EqualError, EqualErrorf,
+// ErrorContains or ErrorContainsf, an assert or require function or
+// *Assertions method.
 func testifyText(info *types.Info, call *ast.CallExpr) bool {
 	fn, ok := typeutil.Callee(info, call).(*types.Func)
 	if !ok || fn.Pkg() == nil {
@@ -185,7 +195,10 @@ func testifyText(info *types.Info, call *ast.CallExpr) bool {
 	}
 	switch fn.Pkg().Path() {
 	case testident.AssertPath, testident.RequirePath:
-		return fn.Name() == "EqualError" || fn.Name() == "ErrorContains"
+		switch fn.Name() {
+		case "EqualError", "EqualErrorf", "ErrorContains", "ErrorContainsf":
+			return true
+		}
 	}
 	return false
 }

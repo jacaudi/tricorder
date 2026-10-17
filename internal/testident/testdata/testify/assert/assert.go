@@ -24,6 +24,13 @@ func EqualError(t TestingT, theError error, errString string, msgAndArgs ...any)
 // contains.
 func ErrorContains(t TestingT, theError error, contains string, msgAndArgs ...any) bool { return false }
 
+// EqualErrorf marks the test failed when theError's text is not errString.
+func EqualErrorf(t TestingT, theError error, errString, msg string, args ...any) bool { return false }
+
+// ErrorContainsf marks the test failed when theError's text does not contain
+// contains.
+func ErrorContainsf(t TestingT, theError error, contains, msg string, args ...any) bool { return false }
+
 // Assertions holds the TestingT the methods report to.
 type Assertions struct{ t TestingT }
 
@@ -44,5 +51,16 @@ func (a *Assertions) EqualError(theError error, errString string, msgAndArgs ...
 // ErrorContains marks the test failed when theError's text does not contain
 // contains.
 func (a *Assertions) ErrorContains(theError error, contains string, msgAndArgs ...any) bool {
+	return false
+}
+
+// EqualErrorf marks the test failed when theError's text is not errString.
+func (a *Assertions) EqualErrorf(theError error, errString, msg string, args ...any) bool {
+	return false
+}
+
+// ErrorContainsf marks the test failed when theError's text does not contain
+// contains.
+func (a *Assertions) ErrorContainsf(theError error, contains, msg string, args ...any) bool {
 	return false
 }

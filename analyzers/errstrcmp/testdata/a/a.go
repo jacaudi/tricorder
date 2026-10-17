@@ -44,9 +44,49 @@ func matchers(err error) []bool {
 	}
 }
 
-// Only the first argument is the error's text in the design's reading.
-func secondArgument(err error) bool {
-	return strings.Contains("x", err.Error())
+// EqualFold and Compare are symmetric, so their second argument is checked
+// too: directly, through a fold, and through one variable.
+func symmetric(err error) []bool {
+	msg := err.Error() // want `^error compared by its text;`
+	return []bool{
+		strings.EqualFold("x", err.Error()),                    // want `^error compared by its text;`
+		strings.Compare("x", err.Error()) == 0,                 // want `^error compared by its text;`
+		strings.EqualFold("eof", strings.ToLower(err.Error())), // want `^error compared by its text;`
+		strings.Compare("x", msg) < 0,
+	}
+}
+
+// Both arguments are Error() calls: each is reported.
+func sameFold(a, b error) []bool {
+	return []bool{
+		strings.EqualFold(a.Error(), b.Error()),    // want `^error compared by its text;` `^error compared by its text;`
+		strings.Compare(a.Error(), b.Error()) == 0, // want `^error compared by its text;` `^error compared by its text;`
+	}
+}
+
+// One Error() call through a variable in both arguments is reported once.
+func sameVar(err error) bool {
+	msg := err.Error() // want `^error compared by its text;`
+	return strings.EqualFold(msg, msg)
+}
+
+// One multi-value call passes both arguments; neither is an Error() call.
+func spread(a, b error) bool {
+	return strings.EqualFold(texts(a, b))
+}
+
+func texts(a, b error) (string, string) { return a.Error(), b.Error() }
+
+// The other matchers' second argument searches for the error's text inside
+// other text, which does not distinguish errors.
+func secondArgument(err error) []bool {
+	return []bool{
+		strings.Contains("x", err.Error()),
+		strings.ContainsAny("xy", err.Error()),
+		strings.HasPrefix("x", err.Error()),
+		strings.HasSuffix("x", err.Error()),
+		strings.Index("x", err.Error()) >= 0,
+	}
 }
 
 // Through strings.ToLower, ToUpper and TrimSpace, singly or nested.
