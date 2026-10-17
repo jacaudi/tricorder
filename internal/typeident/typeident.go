@@ -25,6 +25,10 @@ func IsOrPtr(t types.Type, path, name string) bool {
 	return Is(t, path, name)
 }
 
+// IsContext reports whether t, after unaliasing, is context.Context. A
+// defined type over it is not.
+func IsContext(t types.Type) bool { return Is(t, "context", "Context") }
+
 // IsError reports whether t is the predeclared error type, or an alias of it.
 // A named type whose underlying type is error, and a concrete type that
 // implements error, are not.

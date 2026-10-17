@@ -112,7 +112,7 @@ func signalType(t types.Type) bool {
 	if _, ok := t.Underlying().(*types.Chan); ok {
 		return true
 	}
-	return typeident.Is(t, "context", "Context") ||
+	return typeident.IsContext(t) ||
 		typeident.IsOrPtr(t, "sync", "WaitGroup") ||
 		typeident.IsOrPtr(t, "sync", "Cond") ||
 		typeident.IsOrPtr(t, "golang.org/x/sync/errgroup", "Group")

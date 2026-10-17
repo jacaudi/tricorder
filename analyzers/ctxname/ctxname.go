@@ -37,7 +37,7 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 	var ctxParams []*ast.Ident
 	unnamed := 0
 	for _, field := range ft.Params.List {
-		if !typeident.Is(pass.TypesInfo.TypeOf(field.Type), "context", "Context") {
+		if !typeident.IsContext(pass.TypesInfo.TypeOf(field.Type)) {
 			continue
 		}
 		if len(field.Names) == 0 {

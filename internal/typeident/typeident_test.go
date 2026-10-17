@@ -41,6 +41,9 @@ func TestIsAndIsOrPtr(t *testing.T) {
 			if got := IsOrPtr(tt.typ, "context", "Context"); got != tt.wantIsOrPtr {
 				t.Errorf("IsOrPtr(%s) = %t, want %t", tt.typ, got, tt.wantIsOrPtr)
 			}
+			if got := IsContext(tt.typ); got != tt.wantIs {
+				t.Errorf("IsContext(%s) = %t, want %t", tt.typ, got, tt.wantIs)
+			}
 		})
 	}
 }

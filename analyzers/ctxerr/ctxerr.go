@@ -47,7 +47,7 @@ func inScope(pass *analysis.Pass, fn *ast.FuncDecl) bool {
 		return false
 	}
 	sig := obj.Signature()
-	return anyVar(sig.Params(), isContext) &&
+	return anyVar(sig.Params(), typeident.IsContext) &&
 		!anyVar(sig.Params(), testident.CanStop) &&
 		!anyVar(sig.Results(), typeident.IsError) &&
 		!ifaceident.Foreign(pass.Pkg, obj)
@@ -109,7 +109,7 @@ func fails(info *types.Info, call *ast.CallExpr) bool {
 		return false
 	}
 	res := sig.Results()
-	return res.Len() > 0 && typeident.IsError(res.At(res.Len()-1).Type()) && anyVar(sig.Params(), isContext)
+	return res.Len() > 0 && typeident.IsError(res.At(res.Len()-1).Type()) && anyVar(sig.Params(), typeident.IsContext)
 }
 
 // anyVar reports whether pred holds for the type of a variable in t.
@@ -121,5 +121,3 @@ func anyVar(t *types.Tuple, pred func(types.Type) bool) bool {
 	}
 	return false
 }
-
-func isContext(t types.Type) bool { return typeident.Is(t, "context", "Context") }
