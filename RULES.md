@@ -43,6 +43,7 @@ not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin se
 | <a id="tr-deletefunc"></a>TR-deletefunc | Map loop that deletes only the entries matching a condition → `maps.DeleteFunc` (no auto-fix) | modern-go-guidelines Go 1.21; D132; Phase 4 design §5.5 | tricorder `deletefunc` | ENFORCED | P4 |
 | <a id="tr-enumstringer"></a>TR-enumstringer | Sequential iota enum type without `String()` | go-standards §4.2; D21, D30; design §6.6 | tricorder `enumstringer` | ENFORCED | P1 |
 | <a id="tr-enumtext"></a>TR-enumtext | Exported sequential iota enum outside `package main` without `MarshalText` / `UnmarshalText` | go-standards §4.2; D62, D78, D86; Phase 3 design §5.2 | tricorder `enumtext` | ENFORCED | P3 |
+| <a id="tr-errunwrap"></a>TR-errunwrap | Struct error type (`Error() string` declared on `T` or `*T`) holding a cause in an `error`, `[]error` or error-implementing field, other than a `T` / `*T` link, without an `Unwrap() error` or `Unwrap() []error` method (declared or promoted) | Effective Go #errors; Phase 5 design §6.3 | tricorder `errunwrap` | ENFORCED | P5 |
 | <a id="tr-fatalloop"></a>TR-fatalloop | `t.Fatal`, `t.Fatalf` or `t.FailNow` in a loop outside a `t.Run` subtest, except the `if err != nil` setup shape | TC#keep-going, GD#keep-going, GB#terror-vs-tfatal; go-standards §8.1; D69; Phase 3 design §7.5 | tricorder `fatalloop` | ENFORCED | P3 |
 | <a id="tr-flagname"></a>TR-flagname | pflag flag whose name is not kebab-case, or whose shorthand is more than one ASCII character | go-standards §6; Phase 3 design §6.1 | tricorder `flagname` | ENFORCED | P3 |
 | <a id="tr-httptimeout"></a>TR-httptimeout | `http.Client` literal without `Timeout` | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
@@ -303,7 +304,7 @@ Source: https://go.dev/doc/effective_go (anchors below). `DECLINED` rows are con
 | EG-CC10 | Leaky-buffer free list | Effective Go #leaky_buffer | sync.Pool note | NOT-STATIC | — |
 | EG-ER1 | Return detailed errors | Effective Go #errors | §4.4 | NOT-STATIC | — |
 | EG-ER2 | Custom error types with context | Effective Go #errors | §4.4 / Appendix B; errname enforces naming | NOT-STATIC | — |
-| EG-ER3 | Expose wrapped Err (Unwrap) | Effective Go #errors | GAP #3 | GAP | P5 |
+| EG-ER3 | Expose wrapped Err (Unwrap) | Effective Go #errors | tricorder `errunwrap` | ENFORCED | P5 |
 | EG-ER4 | Error strings name their origin | Effective Go #errors | §4.4 "actionable"; heuristic only | NOT-STATIC | — |
 | EG-ER5 | Inspect errors by assertion | Effective Go #errors | errorlint enforces errors.As/Is | DECLINED | — |
 | EG-ER6 | Libraries avoid panic | Effective Go #panic | tricorder `libpanic` | ENFORCED | P3 |

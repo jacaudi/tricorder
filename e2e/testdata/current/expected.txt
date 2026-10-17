@@ -19,6 +19,7 @@ deletefunc: deletefunc.go:5
 enumstringer: enum.go:4
 enumtext: enum.go:4
 enumtext: enumtext.go:4
+errunwrap: errunwrap.go:4
 fatalloop: fatalloop_test.go:8
 flagname: flagname.go:7
 httptimeout: net.go:9
