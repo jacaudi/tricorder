@@ -217,7 +217,10 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
   `testident.Stops`, `internal/ctorident` (which `nogoinctor` now calls) and `internal/ifaceident`;
   the analyzers `lockdefer`, `gofatal`, `golife`, `nocopy`, `sigchan`, `refrecv`, `mutexfield`,
   `ctxtype` and `ctxerr`; UP-65 and EG-FN4 end PARTIAL (straight-line `Lock`…`Unlock` declined,
-  D180) and UP-58 stays PARTIAL (other pointer-method types declined, D168).
+  D180) and UP-58 stays PARTIAL (other pointer-method types declined, D168). The final fix wave
+  made `sigchan` report neither field when one local channel is stored in two (plan ruling 21's
+  one hop is into one field), and `refrecv` count passing the receiver on as a reassignment, so
+  a decoder handing it to `json.Unmarshal` is not reported (narrows design §7.6).
 - **Naming:** getters without `Get` (UP-6); one-method interfaces named `-er` (UP-7);
   canonical method names and signatures (UP-8); plural package names (UP-11); constructor
   `NewT` → `New` (UP-13); names that repeat a receiver, param, result or variable type
@@ -238,10 +241,10 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
   (UP-43); log and return (UP-44, `logandreturn` below); exit once in `main` (UP-49); the 0/1/2
   exit-code contract decoded once in `main` (SR-6's missing clause; `cobraout` enforces the rest
   since Phase 3).
-- **Context and concurrency:** custom context types (UP-53); a ctx param without an `error`
-  result (UP-55); `*sync.Mutex` fields (UP-57); copying values with pointer-only methods
-  (UP-58); pointer receivers on map types (UP-59); fire-and-forget goroutines (UP-61, which
-  also covers GS-49's goroutine exits);
+- **Context and concurrency** (done, slice 5b; UP-58 and UP-65 end PARTIAL): custom context
+  types (UP-53); a ctx param without an `error` result (UP-55); `*sync.Mutex` fields (UP-57);
+  copying values with pointer-only methods (UP-58); pointer receivers on map types (UP-59);
+  fire-and-forget goroutines (UP-61, which also covers GS-49's goroutine exits);
   `t.Fatal` inside `wg.Go`/`errgroup.Go` closures (UP-62); `Lock()` without `defer Unlock()`
   (UP-65).
 - **Types and API shape:** `*string` params only dereferenced (UP-71); zero-value RHS in
@@ -306,9 +309,18 @@ Follow-ups (unscheduled):
 - `lockdefer`: recognize a `select` whose every clause unlocks and a labeled `Lock`, and stop
   reporting the re-`Lock` of an unlock-before-blocking loop (`mu.Unlock(); c.Wait(); mu.Lock()`),
   which D180 cites as Go canon.
+- `lockdefer`: `t.Fatal`, `t.FailNow` and `runtime.Goexit` are not counted as exits (design
+  §7.1's exit list is closed).
 - `nocopy`: copies boxed into an interface parameter (`fmt.Println(*b)`) are not reported.
+- `nocopy`: a range over a type-parameter slice (`S ~[]bytes.Buffer`) is missed: `rangeValue`
+  switches on the constraint's underlying interface.
 - `ctxerr`: functions whose job is to inspect cancellation (`context.Cause` classifiers) get the
   cancellation message; consider exempting them.
+- `ctxerr`: skip a declaration started with `go` and never called synchronously in non-test
+  files (narrows §7.9).
+- `ifaceident.Foreign` misses, which `ctxerr` reports as false positives: a method implementing
+  an imported generic interface (`types.Identical` compares it with the uninstantiated `T`), and
+  an interface declared by a consumer the implementor does not import.
 
 ## Phase 6: Module-wide analysis
 
