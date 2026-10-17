@@ -31,6 +31,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/integtag"
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
 	"github.com/jacaudi/tricorder/analyzers/logandreturn"
+	"github.com/jacaudi/tricorder/analyzers/mainexit"
 	"github.com/jacaudi/tricorder/analyzers/minmaxloop"
 	"github.com/jacaudi/tricorder/analyzers/mustcall"
 	"github.com/jacaudi/tricorder/analyzers/newval"
@@ -81,6 +82,7 @@ func All() []*analysis.Analyzer {
 		integtag.Analyzer,
 		libpanic.Analyzer,
 		logandreturn.Analyzer,
+		mainexit.Analyzer,
 		minmaxloop.Analyzer,
 		mustcall.Analyzer,
 		newval.Analyzer,

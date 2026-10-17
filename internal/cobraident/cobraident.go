@@ -10,9 +10,12 @@ import (
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
+// Path is cobra's import path.
+const Path = "github.com/spf13/cobra"
+
 // IsCommand reports whether t is cobra.Command or *cobra.Command.
 func IsCommand(t types.Type) bool {
-	return typeident.IsOrPtr(t, "github.com/spf13/cobra", "Command")
+	return typeident.IsOrPtr(t, Path, "Command")
 }
 
 // IsHandlerField reports whether name is a cobra.Command field that holds a

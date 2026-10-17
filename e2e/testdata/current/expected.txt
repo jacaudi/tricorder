@@ -27,6 +27,7 @@ httptimeout: net.go:9
 integtag: x_integration_test.go:1
 libpanic: libpanic.go:5
 logandreturn: logandreturn.go:11
+mainexit: cmd/mainexit/main.go:16
 minmaxloop: minmaxloop.go:5
 mustcall: mustcall.go:6
 newval: gated.go:20

@@ -219,6 +219,7 @@ tricorder/libpanic up019/up019.go:10
 tricorder/libpanic up047/up047.go:10
 tricorder/libpanic up047/up047.go:22
 tricorder/logandreturn up044/up044.go:13
+tricorder/mainexit up049/cmd/up049/main.go:14
 tricorder/mustcall up019/up019.go:25
 tricorder/optionstyle up083/up083.go:19
 tricorder/optionstyle up083/up083.go:19
