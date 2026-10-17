@@ -127,7 +127,7 @@ func (c *checker) call(call *ast.CallExpr) {
 		c.report(c.text(call.Args[0]))
 		return
 	case "EqualFold", "Compare":
-		// One multi-value argument, EqualFold(pair()), is not an Error() call.
+		// One multi-value argument, EqualFold(texts()), is not an Error() call.
 		for _, arg := range call.Args {
 			c.report(c.text(arg))
 		}

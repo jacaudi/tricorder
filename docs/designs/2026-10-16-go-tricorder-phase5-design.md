@@ -994,8 +994,8 @@ Show each with real command output:
 
 ## 15. Run contract
 
-To be agreed with jacaudi with this design. Copy it verbatim into each slice plan's header, replacing
-`<x>` with the slice letter. Proposed (Phase 4 §14's contract, updated):
+Approved by jacaudi 2026-10-16 together with this design (see Status). Copy it verbatim into each
+slice plan's header, replacing `<x>` with the slice letter (Phase 4 §14's contract, updated):
 
 - **Integration:** (a) merge locally into `main` when green, then remove the worktree.
 - **Base branch:** `main`. Each slice forks from `main` after the previous slice has merged (D152).
