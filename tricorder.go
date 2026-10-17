@@ -40,6 +40,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/mainexit"
 	"github.com/jacaudi/tricorder/analyzers/minmaxloop"
 	"github.com/jacaudi/tricorder/analyzers/mustcall"
+	"github.com/jacaudi/tricorder/analyzers/mutexfield"
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nocopy"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
@@ -100,6 +101,7 @@ func All() []*analysis.Analyzer {
 		mainexit.Analyzer,
 		minmaxloop.Analyzer,
 		mustcall.Analyzer,
+		mutexfield.Analyzer,
 		newval.Analyzer,
 		nocopy.Analyzer,
 		nogoinctor.Analyzer,
