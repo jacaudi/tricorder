@@ -25,7 +25,7 @@ func TestNewRejectsUnknownSettingsKey(t *testing.T) {
 	if err == nil {
 		t.Fatal(`New({"disabel": ...}) error = nil, want an error`)
 	}
-	if !strings.Contains(err.Error(), "disabel") {
+	if !strings.Contains(err.Error(), "disabel") { //nolint:tricorder // errstrcmp: the message text is the contract under test
 		t.Errorf("New error = %q, want it to name the unknown key", err)
 	}
 }

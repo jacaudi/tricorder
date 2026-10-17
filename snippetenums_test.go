@@ -132,7 +132,7 @@ func TestSnippetEnumsRejectBadText(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.run()
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
 				t.Errorf("error = %v, want one containing %q", err, tt.wantErr)
 			}
 		})

@@ -1,5 +1,6 @@
-// Package assert stubs the parts of testify's assert that the testident and
-// oncefunc testdata use. Only FailNow and FailNowf stop the test.
+// Package assert stubs the parts of testify's assert that the testident,
+// oncefunc and errstrcmp testdata use. Only FailNow and FailNowf stop the
+// test.
 package assert
 
 // TestingT is the interface assert's functions accept: it cannot stop a test.
@@ -16,6 +17,13 @@ func FailNowf(t TestingT, failure, msg string, args ...any) bool { return false 
 // NoError marks the test failed when err is not nil.
 func NoError(t TestingT, err error, msgAndArgs ...any) bool { return false }
 
+// EqualError marks the test failed when theError's text is not errString.
+func EqualError(t TestingT, theError error, errString string, msgAndArgs ...any) bool { return false }
+
+// ErrorContains marks the test failed when theError's text does not contain
+// contains.
+func ErrorContains(t TestingT, theError error, contains string, msgAndArgs ...any) bool { return false }
+
 // Assertions holds the TestingT the methods report to.
 type Assertions struct{ t TestingT }
 
@@ -27,3 +35,14 @@ func (a *Assertions) FailNow(failure string, msgAndArgs ...any) bool { return fa
 
 // NoError marks the test failed when err is not nil.
 func (a *Assertions) NoError(err error, msgAndArgs ...any) bool { return false }
+
+// EqualError marks the test failed when theError's text is not errString.
+func (a *Assertions) EqualError(theError error, errString string, msgAndArgs ...any) bool {
+	return false
+}
+
+// ErrorContains marks the test failed when theError's text does not contain
+// contains.
+func (a *Assertions) ErrorContains(theError error, contains string, msgAndArgs ...any) bool {
+	return false
+}

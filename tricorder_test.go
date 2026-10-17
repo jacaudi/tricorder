@@ -40,7 +40,7 @@ func TestSelectRejectsUnknownRule(t *testing.T) {
 	if err == nil {
 		t.Fatal("Select([nosuchrule]) error = nil, want an error")
 	}
-	if !strings.Contains(err.Error(), `unknown rule "nosuchrule"`) {
+	if !strings.Contains(err.Error(), `unknown rule "nosuchrule"`) { //nolint:tricorder // errstrcmp: the message text is the contract under test
 		t.Errorf("Select([nosuchrule]) error = %q, want it to name the unknown rule", err)
 	}
 }
@@ -62,7 +62,7 @@ func TestSelectDisablesNamedRule(t *testing.T) {
 
 func TestSelectErrorListsValidRules(t *testing.T) {
 	_, err := Select([]string{"nosuchrule"})
-	if err == nil || !strings.Contains(err.Error(), "valid rules: ") || !strings.Contains(err.Error(), "ctxname") {
+	if err == nil || !strings.Contains(err.Error(), "valid rules: ") || !strings.Contains(err.Error(), "ctxname") { //nolint:tricorder // errstrcmp: the message text is the contract under test
 		t.Errorf("Select([nosuchrule]) error = %v, want it to list the valid rules, including ctxname", err)
 	}
 }
