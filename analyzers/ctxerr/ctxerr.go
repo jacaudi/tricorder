@@ -82,8 +82,18 @@ func check(pass *analysis.Pass, fn *ast.FuncDecl) {
 	case cancelled:
 		pass.Reportf(fn.Name.Pos(), "%s reads ctx.Err() but returns no error, so the caller can't tell a cancelled run from a finished one; return the error (Google style: returning errors)", fn.Name.Name)
 	case failing != nil:
-		pass.Reportf(fn.Name.Pos(), "%s takes a context and calls %s, which can fail, but returns no error; return the error (Google style: returning errors)", fn.Name.Name, exprident.Print(failing))
+		pass.Reportf(fn.Name.Pos(), "%s takes a context and calls %s, which can fail, but returns no error; return the error (Google style: returning errors)", fn.Name.Name, callee(failing))
 	}
+}
+
+// callee prints fun, a failing call's callee; a selector too long for
+// exprident.Print keeps its method or field name: ….DeleteUnusedByUser.
+func callee(fun ast.Expr) string {
+	s := exprident.Print(fun)
+	if sel, ok := ast.Unparen(fun).(*ast.SelectorExpr); ok && s == "…" {
+		return "…." + sel.Sel.Name
+	}
+	return s
 }
 
 // readsErr reports whether call is context.Cause or the Err method of

@@ -19,6 +19,16 @@ func tbHelper(tb testing.TB, ctx context.Context) bool {
 	return ctx.Err() == nil
 }
 
+// The exemption is for parameters: a suite method holding t in its receiver
+// is reported (plan ruling 28).
+type suite struct{ t *testing.T }
+
+func (s *suite) check(ctx context.Context) { // want `^check takes a context and calls fetch, which can fail, but returns no error`
+	if err := fetch(ctx, "a"); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
 // _test.go files are checked.
 func waitFor(ctx context.Context) bool { // want `^waitFor reads ctx\.Err\(\) but returns no error`
 	return ctx.Err() == nil

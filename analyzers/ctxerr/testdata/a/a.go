@@ -40,6 +40,13 @@ func embedded(ctx context.Context, v valueCtx) bool { // want `^embedded reads c
 	return v.Err() == nil
 }
 
+// A struct that embeds context.Context promotes the same Err.
+type reqCtx struct{ context.Context }
+
+func structEmbedded(ctx context.Context, r reqCtx) bool { // want `^structEmbedded reads ctx\.Err\(\) but returns no error`
+	return r.Err() == nil
+}
+
 // The cancellation message wins over an earlier failing call.
 func both(ctx context.Context) { // want `^both reads ctx\.Err\(\) but returns no error`
 	_ = fetch(ctx, "a")
@@ -81,10 +88,31 @@ func twice(ctx context.Context, s *store) { // want `^twice takes a context and 
 	_ = fetch(ctx, "a")
 }
 
+// A callee too long to print is named by its method after an ellipsis; any
+// other long callee prints as the ellipsis alone.
+type recovery struct{}
+
+func (recovery) DeleteUnusedByUser(ctx context.Context, id string) error { return nil }
+
+type tenants struct{}
+
+func (tenants) AccountRecoveryStore() recovery { return recovery{} }
+
+type service struct{ tenants tenants }
+
+func (s *service) applyChanged(ctx context.Context) { // want `^applyChanged takes a context and calls …\.DeleteUnusedByUser, which can fail, but returns no error`
+	_ = s.tenants.AccountRecoveryStore().DeleteUnusedByUser(ctx, "id")
+}
+
+func longIndex(ctx context.Context, fns []func(context.Context) error, names []string) { // want `^longIndex takes a context and calls …, which can fail, but returns no error`
+	_ = fns[len(names)+len(names)+len(names)+len(names)](ctx)
+}
+
 // A call started with go has nowhere to return its error (D181), so it is
 // not reported; returning it would mean waiting for the goroutine.
-func start(ctx context.Context) {
+func start(ctx context.Context, s *store) {
 	go fetch(ctx, "a")
+	go s.Save(ctx)
 }
 
 // A call in a go statement's arguments runs here, so it counts.
