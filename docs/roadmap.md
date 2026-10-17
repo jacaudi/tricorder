@@ -198,12 +198,22 @@ Follow-ups (unscheduled):
 These are the gaps confirmed by the Phase 2 probe: every RULES.md UP row with Phase `P5`,
 grouped by theme (GAP rows and the missing clauses of PARTIAL rows). Revive `string-format`
 could have covered several of them but races (Phase 2 D54), so they need analyzers.
+
+**Status:** designed in `docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185) and
+run as seven slices, 5a–5g, each with its own plan and local merge; 5c–5g each start from a design
+addendum (D152).
+- **Slice 5a done** (`docs/plans/2026-10-16-go-tricorder-phase5a-implementation.md`): the
+  repo-local lint cache (D171); `exprident.Print`, `typeident.ImplementsError` and `Nillable`,
+  and `panicident.IsMust`; the analyzers `typednilerr`, `logandreturn`, `errunwrap`,
+  `errstrcmp`, `mustcall` (which replaces the planned `regexpinfunc`, D156), `mainexit`,
+  `libloglevel`, `errstring` and `inband`; go-standards §5.4 settled for Go canon (D155), with
+  §4.5 and §6.3 to match; UP-11 and UP-91 declined (D160, D163).
 - **Naming:** getters without `Get` (UP-6); one-method interfaces named `-er` (UP-7);
   canonical method names and signatures (UP-8); plural package names (UP-11); constructor
   `NewT` → `New` (UP-13); names that repeat a receiver, param, result or variable type
   (UP-14, UP-15); a package named like a common variable (UP-17); `Must*` call sites
-  (UP-19; the naming clause is enforced by `libpanic` since Phase 3; open conflict: validate
-  at first use); value-returning printf wrappers ending
+  (UP-19; the naming clause is enforced by `libpanic` since Phase 3; the call-site clause by
+  `mustcall` since slice 5a); value-returning printf wrappers ending
   in `f` (UP-20); receiver `me` and abbreviation (UP-1); the `k` constant prefix (UP-4);
   `DDoS` and the unexported `iOS`/`gRPC` initialism forms (UP-5; revive's `var-naming`
   canonicalises initialisms to one case, D56).
@@ -268,6 +278,18 @@ could have covered several of them but races (Phase 2 D54), so they need analyze
 (`thelper`), exiting with pending defers (gocritic `exitAfterDefer`), goroutines in `init()`
 (`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`, Phase 2).)
 
+Follow-ups (unscheduled):
+- A tricorder replacement for `gochecknoglobals` that knows `Must*` initializers, so a hoisted
+  `template.Must(...)` needs no `//nolint:gochecknoglobals` (D178).
+- Folding forbidigo's slog patterns into `libloglevel` (D179).
+- Enabling revive `forbidden-call-in-wg-go` (parked by the slice 5b recon).
+- The golangci-lint cache-salt defect (`golangci-lint custom`'s version hash ignores
+  subdirectories, `pkg/commands/internal/dirhash.go:62`): jacaudi decides whether to report it
+  upstream (D171).
+- Fleet integration: a consumer that pins tricorder by `version:` without `path:` gets no plugin
+  hash in the cache salt at all (source reading, not tested), so its lint cache must be cleared on
+  every tricorder upgrade.
+
 ## Phase 6: Module-wide analysis
 
 - An exported interface with only one implementation in the module (§12). This needs analysis
@@ -331,7 +353,7 @@ at the start of the phase that would lint them:
 | Conflict | go-standards | Established practice | Phase |
 |---|---|---|---|
 | Fluent and composable builders | §5.2, §5.3 bless method chains | Chains can't return errors mid-chain. Google best practices prefer option structs or functional options | **Settled 2026-09-28: keep builders; the first error is recorded inside the builder (sticky error) and `Build()` returns `(T, error)`.** §5.2 and Appendix D are amended in P3 to match §5.3; P3 lints that a builder's `Build` returns `error` when any chain method can fail |
-| Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast. Stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | P5 (`Must*` naming) |
+| Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast. Stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | **Settled 2026-10-16: Go canon (D155).** §5.4 becomes "fail fast on fixed inputs" in `docs/proposed/go-standards.md`; P5 `mustcall` reports `Must*` calls outside package init, `main` and tests |
 | iota enum JSON | §4.2: implement `MarshalJSON`/`UnmarshalJSON` | `encoding.TextMarshaler` also covers map keys, YAML, flags and slog | **Settled 2026-09-28: `MarshalText`/`UnmarshalText`.** §4.2, §4.3 and Appendix A are reworded in P3; the P3 GS-6 rule checks for `encoding.TextMarshaler` |
 | `doc.go` always | §11.2: package docs live in `doc.go` | Go Doc Comments: any one file; `doc.go` is a convention for large packages | **Settled 2026-09-28: keep and enforce** (stricter than canon, not contrary); rule `pkgdocfile` in P5 |
 | No global Cobra command vars | §6: `newXxxCmd()` constructors | cobra-cli generates `var rootCmd` + `init()`. The Go canon on globals supports go-standards | **Settled 2026-09-28: keep §6 and enforce it.** A P3 tricorder rule flags package-level `cobra.Command`/`*cobra.Command` vars (GS-19 → ENFORCED) |

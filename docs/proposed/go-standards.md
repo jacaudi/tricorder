@@ -187,7 +187,7 @@ return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d 
 
 ### 4.5 Panics and recover
 
-- **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization or in tests. Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
+- **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization, in `main`, or in tests (tricorder `mustcall`). Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
 - **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind; Google's guide calls net/http's handler recovery "a historical mistake". Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic. In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
 - **Re-panic with the original value**: `pe, ok := e.(Error); if !ok { panic(e) }`, not an unchecked type assertion (forcetypeassert).
 - Effective Go #recover shows a server recovering failed goroutines; this standard deliberately does not (D20, D36).
@@ -291,7 +291,7 @@ _, err := eks.NewCluster("my-cluster").
 - **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly.
 - **No `init()` functions** (gochecknoinits, everywhere including `cmd/`). Validate configuration in `run()` at startup (§15.3), build lookup tables with pure `var x = f()` expressions, and wire flags through Cobra. Effective Go treats `init` as normal for verifying program state; this standard does not, because `init` runs on import, inside tests, and hides failures. **The single exception** is a golangci-lint module plugin's registration, which golangci-lint only triggers by blank-importing the package: exactly one `init()` containing only `register.Plugin(...)`, with `//nolint:gochecknoinits // module plugins register only via package init`.
 - **Make the zero value useful.** Design types so `var t T` is ready to use (like `sync.Mutex` or `bytes.Buffer`) or clearly invalid, never subtly wrong.
-- **No constructors that return `(T, error)` for compile-time-known inputs**. If all inputs are constants or simple literals and validation is trivial, validate at first use. If validation is expensive, name it `Validate()` and let callers invoke it. When inputs come from runtime sources (files, environment variables, user input), returning `(T, error)` from `New*` is correct and expected.
+- **Fail fast on fixed inputs.** A constructor that can fail returns `(T, error)`, whatever its inputs. When the inputs are fixed at build time (constants, `//go:embed` data), also offer, or call, a `Must*` form at package initialization (a package-level `var`), in `main`, or in a test, so a bad input stops the program at startup and fails `go test` (tricorder `mustcall`; Google style: Must functions). Outside `cmd/`, a package-level `var` built this way, other than `regexp.MustCompile`, carries `//nolint:gochecknoglobals // built once at startup`. If validation is expensive, name it `Validate()` and let callers invoke it.
 
 ---
 
@@ -348,7 +348,7 @@ tricorder `cobrahelp` checks the `Short` form, and that every runnable command s
 
 - The root command sets `SilenceUsage: true`: a runtime error is not a usage error (tricorder `cobraout`).
 - With `--json`, also set `SilenceErrors: true` and have `main` print the error exactly once, as JSON, so agents get one machine-readable failure.
-- `main` maps the returned error to the process exit code (0 success, 1 failure, 2 usage error) with one `errors.Is`/`errors.As` switch (§4.4).
+- `main` maps the returned error to the process exit code with one `errors.Is`/`errors.As` switch (§4.4): 0 success, 1 failure, 2 usage error; further codes are allowed when documented in the command's help (tricorder `mainexit`).
 
 ---
 
@@ -975,6 +975,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-05-11 | Initial draft | — |
 | 2026-05-11 | Review: split string/iota enums (§4.2-4.3), add zap carve-out (§7), add test doubles and linting (§8.4-8.5), expand deps table (§10), add interfaces (§12), concurrency (§13), security (§14), clarify constructor error returns (§5.3), add README prerequisites (§11.1) | — |
 | 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
+| 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
 
 ---
 ---

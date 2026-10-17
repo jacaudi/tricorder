@@ -393,6 +393,10 @@ handler functions, for the analyzers that check them"):
 - **From slice 3c on** the recover walk is `panicident.Recovered` and the `panic` check is
   `objident.Builtin` (D88, D106, §7.0). The rule's behaviour is unchanged.
 
+**Amended by Phase 5 D170:** the `Must*` name test is `panicident.IsMust`, shared with
+`mustcall`; the rule's behaviour is unchanged (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`
+§5.0).
+
 ## 6. Slice 3b
 
 ### 6.0 Shared helpers (D94, D96)

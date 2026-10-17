@@ -400,6 +400,10 @@ rules share: loops over every index of a slice, and statement lists"):
   every return writes them): `cmp.Or` reads `d` even when `x` is set, where the `if` did not, so
   the rewrite could race (probed with `-race`). A package-level `d` is reported unless a function literal in the file reads it and the file writes it.
 
+**Amended by Phase 5 D170:** the folded initializer is shortened by `exprident.Print`, shared
+with the Phase 5 rules; the messages are unchanged (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`
+§5.0).
+
 ### 6.2 `oncefunc` (GS-74; go1.21; D139)
 - **Shapes reported**, in a file at go1.21 or later:
   - **package-level:** a package-level `func` with no receiver and no parameters whose `once` is a

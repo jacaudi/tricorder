@@ -4,8 +4,9 @@ The codified standard: every rule go-tricorder's lint setup knows about, where i
 enforces it, and its status. Generated on 2026-09-27 from the verified research in
 `docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42),
 `docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56),
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130) and
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151).
+`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130),
+`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151) and
+`docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
@@ -347,7 +348,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | — (canonical method names and signatures; vet `stdmethods` skips them) | GAP | P5 |
 | UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | staticcheck `ST1003`; revive `package-naming` | ENFORCED | P2 |
 | UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | revive `package-naming` (extra bad names) | ENFORCED | P2 |
-| UP-11 | Package name not plural | U#package-names | — (plural package names) | GAP | P5 |
+| UP-11 | Package name not plural | U#package-names | — (declined, D160: the standard library uses plural names) | DECLINED | — |
 | UP-12 | Package name equals the last import-path element (and the directory) | EG#package-names, U#import-aliasing | revive `package-directory-mismatch` | ENFORCED | P2 |
 | UP-13 | No stutter with the package name (`chubby.ChubbyFile`, `widget.NewWidget` → `New`) | CRC#package-names, EG#package-names, GD#repetitive-with-package, GB#avoid-repetition | revive `exported` (stutter) — missing: `NewWidget` → `New` (P5) | PARTIAL | P5 |
 | UP-14 | Method name doesn't repeat the receiver type; function name doesn't repeat param/result names | GB#avoid-repetition | — (name repeats receiver, param or result type) | GAP | P5 |
@@ -359,7 +360,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-20 | Printf-style wrappers have names ending in `f` | U#naming-printf-style-functions | goprintffuncname — missing: value-returning wrappers (P5) | PARTIAL | P5 |
 | UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | revive `import-alias-naming`; importas (`pb` alias) — missing: consistency across files; `pkg` suffix on collisions (P5) | PARTIAL | P5 |
 | UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | revive `redundant-import-alias` — missing: alias with no collision (P5) | PARTIAL | P5 |
-| UP-23 | Import groups separated by blank lines, stdlib first (Uber: 2 groups; Google: std / other / proto / side-effect) | CRC#imports, U#import-group-ordering, GD#import-grouping | goimports — missing: stdlib first when groups are already separated (declined: `gci`, C03, D50) | PARTIAL | P2 |
+| UP-23 | Import groups separated by blank lines, stdlib first (Uber: 2 groups; Google: std / other / proto / side-effect) | CRC#imports, U#import-group-ordering, GD#import-grouping | goimports — missing: stdlib first when groups are already separated (declined: `gci`, C03, D50) | PARTIAL | — |
 | UP-24 | Blank imports only in `package main` or tests (exception: `embed` with `//go:embed`) | CRC#import-blank, GD#import-blank-import-_, EG#blank_import | revive `blank-imports` — missing: a commented blank import in a library (P5) | PARTIAL | P5 |
 | UP-25 | No dot imports | CRC#import-dot, EG#package-names, GD#import-dot-import- | revive `dot-imports`; staticcheck `ST1001` | ENFORCED | P2 |
 | UP-26 | Every exported top-level name has a doc comment | CRC#doc-comments, GD#doc-comments, DC (intro) | revive `exported`; godoclint | ENFORCED | P2 |
@@ -427,9 +428,9 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-88 | `&T{}` rather than `new(T)`; `make` for empty maps | U#initializing-struct-references, U#initializing-maps | — (C08) | DECLINED | — |
 | UP-89 | Keyed struct literals (Google: required for types from other packages) | GD#field-names, U#use-field-names-to-initialize-structs, GB#use-field-names-in-struct-literals | govet `composites` (other packages' types; local types not required, C16) | ENFORCED | P2 |
 | UP-90 | Omit zero-value fields in keyed literals (test tables excepted) | U#omit-zero-value-fields-in-structs, GD#zero-value-fields | — (zero-value fields in keyed literals) | GAP | P5 |
-| UP-91 | Closing brace of a multi-line literal on its own line; cuddled braces only in limited cases | GD#matching-braces, GD#cuddled-braces | — (closing-brace placement; `gofumpt` not added, D50) | GAP | P5 |
+| UP-91 | Closing brace of a multi-line literal on its own line; cuddled braces only in limited cases | GD#matching-braces, GD#cuddled-braces | — (declined, D163: formatter-owned) | DECLINED | — |
 | UP-92 | Omit repeated type names in slice/map literals | GD#repeated-type-names | gofmt (`simplify`) | ENFORCED | P2 |
-| UP-93 | Group adjacent related const/var/type/import declarations | U#group-similar-declarations | goimports (imports) — missing: const/var/type grouping (P5) | PARTIAL | P5 |
+| UP-93 | Group adjacent related const/var/type/import declarations | U#group-similar-declarations | goimports (imports) — missing: const/var/type grouping (declined, D163: formatter-owned) | PARTIAL | — |
 | UP-94 | Same variable assigned in both branches → default value plus a single `if` | U#unnecessary-else | — (same variable assigned in both branches) | GAP | P5 |
 | UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | — (scope reducible with if-init) | GAP | P5 |
 | UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | — (raw strings to avoid escapes) | GAP | P5 |
@@ -438,7 +439,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-99 | No redundant unlabeled `break` at the end of a `switch` case | GD#switch-and-break | staticcheck `S1023` | ENFORCED | P2 |
 | UP-100 | Naked returns only in short funcs; don't name results just for naked returns or when the name repeats the type | CRC#named-result-parameters, CRC#naked-returns, GD#named-result-parameters | nakedret — missing: result name repeats its type (P5); "named only for naked returns" is intent (`bare-return`, D37) | PARTIAL | P5 |
 | UP-101 | Naked bool arguments are unclear (see conflicts for the fix) | U#avoid-naked-parameters | — (C07) | DECLINED | — |
-| UP-102 | File order: types/const/var, then exported funcs; constructor after its type; methods grouped by receiver | U#function-grouping-and-ordering | gocritic `typeDefFirst` — missing: Uber file ordering (declined: `funcorder`, D49) | PARTIAL | P2 |
+| UP-102 | File order: types/const/var, then exported funcs; constructor after its type; methods grouped by receiver | U#function-grouping-and-ordering | gocritic `typeDefFirst` — missing: Uber file ordering (declined: `funcorder`, D49) | PARTIAL | — |
 | UP-103 | Limit nesting depth | U#reduce-nesting | revive `max-control-nesting` (5) | ENFORCED | P2 |
 | UP-104 | gofmt-clean | GG#formatting, CRC#gofmt, EG#formatting | gofmt; goimports | ENFORCED | P2 |
 | UP-105 | Line length (Uber: soft limit 99) | U#avoid-overly-long-lines | — (C02) | DECLINED | — |
@@ -448,7 +449,7 @@ The evidence for `UP-n` is `e2e/testdata/upstream/up<NNN>/`, pinned by `e2e/test
 | UP-109 | `strconv` over `fmt` for primitive conversions | U#prefer-strconv-over-fmt | perfsprint (`errorf: false`, C08) | ENFORCED | P2 |
 | UP-110 | Don't repeat `[]byte("const")` conversions in loops | U#avoid-repeated-string-to-byte-conversions | — (`[]byte("const")` inside loops) | GAP | P5 |
 | UP-111 | `strings.Builder` for piecemeal building; `fmt.Fprintf` to writers | GB#prefer-stringsbuilder-for-constructing-a-string-piecemeal, GB#prefer-fmtsprintf-when-formatting | modernize `stringsbuilder`; gocritic `preferFprint`; staticcheck `QF1012`; perfsprint | ENFORCED | P2 |
-| UP-112 | Capacity hints for `make` | U#prefer-specifying-container-capacity, GB#size-hints | prealloc (slices); revive `enforce-slice-style` — missing: map size hints (declined: C09, D14) | PARTIAL | P2 |
+| UP-112 | Capacity hints for `make` | U#prefer-specifying-container-capacity, GB#size-hints | prealloc (slices); revive `enforce-slice-style` — missing: map size hints (declined: C09, D14) | PARTIAL | — |
 | UP-113 | `crypto/rand`, not `math/rand` (or `/v2`), for keys | CRC#crypto-rand, GD#cryptorand | gosec `G404`; depguard (`math/rand`) | ENFORCED | P2 |
 | UP-114 | No assertion libraries or third-party test frameworks | TC#assert-libraries, GD#assertion-libraries, GD#use-package-testing | — (C11, D23) | DECLINED | — |
 | UP-115 | Failure message: got before want, using "got/want" (not expected/actual), and name the function: `F(%v) = %v, want %v` | CRC#useful-test-failures, TC#got-before-want, TC#identify-the-function, GD#got-before-want, GD#identify-the-function | — (got before want, got/want wording, name the function) | GAP | P5 |
