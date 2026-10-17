@@ -1,7 +1,9 @@
 # go-tricorder Phase 5: upstream-catalogue gaps — Design
 
 **Date:** 2026-10-16
-**Status:** Draft, revised after design gate 1 (2 blocking, 11 significant findings, all addressed in place). Decisions D152–D185 were made with jacaudi in the brainstorming
+**Status:** Approved 2026-10-16 together with its run contract; amended after slice 5a by the notes
+below and by [`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md`](2026-10-16-go-tricorder-phase5a1-addendum.md)
+(D186–D189). Decisions D152–D185 were made with jacaudi in the brainstorming
 session, or are settled defaults his approval of this design settles (§3 marks which). Phase 3's
 rule holds for the slices this design specifies in full (5a, 5b): **every call is settled here,
 before any plan executes.** A plan that meets a question this design does not answer has found a
@@ -276,6 +278,14 @@ analysistest's `// want F:"nonNil[0]"` form.
   and `session.go:82,90` are removed by `storeRejection` always returning `&rejection{}`); upstream
   `up038/up038.go:17`; incidental `up089/up089.go:12` (§10.2).
 
+**Amended after slice 5a:** an unexported package-level variable of the package counts as
+provably non-nil when every assignment to it in `pass.Files` is one of the non-nil forms and its
+address is never taken (exported variables stay unproven), so diyddns's sentinels in
+`internal/server/feed/hub.go:54-58` are not reported (slice 5a plan ruling 3). A declaration-clause
+last result whose type is not `Nillable` gets the message without the nil clause:
+`<F> returns the concrete error type <T>; return error (Google style: returning errors)` (ruling 12;
+both in `d4ac3d7`).
+
 ### 6.2 `logandreturn` (UP-44, SR-15)
 
 - **Logging calls** (private to this analyzer, D170): an expression statement whose call's callee
@@ -324,6 +334,10 @@ analysistest's `// want F:"nonNil[0]"` form.
 - **Evidence:** 0/0/1 (diyddns `internal/server/feed/hub.go:38` `closeCause{Err error}`); fleet-cli's
   three error types with error fields all have `Unwrap`.
 
+**Amended after slice 5a:** a method `Is(error) bool` or `As(any) bool` on `T` or `*T`, declared or
+promoted, counts as reaching the cause like `Unwrap`, because `errors.Is` and `errors.As` call
+them (slice 5a final review, `40815a9`).
+
 ### 6.4 `errstrcmp` (UP-43)
 
 - **Reports** a call `x.Error()`, where the static type of `x` implements `error` and the selected
@@ -348,6 +362,10 @@ analysistest's `// want F:"nonNil[0]"` form.
   go-tricorder's own five (D184).
 - **Evidence:** production 0/3/0, tests 20/55/28; go-tricorder 5 calls on 4 lines, suppressed
   (D184); upstream `up043/up043.go:8`, `:13`.
+
+**Amended after slice 5a:** the slice 5a.1 addendum §4.2 (D187) replaces Reports clause 3 and the
+testify clause: either argument of `EqualFold` and `Compare` is checked, and testify's
+`EqualErrorf` and `ErrorContainsf` are matched like `EqualError` and `ErrorContains`.
 
 ### 6.5 `mustcall` (UP-19, SR-15; D155, D156, D178)
 
@@ -390,6 +408,12 @@ analysistest's `// want F:"nonNil[0]"` form.
   `internal/server/webui/webui.go:158, 162` (`template.Must(template.ParseFS(embedFS, …))`, fixed
   input). Upstream `up019/up019.go:25` (runtime input: `MustParse(s)`).
 
+**Amended after slice 5a:** the slice 5a.1 addendum §4.1 (D186) replaces the fixed-input message
+with three, picked in order: a file read (a `ParseFiles` or `ParseGlob` in the chain), a compiled-in
+template (a `text/template` or `html/template` `Must`), and any other `Must*`. The regexp and
+runtime-input messages are unchanged. The Evidence's diyddns `webui.go:158, 162` are runtime input
+(slice 5a plan ruling 31), not fixed input.
+
 ### 6.6 `mainexit` (UP-49, SR-6; D159)
 
 - **Exit calls:** `os.Exit`, `syscall.Exit`, `log.Fatal`/`Fatalf`/`Fatalln`, `(*log.Logger).Fatal*`,
@@ -417,6 +441,12 @@ analysistest's `// want F:"nonNil[0]"` form.
   `os.Exit(1)`; `cmd/diyddns-client/main.go:12` `os.Exit(run())` where `run` returns constants);
   upstream `up049/cmd/up049/main.go:14`.
 
+**Amended after slice 5a:** decode-once checks condition 1's `Execute` across the whole decoder
+set, not only in `main` or the exiting function (slice 5a plan ruling 33, `7067cf4`). For an
+`os.Exit` in `main` the unit is `main` plus every same-package function `main` calls directly, so
+the canonical `main` that calls `run()`, which calls `Execute`, and then `os.Exit(1)` is reported;
+an `os.Exit` in a callee keeps the unit `main` plus that callee (slice 5a final review, `05af689`).
+
 ### 6.7 `libloglevel` (GS-27; D179)
 
 - **Reports:** in a non-test file of a package not named `main`, whose file path has no `cmd`
@@ -434,6 +464,12 @@ analysistest's `// want F:"nonNil[0]"` form.
   the same `cmd/` boundary plus package `main`.
 - **Evidence:** 0/0/106 (diyddns, 37 files: 14 Info, 54 Warn, 38 Error; e.g.
   `internal/server/server.go:188`). Accepted churn: these are §7 violations.
+
+**Amended after slice 5a:** the `cmd` boundary is the package's import path below its module path
+(`pass.Pkg.Path()` without `pass.Module.Path` and its `/`; the whole import path when
+`pass.Module` is nil), not the absolute file path, which silenced every package of a checkout under
+any directory named `cmd`. forbidigo applies `(^|/)cmd/` to paths relative to `go.mod`, so the
+boundary is the same (slice 5a plan ruling 37, `42f78d3`).
 
 ### 6.8 `errstring` (UP-34, UP-41, UP-42)
 
@@ -750,6 +786,12 @@ that is harmless, because e2e sets its own `GOLANGCI_LINT_CACHE` per command (`e
 3. `task go:lint` a second time passes with the same output (the warm repo-local cache works).
 
 No RULES.md row changes.
+
+**Amended after slice 5a:** the cache path is a task var, `GCL_CACHE: '{{.ROOT_DIR}}/bin/gcl-cache'`,
+prefixed on each `bin/custom-gcl` command (`GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run`),
+not a top-level `env:`, because a task's `env:` loses to a `GOLANGCI_LINT_CACHE` already exported
+in the shell; `gcl:build` clears `{{.GCL_CACHE}}`, and `go:test` and `e2e` no longer see the
+variable (slice 5a final review, `5a0e4da`).
 
 ## 10. RULES.md
 

@@ -199,15 +199,20 @@ These are the gaps confirmed by the Phase 2 probe: every RULES.md UP row with Ph
 grouped by theme (GAP rows and the missing clauses of PARTIAL rows). Revive `string-format`
 could have covered several of them but races (Phase 2 D54), so they need analyzers.
 
-**Status:** designed in `docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185) and
-run as seven slices, 5a–5g, each with its own plan and local merge; 5c–5g each start from a design
-addendum (D152).
+**Status:** designed in `docs/designs/2026-10-16-go-tricorder-phase5-design.md` and its addendum
+`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md` (D152–D189), and run as seven slices,
+5a–5g, each with its own plan and local merge; 5c–5g each start from a design addendum (D152).
 - **Slice 5a done** (`docs/plans/2026-10-16-go-tricorder-phase5a-implementation.md`): the
   repo-local lint cache (D171); `exprident.Print`, `typeident.ImplementsError` and `Nillable`,
   and `panicident.IsMust`; the analyzers `typednilerr`, `logandreturn`, `errunwrap`,
   `errstrcmp`, `mustcall` (which replaces the planned `regexpinfunc`, D156), `mainexit`,
   `libloglevel`, `errstring` and `inband`; go-standards §5.4 settled for Go canon (D155), with
   §4.5 and §6.3 to match; UP-11 and UP-91 declined (D160, D163).
+- **Slice 5a.1 done** (`docs/plans/2026-10-16-go-tricorder-phase5a1-implementation.md`), from the
+  addendum `docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md`: `mustcall`'s file-read,
+  compiled-in-template and other-`Must*` messages (D186); `errstrcmp` on either argument of
+  `EqualFold`/`Compare` and testify's `EqualErrorf`/`ErrorContainsf` (D187); the Phase 5 design's
+  Status and "Amended after slice 5a" notes (D188).
 - **Naming:** getters without `Get` (UP-6); one-method interfaces named `-er` (UP-7);
   canonical method names and signatures (UP-8); plural package names (UP-11); constructor
   `NewT` → `New` (UP-13); names that repeat a receiver, param, result or variable type
@@ -283,9 +288,11 @@ Follow-ups (unscheduled):
   `template.Must(...)` needs no `//nolint:gochecknoglobals` (D178).
 - Folding forbidigo's slog patterns into `libloglevel` (D179).
 - Enabling revive `forbidden-call-in-wg-go` (parked by the slice 5b recon).
+- `mustcall`: report a package-level `template.Must(template.ParseFiles(…))` in library code (the
+  hoisted file read).
 - The golangci-lint cache-salt defect (`golangci-lint custom`'s version hash ignores
-  subdirectories, `pkg/commands/internal/dirhash.go:62`): jacaudi decides whether to report it
-  upstream (D171).
+  subdirectories, `pkg/commands/internal/dirhash.go:62`; D171): noted, not reported upstream
+  (jacaudi, 2026-10-16).
 - Fleet integration: a consumer that pins tricorder by `version:` without `path:` gets no plugin
   hash in the cache salt at all (source reading, not tested), so its lint cache must be cleared on
   every tricorder upgrade.

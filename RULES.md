@@ -5,8 +5,9 @@ enforces it, and its status. Generated on 2026-09-27 from the verified research 
 `docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42),
 `docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56),
 `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130),
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151) and
-`docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185).
+`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151),
+`docs/designs/2026-10-16-go-tricorder-phase5-design.md` and its addendum
+`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md` (D152–D189).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
