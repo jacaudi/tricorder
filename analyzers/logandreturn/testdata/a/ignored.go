@@ -65,6 +65,20 @@ func nestedAssign(fn func() error, ok bool) error {
 	return err
 }
 
+// A later assignment in the same statement that does not assign the error
+// does not undo the one that does.
+func siblingAssign(fn func() error, ok bool) error {
+	err := fn()
+	log.Print(err)
+	x := 0
+	if ok {
+		err = nil
+		x = 1
+	}
+	_ = x
+	return err
+}
+
 // The log and the return are in different statement lists.
 func lists(fn func() error) error {
 	err := fn()

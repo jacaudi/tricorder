@@ -179,8 +179,8 @@ func carries(info *types.Info, r ast.Expr, e *types.Var) bool {
 func assigns(info *types.Info, stmt ast.Stmt, v *types.Var) bool {
 	found := false
 	ast.Inspect(stmt, func(n ast.Node) bool {
-		if as, ok := n.(*ast.AssignStmt); ok {
-			found = slices.ContainsFunc(as.Lhs, func(lhs ast.Expr) bool { return stmtident.IsVar(info, lhs, v) })
+		if as, ok := n.(*ast.AssignStmt); ok && slices.ContainsFunc(as.Lhs, func(lhs ast.Expr) bool { return stmtident.IsVar(info, lhs, v) }) {
+			found = true
 		}
 		return !found
 	})
