@@ -40,6 +40,9 @@ func Containsf(t TestingT, s, contains any, msg string, args ...any) bool { retu
 // NotContains marks the test failed when s contains contains.
 func NotContains(t TestingT, s, contains any, msgAndArgs ...any) bool { return false }
 
+// NotContainsf marks the test failed when s contains contains.
+func NotContainsf(t TestingT, s, contains any, msg string, args ...any) bool { return false }
+
 // Equal marks the test failed when expected and actual are not equal.
 func Equal(t TestingT, expected, actual any, msgAndArgs ...any) bool { return false }
 
@@ -48,6 +51,9 @@ func Equalf(t TestingT, expected, actual any, msg string, args ...any) bool { re
 
 // NotEqual marks the test failed when expected and actual are equal.
 func NotEqual(t TestingT, expected, actual any, msgAndArgs ...any) bool { return false }
+
+// NotEqualf marks the test failed when expected and actual are equal.
+func NotEqualf(t TestingT, expected, actual any, msg string, args ...any) bool { return false }
 
 // Assertions holds the TestingT the methods report to.
 type Assertions struct{ t TestingT }
@@ -70,6 +76,9 @@ func (a *Assertions) Containsf(s, contains any, msg string, args ...any) bool { 
 // NotContains marks the test failed when s contains contains.
 func (a *Assertions) NotContains(s, contains any, msgAndArgs ...any) bool { return false }
 
+// NotContainsf marks the test failed when s contains contains.
+func (a *Assertions) NotContainsf(s, contains any, msg string, args ...any) bool { return false }
+
 // Equal marks the test failed when expected and actual are not equal.
 func (a *Assertions) Equal(expected, actual any, msgAndArgs ...any) bool { return false }
 
@@ -78,6 +87,9 @@ func (a *Assertions) Equalf(expected, actual any, msg string, args ...any) bool 
 
 // NotEqual marks the test failed when expected and actual are equal.
 func (a *Assertions) NotEqual(expected, actual any, msgAndArgs ...any) bool { return false }
+
+// NotEqualf marks the test failed when expected and actual are equal.
+func (a *Assertions) NotEqualf(expected, actual any, msg string, args ...any) bool { return false }
 
 // EqualError marks the test failed when theError's text is not errString.
 func (a *Assertions) EqualError(theError error, errString string, msgAndArgs ...any) bool {

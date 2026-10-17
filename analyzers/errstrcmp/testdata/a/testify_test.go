@@ -41,6 +41,7 @@ func TestTestifyValues(t *testing.T) {
 	err := errNotFound
 	assert.Contains(t, err.Error(), "not")                    // want `^error compared by its text;`
 	assert.NotContains(t, err.Error(), "not")                 // want `^error compared by its text;`
+	assert.NotContainsf(t, err.Error(), "not", "case %d", 1)  // want `^error compared by its text;`
 	assert.Containsf(t, err.Error(), "not", "case %d", 1)     // want `^error compared by its text;`
 	assert.Equal(t, err.Error(), "not found")                 // want `^error compared by its text;`
 	assert.Equal(t, "not found", err.Error())                 // want `^error compared by its text;`
@@ -62,13 +63,14 @@ func TestTestifyValues(t *testing.T) {
 	a.NotEqual("not found", err.Error())             // want `^error compared by its text;`
 	a.Equalf("not found", err.Error(), "case %d", 1) // want `^error compared by its text;`
 	r := require.New(t)
-	r.Contains(err.Error(), "not")                   // want `^error compared by its text;`
-	r.NotContains(err.Error(), "not")                // want `^error compared by its text;`
-	r.Containsf(err.Error(), "not", "case %d", 1)    // want `^error compared by its text;`
-	r.Equal(err.Error(), "not found")                // want `^error compared by its text;`
-	r.Equal("not found", err.Error())                // want `^error compared by its text;`
-	r.NotEqual("not found", err.Error())             // want `^error compared by its text;`
-	r.Equalf("not found", err.Error(), "case %d", 1) // want `^error compared by its text;`
+	r.Contains(err.Error(), "not")                      // want `^error compared by its text;`
+	r.NotContains(err.Error(), "not")                   // want `^error compared by its text;`
+	r.Containsf(err.Error(), "not", "case %d", 1)       // want `^error compared by its text;`
+	r.Equal(err.Error(), "not found")                   // want `^error compared by its text;`
+	r.Equal("not found", err.Error())                   // want `^error compared by its text;`
+	r.NotEqual("not found", err.Error())                // want `^error compared by its text;`
+	r.NotEqualf("not found", err.Error(), "case %d", 1) // want `^error compared by its text;`
+	r.Equalf("not found", err.Error(), "case %d", 1)    // want `^error compared by its text;`
 }
 
 // An error's text through a strings fold or a := variable is the same text.

@@ -35,6 +35,9 @@ func Containsf(t TestingT, s, contains any, msg string, args ...any) {}
 // NotContains stops the test when s contains contains.
 func NotContains(t TestingT, s, contains any, msgAndArgs ...any) {}
 
+// NotContainsf stops the test when s contains contains.
+func NotContainsf(t TestingT, s, contains any, msg string, args ...any) {}
+
 // Equal stops the test when expected and actual are not equal.
 func Equal(t TestingT, expected, actual any, msgAndArgs ...any) {}
 
@@ -43,6 +46,9 @@ func Equalf(t TestingT, expected, actual any, msg string, args ...any) {}
 
 // NotEqual stops the test when expected and actual are equal.
 func NotEqual(t TestingT, expected, actual any, msgAndArgs ...any) {}
+
+// NotEqualf stops the test when expected and actual are equal.
+func NotEqualf(t TestingT, expected, actual any, msg string, args ...any) {}
 
 // Assertions holds the TestingT the methods report to.
 type Assertions struct{ t TestingT }
@@ -59,6 +65,9 @@ func (a *Assertions) Containsf(s, contains any, msg string, args ...any) {}
 // NotContains stops the test when s contains contains.
 func (a *Assertions) NotContains(s, contains any, msgAndArgs ...any) {}
 
+// NotContainsf stops the test when s contains contains.
+func (a *Assertions) NotContainsf(s, contains any, msg string, args ...any) {}
+
 // Equal stops the test when expected and actual are not equal.
 func (a *Assertions) Equal(expected, actual any, msgAndArgs ...any) {}
 
@@ -67,6 +76,9 @@ func (a *Assertions) Equalf(expected, actual any, msg string, args ...any) {}
 
 // NotEqual stops the test when expected and actual are equal.
 func (a *Assertions) NotEqual(expected, actual any, msgAndArgs ...any) {}
+
+// NotEqualf stops the test when expected and actual are equal.
+func (a *Assertions) NotEqualf(expected, actual any, msg string, args ...any) {}
 
 // EqualError stops the test when theError's text is not errString.
 func (a *Assertions) EqualError(theError error, errString string, msgAndArgs ...any) {}
