@@ -17,7 +17,7 @@ func main() { //nolint:tricorder // versionvars: incidental, not UP-50 evidence
 	mustRun(ctx)
 }
 
-func mustRun(ctx context.Context) {
+func mustRun(ctx context.Context) { //nolint:tricorder // ctxerr: incidental, not UP-55 evidence
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if err := run(ctx); err != nil {

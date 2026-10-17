@@ -212,6 +212,7 @@ thelper up118/up118_test.go:7
 tricorder/chandir up063/up063.go:10
 tricorder/chandir up063/up063.go:5
 tricorder/cobractx up054/cmd/up054.go:15
+tricorder/ctxerr up055/up055.go:7
 tricorder/ctxtype up053/up053.go:23
 tricorder/ctxtype up053/up053.go:7
 tricorder/errstrcmp up043/up043.go:13

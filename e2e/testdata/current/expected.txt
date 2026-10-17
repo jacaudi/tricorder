@@ -13,6 +13,7 @@ cobraout: cobraout.go:15
 cobraout: cobraout.go:22
 cobrarune: cobra.go:8
 cobravar: cobravar.go:5
+ctxerr: ctxerr.go:7
 ctxname: ctx.go:5
 ctxname: ctx.go:9
 ctxtype: ctxtype.go:12

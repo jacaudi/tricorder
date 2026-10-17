@@ -19,6 +19,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/cobraout"
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/cobravar"
+	"github.com/jacaudi/tricorder/analyzers/ctxerr"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/ctxtype"
 	"github.com/jacaudi/tricorder/analyzers/deletefunc"
@@ -81,6 +82,7 @@ func All() []*analysis.Analyzer {
 		cobraout.Analyzer,
 		cobrarune.Analyzer,
 		cobravar.Analyzer,
+		ctxerr.Analyzer,
 		ctxname.Analyzer,
 		ctxtype.Analyzer,
 		deletefunc.Analyzer,
