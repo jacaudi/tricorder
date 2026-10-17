@@ -157,8 +157,8 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   - `e2e/testdata/upstream/expected.txt` is only ever written by
     `go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update`.
     Never hand-edit it. It stays at 235 lines through this slice (addendum §4.1, §4.2).
-  - `e2e/testdata/current/expected.txt` is hand-maintained. Each task gives its full new content;
-    replace the whole file with it.
+  - `e2e/testdata/current/expected.txt` is hand-maintained; no task in this slice changes it
+    (addendum §4.1, §4.2).
 - **Config.** No task changes `config/golangci.yml`. Never enable revive `string-format`,
   `gofumpt`, `gci`, `funcorder`, `decorder` or revive `bare-return`.
 - **Analyzer boundaries (design D65, D94, D96, D106, D110, D136, D170).** An analyzer imports only
@@ -560,7 +560,7 @@ rtk proxy go test -count=1 ./analyzers/mustcall
 Expected: the command fails, and its output contains each of these lines, in any order (other lines may appear too):
 
 ```
---- FAIL: TestMustcall (0.32s)
+--- FAIL: TestMustcall (0.34s)
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:108:9: diagnostic "… runs inside ParseFiles on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^… reads files relative to the working directory inside ParseFiles; embed them with //go:embed and parse once with template\.ParseFS in a package-level var, or call the error-returning form and return the error \(Google style: Must functions\)$`
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:112:9: diagnostic "… runs inside ParseGlob on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^… reads files relative to the working directory inside ParseGlob;`
     analysistest.go:656: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/mustcall/testdata/a/a.go:116:9: diagnostic "… runs inside HTMLParseFiles on input fixed at build time; build it once in a package-level var so a bad input fails at startup and in go test (Google style: Must functions)" does not match pattern `^… reads files relative to the working directory inside HTMLParseFiles;`
@@ -629,8 +629,9 @@ with
 }
 
 // readsFiles reports whether the fixed inputs es call ParseFiles or ParseGlob
-// of text/template or html/template, as a function or a method. A fixed input
-// holds no function literal, so every call in it is part of the chain.
+// of text/template or html/template, as a function or a method. Every call in
+// a fixed input is part of the chain, except inside a constant expression such
+// as an unsafe.Sizeof operand, which the fixed-input test never walks.
 func readsFiles(info *types.Info, es []ast.Expr) bool {
 	found := false
 	for _, e := range es {
@@ -982,7 +983,7 @@ rtk proxy go test -count=1 ./analyzers/errstrcmp
 Expected: the command fails, and its output contains each of these lines, in any order (other lines may appear too):
 
 ```
---- FAIL: TestErrstrcmp (0.32s)
+--- FAIL: TestErrstrcmp (0.33s)
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/a.go:50: no diagnostic was reported matching `^error compared by its text;`
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/a.go:52: no diagnostic was reported matching `^error compared by its text;`
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/a.go:53: no diagnostic was reported matching `^error compared by its text;`
@@ -1004,7 +1005,7 @@ Expected: the command fails, and its output contains each of these lines, in any
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:30: no diagnostic was reported matching `^error compared by its text;`
     analysistest.go:713: ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1/analyzers/errstrcmp/testdata/a/testify_test.go:31: no diagnostic was reported matching `^error compared by its text;`
 FAIL
-FAIL	github.com/jacaudi/tricorder/analyzers/errstrcmp	0.598s
+FAIL	github.com/jacaudi/tricorder/analyzers/errstrcmp	0.605s
 FAIL
 ```
 
@@ -1525,6 +1526,12 @@ From plan gate 1 (2026-10-16). B1 (an `EqualFold(pair())` spread call indexed `A
 panicked) is fixed in Task 2's code and pinned by the `spread` fixture; minors 1–5 are folded into
 the rulings and steps above.
 
-1. **Minor, style.** `readsFiles` uses a `found` flag with `ast.Inspect`; `slices.ContainsFunc` with
-   an early-returning `ast.Preorder` loop would be the tree's tighter idiom. Lint-clean either way;
-   kept as the reference built it.
+1. **Minor, wording (pass 2).** The TR-mustcall row says "four messages" next to the regexp
+   compile, which has a fifth; "four `Must*`-call messages" would be exact. The text follows the
+   addendum; kept.
+2. **For jacaudi (addendum scope, pass 2).** After Task 3 the Phase 5 design's Status says Approved,
+   but §15 still opens "To be agreed with jacaudi … Proposed", and §10.3's UP-43 cell lacks the `…f`
+   assertions. Both are outside addendum §4.3's source map; a one-line note each in a later docs
+   change.
+(Pass 1's style note on `readsFiles` was withdrawn in pass 2: its `found` flag with `ast.Inspect`
+is the tree's own convention.)
