@@ -3,16 +3,12 @@ package nogoinctor
 import (
 	"go/ast"
 	"go/types"
-	"regexp"
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/ctorident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
-
-// constructorName matches NewFoo, New2, New_x and lowercase newFoo; the bare
-// name New is checked separately so that a function named new is not matched.
-var constructorName = regexp.MustCompile(`^[Nn]ew[A-Z0-9_]`)
 
 // Analyzer reports goroutines started directly in New* functions and Build methods.
 var Analyzer = &analysis.Analyzer{
@@ -23,27 +19,16 @@ var Analyzer = &analysis.Analyzer{
 }
 
 func run(pass *analysis.Pass) (any, error) {
-	if pass.Pkg.Name() == "main" {
-		return nil, nil
-	}
 	for _, f := range scope.Files(pass, false) {
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil || !inScope(fn) {
+			if !ok || fn.Body == nil || !ctorident.Library(pass.Pkg, fn) {
 				continue
 			}
 			check(pass, fn)
 		}
 	}
 	return nil, nil
-}
-
-// inScope reports whether fn is a New* function (no receiver) or a method named Build.
-func inScope(fn *ast.FuncDecl) bool {
-	if fn.Recv == nil {
-		return fn.Name.Name == "New" || constructorName.MatchString(fn.Name.Name)
-	}
-	return fn.Name.Name == "Build"
 }
 
 func check(pass *analysis.Pass, fn *ast.FuncDecl) {

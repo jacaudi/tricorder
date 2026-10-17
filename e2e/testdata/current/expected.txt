@@ -25,6 +25,7 @@ errunwrap: errunwrap.go:4
 fatalloop: fatalloop_test.go:8
 flagname: flagname.go:7
 gofatal: gofatal_test.go:11
+golife: golife.go:4
 httptimeout: net.go:9
 inband: inband.go:9
 integtag: x_integration_test.go:1
