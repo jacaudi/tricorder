@@ -41,6 +41,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/minmaxloop"
 	"github.com/jacaudi/tricorder/analyzers/mustcall"
 	"github.com/jacaudi/tricorder/analyzers/newval"
+	"github.com/jacaudi/tricorder/analyzers/nocopy"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
 	"github.com/jacaudi/tricorder/analyzers/oncefunc"
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
@@ -98,6 +99,7 @@ func All() []*analysis.Analyzer {
 		minmaxloop.Analyzer,
 		mustcall.Analyzer,
 		newval.Analyzer,
+		nocopy.Analyzer,
 		nogoinctor.Analyzer,
 		oncefunc.Analyzer,
 		optionstyle.Analyzer,

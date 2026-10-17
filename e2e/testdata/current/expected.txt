@@ -38,6 +38,7 @@ minmaxloop: minmaxloop.go:5
 mustcall: mustcall.go:6
 newval: gated.go:20
 newval: gated.go:7
+nocopy: nocopy.go:7
 nogoinctor: ctor.go:8
 oncefunc: oncefunc.go:12
 optionstyle: optionstyle.go:9
