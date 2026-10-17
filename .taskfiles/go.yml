@@ -3,6 +3,11 @@
 # binary built with the tricorder plugin, because the stock binary cannot load it.
 version: '3'
 
+env:
+  # Repo-local lint cache: golangci-lint custom's version hash ignores subdirectories, so a
+  # rebuilt plugin would reuse stale issues and facts from a shared cache (D171).
+  GOLANGCI_LINT_CACHE: '{{.ROOT_DIR}}/bin/gcl-cache'
+
 tasks:
   ci:
     desc: All Go checks
@@ -32,6 +37,7 @@ tasks:
     cmds:
       # Clones golangci-lint over the network; sources/generates skip it when nothing changed.
       - golangci-lint custom
+      - rm -rf bin/gcl-cache
 
   lint:
     desc: golangci-lint with the tricorder plugin
