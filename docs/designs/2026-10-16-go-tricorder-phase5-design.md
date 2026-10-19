@@ -721,6 +721,13 @@ specs come from the recon; the addendum may merge or rename them.
   (UP-73), `typealias` (UP-81), `ptrparam` (UP-71).
 - Shared: a printed-operand helper over `printf.Result`.
 
+**Amended by the slice 5c addendum**
+([`2026-10-18-go-tricorder-phase5c-addendum.md`](2026-10-18-go-tricorder-phase5c-addendum.md),
+D190–D202, approved 2026-10-18): UP-90 is declined; `printfstyle` reads `printf.Result.Kind`
+without a fact of its own (amends D169 for it); the shapes above are specified and narrowed there
+(D191–D200), with the helpers `internal/printident`, `internal/optionident` and
+`objident.UsedAsValues`.
+
 ### 8.2 Slice 5d — tests (6 rows)
 
 - `gotwant` (UP-115): stdlib `t.Error*`/`Fatal*` constant messages with "expected"/"actual", or
@@ -1023,6 +1030,11 @@ slice plan's header, replacing `<x>` with the slice letter (Phase 4 §14's contr
 - **Between slices:** each run ends with its handoff (the Rulings list and the go-standards text
   diff). jacaudi starts the next session; for 5c–5g that session starts with the slice's addendum
   (D152).
+
+**Amended by the slice 5c addendum (D202):** `origin` now exists (github.com/jacaudi/tricorder,
+private, owned by jacaudi). The run never pushes and opens no PR; "Direct push to base branch:
+never" holds during the run, and after the handoff jacaudi may ask in a later attended message for
+`main` to be pushed.
 
 ## 16. Open questions and unverified claims
 
