@@ -88,3 +88,22 @@ func isString(t types.Type) bool {
 	b, ok := t.Underlying().(*types.Basic)
 	return ok && b.Info()&types.IsString != 0
 }
+
+// TextMethod returns the method fmt prints a t value through when no
+// Format method or %#v intervenes: "Error" or "String", checked in fmt's
+// order, when t's method set has Error() string or String() string, else "".
+func TextMethod(t types.Type) string {
+	ms := types.NewMethodSet(t)
+	for _, name := range []string{"Error", "String"} {
+		sel := ms.Lookup(nil, name)
+		if sel == nil {
+			continue
+		}
+		sig, ok := sel.Type().(*types.Signature)
+		if ok && sig.Params().Len() == 0 && sig.Results().Len() == 1 &&
+			types.Identical(sig.Results().At(0).Type(), types.Typ[types.String]) {
+			return name
+		}
+	}
+	return ""
+}

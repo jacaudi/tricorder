@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
 	"path/filepath"
 	"reflect"
@@ -103,4 +105,60 @@ func withFuncs(t *testing.T, name string) {
 		names := reflect.ValueOf(printf.Analyzer.Flags.Lookup("funcs").Value)
 		names.SetMapIndex(reflect.ValueOf(name), reflect.Value{})
 	})
+}
+
+func TestTextMethod(t *testing.T) {
+	const src = `package p
+
+type Value struct{}
+
+func (Value) String() string { return "" }
+
+type Ptr struct{}
+
+func (*Ptr) String() string { return "" }
+
+type Both struct{}
+
+func (Both) String() string { return "" }
+
+func (Both) Error() string { return "" }
+
+type Arg struct{}
+
+func (Arg) String(n int) string { return "" }
+
+type Stringer interface{ String() string }
+`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := new(types.Config).Check("p", fset, []*ast.File{f}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := func(name string) types.Type { return pkg.Scope().Lookup(name).Type() }
+	tests := []struct {
+		name string
+		t    types.Type
+		want string
+	}{
+		{name: "value_method", t: named("Value"), want: "String"},
+		{name: "pointer_method_on_the_value", t: named("Ptr"), want: ""},
+		{name: "pointer_method_on_the_pointer", t: types.NewPointer(named("Ptr")), want: "String"},
+		{name: "Error_before_String", t: named("Both"), want: "Error"},
+		{name: "String_with_a_parameter", t: named("Arg"), want: ""},
+		{name: "interface", t: named("Stringer"), want: "String"},
+		{name: "error", t: types.Universe.Lookup("error").Type(), want: "Error"},
+		{name: "string", t: types.Typ[types.String], want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := TextMethod(tt.t); got != tt.want {
+				t.Errorf("TextMethod(%s) = %q, want %q", tt.t, got, tt.want)
+			}
+		})
+	}
 }

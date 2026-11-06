@@ -107,18 +107,7 @@ func printsText(t types.Type) bool {
 	if types.Identical(t.Underlying(), types.NewSlice(types.Typ[types.Byte])) {
 		return true
 	}
-	return textMethod(t, "Error") || textMethod(t, "String")
-}
-
-// textMethod reports whether t's method set has the method name() string.
-func textMethod(t types.Type, name string) bool {
-	sel := types.NewMethodSet(t).Lookup(nil, name)
-	if sel == nil {
-		return false
-	}
-	sig, ok := sel.Type().(*types.Signature)
-	return ok && sig.Params().Len() == 0 && sig.Results().Len() == 1 &&
-		types.Identical(sig.Results().At(0).Type(), types.Typ[types.String])
+	return printident.TextMethod(t) != ""
 }
 
 // constVar reports, once at its declaration, a variable that holds the
