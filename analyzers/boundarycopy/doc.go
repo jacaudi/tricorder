@@ -7,7 +7,8 @@
 //
 // Constructors, struct literals, unlocked returns (Uber's "be wary" is
 // judgement there) and copies are not reported. On go1.21+ files the message
-// names slices.Clone or maps.Clone.
+// names slices.Clone or maps.Clone when the package name is free or imported
+// at the report.
 //
 // Known false positive (D153): a setter documented as taking ownership of its
 // argument. Suppress it with //nolint:tricorder // boundarycopy: <why>.

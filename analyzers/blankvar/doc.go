@@ -7,7 +7,7 @@
 // An assertion is reported, at any level, when v is &T{…}, a non-empty
 // composite literal, or a call that is not a conversion and returns a value
 // that is not an interface, new(T) included; nil, conversions and T{} are
-// zero-value forms. A placeholder is a package-level var _ = x of an
+// not reported. A placeholder is a package-level var _ = x of an
 // identifier or selector, a package-level var _ T with no value, or, in a
 // function, _ = x of a local variable. Not placeholders: var _ = f(), which
 // runs f; var _ T of an array type, which can assert a constant relation in

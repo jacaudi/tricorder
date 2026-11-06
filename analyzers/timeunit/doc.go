@@ -5,7 +5,8 @@
 // name the unit (Uber: use time to handle time; Phase 5c addendum §5.7).
 //
 // A name has a unit when its last camel-case word, a run of capitals counting
-// as one (timeoutMS), is a unit of time such as ms, sec or minutes. Constants
+// as one (timeoutMS), or the part after its last underscore (TIMEOUT_MS), is
+// a unit of time such as ms, sec or minutes. Constants
 // of a const block that uses iota, loop variables and variables assigned from
 // a time.Time's Unix methods, which revive epoch-naming reports, are skipped.
 // A declaration in this package is reported where it is declared. A field or

@@ -15,7 +15,7 @@ import (
 // Analyzer reports a type alias that is not a migration aid.
 var Analyzer = &analysis.Analyzer{
 	Name: "typealias",
-	Doc:  "reports a type alias of a predeclared type, a type literal or a type of this package; declare a defined type or use the type (Google style: type aliases)",
+	Doc:  "reports a type alias of a predeclared type, a type literal other than a pointer or a type of this package; declare a defined type or use the type (Google style: type aliases)",
 	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-typealias",
 	Run:  run,
 }

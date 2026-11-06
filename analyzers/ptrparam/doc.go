@@ -7,8 +7,8 @@
 //
 // Function declarations and function literals bound to a local variable that
 // is only called are checked. Signatures fixed elsewhere are skipped: methods
-// matching an interface of a directly imported package or of this package,
-// functions used as values, unbound function literals, and option
+// matching an exported interface of a directly imported package, or any
+// interface of this package, functions used as values, unbound function literals, and option
 // constructors (optionstyle's). Pointers to maps, channels and non-alias
 // interfaces are gocritic's ptrToRefParam.
 //

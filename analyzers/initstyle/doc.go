@@ -6,7 +6,8 @@
 // struct or array.
 //
 // Grouped var ( … ) blocks, multi-name declarations and typed declarations
-// are not reported. x := T{} is not reported for an empty map literal, and
+// are not reported by the declaration clauses (new of a slice, map or chan
+// type is reported wherever it appears). x := T{} is not reported for an empty map literal, and
 // empty slice literals, var s = []T{} included, are left to revive
 // enforce-slice-style, which asks for a nil slice. Protobuf messages, which
 // declare ProtoReflect, are filled field by field as Google best practices

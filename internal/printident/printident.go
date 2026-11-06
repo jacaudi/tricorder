@@ -39,7 +39,7 @@ type Call struct {
 // method expression's receiver is a leading argument. Split reports false
 // for every other call, including a call through a func value, a call whose
 // one argument is a multi-value call, and a function that printf's -funcs
-// flag names whatever its signature.
+// flag names but whose signature does not fit.
 func Split(info *types.Info, res *printf.Result, call *ast.CallExpr) (Call, bool) {
 	fn, ok := typeutil.Callee(info, call).(*types.Func)
 	if !ok {
@@ -89,9 +89,10 @@ func isString(t types.Type) bool {
 	return ok && b.Info()&types.IsString != 0
 }
 
-// TextMethod returns the method fmt prints a t value through when no
-// Format method or %#v intervenes: "Error" or "String", checked in fmt's
-// order, when t's method set has Error() string or String() string, else "".
+// TextMethod returns the method fmt prints a t value through for %v, %s, %q,
+// %x and %X and for print-kind calls, when no Format method or %#v
+// intervenes: "Error" or "String", checked in fmt's order, when t's method
+// set has Error() string or String() string, else "".
 func TextMethod(t types.Type) string {
 	ms := types.NewMethodSet(t)
 	for _, name := range []string{"Error", "String"} {

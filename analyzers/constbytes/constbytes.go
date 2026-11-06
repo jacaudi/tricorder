@@ -113,7 +113,7 @@ func escapes(info *types.Info, conv *ast.CallExpr, stack []ast.Node, body *ast.B
 // it.
 func escapingArg(info *types.Info, call *ast.CallExpr, k int) bool {
 	if k < 0 {
-		return false // the callee itself, as in []byte("x")[0]
+		return false // the callee itself, not an argument (unreachable in type-checked code)
 	}
 	if objident.Builtin(info, call, "append") {
 		return k > 0 && (!call.Ellipsis.IsValid() || k < len(call.Args)-1)

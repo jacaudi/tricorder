@@ -123,7 +123,7 @@ with the baseline it ships.
 | `objident` | the object an expression or call denotes: predeclared identifiers, package-level functions, what a written name would denote; functions used as values |
 | `optionident` | functional-option types |
 | `panicident` | functions that recover a panic, and the `Must*` functions allowed to panic |
-| `printident` | a print or printf call's format and operands, and the operand each format directive takes |
+| `printident` | a print or printf call's format and operands, and the operand each format directive takes, and the method fmt prints an operand through |
 | `scope` | the files a rule inspects: never generated files; test files only when the rule asks |
 | `stmtident` | shared statement shapes: index loops over a slice, statement lists and a node's own list, `goto` |
 | `testident` | calls on the testing package's types, calls that stop a test, testify's assertion packages |
