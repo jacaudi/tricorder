@@ -30,9 +30,16 @@ const (
 // &x, or a non-constant one whose &x is in the next statement.
 var Analyzer = &analysis.Analyzer{
 	Name: "newval",
-	Doc:  "reports a variable declared only to take its address; use new(expr) (Go 1.26)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-newval",
-	Run:  run,
+	Doc: `reports a variable declared only to take its address; use new(expr)
+
+Suggest new(expr) for a variable declared only to take its address: x :=
+<constant> or var x = <constant> at any distance, or a non-constant
+initializer whose &x is in the next statement (Go 1.26; fix for basic literals
+in := only)
+
+(Go 1.26)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-newval",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

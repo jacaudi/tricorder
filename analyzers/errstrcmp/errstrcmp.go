@@ -21,9 +21,18 @@ const message = "error compared by its text; compare with errors.Is or errors.As
 // Analyzer reports an error distinguished by its Error() text.
 var Analyzer = &analysis.Analyzer{
 	Name: "errstrcmp",
-	Doc:  "reports an error compared by its Error() text; compare with errors.Is or errors.As (Google style: error structure)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errstrcmp",
-	Run:  run,
+	Doc: `reports an error compared by its Error() text; use errors.Is or errors.As
+
+Error distinguished by its Error() text: an operand of ==/!=, a switch tag, or
+the first argument of a strings matcher (either argument of
+EqualFold/Compare), directly, through strings.ToLower/ToUpper/TrimSpace or one
+:= variable; testify EqualError/ErrorContains and their …f forms,
+Contains/NotContains with the error text as the container, Equal/NotEqual with
+it as either value; _test.go files included
+
+(Google style: error structure)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errstrcmp",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

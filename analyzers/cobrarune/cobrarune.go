@@ -14,9 +14,11 @@ const message = "Run swallows errors; use RunE and return the error (go-standard
 // Analyzer reports cobra.Command values that set Run instead of RunE.
 var Analyzer = &analysis.Analyzer{
 	Name: "cobrarune",
-	Doc:  "reports a cobra.Command that sets Run instead of RunE (go-standards §6)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobrarune",
-	Run:  run,
+	Doc: `reports a cobra.Command that sets Run instead of RunE
+
+(go-standards §6)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobrarune",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

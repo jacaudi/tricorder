@@ -15,9 +15,20 @@ import (
 // Analyzer reports a pointer receiver on a map, channel or function type.
 var Analyzer = &analysis.Analyzer{
 	Name: "refrecv",
-	Doc:  "reports a pointer receiver on a map, chan or func type that no method reassigns; use a value receiver (Go code review comments: receiver type)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-refrecv",
-	Run:  run,
+	Doc: `reports a pointer receiver on a map, chan or func type that no method reassigns
+
+Pointer receiver on a type whose underlying type is a map, channel or
+function, when no method of the type assigns through its pointer receiver (*r
+= …, or *r as a range key or value) or passes it on (any use other than *r,
+r.x, r == nil and r != nil: passing the receiver on, as a decoder's
+json.Unmarshal(b, (*map[string]string)(r)) does, counts as a reassignment,
+narrowing design §7.6), once per type at its first such method; slices skipped
+
+Use a value receiver.
+
+(Go code review comments: receiver type)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-refrecv",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

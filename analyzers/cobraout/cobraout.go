@@ -11,9 +11,14 @@ import (
 // SilenceUsage.
 var Analyzer = &analysis.Analyzer{
 	Name: "cobraout",
-	Doc:  "reports a cobra handler that writes to os.Stdout, os.Stderr, fmt.Print* or print, and a root command run without SilenceUsage (go-standards §6, §6.3)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobraout",
-	Run:  run,
+	Doc: `reports a cobra handler that writes to os.Stdout or os.Stderr, and a root command run without SilenceUsage
+
+Cobra handler that writes to os.Stdout, os.Stderr, fmt.Print* or print; root
+command executed without SilenceUsage: true
+
+(go-standards §6, §6.3)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobraout",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

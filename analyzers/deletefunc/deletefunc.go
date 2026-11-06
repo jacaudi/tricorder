@@ -25,9 +25,14 @@ const perIteration = "go1.22"
 // maps.DeleteFunc replaces.
 var Analyzer = &analysis.Analyzer{
 	Name: "deletefunc",
-	Doc:  "reports a map loop that deletes only the entries matching a condition; use maps.DeleteFunc (Go 1.21)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-deletefunc",
-	Run:  run,
+	Doc: `reports a map loop that deletes only the matching entries; use maps.DeleteFunc
+
+Map loop that deletes only the entries matching a condition → maps.DeleteFunc
+(no auto-fix)
+
+(Go 1.21)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-deletefunc",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

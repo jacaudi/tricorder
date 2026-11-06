@@ -16,9 +16,21 @@ import (
 // literal run by sync.WaitGroup.Go or errgroup's Go or TryGo.
 var Analyzer = &analysis.Analyzer{
 	Name: "gofatal",
-	Doc:  "reports t.Fatal, t.FailNow, t.Skip or a testify require assertion directly in a function literal run by sync.WaitGroup.Go or errgroup's Go or TryGo, where it ends only that goroutine (Google best practices: don't call t.Fatal from separate goroutines)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-gofatal",
-	Run:  run,
+	Doc: `reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go or errgroup
+
+A call that stops the test (FailNow, Fatal, Fatalf, SkipNow, Skip or Skipf on
+a testing type; any testify require function or method except require.New and
+the require.TestingT methods other than FailNow, which do not stop the test
+(narrows design §5.0 and plan ruling 9); assert.FailNow / FailNowf) directly
+in the body of a function literal passed to (*sync.WaitGroup).Go or errgroup's
+Go / TryGo, not inside a nested function literal; go statements are left to
+govet testinggoroutine and SA2002; _test.go files included
+
+The call ends only that goroutine, not the test.
+
+(Google best practices: don't call t.Fatal from separate goroutines)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-gofatal",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

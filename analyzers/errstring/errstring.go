@@ -18,9 +18,18 @@ import (
 // starts with filler, and a %w that is not at the end of its format.
 var Analyzer = &analysis.Analyzer{
 	Name: "errstring",
-	Doc:  `reports a constant error string ending in "?", a wrap starting with "failed to" or similar, and %w not at the end of the format (Go code review comments: error strings; Uber: error wrapping; Google best practices: placement of %w)`,
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errstring",
-	Run:  run,
+	Doc: `reports an error string ending in "?", a wrap starting with "failed to", and %w not at the end of the format
+
+Constant errors.New / fmt.Errorf string ending in ?; a wrap (%w, or %v of an
+error) whose text starts with failed to, failed, error, err:, unable to or
+could not; %w not at the end of the format, except a package-level sentinel
+wrapped as a category (a format whose verbs do not match its operands is
+checked for ? only)
+
+(Go code review comments: error strings; Uber: error wrapping; Google best
+practices: placement of %w)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errstring",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

@@ -17,9 +17,11 @@ const message = "tls.Config allows TLS below 1.3; set MinVersion: tls.VersionTLS
 // constant below TLS 1.3.
 var Analyzer = &analysis.Analyzer{
 	Name: "tlsfloor",
-	Doc:  "reports a tls.Config whose MinVersion is missing or below TLS 1.3 (go-standards §15.1)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-tlsfloor",
-	Run:  run,
+	Doc: `reports a tls.Config whose MinVersion is missing or below TLS 1.3
+
+(go-standards §15.1)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-tlsfloor",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

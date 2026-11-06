@@ -25,9 +25,14 @@ const gate = "go1.22"
 // x, which x = cmp.Or(x, d, ...) replaces.
 var Analyzer = &analysis.Analyzer{
 	Name: "cmpor",
-	Doc:  "reports a zero-value default written as an if statement; use cmp.Or (Go 1.22)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cmpor",
-	Run:  run,
+	Doc: `reports a zero-value default written as an if statement; use cmp.Or
+
+if x == <zero> { x = d } default on a local, singly or in a chain → cmp.Or (no
+auto-fix)
+
+(Go 1.22)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cmpor",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

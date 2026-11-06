@@ -15,9 +15,24 @@ import (
 // placeholder that silences the compiler.
 var Analyzer = &analysis.Analyzer{
 	Name: "blankvar",
-	Doc:  "reports an interface assertion var _ I = v that builds a value instead of using the zero value (Uber: verify interface compliance), and a var _ = x, var _ T or _ = x placeholder that silences the compiler (Effective Go: the blank identifier)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-blankvar",
-	Run:  run,
+	Doc: `reports an interface assertion var _ I = v that builds a value, and a var _ = x, var _ T or _ = x placeholder that silences the compiler
+
+Interface assertion var _ I = v (at any level; I an interface type, not a type
+parameter) whose v builds a value: &T{…}, new(T), a non-empty composite
+literal, or a call that is not a conversion and returns a non-interface value
+→ the zero value ((*T)(nil), T{}, T(nil), T(0), T("") or T(false), by v's
+type); nil, conversions and T{} are not reported. Debug placeholder that
+silences the compiler: a package-level var _ = x with x an identifier or
+selector, a package-level var _ T with no value, or a function-scope _ = x of
+a local variable → use x or delete it. Not reported: var _ = f() (a side
+effect), var _ T of an array type (an array-length assertion), _ = x[i] (a
+bounds-check hint), _ = p of a parameter, result or receiver (it marks p
+unused on purpose), and specs or assignments with more than one name; _test.go
+files included
+
+(Uber: verify interface compliance; Effective Go: the blank identifier)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-blankvar",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

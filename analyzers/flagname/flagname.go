@@ -15,9 +15,11 @@ import (
 // or a shorthand of more than one ASCII character.
 var Analyzer = &analysis.Analyzer{
 	Name: "flagname",
-	Doc:  "reports a pflag flag whose name is not kebab-case or whose shorthand is more than one ASCII character (go-standards §6)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-flagname",
-	Run:  run,
+	Doc: `reports a pflag flag whose name is not kebab-case or whose shorthand is longer than one ASCII character
+
+(go-standards §6)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-flagname",
+	Run: run,
 }
 
 var kebab = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)

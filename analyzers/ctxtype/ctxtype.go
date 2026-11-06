@@ -14,9 +14,17 @@ import (
 // Analyzer reports custom context interfaces and parameters.
 var Analyzer = &analysis.Analyzer{
 	Name: "ctxtype",
-	Doc:  "reports an interface that includes context.Context, and a parameter of a custom context type; take a context.Context (Google style: custom contexts)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxtype",
-	Run:  run,
+	Doc: `reports an interface that includes context.Context, and a parameter of a custom context type
+
+Named interface declared in the package, other than context.Context, that
+embeds context.Context or whose method set includes all of its methods; a
+parameter of a function, method or function literal (not a receiver) whose
+type, after one pointer, is a named type declared in the package whose value
+or pointer implements context.Context → take ctx context.Context
+
+(Google style: custom contexts)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxtype",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

@@ -13,9 +13,11 @@ import (
 // assert or require package.
 var Analyzer = &analysis.Analyzer{
 	Name: "testifymix",
-	Doc:  "reports a stdlib assertion (t.Error, t.Fatal, t.Fail and their variants) in a test file that imports testify's assert or require (go-standards §8.2)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testifymix",
-	Run:  run,
+	Doc: `reports a stdlib assertion in a test file that imports testify's assert or require
+
+(go-standards §8.2)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testifymix",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

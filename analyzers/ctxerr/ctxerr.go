@@ -19,9 +19,30 @@ import (
 // the context's Err or calls a context-taking function that can fail.
 var Analyzer = &analysis.Analyzer{
 	Name: "ctxerr",
-	Doc:  "reports a function that takes a context.Context and returns no error but reads ctx.Err() or calls a context-taking function that can fail; return the error (Google style: returning errors)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxerr",
-	Run:  run,
+	Doc: `reports a function that takes a context.Context, returns no error, and hides a cancellation or failure
+
+Function declaration with a context.Context parameter and no error result
+whose body, outside function literals, reads ctx.Err() or context.Cause
+(cancellation message), or calls a function, method or function value that
+takes a context.Context and returns error last (swallows message, naming the
+callee); skips methods whose name and signature match a method of an exported
+interface in a directly imported package (a slog.Handler's Enabled) and
+functions with a parameter that can stop a test (*testing.T, testing.TB);
+ctx.Done() alone, ctx.Value and logger calls are not reported; the call a go
+statement starts is not counted (calls in its arguments are); _test.go files
+included. Known false positives (D153): a goroutine entry function only ever
+started with go (diyddns RetryLoop, runPruner); a function that returns its
+error inside a result struct (diyddns sendAdvisory's Delivery{Err}); a
+function that inspects cancellation (diyddns causeOf, runStream,
+storeRejection; plan ruling 29) or reads ctx.Err() only to choose a log
+message (diyddns service/grants.go:450); suppress with //nolint:tricorder //
+ctxerr: <why>
+
+Return the error.
+
+(Google style: returning errors)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxerr",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

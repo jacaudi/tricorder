@@ -32,9 +32,14 @@ func appendFor(sprint string) string {
 // Analyzer suggests fmt.Append* in place of converting fmt.Sprint* output to bytes.
 var Analyzer = &analysis.Analyzer{
 	Name: "sprintfbytes",
-	Doc:  "suggests fmt.Appendf over []byte(fmt.Sprintf(...)) (Go 1.19; D7)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sprintfbytes",
-	Run:  run,
+	Doc: `suggests fmt.Appendf over []byte(fmt.Sprintf(...)) and append(b, fmt.Sprintf(...)...)
+
+[]byte(fmt.Sprintf(…)) / append(b, fmt.Sprintf(…)...) → fmt.Append* (no
+auto-fix, D7)
+
+(Go 1.19; D7)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sprintfbytes",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

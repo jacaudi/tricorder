@@ -19,9 +19,24 @@ import (
 // bodies other than init, main in package main and Must* functions.
 var Analyzer = &analysis.Analyzer{
 	Name: "mustcall",
-	Doc:  "reports a Must* call or a constant regexp compile inside a function body; call Must* at package initialization, in main or in tests (Google style: Must functions)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mustcall",
-	Run:  run,
+	Doc: `reports a Must* call or a constant regexp compile inside a function body
+
+Must* call, or regexp compile of a constant pattern, inside a function body
+other than init, main in package main and Must* functions; four messages: a
+call on runtime input is told to return the error; on input fixed at build
+time (constants, //go:embed variables, text/template and html/template chains
+of them), a chain that reads files (ParseFiles, ParseGlob) is told to embed
+them or return the error, a compiled-in text/template or html/template Must to
+move to a package-level var that callers only read or Execute, and any other
+Must* to move to a package-level var unless it reads files or the environment
+or its function changes the result. Not checked in _test.go files, which are
+an allowed place
+
+Call Must* at package initialization, in main or in tests.
+
+(Google style: Must functions)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mustcall",
+	Run: run,
 }
 
 type checker struct {

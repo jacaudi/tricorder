@@ -14,9 +14,14 @@ import (
 // *cobra.Command.
 var Analyzer = &analysis.Analyzer{
 	Name: "cobravar",
-	Doc:  "reports a package-level cobra.Command variable (go-standards §6)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobravar",
-	Run:  run,
+	Doc: `reports a package-level cobra.Command variable
+
+Package-level cobra.Command / *cobra.Command var → build it in a newXxxCmd()
+constructor
+
+(go-standards §6)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobravar",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

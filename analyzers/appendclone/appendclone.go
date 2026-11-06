@@ -17,9 +17,14 @@ const gate = "go1.21"
 // Analyzer reports append calls that copy a slice.
 var Analyzer = &analysis.Analyzer{
 	Name: "appendclone",
-	Doc:  "reports append(s[:0:0], s...) and append([]T(nil), s...); use slices.Clone or bytes.Clone (Go 1.21)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-appendclone",
-	Run:  run,
+	Doc: `reports a slice copy written with append; use slices.Clone or bytes.Clone
+
+append(s[:0:0], s...) / append([]T(nil), s...) → slices.Clone / bytes.Clone
+(no auto-fix)
+
+(Go 1.21)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-appendclone",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

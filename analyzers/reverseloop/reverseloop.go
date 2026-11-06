@@ -19,9 +19,13 @@ const gate = "go1.21"
 // Analyzer reports loops that reverse a slice by swapping its ends.
 var Analyzer = &analysis.Analyzer{
 	Name: "reverseloop",
-	Doc:  "reports a loop that reverses a slice one swap at a time; use slices.Reverse (Go 1.21)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-reverseloop",
-	Run:  run,
+	Doc: `reports a loop that reverses a slice one swap at a time; use slices.Reverse
+
+Loop that reverses a slice one swap at a time → slices.Reverse (no auto-fix)
+
+(Go 1.21)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-reverseloop",
+	Run: run,
 }
 
 // reversal is a loop that walks inward from both ends of slice: lo and hi

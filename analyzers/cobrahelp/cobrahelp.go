@@ -18,9 +18,14 @@ import (
 // Example.
 var Analyzer = &analysis.Analyzer{
 	Name: "cobrahelp",
-	Doc:  "reports a cobra.Command whose Short ends with a period or starts lower-case, and a runnable command without Long or Example (go-standards §6.2)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobrahelp",
-	Run:  run,
+	Doc: `reports a cobra.Command with a malformed Short, or a runnable command without Long or Example
+
+cobra.Command Short that ends with a period or starts lower-case; runnable
+command without Long or Example
+
+(go-standards §6.2)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobrahelp",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

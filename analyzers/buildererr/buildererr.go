@@ -15,9 +15,15 @@ import (
 // errors which Build does not return.
 var Analyzer = &analysis.Analyzer{
 	Name: "buildererr",
-	Doc:  "reports a builder whose chain returns an error or whose Build drops the error it records (go-standards §5.2)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-buildererr",
-	Run:  run,
+	Doc: `reports a builder that returns an error mid-chain or whose Build drops the error it records
+
+Builder (a struct with Build and a chain method returning it) that returns an
+error mid-chain, or records errors in an error/[]error field while Build
+returns no error
+
+(go-standards §5.2)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-buildererr",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

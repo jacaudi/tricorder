@@ -14,9 +14,16 @@ import (
 // commit or date variable.
 var Analyzer = &analysis.Analyzer{
 	Name: "versionvars",
-	Doc:  "reports a main package that does not declare the version, commit and date variables for -ldflags -X injection (go-standards §9.2)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-versionvars",
-	Run:  run,
+	Doc: `reports a main package that does not declare the version, commit and date variables
+
+main package without package-level version, commit and date variables (outside
+examples/, tools/, hack/, internal/)
+
+The variables are for -ldflags -X injection.
+
+(go-standards §9.2)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-versionvars",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

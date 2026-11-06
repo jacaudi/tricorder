@@ -15,9 +15,24 @@ import (
 // Analyzer reports an exported test double in a production package.
 var Analyzer = &analysis.Analyzer{
 	Name: "testdouble",
-	Doc:  "reports an exported fake, mock, stub, spy or dummy type in a production package; move it to a <pkg>test package or a _test.go file (Google best practices: test doubles)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testdouble",
-	Run:  run,
+	Doc: `reports an exported fake, mock, stub, spy or dummy type in a production package; move it to a test package or a _test.go file
+
+Exported type, not an interface, declared in a production file of a package
+whose name does not end in test, whose name starts with Fake, Mock, Stub, Spy
+or Dummy followed by the end of the name, a capital, a digit or _ (FakeStore,
+not Mockingbird), or ends with Fake(s), Mock(s), Stub(s), Spy, Spies, Dummy or
+Dummies after a lowercase letter or digit (StoreFake), or whose doc comment's
+first sentence defines it as a fake, stub, mock, spy, dummy or test double
+(<T> is a fake …; a mention such as "tests inject a fake" is not one) → move
+it to package <pkg>test, or to a _test.go file; _test.go and generated files,
+unexported and function-local types skipped. Known false positive (D153): an
+in-memory production implementation documented as "a fake …"; suppress with
+//nolint:tricorder // testdouble: <why>. Known miss: a package whose name
+merely ends in test (latest)
+
+(Google best practices: test doubles)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testdouble",
+	Run: run,
 }
 
 var (

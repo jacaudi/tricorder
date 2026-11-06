@@ -16,9 +16,13 @@ import (
 // non-positive timeout.
 var Analyzer = &analysis.Analyzer{
 	Name: "srvtimeout",
-	Doc:  "reports an http.Server literal that does not set ReadHeaderTimeout, ReadTimeout, WriteTimeout and IdleTimeout (go-standards §13.1)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-srvtimeout",
-	Run:  run,
+	Doc: `reports an http.Server literal that does not set all four timeouts, or sets one to zero or less
+
+http.Server literal without all four timeouts, or with one set ≤ 0
+
+(go-standards §13.1)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-srvtimeout",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

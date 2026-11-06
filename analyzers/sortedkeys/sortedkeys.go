@@ -22,9 +22,15 @@ const gate = "go1.23"
 // maps.Keys or maps.Values replaces.
 var Analyzer = &analysis.Analyzer{
 	Name: "sortedkeys",
-	Doc:  "reports a loop that collects map keys or values; use slices.Collect or slices.Sorted with maps.Keys or maps.Values (Go 1.23)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sortedkeys",
-	Run:  run,
+	Doc: `reports a loop that collects map keys or values; use slices.Collect or slices.Sorted with maps.Keys or maps.Values
+
+Loop that appends every key or value of a map to an empty slice, optionally
+sorted → slices.Collect / slices.Sorted with maps.Keys / maps.Values (no
+auto-fix)
+
+(Go 1.23)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sortedkeys",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

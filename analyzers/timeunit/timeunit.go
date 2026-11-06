@@ -21,9 +21,33 @@ import (
 // duration or a Unix time.
 var Analyzer = &analysis.Analyzer{
 	Name: "timeunit",
-	Doc:  "reports an integer or float with no unit in its name that is scaled into a time.Duration or passed to time.Unix; use time.Duration or time.Time (Uber: use time to handle time)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-timeunit",
-	Run:  run,
+	Doc: `reports an integer or float with no unit in its name that is scaled into a time.Duration or passed to time.Unix
+
+Integer or float field, parameter, variable or named constant (not
+time.Duration) whose name's last camel-case word is not a unit of time (ms,
+Sec, minutes …; a run of capitals is one word, as in timeoutMS, or the part
+after its last underscore, as in TIMEOUT_MS), converted with time.Duration(x)
+and scaled by a constant (time.Duration(x) * time.Second, time.Duration(x *
+c); period message) or passed first to time.Unix, time.UnixMilli or
+time.UnixMicro (instant message, naming the Sec, Ms or Us suffix) →
+time.Duration or time.Time, or the unit in the name at an external boundary.
+Reported once at the declaration when it is in the package; a field or
+package-level variable of another package of the same module is reported once
+per package at its first conversion, naming the declaration; constants of
+other packages, declarations of other modules, and every other package when
+the module path is unknown are skipped. Constants of a const block that uses
+iota, loop variables and variables assigned from a time.Time's Unix* methods
+(revive epoch-naming) are skipped; _test.go files included. Known false
+positives (D153): a wire or SQL field whose name is fixed elsewhere; a count
+used as a scale (time.Duration(attempt) * time.Second); a field of a defined
+type whose name carries the unit (type Seconds int), since only the
+declaration's own name is checked; a field declared in a generated file of
+another package; suppress with //nolint:tricorder // timeunit: <why>, for
+another package's declaration at each converting package's conversion
+
+(Uber: use time to handle time)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-timeunit",
+	Run: run,
 }
 
 type checker struct {

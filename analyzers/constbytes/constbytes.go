@@ -19,9 +19,32 @@ import (
 // every iteration of a loop.
 var Analyzer = &analysis.Analyzer{
 	Name: "constbytes",
-	Doc:  "reports a []byte conversion of a constant string in a loop whose result escapes, so it allocates on every iteration; convert it once before the loop (Uber: avoid repeated string-to-byte conversions)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-constbytes",
-	Run:  run,
+	Doc: `reports a []byte conversion of a constant string in a loop whose result escapes; convert it once before the loop
+
+[]byte(c) with c a constant string ([]byte or an alias of it; a named
+byte-slice type is not matched) in the body of a for or range statement of the
+same function (a conversion in a function literal counts only for a loop
+inside the literal), whose result escapes syntactically on every iteration: an
+argument of a call through an interface method (a type parameter's included)
+or a func-typed variable, field or parameter; assigned to a package-level
+variable, a variable declared before the loop body (range and for variables
+included), a map or slice element, or a field, except a field of a struct or
+array declared in the loop body and reached without a dereference (it stays on
+the stack); an element (not spread) of append; sent on a channel → convert it
+once before the loop (every use then shares one array, so no receiver may
+modify it). Arguments of concrete functions and methods (bytes.Equal,
+(*bytes.Buffer).Write, append(dst, b...)) and a conversion in a return are not
+reported; _test.go files included. Known false positives (D153): an interface
+call the compiler devirtualizes; a func variable bound to a concrete closure
+(diyddns hub_test.go:105); suppress with //nolint:tricorder // constbytes:
+<why>. Known miss: a concrete callee that stores or boxes its argument
+(fmt.Println)
+
+The conversion allocates on every iteration.
+
+(Uber: avoid repeated string-to-byte conversions)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-constbytes",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

@@ -15,9 +15,18 @@ import (
 // Analyzer reports a chan bool used only to signal.
 var Analyzer = &analysis.Analyzer{
 	Name: "sigchan",
-	Doc:  "reports a chan bool whose values are never read; use chan struct{}, close or a context.Context (Effective Go: channels)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sigchan",
-	Run:  run,
+	Doc: `reports a chan bool whose values are never read; use chan struct{}, close or a context.Context
+
+chan bool local, unexported package-level variable or unexported field whose
+every send is a constant and every receive discards its value (close allowed),
+and which is never handed on except where it is made with make (a field may be
+given a local made so, as a constructor does; a local stored in two fields
+counts as handed on, so neither field is reported) → chan struct{}, close or a
+context.Context; parameters, results and exported objects skipped
+
+(Effective Go: channels)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sigchan",
+	Run: run,
 }
 
 type checker struct {

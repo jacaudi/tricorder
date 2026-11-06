@@ -13,9 +13,16 @@ import (
 // Analyzer reports a named *sync.Mutex or *sync.RWMutex struct field.
 var Analyzer = &analysis.Analyzer{
 	Name: "mutexfield",
-	Doc:  "reports a named struct field of type *sync.Mutex or *sync.RWMutex; use a value mutex (Uber: zero-value mutexes are valid)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mutexfield",
-	Run:  run,
+	Doc: `reports a named struct field of type *sync.Mutex or *sync.RWMutex; use a value mutex
+
+Named (not embedded) struct field of type *sync.Mutex or *sync.RWMutex → a
+value sync.Mutex / sync.RWMutex. Known false positive (design §7.7): a lock
+deliberately shared between structs; suppress with //nolint:tricorder //
+mutexfield: <why>
+
+(Uber: zero-value mutexes are valid)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mutexfield",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

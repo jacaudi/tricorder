@@ -14,9 +14,24 @@ import (
 // Analyzer reports a copied value of a type whose methods use a pointer receiver.
 var Analyzer = &analysis.Analyzer{
 	Name: "nocopy",
-	Doc:  "reports a copy of a bytes.Buffer, strings.Builder or other value whose methods use a pointer receiver; use a pointer (Go code review comments: copying)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nocopy",
-	Run:  run,
+	Doc: `reports a copy of a value, such as a bytes.Buffer or strings.Builder, whose methods use a pointer receiver
+
+Copy of an existing bytes.Buffer, bytes.Reader, strings.Builder,
+strings.Reader, bufio.Reader, bufio.Writer, bufio.Scanner or hash/maphash.Hash
+value, or of a struct or array holding one by value (recursively): an
+identifier, selector, index expression or dereference on the right of =, := or
+a var initializer, or passed to a non-interface parameter; a range value
+variable over a slice, array or map of one; a function, method or
+function-literal parameter, or value receiver, of such a type. Not reported:
+return x, composite literals, call results, a copy passed to an interface
+parameter (fmt.Println(*b), plan ruling 18; var a any = *b is reported), and
+types holding a sync.Locker or noCopy (govet copylocks reports them)
+
+Use a pointer instead of copying.
+
+(Go code review comments: copying)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nocopy",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

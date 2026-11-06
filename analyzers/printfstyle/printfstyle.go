@@ -22,8 +22,36 @@ import (
 // a variable that could be const, and a printf call with nothing to format
 // whose callee has a non-f sibling.
 var Analyzer = &analysis.Analyzer{
-	Name:     "printfstyle",
-	Doc:      `reports '%s' or "%s" in a human-output printf call (Google style: use %q), a format string held in a variable that could be const (Uber: format strings outside Printf), and a printf call with nothing to format whose callee has a non-f sibling (Google style: logging)`,
+	Name: "printfstyle",
+	Doc: `reports '%s' or "%s" in a printf call where %q fits, a constant format held in a variable, and a printf call with nothing to format
+
+Call that printf's analyzer classifies as a print or printf function, wrappers
+in any package included, whose signature fits (a final ...any, after a string
+format for printf kinds); spread calls skipped. (1) A constant format
+containing '%s' or "%s" whose operand is a string, a []byte, or has an Error
+or String method (%q prints other operands differently), outside fmt.Sprintf
+and fmt.Appendf (their output may feed SQL or a shell; D191), once per call,
+naming the first such form; '%v'/"%v" not reported. (2) A printf-kind call
+with operands whose format is a local variable whose one assignment is its
+declaration's constant string, or an unexported package-level variable
+declared with a constant string that no file of the package assigns,
+increments, ranges into or addresses, once per variable at its declaration →
+const; formats from parameters, fields, exported variables and calls not
+reported. (3) A string-literal format with no % and no operands, or the
+constant "%v" with one operand, in a call that is not Errorf-kind (C08) nor
+fmt.Sprintf (S1039, perfsprint), whose callee has a non-f sibling (Printf →
+Print, looked up on the receiver's type or in the callee's package) taking the
+callee's parameters without the format; a literal ending in \n only for fmt
+and log callees; callees with explicit type arguments skipped. _test.go files
+included. Known false positives (D153): a human-output call whose text is a
+protocol or another language's literal (log.Printf("SET x='%s'", v)); a
+wrapper sibling that formats differently from its f form; "%v" on a testing
+callee whose operand's text ends in \n; an unexported package-level format
+variable reassigned only in a _test.go file; suppress with //nolint:tricorder
+// printfstyle: <why>
+
+(Google style: use %q; Uber: format strings outside Printf; Google style:
+logging)`,
 	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-printfstyle",
 	Requires: []*analysis.Analyzer{printf.Analyzer},
 	Run:      run,

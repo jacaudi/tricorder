@@ -20,9 +20,17 @@ import (
 // cobra main that exits every Execute error with the same code.
 var Analyzer = &analysis.Analyzer{
 	Name: "mainexit",
-	Doc:  "reports a func main that exits more than once, or exits every cobra Execute error with the same code (Uber: exit once; go-standards §6.3)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mainexit",
-	Run:  run,
+	Doc: `reports a func main that exits more than once, or exits every cobra Execute error with the same code
+
+os.Exit, syscall.Exit, log.Fatal* or cobra.CheckErr more than once in func
+main; in a cobra main, an os.Exit (in main or a function it calls directly)
+that gives every Execute error the same code, with no
+errors.Is/errors.As/errors.AsType in main, a function it calls directly or a
+same-package exit-code function (codes above 2 allowed)
+
+(Uber: exit once; go-standards §6.3)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mainexit",
+	Run: run,
 }
 
 type checker struct {

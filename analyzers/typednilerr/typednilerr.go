@@ -20,8 +20,21 @@ import (
 // Analyzer reports a concrete error value that may be nil converted to error,
 // and an exported function whose last result is a concrete error type.
 var Analyzer = &analysis.Analyzer{
-	Name:      "typednilerr",
-	Doc:       "reports a concrete error value that may be nil converted to error, and an exported function whose last result is a concrete error type (Google style: returning errors)",
+	Name: "typednilerr",
+	Doc: `reports a concrete error value that may be nil converted to error, and an exported function that returns a concrete error type
+
+Concrete error value that may be nil (a pointer, map, slice, channel or
+function type implementing error) returned, assigned or passed as error;
+exported function, or exported method of an exported type, whose last result
+is a concrete error type (no auto-fix). Not reported: a value that is &T{…},
+new(T), a call of a function that never returns nil for that result (an object
+fact, so it crosses packages), or a local, or an unexported package-level
+variable, whose every assignment in the function (for a package-level
+variable, in the package) is one of those and whose address is not taken (var
+p *T assigns nil); an identifier inside if x != nil { … } not reassigned there
+before the use; a value assigned to _, as in var _ error = (*T)(nil)
+
+(Google style: returning errors)`,
 	URL:       "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-typednilerr",
 	Run:       run,
 	FactTypes: []analysis.Fact{new(nonNil)},

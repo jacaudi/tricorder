@@ -14,9 +14,11 @@ import (
 // command handlers.
 var Analyzer = &analysis.Analyzer{
 	Name: "cobractx",
-	Doc:  "reports a cobra handler that calls context.Background or context.TODO instead of cmd.Context() (Google Go best practices: complex command-line interfaces)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobractx",
-	Run:  run,
+	Doc: `reports a cobra handler that calls context.Background or context.TODO instead of cmd.Context()
+
+(Google Go best practices: complex command-line interfaces)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobractx",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

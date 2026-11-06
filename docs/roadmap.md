@@ -9,7 +9,7 @@ slice runs in its own session and merges locally into `main`.
 
 **Where things stand (2026-11-05):** Phases 1–4 are done. Phase 5 has shipped slices 5a, 5a.1,
 5b and 5c; slices 5d–5g remain. Phase 6, the repo-structure checker and fleet integration have not
-started. `All()` holds 67 rules.
+started. `RULES.md` lists every rule `All()` holds.
 
 **How to pick up a phase or slice:**
 1. Read this file and the phase's design.
@@ -213,7 +213,7 @@ tracked here rather than as issues.
 - **`templates/ignore/gitignore.base` drift:** the template commits `.worktrees/` to
   `.gitignore`, while feature-workflow keeps it in `.git/info/exclude`. Reconcile the template.
 - **Decide:** whether CI builds the custom binary per repo (simple, about 13 s cold and 7 s warm
-  locally; README, Installation) or downloads a prebuilt `custom-gcl` released by go-tricorder
+  locally) or downloads a prebuilt `custom-gcl` released by go-tricorder
   (faster, but adds a release pipeline).
 
 ### Standards-vs-canon conflicts
@@ -318,9 +318,13 @@ Each was checked against the code on 2026-10-17, the slice-5c items on 2026-11-0
 - **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the `go.mod`
   `x/tools` pin and the constants in `pins_test.go` together. Then re-run the modernize-overlap
   check (Phase 4, D150) and `task e2e`.
-- **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Before writing an idiom
-  rule, check that the x/tools modernize suite at the golangci-lint pin has not added it; if it
-  has, mark the row ENFORCED instead.
+- **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Write the analyzer's
+  `Doc` as a one-sentence title, a blank line and the detail (clauses, exemptions, known false
+  positives, citations); add the rule's `RULES.md` row with its Source(s), Status and Phase
+  cells, then run `go test -run TestRulesTableIsCurrent -update .`, which fills the rest of the
+  row from the title. `TestDocTitlesAreOneSentence` rejects a title that runs past one sentence.
+  Before writing an idiom rule, check that the x/tools modernize suite at the golangci-lint pin
+  has not added it; if it has, mark the row ENFORCED instead.
 - **Enabling a linter setting (churn rule):** run it on go-tricorder and one fleet repo first and
   record the new finding counts. A setting with more than 20 new findings in the fleet repo ships
   in its own clearly labelled commit (a Phase 2 user decision; D47 names the fleet repo).

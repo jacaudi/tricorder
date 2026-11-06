@@ -13,9 +13,13 @@ import (
 // Analyzer reports panics in non-main, non-test code.
 var Analyzer = &analysis.Analyzer{
 	Name: "libpanic",
-	Doc:  "reports a panic in library code outside Must* and recovering functions (go-standards §4.5)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libpanic",
-	Run:  run,
+	Doc: `reports a panic in library code outside Must*, init and recovering functions
+
+panic in library code outside Must*, init and recovering functions
+
+(go-standards §4.5)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libpanic",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

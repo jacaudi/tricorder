@@ -19,9 +19,19 @@ import (
 // Analyzer reports an error that is logged and then returned.
 var Analyzer = &analysis.Analyzer{
 	Name: "logandreturn",
-	Doc:  "reports an error that is logged and then returned in the same statement list; handle an error once (Uber: handle errors once)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-logandreturn",
-	Run:  run,
+	Doc: `reports an error that is logged and then returned in the same statement list
+
+Error passed to a logging call (log, log/slog, zap, logr, logrus, zerolog,
+klog; not Fatal*, Panic*, Exit*, New*, Set*, With*, Default*; t.Log is not a
+logger) and returned by a later return in the same statement list, as itself,
+a fmt.Errorf / errors.Join argument or a composite-literal value, with no
+assignment between
+
+Handle an error once.
+
+(Uber: handle errors once)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-logandreturn",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

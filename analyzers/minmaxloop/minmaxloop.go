@@ -20,9 +20,14 @@ const gate = "go1.21"
 // keeps the largest or smallest element.
 var Analyzer = &analysis.Analyzer{
 	Name: "minmaxloop",
-	Doc:  "reports a loop that scans a slice for its largest or smallest element; use slices.Max or slices.Min (Go 1.21)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-minmaxloop",
-	Run:  run,
+	Doc: `reports a loop that scans a slice for its largest or smallest element; use slices.Max or slices.Min
+
+Loop that scans a slice, seeded with its first element, for its largest or
+smallest integer or string element → slices.Max / slices.Min (no auto-fix)
+
+(Go 1.21)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-minmaxloop",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

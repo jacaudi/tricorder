@@ -14,9 +14,13 @@ import (
 // Analyzer reports chan T parameters used in only one direction.
 var Analyzer = &analysis.Analyzer{
 	Name: "chandir",
-	Doc:  "reports a bidirectional channel parameter used in only one direction (go-standards §13)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-chandir",
-	Run:  run,
+	Doc: `reports a bidirectional channel parameter used in only one direction
+
+Bidirectional channel parameter used in one direction → chan<- / <-chan
+
+(go-standards §13)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-chandir",
+	Run: run,
 }
 
 type usage struct{ sends, recvs, other int }

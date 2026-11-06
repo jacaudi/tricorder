@@ -15,9 +15,25 @@ import (
 // Analyzer reports a type alias that is not a migration aid.
 var Analyzer = &analysis.Analyzer{
 	Name: "typealias",
-	Doc:  "reports a type alias of a predeclared type, a type literal other than a pointer or a type of this package; declare a defined type or use the type (Google style: type aliases)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-typealias",
-	Run:  run,
+	Doc: `reports a type alias of a predeclared type, a type literal other than a pointer, or a type of this package
+
+Type alias, generic or not, local ones included, of a predeclared interface
+(any, error, comparable → use it directly), of another interface, literal or
+declared in this package (→ a defined interface type), of another predeclared
+type or an unnamed type literal other than a pointer (→ a defined type), or of
+another type declared in this package (→ use it, or mark the alias //
+Deprecated:); skipped when the alias's doc comment (the spec's, or its
+declaration's when the spec has none) contains Deprecated:; aliases of other
+packages' types (the migration and re-export shape, dot imports included) and
+pointer literals (a defined pointer type loses the pointee's methods) are not
+reported; _test.go files included. Known false positive: a literal aliased so
+that values of a []struct{…}-typed parameter take the short name (diyddns
+internal/client/enroll/oidc_test.go:71); suppress with //nolint:tricorder //
+typealias: <why>
+
+(Google style: type aliases)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-typealias",
+	Run: run,
 }
 
 // The message formats, one per kind of right-hand side: %[1]s is the alias

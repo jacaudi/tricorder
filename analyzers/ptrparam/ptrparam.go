@@ -18,9 +18,26 @@ import (
 // Analyzer reports a pointer parameter read only through the pointer.
 var Analyzer = &analysis.Analyzer{
 	Name: "ptrparam",
-	Doc:  "reports a pointer-to-basic or pointer-to-interface-alias parameter read only as *p; take the value (Go code review comments: pass values)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ptrparam",
-	Run:  run,
+	Doc: `reports a pointer-to-basic or pointer-to-interface-alias parameter that is only read as *p; take the value
+
+Parameter of pointer-to-basic type (byte, rune and named types whose
+underlying type is basic included) or of pointer to an alias of an interface
+(*any), used at least once and only as a read *p (no comparison with nil, no
+*p = …, *p += …, *p++ or range into *p, no &*p or pointer method on *p, no use
+of p itself) → take the value; checks function declarations and function
+literals bound to a local variable of unnamed function type whose every use is
+as a call's function; skips methods whose name and signature match a method of
+an exported interface in a directly imported package or of an interface
+declared in this package, functions used as values, unbound function literals,
+functions with a functional-option result (optionstyle's), pointers to type
+parameters, and *map, *chan and non-alias *interface parameters (gocritic
+ptrToRefParam); _test.go files included. Known false positive: a pointee read
+repeatedly, in a loop or callback, to see changes made elsewhere; suppress
+with //nolint:tricorder // ptrparam: <why>
+
+(Go code review comments: pass values)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ptrparam",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

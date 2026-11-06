@@ -17,8 +17,25 @@ import (
 // Analyzer reports a value printed with fmt whose String or Error method is
 // declared only on its pointer type.
 var Analyzer = &analysis.Analyzer{
-	Name:     "ptrstringer",
-	Doc:      "reports a value printed by fmt, log, testing or a printf wrapper whose String or Error method is declared on its pointer type, so it prints without calling the method; pass a pointer (Effective Go: printing)",
+	Name: "ptrstringer",
+	Doc: `reports a value printed with a String or Error method declared only on its pointer type, which fmt then skips; pass a pointer
+
+Operand of a call that printf's analyzer classifies as a print or printf
+function (fmt, log, testing, wrappers in any package) whose type is a named
+type T, not a pointer or interface, with String() string or Error() string
+only in *T's method set and no Format on T or *T, when fmt prints it through
+that method: every operand of a print-kind call, or, with a constant format,
+the operand of %s, %q, %x or %X (with or without #) or %v without # → pass a
+pointer (&x when the operand is addressable); names Error when *T has both, as
+fmt checks it first. Non-constant formats, %#v, %d, %T, %p and other verbs,
+types whose underlying type is a map, chan or func (refrecv reports their
+pointer receivers), calls inside T's own String, Error or Format method,
+operands nested in slices, maps or structs, and slog are not reported;
+_test.go files included
+
+The value is printed without calling the method.
+
+(Effective Go: printing)`,
 	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ptrstringer",
 	Requires: []*analysis.Analyzer{printf.Analyzer},
 	Run:      run,

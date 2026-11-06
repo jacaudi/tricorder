@@ -13,9 +13,13 @@ import (
 // Analyzer reports goroutines started directly in New* functions and Build methods.
 var Analyzer = &analysis.Analyzer{
 	Name: "nogoinctor",
-	Doc:  "reports goroutines started directly in a library constructor or Build method (go-standards §13)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nogoinctor",
-	Run:  run,
+	Doc: `reports a goroutine started in a library constructor or Build method
+
+Goroutine started in a New* function or Build method
+
+(go-standards §13)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nogoinctor",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

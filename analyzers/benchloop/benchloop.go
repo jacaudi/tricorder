@@ -18,9 +18,13 @@ const gate = "go1.24"
 // Analyzer suggests for b.Loop() { ... } in place of a b.N loop.
 var Analyzer = &analysis.Analyzer{
 	Name: "benchloop",
-	Doc:  "suggests b.Loop() for a benchmark loop over b.N (Go 1.24; no auto-fix, D7)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-benchloop",
-	Run:  run,
+	Doc: `suggests b.Loop() for a benchmark loop over b.N
+
+Suggest for b.Loop() over a b.N loop (no auto-fix)
+
+(Go 1.24; no auto-fix, D7)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-benchloop",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

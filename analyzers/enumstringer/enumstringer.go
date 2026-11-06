@@ -15,9 +15,13 @@ import (
 // not implement fmt.Stringer.
 var Analyzer = &analysis.Analyzer{
 	Name: "enumstringer",
-	Doc:  "reports an iota enum type without a String method (go-standards §4.2)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-enumstringer",
-	Run:  run,
+	Doc: `reports an iota enum type without a String method
+
+Sequential iota enum type without String()
+
+(go-standards §4.2)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-enumstringer",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

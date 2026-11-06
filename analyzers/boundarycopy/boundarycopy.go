@@ -22,9 +22,25 @@ const gate = "go1.21"
 // receiver field, without a copy.
 var Analyzer = &analysis.Analyzer{
 	Name: "boundarycopy",
-	Doc:  "reports a method that locks and returns a receiver slice or map field, or an exported method that stores a slice or map parameter in a receiver field; copy it (Uber: copy slices and maps at boundaries)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-boundarycopy",
-	Run:  run,
+	Doc: `reports a method that locks and returns a receiver slice or map field, or an exported method that stores a slice or map parameter in one; copy it
+
+A method whose body, outside function literals, calls Lock or RLock on a
+sync.Mutex / sync.RWMutex reached from the receiver (r.mu, r.inner.mu, or r
+embedding it) and returns a slice or map receiver field directly (return r.f;
+each such result) → return a copy; an exported method (any receiver type) that
+assigns a non-variadic slice or map parameter directly to a receiver field
+(r.f = p, function literals included), unless the body reassigns the parameter
+→ store a copy. On go1.21+ files the advice names slices.Clone / maps.Clone
+when the package name is free or imported at the report. Constructors, struct
+literals (&T{f: p}), unlocked returns (Uber's "be wary" is judgement; diyddns
+WebAuthnID satisfies an interface) and copies (slices.Clone, maps.Clone,
+append([]T(nil), p...)) are not reported; _test.go files included. Known false
+positive (D153): a setter documented as taking ownership of its argument;
+suppress with //nolint:tricorder // boundarycopy: <why>
+
+(Uber: copy slices and maps at boundaries)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-boundarycopy",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

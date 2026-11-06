@@ -13,9 +13,16 @@ import (
 // Analyzer reports a struct error type holding a cause without Unwrap.
 var Analyzer = &analysis.Analyzer{
 	Name: "errunwrap",
-	Doc:  "reports a struct error type that holds a cause in an error field but has no Unwrap, Is or As method (Effective Go: errors)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errunwrap",
-	Run:  run,
+	Doc: `reports a struct error type that holds a cause but has no Unwrap, Is or As method
+
+Struct error type (Error() string declared on T or *T) holding a cause in an
+error, []error or error-implementing field, other than a T / *T link, without
+an Unwrap() error, Unwrap() []error, Is(error) bool or As(any) bool method
+(declared or promoted)
+
+(Effective Go: errors)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errunwrap",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

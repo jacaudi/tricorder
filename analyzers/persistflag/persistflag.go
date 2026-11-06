@@ -18,9 +18,14 @@ import (
 // than json, verbose, config and log-format.
 var Analyzer = &analysis.Analyzer{
 	Name: "persistflag",
-	Doc:  "reports a persistent cobra flag other than json, verbose, config and log-format (go-standards §6, §7)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-persistflag",
-	Run:  run,
+	Doc: `reports a persistent cobra flag other than json, verbose, config and log-format
+
+Persistent cobra flag other than json, verbose, config and log-format → define
+it with cmd.Flags()
+
+(go-standards §6, §7)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-persistflag",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

@@ -14,9 +14,11 @@ import (
 // Analyzer reports option constructors that break go-standards §5.1.
 var Analyzer = &analysis.Analyzer{
 	Name: "optionstyle",
-	Doc:  "reports an option constructor not named With…, taking a pointer to a non-struct, or taking no value (go-standards §5.1)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-optionstyle",
-	Run:  run,
+	Doc: `reports an option constructor not named With…, taking a pointer to a non-struct, or taking no value
+
+(go-standards §5.1)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-optionstyle",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

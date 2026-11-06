@@ -16,9 +16,14 @@ import (
 // UnmarshalText.
 var Analyzer = &analysis.Analyzer{
 	Name: "enumtext",
-	Doc:  "reports an exported iota enum without MarshalText and UnmarshalText (go-standards §4.2)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-enumtext",
-	Run:  run,
+	Doc: `reports an exported iota enum without MarshalText and UnmarshalText
+
+Exported sequential iota enum outside package main without MarshalText /
+UnmarshalText
+
+(go-standards §4.2)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-enumtext",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

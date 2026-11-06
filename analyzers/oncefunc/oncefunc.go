@@ -22,9 +22,25 @@ const gate = "go1.21"
 // replaces.
 var Analyzer = &analysis.Analyzer{
 	Name: "oncefunc",
-	Doc:  "reports a sync.Once that only guards one function; use sync.OnceFunc, OnceValue or OnceValues (Go 1.21)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-oncefunc",
-	Run:  run,
+	Doc: `reports a sync.Once that only guards one function; use sync.OnceFunc, OnceValue or OnceValues
+
+Package-level or local sync.Once that only guards one parameterless function →
+sync.OnceFunc / OnceValue / OnceValues (no auto-fix). Not reported in _test.go
+files, nor for a Do literal that can stop a test (it calls runtime.Goexit, or
+uses a value of a testing type, or of an interface or type parameter with a
+method that stops a test: FailNow, Fatal, Fatalf, SkipNow, Skip or Skipf, or a
+method of package testing or testify's require reached through any value: an
+embedded testing field, require.New(t), a suite's s.Require(); or a require
+function called with any first argument, or testify's assert.FailNow /
+FailNowf): the Once* functions turn runtime.Goexit into a panic. "Referenced
+nowhere else in the package" sees test files only under golangci-lint's
+run.tests: true, the default and this repo's config. Files excluded by build
+tags are not loaded, so a reference to the Once or a result variable in such a
+file is not seen; the rewrite then fails to compile on that platform, loudly
+
+(Go 1.21)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-oncefunc",
+	Run: run,
 }
 
 type checker struct {

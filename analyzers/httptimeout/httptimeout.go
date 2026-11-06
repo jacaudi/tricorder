@@ -15,9 +15,11 @@ const message = "http.Client without a Timeout waits forever on a stalled server
 // Analyzer reports http.Client composite literals with no or a zero Timeout.
 var Analyzer = &analysis.Analyzer{
 	Name: "httptimeout",
-	Doc:  "reports an http.Client literal without a Timeout (go-standards §15.1)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-httptimeout",
-	Run:  run,
+	Doc: `reports an http.Client literal without a Timeout
+
+(go-standards §15.1)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-httptimeout",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

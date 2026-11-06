@@ -19,9 +19,19 @@ import (
 // waited for.
 var Analyzer = &analysis.Analyzer{
 	Name: "golife",
-	Doc:  "reports a go statement whose goroutine mentions no context.Context, channel, select, sync.WaitGroup, errgroup.Group or sync.Cond, so it has no way to stop or be waited for (go-standards §13)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-golife",
-	Run:  run,
+	Doc: `reports a go statement whose goroutine has no way to stop or be waited for
+
+go statement whose goroutine has no way to stop or be waited for: neither the
+function literal's body (or, for go f(…) / go x.m(…), the body of f / m when
+declared in the package) nor the call's arguments mention a context.Context, a
+channel, a select, a sync.WaitGroup, an errgroup.Group or a sync.Cond (a
+callee from another package is judged by its arguments alone); a body with an
+unconditional for holding no return, break or goto is named as looping
+forever; goroutines nogoinctor reports are left to it; _test.go files included
+
+(go-standards §13)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-golife",
+	Run: run,
 }
 
 const advice = "pass it a context.Context or a done channel, and wait for it with sync.WaitGroup or errgroup (go-standards §13)"

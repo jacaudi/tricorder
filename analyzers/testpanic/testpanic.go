@@ -13,9 +13,13 @@ import (
 // Analyzer reports panics in test files.
 var Analyzer = &analysis.Analyzer{
 	Name: "testpanic",
-	Doc:  "reports a panic in a test file outside functions that recover it (Uber Go style: don't panic)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testpanic",
-	Run:  run,
+	Doc: `reports a panic in a test file outside functions that recover it
+
+panic in a test file outside recovering functions → t.Fatal / t.FailNow
+
+(Uber Go style: don't panic)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testpanic",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

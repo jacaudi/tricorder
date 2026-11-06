@@ -16,9 +16,14 @@ import (
 // Analyzer reports t.Fatal, t.Fatalf and t.FailNow called in a loop.
 var Analyzer = &analysis.Analyzer{
 	Name: "fatalloop",
-	Doc:  "reports t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest, except the if err != nil setup shape (Go test comments: keep going)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fatalloop",
-	Run:  run,
+	Doc: `reports t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest
+
+t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest, except the
+if err != nil setup shape
+
+(Go test comments: keep going)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fatalloop",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

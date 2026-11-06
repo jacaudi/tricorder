@@ -16,9 +16,15 @@ import (
 // Analyzer reports -1 or "" returned to signal failure.
 var Analyzer = &analysis.Analyzer{
 	Name: "inband",
-	Doc:  "reports -1 or \"\" returned under an error or ok guard; add an error or ok result (Google style: in-band errors)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-inband",
-	Run:  run,
+	Doc: `reports -1 or "" returned under an error or ok guard instead of an error or ok result
+
+-1 or "" returned as the one integer or string result, at the top level of an
+if e != nil (e implementing error) or if !ok body; comparator-shaped functions
+and _test.go files skipped
+
+(Google style: in-band errors)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-inband",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

@@ -20,9 +20,24 @@ import (
 // Analyzer reports a lock still held at an exit or past its statement list.
 var Analyzer = &analysis.Analyzer{
 	Name: "lockdefer",
-	Doc:  "reports a sync lock still held at an exit or past its statement list; defer the unlock (Uber: defer to clean up)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-lockdefer",
-	Run:  run,
+	Doc: `reports a sync lock still held at an exit; defer the unlock
+
+Lock / RLock of a sync.Mutex, sync.RWMutex or sync.Locker on an effect-free
+receiver (a lock reached through a call is skipped) still held at a return,
+goto, panic or a break / continue that leaves the checked statements, with no
+unlock before it in its own or an enclosing statement list, or past the end of
+its statement list with no later unlock, deferred unlock (defer x.Unlock() or
+a deferred closure that calls it), if/else chain ending in else or switch with
+default that unlocks in every branch; in a loop the advice is a function or
+closure that defers the unlock. Straight-line Lock…Unlock with no exit between
+is not reported (D180). Known false positive (design §7.1): a lock handed to
+another function to release, such as a delegating func (w *wrap) Lock() {
+w.mu.Lock() } or a helper that returns the locked value; suppress with
+//nolint:tricorder // lockdefer: <why>
+
+(Uber: defer to clean up)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-lockdefer",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

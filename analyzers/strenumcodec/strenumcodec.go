@@ -14,9 +14,11 @@ import (
 // Analyzer reports custom JSON and text codecs declared on string enums.
 var Analyzer = &analysis.Analyzer{
 	Name: "strenumcodec",
-	Doc:  "reports a string enum that declares MarshalJSON, MarshalText or UnmarshalJSON (go-standards §4.3)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-strenumcodec",
-	Run:  run,
+	Doc: `reports a string enum that declares MarshalJSON, MarshalText or UnmarshalJSON
+
+(go-standards §4.3)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-strenumcodec",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

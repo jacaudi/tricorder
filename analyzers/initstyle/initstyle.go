@@ -18,9 +18,28 @@ import (
 // for a zero struct or array.
 var Analyzer = &analysis.Analyzer{
 	Name: "initstyle",
-	Doc:  "reports new([]T), new(T) or &T{} filled field by field, var x = v in a function, and x := T{} for a zero value; use make, a composite literal, := and var x T (Effective Go: allocation with make, composite literals; Uber: local variable declarations)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-initstyle",
-	Run:  run,
+	Doc: `reports new([]T), new(T) or &T{} filled field by field, var x = v in a function, and x := T{} for a zero value
+
+new(T) with a slice, map or chan type argument (a Go 1.26 new(expr) value is
+not one) → make; p := new(T), p := &T{}, var p = new(T) or var p = &T{} (T a
+struct) directly followed by p.f = <expr> to a field declared directly in T
+(not promoted) whose right-hand side does not name p → one composite literal,
+protobuf messages (ProtoReflect on T or *T) skipped; an ungrouped single-name
+untyped var x = v in a function → x := v, unless x is the operand of & in the
+function (newval's domain) or v is an empty slice literal (left to revive
+enforce-slice-style, which asks for a nil slice); a single-name x := T{} or
+var x = T{} with an empty struct or array literal → var x T ([...]T{}
+skipped). One diagnostic per declaration: the field-by-field fill is tried
+first, then the zero-value literal, then :=. Grouped var ( … ) blocks,
+multi-name, typed and blank declarations, x := T{} with an empty map literal,
+and empty slice literals (revive enforce-slice-style reports them) are not
+reported by the declaration clauses (new of a slice, map or chan type is
+reported wherever it appears); _test.go files included
+
+(Effective Go: allocation with make, composite literals; Uber: local variable
+declarations)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-initstyle",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

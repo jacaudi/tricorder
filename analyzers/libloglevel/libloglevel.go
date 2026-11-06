@@ -20,9 +20,16 @@ import (
 // above in library code.
 var Analyzer = &analysis.Analyzer{
 	Name: "libloglevel",
-	Doc:  "reports library code that logs at Info or above through slog's Log or LogAttrs (go-standards §7)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libloglevel",
-	Run:  run,
+	Doc: `reports library code that logs at Info or above through slog's Log or LogAttrs
+
+slog.Log / slog.LogAttrs / (*slog.Logger).Log / LogAttrs at a constant level ≥
+slog.LevelInfo in library code: not package main, not in a cmd/ directory of
+its module (forbidigo's boundary for the same rule, wherever the repo is
+checked out), not _test.go
+
+(go-standards §7)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libloglevel",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

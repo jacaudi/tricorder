@@ -13,9 +13,11 @@ import (
 // named something other than ctx.
 var Analyzer = &analysis.Analyzer{
 	Name: "ctxname",
-	Doc:  "reports a context.Context parameter not named ctx (go-standards §13)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxname",
-	Run:  run,
+	Doc: `reports a context.Context parameter not named ctx
+
+(go-standards §13)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxname",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

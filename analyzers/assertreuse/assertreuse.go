@@ -17,9 +17,11 @@ import (
 // used inside a t.Run subtest.
 var Analyzer = &analysis.Analyzer{
 	Name: "assertreuse",
-	Doc:  "reports an assert.New(t) or require.New(t) value bound to a parent test and used inside a t.Run subtest (go-standards §8.2)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-assertreuse",
-	Run:  run,
+	Doc: `reports a parent test's assert.New(t) or require.New(t) value used inside a t.Run subtest
+
+(go-standards §8.2)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-assertreuse",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

@@ -19,9 +19,14 @@ const gate = "go1.21"
 // Analyzer reports a search loop that returns the index of the first match, or -1.
 var Analyzer = &analysis.Analyzer{
 	Name: "sliceindex",
-	Doc:  "reports a loop that returns the index of the first matching slice element, or -1; use slices.Index or slices.IndexFunc (Go 1.21)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sliceindex",
-	Run:  run,
+	Doc: `reports a loop that returns the index of the first matching element, or -1; use slices.Index or slices.IndexFunc
+
+Loop that returns the index of the first matching slice element, or -1 →
+slices.Index / slices.IndexFunc (no auto-fix)
+
+(Go 1.21)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sliceindex",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

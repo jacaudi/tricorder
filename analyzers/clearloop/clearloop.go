@@ -20,9 +20,14 @@ const gate = "go1.21"
 // Analyzer reports loops that empty a map or zero a slice one element at a time.
 var Analyzer = &analysis.Analyzer{
 	Name: "clearloop",
-	Doc:  "reports a loop that deletes every map key or zeroes every slice element; use clear (Go 1.21)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-clearloop",
-	Run:  run,
+	Doc: `reports a loop that empties a map or zeroes a slice; use clear
+
+Loop that deletes every key of a map or zeroes every element of a slice →
+clear (no auto-fix)
+
+(Go 1.21)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-clearloop",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

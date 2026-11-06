@@ -21,9 +21,11 @@ import (
 // Analyzer reports tests that write to a constant relative path.
 var Analyzer = &analysis.Analyzer{
 	Name: "testrelpath",
-	Doc:  "reports a test that writes to a constant relative path outside testdata instead of a t.TempDir() directory (go-standards §8.1)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testrelpath",
-	Run:  run,
+	Doc: `reports a test that writes to a constant relative path outside testdata instead of a t.TempDir() directory
+
+(go-standards §8.1)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testrelpath",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {

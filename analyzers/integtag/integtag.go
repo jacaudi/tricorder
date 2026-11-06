@@ -17,9 +17,15 @@ import (
 // written since Go 1.17.
 var Analyzer = &analysis.Analyzer{
 	Name: "integtag",
-	Doc:  "reports an _integration_test.go file whose //go:build line does not require the integration tag (go-standards §8.1)",
-	URL:  "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-integtag",
-	Run:  run,
+	Doc: `reports an _integration_test.go file whose //go:build line does not require the integration tag
+
+_integration_test.go file whose //go:build line does not require the
+integration tag (a legacy // +build line alone is reported: go-standards §8.1
+requires the //go:build form)
+
+(go-standards §8.1)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-integtag",
+	Run: run,
 }
 
 const (
