@@ -235,7 +235,7 @@ settled (D21–D24). Every conflict found in the same audit is now settled too:
 
 ## Follow-ups (unscheduled)
 
-Each was checked against the code on 2026-10-17 and still applies.
+Each was checked against the code on 2026-10-17, the slice-5c items on 2026-11-05, and still applies.
 
 **Modern idioms (Phase 4):**
 - `clearloop`: `clear(a[:])` for arrays (D144); `stmtident`'s index loops accept slices only.
@@ -287,12 +287,25 @@ Each was checked against the code on 2026-10-17 and still applies.
   `printf.Result.Kind`'s coverage of wrappers proves short.
 - `printfstyle`: `Result.Kind` on a wrapper declared in another package is proven under
   analysistest only; no e2e fixture calls one through `bin/custom-gcl`.
+- Erratum: addendum §5.8's "(as go/doc reads it)" one-spec rule contradicts go/doc
+  (reader.go:374-377, 619-636); `typealias` and `testdouble` follow go/doc.
 - Shared callee text: `printfstyle`, `ptrstringer` and `ctxerr` each name a callee for their
-  messages; one `exprident` helper could serve all three.
+  messages (`check` in `printfstyle` and `ptrstringer`, `callee` in `ctxerr`, which differs on
+  a long selector); one `exprident` helper could serve all three, but it changes a shipped
+  message.
 - Shared doc-comment reading: `typealias` and `testdouble` each read a type's doc (the
-  `TypeSpec`'s, or a one-spec `GenDecl`'s); share it when a third rule needs it.
-- `ptrparam`: its same-package interface check repeats `ifaceident.Foreign`'s method loop, and
-  is not tested against generic interface methods.
+  `TypeSpec`'s, or its `GenDecl`'s when the spec has none, as go/doc reads it); share it when a
+  third rule needs it.
+- `printfstyle`: D191 exempts `fmt.Sprintf` and `fmt.Appendf` by name, so a Sprintf-like wrapper
+  (a helper that returns the formatted string) is still reported; narrowing it needs a rule for
+  what makes a wrapper Sprintf-like.
+- Coverage fixtures the slice-5c task reviews asked for and the final review deferred: the
+  untested shapes of Tasks 3.3, 4.2, 6.2, 7.4, 10.2 and 10.3.
+- `ptrparam`: `ifaceident.Local` is not tested against generic interface methods.
+- `timeunit`: a nested module's same-module declaration is not covered by a test (spec-level
+  question, for jacaudi).
+- `blankvar`: the `var _ I = f()` advice drops `f`'s side effect (spec-level question, for
+  jacaudi).
 - `blankvar`: the suggested zero value names a type from another package by its import path
   (`types.RelativeTo`), which is not valid Go source.
 - `timeunit`: a field whose defined type carries the unit (`type Seconds int`) is still
