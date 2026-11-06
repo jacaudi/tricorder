@@ -68,3 +68,53 @@ func PackageAt(pkg *types.Package, pos token.Pos, path string) bool {
 	name, ok := obj.(*types.PkgName)
 	return ok && name.Imported().Path() == path
 }
+
+// UsedAsValues returns the declared functions and methods referenced
+// anywhere other than as the callee of a call: their signatures may be
+// forced by a func type, so their parameters are not theirs to change.
+// Uses are keyed by Origin so a use of an instantiated generic function or
+// method matches its declaration.
+func UsedAsValues(info *types.Info, files []*ast.File) map[types.Object]bool {
+	callees := map[*ast.Ident]bool{}
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				if id := calleeName(call.Fun); id != nil {
+					callees[id] = true
+				}
+			}
+			return true
+		})
+	}
+	used := map[types.Object]bool{}
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			id, ok := n.(*ast.Ident)
+			if !ok || callees[id] {
+				return true
+			}
+			if fn, ok := info.Uses[id].(*types.Func); ok {
+				used[fn.Origin()] = true
+			}
+			return true
+		})
+	}
+	return used
+}
+
+// calleeName returns the identifier naming the called function in f(),
+// pkg.F(), x.M(), f[T]() and x.M[T](), looking through parentheses.
+func calleeName(fun ast.Expr) *ast.Ident {
+	fun = ast.Unparen(fun)
+	switch idx := fun.(type) {
+	case *ast.IndexExpr:
+		fun = ast.Unparen(idx.X)
+	case *ast.IndexListExpr:
+		fun = ast.Unparen(idx.X)
+	}
+	if sel, ok := fun.(*ast.SelectorExpr); ok {
+		return sel.Sel
+	}
+	id, _ := fun.(*ast.Ident)
+	return id
+}

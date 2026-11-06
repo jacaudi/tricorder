@@ -24,7 +24,7 @@ type usage struct{ sends, recvs, other int }
 func run(pass *analysis.Pass) (any, error) {
 	// Value uses are collected from every file, generated ones included: a
 	// function referenced only from generated code still has a forced signature.
-	asValue := funcsUsedAsValues(pass, pass.Files)
+	asValue := objident.UsedAsValues(pass.TypesInfo, pass.Files)
 	for _, f := range scope.Files(pass, true) {
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
@@ -35,56 +35,6 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 	}
 	return nil, nil
-}
-
-// funcsUsedAsValues returns the declared functions and methods referenced
-// anywhere other than as the callee of a call: their signatures may be
-// forced by a func type, so the parameter direction is not theirs to change.
-// Uses are keyed by Origin so a use of an instantiated generic function or
-// method matches its declaration.
-func funcsUsedAsValues(pass *analysis.Pass, files []*ast.File) map[types.Object]bool {
-	callees := map[*ast.Ident]bool{}
-	for _, f := range files {
-		ast.Inspect(f, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				if id := calleeName(call.Fun); id != nil {
-					callees[id] = true
-				}
-			}
-			return true
-		})
-	}
-	used := map[types.Object]bool{}
-	for _, f := range files {
-		ast.Inspect(f, func(n ast.Node) bool {
-			id, ok := n.(*ast.Ident)
-			if !ok || callees[id] {
-				return true
-			}
-			if fn, ok := pass.TypesInfo.Uses[id].(*types.Func); ok {
-				used[fn.Origin()] = true
-			}
-			return true
-		})
-	}
-	return used
-}
-
-// calleeName returns the identifier naming the called function in f(),
-// pkg.F(), x.M(), f[T]() and x.M[T](), looking through parentheses.
-func calleeName(fun ast.Expr) *ast.Ident {
-	fun = ast.Unparen(fun)
-	switch idx := fun.(type) {
-	case *ast.IndexExpr:
-		fun = ast.Unparen(idx.X)
-	case *ast.IndexListExpr:
-		fun = ast.Unparen(idx.X)
-	}
-	if sel, ok := fun.(*ast.SelectorExpr); ok {
-		return sel.Sel
-	}
-	id, _ := fun.(*ast.Ident)
-	return id
 }
 
 func checkFunc(pass *analysis.Pass, fn *ast.FuncDecl) {

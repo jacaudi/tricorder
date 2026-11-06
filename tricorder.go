@@ -54,6 +54,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
 	"github.com/jacaudi/tricorder/analyzers/printfstyle"
+	"github.com/jacaudi/tricorder/analyzers/ptrparam"
 	"github.com/jacaudi/tricorder/analyzers/ptrstringer"
 	"github.com/jacaudi/tricorder/analyzers/refrecv"
 	"github.com/jacaudi/tricorder/analyzers/reverseloop"
@@ -126,6 +127,7 @@ func All() []*analysis.Analyzer {
 		optionstyle.Analyzer,
 		persistflag.Analyzer,
 		printfstyle.Analyzer,
+		ptrparam.Analyzer,
 		ptrstringer.Analyzer,
 		refrecv.Analyzer,
 		reverseloop.Analyzer,

@@ -151,3 +151,31 @@ func TestUnknownName(t *testing.T) {
 		t.Error(`Builtin(info, nosuch(), "nosuch") = true, want false: nosuch is not predeclared`)
 	}
 }
+
+// reportValues reports, at every function declaration, whether UsedAsValues
+// finds it used as a value.
+var reportValues = &analysis.Analyzer{
+	Name: "reportvalues",
+	Doc:  "reports what UsedAsValues finds for each function declaration",
+	Run: func(pass *analysis.Pass) (any, error) {
+		used := UsedAsValues(pass.TypesInfo, pass.Files)
+		for _, f := range pass.Files {
+			for _, decl := range f.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok {
+					continue
+				}
+				if used[pass.TypesInfo.Defs[fn.Name]] {
+					pass.Reportf(fn.Name.Pos(), "used as a value")
+				} else {
+					pass.Reportf(fn.Name.Pos(), "called only")
+				}
+			}
+		}
+		return nil, nil
+	},
+}
+
+func TestUsedAsValues(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "values"), reportValues, "./...")
+}

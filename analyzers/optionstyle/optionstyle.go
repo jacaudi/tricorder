@@ -7,8 +7,8 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/optionident"
 	"github.com/jacaudi/tricorder/internal/scope"
-	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports option constructors that break go-standards §5.1.
@@ -30,7 +30,7 @@ func run(pass *analysis.Pass) (any, error) {
 			if !ok {
 				continue
 			}
-			if res := fn.Signature().Results(); res.Len() != 1 || !isOption(pass.Pkg, res.At(0).Type()) {
+			if res := fn.Signature().Results(); res.Len() != 1 || !optionident.IsOption(pass.Pkg, res.At(0).Type()) {
 				continue
 			}
 			check(pass, fn)
@@ -60,43 +60,6 @@ func check(pass *analysis.Pass, fn *types.Func) {
 			pass.Reportf(v.Pos(), "option %s takes a pointer to %s; take the value (go-standards §5.1)", name, types.TypeString(elem, types.RelativeTo(pass.Pkg)))
 		}
 	}
-}
-
-// isOption reports whether t is an option type declared in pkg: a named type
-// whose declared underlying type is func(*S) or func(*S) error, or an
-// interface whose method set is one unexported method taking *S, where S's
-// underlying type is a struct. A generic type is judged by its declaration,
-// not by an instantiation.
-func isOption(pkg *types.Package, t types.Type) bool {
-	named, ok := types.Unalias(t).(*types.Named)
-	if !ok || named.Obj().Pkg() != pkg {
-		return false
-	}
-	switch u := named.Origin().Underlying().(type) {
-	case *types.Signature:
-		return takesStructPointer(u) && (u.Results().Len() == 0 || u.Results().Len() == 1 && typeident.IsError(u.Results().At(0).Type()))
-	case *types.Interface:
-		if u.NumMethods() != 1 {
-			return false
-		}
-		m := u.Method(0)
-		return !m.Exported() && takesStructPointer(m.Signature())
-	}
-	return false
-}
-
-// takesStructPointer reports whether sig has exactly one parameter, a pointer
-// to a type whose underlying type is a struct.
-func takesStructPointer(sig *types.Signature) bool {
-	if sig.Params().Len() != 1 {
-		return false
-	}
-	ptr, ok := types.Unalias(sig.Params().At(0).Type()).(*types.Pointer)
-	if !ok {
-		return false
-	}
-	_, isStruct := ptr.Elem().Underlying().(*types.Struct)
-	return isStruct
 }
 
 // nonStructPointer returns t's element type when t is a pointer to a type
