@@ -249,6 +249,8 @@ tricorder/printfstyle up107/up107.go:8
 tricorder/printfstyle up108/up108.go:11
 tricorder/refrecv up059/up059.go:25
 tricorder/testpanic up048/up048_test.go:12
+tricorder/timeunit up078/up078.go:12
+tricorder/timeunit up078/up078.go:8
 tricorder/typednilerr up038/up038.go:17
 typecheck up124/up124.go:1
 usetesting up054/up054_test.go:9
