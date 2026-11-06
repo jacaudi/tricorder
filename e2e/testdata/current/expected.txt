@@ -68,5 +68,6 @@ testpanic: testpanic_test.go:7
 testrelpath: testrelpath_test.go:9
 timeunit: timeunit.go:7
 tlsfloor: net.go:10
+typealias: typealias.go:4
 typednilerr: typednilerr.go:16
 versionvars: cmd/tool/main.go:3

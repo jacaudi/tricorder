@@ -70,6 +70,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/testrelpath"
 	"github.com/jacaudi/tricorder/analyzers/timeunit"
 	"github.com/jacaudi/tricorder/analyzers/tlsfloor"
+	"github.com/jacaudi/tricorder/analyzers/typealias"
 	"github.com/jacaudi/tricorder/analyzers/typednilerr"
 	"github.com/jacaudi/tricorder/analyzers/versionvars"
 )
@@ -141,6 +142,7 @@ func All() []*analysis.Analyzer {
 		testrelpath.Analyzer,
 		timeunit.Analyzer,
 		tlsfloor.Analyzer,
+		typealias.Analyzer,
 		typednilerr.Analyzer,
 		versionvars.Analyzer,
 	}
