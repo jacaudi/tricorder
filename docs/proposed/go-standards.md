@@ -395,7 +395,7 @@ A broken example is a broken release.
 
 ### 8.4 Test doubles
 
-Prefer interface-based fakes over mock-generation libraries. A hand-written fake that implements the interface is easier to read, debug, and maintain than generated mock expectations.
+Test through the real implementation first: real types, in-memory backends, `httptest`. When a double is needed, prefer a hand-written fake against an interface the consumer defines (§12) over a mock-generation library: it is easier to read, debug and maintain than generated expectations. A fake shared across packages lives in a `<pkg>test` package, never exported from production code (tricorder `testdouble`; Google best practices: test doubles).
 
 If a mock library is needed for complex interaction verification, standardize on one per project. Do not mix mock libraries in the same codebase.
 
@@ -607,7 +607,7 @@ CLAUDE.md is **agent-facing** and may be more verbose than the README. Keep it a
 
 - **Define interfaces at the consumer site**, not alongside the implementation. The package that calls `Read()` defines the `Reader` it needs; the implementation just satisfies it.
 - **Keep interfaces small.** One to three methods is ideal. If an interface has more than five methods, it probably needs splitting.
-- **Accept interfaces, return structs.** Functions accept the narrowest interface they need and return concrete types. This keeps call sites flexible and return values discoverable. **Carve-out:** returning a *standard-library* interface (`hash.Hash32`, `io.Reader`, `cipher.Block`) from a constructor is fine when the concrete type exists only to implement it (Effective Go #generality); `ireturn` allows `stdlib`.
+- **Accept interfaces, return structs.** Functions accept the narrowest interface they need and return concrete types. This keeps call sites flexible and return values discoverable. **Carve-out:** returning a *standard-library* interface (`hash.Hash32`, `io.Reader`, `cipher.Block`) from a constructor is fine when the concrete type exists only to implement it (Effective Go #generality); `ireturn` allows `stdlib`. Google style also allows a project interface as a result for encapsulation and for the command, chaining, factory and strategy patterns; mark each such constructor `//nolint:ireturn // <pattern>`.
 - **Embedding** an exported type in an exported struct makes every promoted method permanent public API. Prefer a named field unless the promotion is the point (Effective Go allows it; Uber discourages it).
 - A compile-time assertion `var _ I = (*T)(nil)` is allowed but not required; add one only when nothing else in the package checks the conversion.
 - **Do not export an interface if only one implementation exists within the same module.** Extract the interface when a second consumer appears, not before.
@@ -976,6 +976,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-05-11 | Review: split string/iota enums (§4.2-4.3), add zap carve-out (§7), add test doubles and linting (§8.4-8.5), expand deps table (§10), add interfaces (§12), concurrency (§13), security (§14), clarify constructor error returns (§5.3), add README prerequisites (§11.1) | — |
 | 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
 | 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
+| 2026-10-18 | go-tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder Phase 5c addendum D197 |
 
 ---
 ---

@@ -7,9 +7,9 @@ package per rule, one line in `All()`, the §4.2 message contract, and version g
 has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
 slice runs in its own session and merges locally into `main`.
 
-**Where things stand (2026-10-17):** Phases 1–4 are done. Phase 5 has shipped slices 5a, 5a.1
-and 5b; slices 5c–5g remain. Phase 6, the repo-structure checker and fleet integration have not
-started. `All()` holds 57 rules.
+**Where things stand (2026-11-05):** Phases 1–4 are done. Phase 5 has shipped slices 5a, 5a.1,
+5b and 5c; slices 5d–5g remain. Phase 6, the repo-structure checker and fleet integration have not
+started. `All()` holds 67 rules.
 
 **How to pick up a phase or slice:**
 1. Read this file and the phase's design.
@@ -114,11 +114,22 @@ Design [`2026-10-16-go-tricorder-phase5-design.md`](designs/2026-10-16-go-tricor
   (narrows design §7.6), and made `ctxtype` compare methods with
   `types.MissingMethod`.
 
+### Phase 5, slice 5c (done 2026-11-05)
+
+Addendum [`2026-10-18-go-tricorder-phase5c-addendum.md`](designs/2026-10-18-go-tricorder-phase5c-addendum.md)
+(D190–D202); plan [`2026-10-18-go-tricorder-phase5c-implementation.md`](plans/2026-10-18-go-tricorder-phase5c-implementation.md).
+- **5c types and fmt:** `internal/printident` (with `errstring`'s format scanner moved into it,
+  D200b), `internal/optionident` (from `optionstyle`), `objident.UsedAsValues` (from `chandir`);
+  `printfstyle`, `ptrstringer`, `constbytes`, `blankvar`, `initstyle`, `boundarycopy`,
+  `timeunit`, `testdouble`, `typealias`, `ptrparam`. UP-90 declined (D190). go-standards §12
+  names Google's interface-return exceptions and §8.4 takes the canon's test-double order, in
+  `docs/proposed/` (D197).
+
 ---
 
 ## Remaining work
 
-### Phase 5: slices 5c–5g
+### Phase 5: slices 5d–5g
 
 The authority is the Phase 5 design, §4.1 (rows per slice) and §8 (what is settled for each).
 Slices run in this order. Each starts with a design addendum
@@ -126,13 +137,12 @@ Slices run in this order. Each starts with a design addendum
 after the previous slice, with its own design gate and jacaudi's approval, before its plan is
 written (D152). The addendum may merge or rename the candidate analyzers below.
 
-54 rows are open: `grep -cE '\| (GAP|PARTIAL) \| P5' RULES.md`. The phase is done when that grep
+37 rows are open: `grep -cE '\| (GAP|PARTIAL) \| P5' RULES.md`. The phase is done when that grep
 prints nothing; each row then ends ENFORCED, PARTIAL with its missing clause declined or
 deferred (Phase `—` or `P6`), or DECLINED.
 
 | Slice | Rows | Candidate analyzers (design §8) | Open points for the addendum |
 |---|---|---|---|
-| **5c** types and fmt | 17: EG-D19, UP-84, EG-D8, EG-D3, UP-85, UP-86, UP-90, UP-106, UP-107, UP-108, UP-110, UP-72, EG-B3, UP-78, UP-73, UP-81, UP-71 | `ptrstringer`, `boundarycopy`, `initstyle`, `printfstyle` (requires `printf.Analyzer`, D169), `constbytes`, `blankvar`, `timeunit`, `testdouble`, `typealias`, `ptrparam`; a shared printed-operand helper | Whether UP-90 (zero-value keyed fields, about half deliberate) ships as is |
 | **5d** tests | 6: UP-115, UP-116, UP-117, UP-120, UP-121, UP-123 | `gotwant`, `tablerow`, a `fatalloop` extension (UP-117), `subtestname` (D167, with the go-standards Appendix F fix), `fieldcompare` (low priority); a table resolver in `internal/testident` | — |
 | **5e** naming | 15: UP-1, UP-4, UP-5, UP-6, EG-N8, UP-7, EG-N10, UP-8, EG-N11, UP-13, EG-N6, UP-14, UP-15, UP-17, UP-20 | `canonmethod` and `getter` (both on `ifaceident.Foreign`; D161), `printfname`, `ctorname`, `namecase` (D165), `recvname`, `ifacename`, `namerepeat` (D164), `pkgname` | The loose EG-N6 trigger (it also flags `tabwriter.NewWriter`); UP-17's denylist |
 | **5f** imports and docs | 9: UP-21, UP-22, UP-24, UP-28, UP-29, UP-30, UP-31, UP-33, GS-39 | `blankimport`, `importalias`, `docphrase` (D166), `pkgdocfile` (D157), `cmddoc` (D158, with the snippet fix), `examplefile` | UP-21's module-wide clause goes to Phase 6 (D168) |
@@ -269,6 +279,24 @@ Each was checked against the code on 2026-10-17 and still applies.
 - `ifaceident.Foreign` misses, which `ctxerr` reports as false positives: a method implementing
   an imported generic interface (`types.Identical` compares it with the uninstantiated `T`), and
   an interface declared by a consumer the implementor does not import.
+
+**Types and fmt (slice 5c):**
+- `ptrstringer`: operands nested in slices, maps or structs, and `slog` attributes, are not
+  checked (addendum §2).
+- `printfstyle`: a tricorder wrapper fact, in the style of `typednilerr`'s, if
+  `printf.Result.Kind`'s coverage of wrappers proves short.
+- `printfstyle`: `Result.Kind` on a wrapper declared in another package is proven under
+  analysistest only; no e2e fixture calls one through `bin/custom-gcl`.
+- Shared callee text: `printfstyle`, `ptrstringer` and `ctxerr` each name a callee for their
+  messages; one `exprident` helper could serve all three.
+- Shared doc-comment reading: `typealias` and `testdouble` each read a type's doc (the
+  `TypeSpec`'s, or a one-spec `GenDecl`'s); share it when a third rule needs it.
+- `ptrparam`: its same-package interface check repeats `ifaceident.Foreign`'s method loop, and
+  is not tested against generic interface methods.
+- `blankvar`: the suggested zero value names a type from another package by its import path
+  (`types.RelativeTo`), which is not valid Go source.
+- `timeunit`: a field whose defined type carries the unit (`type Seconds int`) is still
+  reported; only the declaration's own name is checked.
 
 ---
 

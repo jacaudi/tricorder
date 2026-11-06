@@ -5,7 +5,7 @@ they scan Go code for drift from personal Go standards, from modern Go idioms, a
 upstream idiomatic-Go canon.
 
 The baseline config, `config/golangci.yml`, enables maintained linters for the rules they already
-enforce. The `tricorder` plugin adds 57 analyzers, one per rule, for the gaps. [`RULES.md`](RULES.md)
+enforce. The `tricorder` plugin adds 67 analyzers, one per rule, for the gaps. [`RULES.md`](RULES.md)
 says which rule is enforced by what, and
 [`docs/designs/2026-09-27-go-tricorder-design.md`](docs/designs/2026-09-27-go-tricorder-design.md)
 says why.
@@ -77,7 +77,7 @@ warm):
 go-tricorder/
   tricorder.go         All(): the rule registry; Select(): All minus the disabled rules
   plugin/              the golangci-lint module plugin "tricorder" and its disable setting
-  analyzers/<rule>/    one go/analysis analyzer per rule (57, listed below)
+  analyzers/<rule>/    one go/analysis analyzer per rule (67, listed below)
   internal/            helpers the analyzers share (listed below)
   config/              golangci.yml baseline, custom-gcl.yml consumer template,
                        fleet-floor.golangci.yml snapshot of the fleet lint floor
@@ -97,8 +97,11 @@ with the baseline it ships.
   `libloglevel`, `libpanic`, `logandreturn`, `mainexit`, `mustcall`, `typednilerr`.
 - **Concurrency and context:** `chandir`, `ctxerr`, `ctxname`, `ctxtype`, `golife`,
   `lockdefer`, `mutexfield`, `nocopy`, `nogoinctor`, `sigchan`.
-- **Types and API shape:** `buildererr`, `enumstringer`, `enumtext`, `optionstyle`, `refrecv`,
-  `secretfield`, `strenumcodec`, `versionvars`.
+- **Types and API shape:** `boundarycopy`, `buildererr`, `enumstringer`, `enumtext`,
+  `optionstyle`, `ptrparam`, `refrecv`, `secretfield`, `strenumcodec`, `testdouble`, `timeunit`,
+  `typealias`, `versionvars`.
+- **Declarations and formatting:** `blankvar`, `constbytes`, `initstyle`, `printfstyle`,
+  `ptrstringer`.
 - **HTTP and TLS:** `httptimeout`, `srvtimeout`, `tlsfloor`.
 - **Tests:** `assertreuse`, `benchloop`, `fatalloop`, `gofatal`, `integtag`, `testifymix`,
   `testpanic`, `testrelpath`.
@@ -117,8 +120,10 @@ with the baseline it ships.
 | `flagident` | calls that define a pflag flag |
 | `gover` | whether a file's Go language version allows a diagnostic |
 | `ifaceident` | a method that matches, by name and signature, an exported interface of a directly imported package |
-| `objident` | the object an expression or call denotes: predeclared identifiers, package-level functions, what a written name would denote |
+| `objident` | the object an expression or call denotes: predeclared identifiers, package-level functions, what a written name would denote; functions used as values |
+| `optionident` | functional-option types |
 | `panicident` | functions that recover a panic, and the `Must*` functions allowed to panic |
+| `printident` | a print or printf call's format and operands, and the operand each format directive takes |
 | `scope` | the files a rule inspects: never generated files; test files only when the rule asks |
 | `stmtident` | shared statement shapes: index loops over a slice, statement lists and a node's own list, `goto` |
 | `testident` | calls on the testing package's types, calls that stop a test, testify's assertion packages |
@@ -127,7 +132,7 @@ with the baseline it ships.
 
 ## Rules and suppression
 
-[`RULES.md`](RULES.md) lists every rule, its source, what enforces it and its status. The 57
+[`RULES.md`](RULES.md) lists every rule, its source, what enforces it and its status. The 67
 tricorder rules are under "go-tricorder analyzers". golangci-lint reports all of them as the
 linter `tricorder`, with the rule ID as the message prefix.
 

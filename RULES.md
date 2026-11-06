@@ -12,7 +12,8 @@ the design documents:
 [Phase 3](docs/designs/2026-09-28-go-tricorder-phase3-design.md) (D57–D130),
 [Phase 4](docs/designs/2026-10-14-go-tricorder-phase4-design.md) (D131–D151), and
 [Phase 5](docs/designs/2026-10-16-go-tricorder-phase5-design.md) with its
-[slice 5a.1 addendum](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) (D152–D189).
+[slice 5a.1](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) and
+[slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) addenda (D152–D202).
 A row changes in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
@@ -497,7 +498,7 @@ was mapped.
 | UP-87 | Return `nil`, not `[]T{}`; test emptiness with `len(s) == 0`, not `s == nil` | U#nil-is-a-valid-slice, GD#nil-slices | revive `enforce-slice-style` — missing: `s == nil` emptiness tests (P5) | PARTIAL | P5 |
 | UP-88 | `&T{}` rather than `new(T)`; `make` for empty maps | U#initializing-struct-references, U#initializing-maps | — (C08) | DECLINED | — |
 | UP-89 | Keyed struct literals (Google: required for types from other packages) | GD#field-names, U#use-field-names-to-initialize-structs, GB#use-field-names-in-struct-literals | govet `composites` (other packages' types; local types not required, C16) | ENFORCED | P2 |
-| UP-90 | Omit zero-value fields in keyed literals (test tables excepted) | U#omit-zero-value-fields-in-structs, GD#zero-value-fields | — (zero-value fields in keyed literals) | GAP | P5 |
+| UP-90 | Omit zero-value fields in keyed literals (test tables excepted) | U#omit-zero-value-fields-in-structs, GD#zero-value-fields | — (declined, D190: the guides' exception is judgement; 18 of 21 corpus hits deliberate) | DECLINED | — |
 | UP-91 | Closing brace of a multi-line literal on its own line; cuddled braces only in limited cases | GD#matching-braces, GD#cuddled-braces | — (declined, D163: formatter-owned) | DECLINED | — |
 | UP-92 | Omit repeated type names in slice/map literals | GD#repeated-type-names | gofmt (`simplify`) | ENFORCED | P2 |
 | UP-93 | Group adjacent related const/var/type/import declarations | U#group-similar-declarations | goimports (imports) — missing: const/var/type grouping (declined, D163: formatter-owned) | PARTIAL | — |
