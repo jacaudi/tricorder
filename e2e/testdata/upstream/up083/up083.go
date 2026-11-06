@@ -22,7 +22,7 @@ func FailFast() Option { // UP-83: option signals by presence, takes no value
 
 // Dial reports whether addr would be dialed fail-fast.
 func Dial(addr string, opts ...Option) bool {
-	s := settings{}
+	s := settings{} //nolint:tricorder // initstyle: incidental, not UP-86 evidence
 	for _, o := range opts {
 		o(&s)
 	}

@@ -36,6 +36,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/golife"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
 	"github.com/jacaudi/tricorder/analyzers/inband"
+	"github.com/jacaudi/tricorder/analyzers/initstyle"
 	"github.com/jacaudi/tricorder/analyzers/integtag"
 	"github.com/jacaudi/tricorder/analyzers/libloglevel"
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
@@ -103,6 +104,7 @@ func All() []*analysis.Analyzer {
 		golife.Analyzer,
 		httptimeout.Analyzer,
 		inband.Analyzer,
+		initstyle.Analyzer,
 		integtag.Analyzer,
 		libloglevel.Analyzer,
 		libpanic.Analyzer,

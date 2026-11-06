@@ -48,7 +48,7 @@ func Stats(s string) (words, upper int) {
 	}
 	words += last
 	words += count
-	b := strings.Builder{}
+	b := strings.Builder{} //nolint:tricorder // initstyle: incidental, not UP-86 evidence
 	b.WriteString(joined)
 	words += b.Len()
 	words -= len(joined)
