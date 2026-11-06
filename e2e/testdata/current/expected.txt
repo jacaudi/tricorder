@@ -62,6 +62,7 @@ sprintfbytes: gated.go:11
 sprintfbytes: gated.go:15
 srvtimeout: srvtimeout.go:5
 strenumcodec: strenumcodec.go:12
+testdouble: testdouble.go:5
 testifymix: testifymix_test.go:12
 testpanic: testpanic_test.go:7
 testrelpath: testrelpath_test.go:9
