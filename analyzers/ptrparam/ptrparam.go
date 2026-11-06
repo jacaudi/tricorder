@@ -35,7 +35,7 @@ func run(pass *analysis.Pass) (any, error) {
 			switch n := n.(type) {
 			case *ast.FuncDecl:
 				fn, ok := info.Defs[n.Name].(*types.Func)
-				if ok && n.Body != nil && !asValue[fn] && !ifaceident.Foreign(pass.Pkg, fn) && !fixedHere(pass.Pkg, fn) {
+				if ok && n.Body != nil && !asValue[fn] && !ifaceident.Foreign(pass.Pkg, fn) && !ifaceident.Local(pass.Pkg, fn) {
 					check(pass, fn.Signature(), n.Type, n.Body)
 				}
 			case *ast.AssignStmt:
@@ -193,32 +193,4 @@ func calledOnly(info *types.Info, f *ast.File) map[*types.Var]bool {
 		return true
 	})
 	return called
-}
-
-// fixedHere reports whether fn is a method whose name and signature,
-// receiver excluded, match a method of an interface type declared at
-// package level in pkg, which fixes the signature as ifaceident.Foreign's
-// imported interfaces do.
-func fixedHere(pkg *types.Package, fn *types.Func) bool {
-	if fn.Signature().Recv() == nil {
-		return false
-	}
-	sc := pkg.Scope()
-	for _, name := range sc.Names() {
-		obj, ok := sc.Lookup(name).(*types.TypeName)
-		if !ok {
-			continue
-		}
-		iface, ok := obj.Type().Underlying().(*types.Interface)
-		if !ok {
-			continue
-		}
-		for m := range iface.Methods() {
-			// Identical ignores receivers.
-			if m.Name() == fn.Name() && types.Identical(m.Type(), fn.Type()) {
-				return true
-			}
-		}
-	}
-	return false
 }

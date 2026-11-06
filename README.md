@@ -119,7 +119,7 @@ with the baseline it ships.
 | `exprident` | effect-free and equal expressions, address-taking, parts of a variable; the text a message quotes |
 | `flagident` | calls that define a pflag flag |
 | `gover` | whether a file's Go language version allows a diagnostic |
-| `ifaceident` | a method that matches, by name and signature, an exported interface of a directly imported package |
+| `ifaceident` | a method that matches, by name and signature, an exported interface of a directly imported package, or any interface of its own package |
 | `objident` | the object an expression or call denotes: predeclared identifiers, package-level functions, what a written name would denote; functions used as values |
 | `optionident` | functional-option types |
 | `panicident` | functions that recover a panic, and the `Must*` functions allowed to panic |

@@ -10,11 +10,11 @@ import (
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-// reportForeign reports, at every function declaration in the testdata,
-// whether Foreign holds for it.
-var reportForeign = &analysis.Analyzer{
-	Name: "reportforeign",
-	Doc:  "reports what ifaceident.Foreign finds",
+// reportMatches reports, at every function declaration in the testdata,
+// whether Foreign and Local hold for it.
+var reportMatches = &analysis.Analyzer{
+	Name: "reportmatches",
+	Doc:  "reports what ifaceident.Foreign and ifaceident.Local find",
 	Run: func(pass *analysis.Pass) (any, error) {
 		for _, f := range pass.Files {
 			for _, decl := range f.Decls {
@@ -26,17 +26,20 @@ var reportForeign = &analysis.Analyzer{
 				if !ok {
 					continue
 				}
-				verdict := "not foreign"
+				foreign, local := "not foreign", "not local"
 				if Foreign(pass.Pkg, obj) {
-					verdict = "foreign"
+					foreign = "foreign"
 				}
-				pass.Reportf(fn.Name.Pos(), "%s", verdict)
+				if Local(pass.Pkg, obj) {
+					local = "local"
+				}
+				pass.Reportf(fn.Name.Pos(), "%s, %s", foreign, local)
 			}
 		}
 		return nil, nil
 	},
 }
 
-func TestForeign(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportForeign, "./...")
+func TestMatches(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportMatches, "./...")
 }

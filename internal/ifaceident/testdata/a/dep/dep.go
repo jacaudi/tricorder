@@ -25,4 +25,4 @@ type Outer interface {
 type Concrete struct{}
 
 // Plain is a method of a concrete type; far declares no Plain.
-func (Concrete) Plain() {} // want `^not foreign$`
+func (Concrete) Plain() {} // want `^not foreign, not local$`
