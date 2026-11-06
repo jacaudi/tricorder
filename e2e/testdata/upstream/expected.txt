@@ -209,6 +209,7 @@ staticcheck/ST1017 up097/up097.go:9
 staticcheck/ST1020 up027/up027.go:13
 staticcheck/ST1020 up027/up027.go:4
 thelper up118/up118_test.go:7
+tricorder/blankvar up072/up072.go:14
 tricorder/chandir up063/up063.go:10
 tricorder/chandir up063/up063.go:5
 tricorder/cobractx up054/cmd/up054.go:15

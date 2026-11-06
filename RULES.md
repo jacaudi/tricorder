@@ -63,6 +63,7 @@ One row per analyzer in `All()` (`tricorder.go`). golangci-lint reports each one
 | <a id="tr-appendclone"></a>TR-appendclone | `append(s[:0:0], s...)` / `append([]T(nil), s...)` → `slices.Clone` / `bytes.Clone` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D137; Phase 4 design §5.6 | tricorder `appendclone` | ENFORCED | P4 |
 | <a id="tr-assertreuse"></a>TR-assertreuse | testify `assert.New(t)` / `require.New(t)` value bound to a parent test and used inside a `t.Run` subtest | samber/cc-skills-golang `testing SKILL.md:121`; go-standards §8.2; Phase 3 design §7.4 | tricorder `assertreuse` | ENFORCED | P3 |
 | <a id="tr-benchloop"></a>TR-benchloop | Suggest `for b.Loop()` over a `b.N` loop (no auto-fix) | modern-go-guidelines Go 1.24; D7, D142; design §6.9; Phase 4 design §7.2 | tricorder `benchloop` | ENFORCED | P1 |
+| <a id="tr-blankvar"></a>TR-blankvar | Interface assertion `var _ I = v` (at any level; `I` an interface type, not a type parameter) whose `v` builds a value: `&T{…}`, `new(T)`, a non-empty composite literal, or a call that is not a conversion and returns a non-interface value → the zero value (`(*T)(nil)`, `T{}`, `T(nil)`, `T(0)`, `T("")` or `T(false)`, by `v`'s type); `nil`, conversions and `T{}` are not reported. Debug placeholder that silences the compiler: a package-level `var _ = x` with `x` an identifier or selector, a package-level `var _ T` with no value, or a function-scope `_ = x` of a local variable → use `x` or delete it. Not reported: `var _ = f()` (a side effect), `var _ T` of an array type (an array-length assertion), `_ = x[i]` (a bounds-check hint), `_ = p` of a parameter, result or receiver (it marks `p` unused on purpose), and specs or assignments with more than one name; `_test.go` files included | U#verify-interface-compliance, Effective Go #blank_unused; D200; Phase 5c addendum §5.4 | tricorder `blankvar` | ENFORCED | P5 |
 | <a id="tr-buildererr"></a>TR-buildererr | Builder (a struct with `Build` and a chain method returning it) that returns an error mid-chain, or records errors in an `error`/`[]error` field while `Build` returns no error | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
 | <a id="tr-chandir"></a>TR-chandir | Bidirectional channel parameter used in one direction → `chan<-` / `<-chan` | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
 | <a id="tr-clearloop"></a>TR-clearloop | Loop that deletes every key of a map or zeroes every element of a slice → `clear` (no auto-fix) | modern-go-guidelines Go 1.21; D132, D144, D146; Phase 4 design §5.1 | tricorder `clearloop` | ENFORCED | P4 |
@@ -341,7 +342,7 @@ outdated (audit §4).
 | EG-IF11 | Protect shared counters | Effective Go #interface_methods | `-race` at runtime (D19) | NOT-STATIC | — |
 | EG-B1 | `_` for irrelevant values | Effective Go #blank_assign | — | NOT-STATIC | — |
 | EG-B2 | Never discard errors | Effective Go #blank_assign | errcheck `check-blank` (D38) | ENFORCED | P1 (baseline) |
-| EG-B3 | Delete debug placeholders | Effective Go #blank_unused | GAP #8 | GAP | P5 |
+| EG-B3 | Delete debug placeholders | Effective Go #blank_unused | tricorder `blankvar` | ENFORCED | P5 |
 | EG-B4 | Blank import for side effects only | Effective Go #blank_import | revive `blank-imports` (D37) | ENFORCED | P1 (baseline) |
 | EG-B5 | Runtime `_, ok := v.(I)` check | Effective Go #blank_implements | — | NOT-STATIC | — |
 | EG-B6 | Compile-time assertion only when needed | Effective Go #blank_implements | #11 (weak) | DECLINED | — |
@@ -472,7 +473,7 @@ was mapped.
 | UP-69 | Top-level `var`: omit the type when it matches the expression | U#top-level-variable-declarations | revive `var-declaration` | ENFORCED | P2 |
 | UP-70 | Unexported globals prefixed `_` (conflicts with GD#underscores) | U#prefix-unexported-globals-with-_ | — (C01) | DECLINED | — |
 | UP-71 | No pointers to interfaces; don't pass `*string` just to save bytes | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values | gocritic `ptrToRefParam` — missing: `*string` param only dereferenced (P5) | PARTIAL | P5 |
-| UP-72 | Interface assertion `var _ I = (*T)(nil)` uses a zero-value RHS | U#verify-interface-compliance | — (zero-value RHS in `var _ I = …`) | GAP | P5 |
+| UP-72 | Interface assertion `var _ I = (*T)(nil)` uses a zero-value RHS | U#verify-interface-compliance | tricorder `blankvar` | ENFORCED | P5 |
 | UP-73 | Accept interfaces, return concrete types; no producer-side interfaces "for mocking"; don't export test doubles | CRC#interfaces, GD#interfaces, GB#avoid-unnecessary-interfaces, GB#designing-effective-interfaces | ireturn; iface — missing: exported test doubles outside `<pkg>test` (P5) | PARTIAL | P5 |
 | UP-74 | Keep interfaces small, and unexported if only used internally | GD#interfaces, GB#interface-ownership-and-visibility | interfacebloat — missing: exported interface used only internally (P6) | PARTIAL | P6 |
 | UP-75 | Don't embed types in exported structs | U#avoid-embedding-types-in-public-structs | — (D39) | DECLINED | — |
