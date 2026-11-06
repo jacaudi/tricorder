@@ -1,4 +1,4 @@
-package errstring
+package printident
 
 import (
 	"strconv"
@@ -6,11 +6,12 @@ import (
 	"unicode/utf8"
 )
 
-// verb is one directive of a format that takes an operand.
-type verb struct {
-	r   rune // the verb, such as 'w'
-	arg int  // the index of the operand it takes
-	end int  // the byte offset just past it
+// Verb is one directive of a format that takes an operand.
+type Verb struct {
+	R     rune // the verb, such as 'w'
+	Arg   int  // the index of the operand it takes
+	End   int  // the byte offset just past it
+	Sharp bool // its flags include #, as in %#v
 }
 
 // scanner walks a format as fmt does, tracking the operand each directive
@@ -24,26 +25,26 @@ type scanner struct {
 	bad       bool
 }
 
-// scan returns the directives of format that take an operand, in order. It
+// Verbs returns the directives of format that take an operand, in order. It
 // reports false when format does not match nargs operands, the cases fmt
 // prints as an error: a directive with no verb, a bad [n] index, a verb or
 // a * width or precision with no operand left, or operands left over when
 // no explicit index was used.
-func scan(format string, nargs int) ([]verb, bool) {
+func Verbs(format string, nargs int) ([]Verb, bool) {
 	s := &scanner{format: format, nargs: nargs}
-	var verbs []verb
+	var verbs []Verb
 	for {
 		pct := strings.IndexByte(format[s.i:], '%')
 		if pct < 0 {
 			break
 		}
 		s.i += pct + 1
-		r := s.directive()
+		r, sharp := s.directive()
 		if s.bad {
 			return nil, false
 		}
 		if r != '%' {
-			verbs = append(verbs, verb{r: r, arg: s.arg - 1, end: s.i})
+			verbs = append(verbs, Verb{R: r, Arg: s.arg - 1, End: s.i, Sharp: sharp})
 		}
 	}
 	if !s.reordered && s.arg != nargs {
@@ -53,10 +54,12 @@ func scan(format string, nargs int) ([]verb, bool) {
 }
 
 // directive reads one directive, from just after its % through its verb,
-// and returns the verb. Every verb but %% takes the next operand.
-func (s *scanner) directive() rune {
+// and returns the verb and whether its flags include #. Every verb but %%
+// takes the next operand.
+func (s *scanner) directive() (rune, bool) {
 	rest := s.format[s.i:]
-	s.i += len(rest) - len(strings.TrimLeft(rest, "#0+- "))
+	flags := rest[:len(rest)-len(strings.TrimLeft(rest, "#0+- "))]
+	s.i += len(flags)
 	s.index()
 	s.number()
 	if strings.HasPrefix(s.format[s.i:], ".") {
@@ -68,13 +71,13 @@ func (s *scanner) directive() rune {
 	r, size := utf8.DecodeRuneInString(s.format[s.i:])
 	if size == 0 {
 		s.bad = true
-		return r
+		return r, false
 	}
 	s.i += size
 	if r != '%' {
 		s.take()
 	}
-	return r
+	return r, strings.Contains(flags, "#")
 }
 
 // index reads an explicit operand index, [n], which makes operand n the

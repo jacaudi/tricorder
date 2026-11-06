@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/printident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -36,8 +37,8 @@ func run(pass *analysis.Pass) (any, error) {
 
 // check reports the clauses errors.New(c) or fmt.Errorf(c, ...) breaks, for
 // a constant c. The filler and placement clauses need the format's verbs
-// matched to the call's operands, so they skip a format scan rejects and a
-// call that spreads a slice into its operands.
+// matched to the call's operands, so they skip a format printident.Verbs
+// rejects and a call that spreads a slice into its operands.
 func check(pass *analysis.Pass, call *ast.CallExpr) {
 	info := pass.TypesInfo
 	errorf := objident.PkgFunc(info, call, "fmt") == "Errorf"
@@ -69,20 +70,20 @@ func check(pass *analysis.Pass, call *ast.CallExpr) {
 // wrapping matches the format c to operands and reports whether c wraps an
 // error, with %w or with %v of an error, and whether a %w of anything but a
 // package-level variable comes before the end of c, trailing spaces aside.
-// ok is false when scan rejects c.
+// ok is false when printident.Verbs rejects c.
 func wrapping(info *types.Info, c string, operands []ast.Expr) (wraps, misplaced, ok bool) {
-	verbs, ok := scan(c, len(operands))
+	verbs, ok := printident.Verbs(c, len(operands))
 	if !ok {
 		return false, false, false
 	}
 	end := len(strings.TrimRight(c, " "))
 	for _, v := range verbs {
-		op := operands[v.arg]
+		op := operands[v.Arg]
 		switch {
-		case v.r == 'w':
+		case v.R == 'w':
 			wraps = true
-			misplaced = misplaced || v.end != end && !packageVar(info, op)
-		case v.r == 'v' && typeident.ImplementsError(info.TypeOf(op)):
+			misplaced = misplaced || v.End != end && !packageVar(info, op)
+		case v.R == 'v' && typeident.ImplementsError(info.TypeOf(op)):
 			wraps = true
 		}
 	}
