@@ -3,6 +3,7 @@ assertreuse: assertreuse_test.go:12
 benchloop: gated_test.go:12
 benchloop: gated_test.go:6
 blankvar: blankvar.go:11
+boundarycopy: boundarycopy.go:10
 buildererr: buildererr.go:13
 chandir: chan.go:3
 clearloop: clearloop.go:5
