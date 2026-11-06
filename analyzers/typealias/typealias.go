@@ -106,13 +106,13 @@ func isInterface(t types.Type) bool {
 	return types.IsInterface(t)
 }
 
-// doc returns ts's doc comment as go/doc reads it: the spec's own, or the
-// declaration's when the declaration has one spec and the spec has none.
+// doc returns ts's doc comment as go/doc reads it: the spec's own, or its
+// declaration's when the spec has none (go/doc/reader.go readType).
 func doc(gd *ast.GenDecl, ts *ast.TypeSpec) *ast.CommentGroup {
-	if ts.Doc == nil && len(gd.Specs) == 1 {
-		return gd.Doc
+	if ts.Doc != nil {
+		return ts.Doc
 	}
-	return ts.Doc
+	return gd.Doc
 }
 
 // name returns ts's alias name with its type parameter list as written, as

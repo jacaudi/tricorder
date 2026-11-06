@@ -56,13 +56,13 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// doc returns the doc comment of ts, a spec of gd, as go/doc reads it: the
-// spec's own, or gd's when gd declares only ts.
+// doc returns ts's doc comment as go/doc reads it: the spec's own, or its
+// declaration's when the spec has none (go/doc/reader.go readType).
 func doc(gd *ast.GenDecl, ts *ast.TypeSpec) *ast.CommentGroup {
-	if ts.Doc == nil && len(gd.Specs) == 1 {
-		return gd.Doc
+	if ts.Doc != nil {
+		return ts.Doc
 	}
-	return ts.Doc
+	return gd.Doc
 }
 
 // defines reports whether the doc comment c defines the type name as a

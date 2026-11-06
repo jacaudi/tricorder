@@ -38,12 +38,6 @@ type Lister struct{}
 // Fake is a fake.
 type Other struct{}
 
-// Alpha is a fake alpha, documented on a group of two.
-type (
-	Alpha struct{}
-	Beta  struct{}
-)
-
 // A type declared in a function.
 func local() any {
 	type FakeLocal struct{}

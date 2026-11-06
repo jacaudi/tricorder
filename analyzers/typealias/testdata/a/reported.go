@@ -87,15 +87,6 @@ type ref *Config
 
 type cref = ref // want `^type cref = ref aliases a type of this package; use ref,`
 
-// Each alias of a group is judged on its own, and the group's doc is not
-// the doc of any of its specs.
-
-// Deprecated: the group's doc is not a spec's when the group has two.
-type (
-	first  = string // want `^type first = string is an alias, so first gives no type safety`
-	second = Config // want `^type second = Config aliases a type of this package`
-)
-
 // Local aliases are reported, a type parameter's included.
 func local() {
 	type word = string // want `^type word = string is an alias, so word gives no type safety`

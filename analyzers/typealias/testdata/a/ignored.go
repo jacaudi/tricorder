@@ -28,7 +28,7 @@ type intRef = *int
 type ptrTo[T any] = *T
 
 // A doc comment with Deprecated: marks a migration alias, whether it is the
-// spec's doc or the doc of a declaration with one spec.
+// spec's doc or the doc of its declaration.
 type (
 	// Deprecated: use Config.
 	OldConfig = Config
@@ -45,6 +45,15 @@ type OldNames = []string
 // Deprecated: use Config.
 type (
 	LegacyConfig = Config
+)
+
+// The group's doc is each spec's when the spec has none, as go/doc reads it
+// (reader.go readType), so neither alias of a group of two is reported.
+
+// Deprecated: the group's doc is each spec's when the spec has none.
+type (
+	first  = string
+	second = Config
 )
 
 // Defined types are not aliases.

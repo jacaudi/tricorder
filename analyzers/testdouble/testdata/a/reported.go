@@ -82,3 +82,13 @@ type (
 type (
 	Tap struct{} // want `^exported Tap is a test double`
 )
+
+// The group's doc is each spec's when the spec has none, as go/doc reads it
+// (reader.go readType): the doc defines Alpha as a double, and not Beta,
+// because its first word is not Beta.
+
+// Alpha is a fake alpha, documented on a group of two.
+type (
+	Alpha struct{} // want `^exported Alpha is a test double`
+	Beta  struct{}
+)
