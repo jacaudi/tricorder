@@ -14,6 +14,9 @@ type HTTPMock struct{}
 
 type FakeStorer interface{ Get() string }
 
+// An alias of an interface is an interface too, and is skipped.
+type MockStorer = FakeStorer
+
 // Runner is a fake runner, as an interface.
 type Runner interface{ Run() }
 

@@ -113,7 +113,8 @@ var handler = handlerFor
 
 // Function literals not bound to a local variable that is only called: passed,
 // returned, stored in a field or a package-level variable, given a named
-// function type, reassigned, or bound to a variable that is passed on.
+// function type, reassigned, or bound to a variable that is passed on, even
+// when it is called first.
 type reading func(p *int) int
 
 type holder struct{ read func(p *int) int }
@@ -125,8 +126,12 @@ func literalsIgnored() any {
 	var assigned func(*int) int
 	assigned = func(p *int) int { return *p }
 	passed := func(p *int) int { return *p }
+	both := func(p *int) int { return *p }
 	n := 1
 	_ = h.read(&n) + named(&n) + assigned(&n)
+	_ = both(&n)
+	h2 := holder{read: both}
+	_ = h2
 	return passed
 }
 

@@ -133,8 +133,11 @@ func check(pass *analysis.Pass, call *ast.CallExpr, fn *types.Func, op ast.Expr,
 		callee = fn.Name()
 	}
 	fix := "pass a pointer to it"
-	if info.Types[op].Addressable() {
-		fix = "pass &" + exprident.Print(op)
+	x := ast.Unparen(op)
+	if star, ok := x.(*ast.StarExpr); ok {
+		fix = "pass " + exprident.Print(star.X)
+	} else if info.Types[op].Addressable() {
+		fix = "pass &" + exprident.Print(x)
 	}
 	t := types.TypeString(named, types.RelativeTo(pass.Pkg))
 	pass.Reportf(op.Pos(), "%s is a %s value, but %s is declared on *%s, so %s prints it without calling %s; %s (Effective Go: printing)",

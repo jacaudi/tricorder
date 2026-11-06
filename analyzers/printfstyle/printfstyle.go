@@ -99,8 +99,12 @@ func (c *checker) quoting(call *ast.CallExpr, pc printident.Call) {
 // printsText reports whether %s and %q print a t value as the same text,
 // unquoted and quoted: t's underlying type is string or []byte, or its
 // method set has Error or String. For any other operand, such as a []string
-// or an any, %q prints something else (D191).
+// or an any, %q prints something else (D191). A type with a Format method
+// prints through it for both verbs.
 func printsText(t types.Type) bool {
+	if types.NewMethodSet(t).Lookup(nil, "Format") != nil {
+		return false
+	}
 	if b, ok := t.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
 		return true
 	}

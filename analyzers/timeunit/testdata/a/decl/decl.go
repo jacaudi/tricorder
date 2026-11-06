@@ -6,7 +6,7 @@ import "time"
 // Store is a stored record.
 type Store struct {
 	Seen  int64
-	TTL   int // want `^TTL holds a duration as int with no unit in its name`
+	TTL   int // want `^TTL holds a duration as int with no unit`
 	AgeMs int
 	Base
 }

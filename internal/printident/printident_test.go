@@ -129,6 +129,12 @@ type Arg struct{}
 func (Arg) String(n int) string { return "" }
 
 type Stringer interface{ String() string }
+
+type Mixed struct{}
+
+func (Mixed) Error() int { return 0 }
+
+func (Mixed) String() string { return "" }
 `
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "p.go", src, 0)
@@ -150,6 +156,7 @@ type Stringer interface{ String() string }
 		{name: "pointer_method_on_the_pointer", t: types.NewPointer(named("Ptr")), want: "String"},
 		{name: "Error_before_String", t: named("Both"), want: "Error"},
 		{name: "String_with_a_parameter", t: named("Arg"), want: ""},
+		{name: "bad_Error_then_String", t: named("Mixed"), want: "String"},
 		{name: "interface", t: named("Stringer"), want: "String"},
 		{name: "error", t: types.Universe.Lookup("error").Type(), want: "Error"},
 		{name: "string", t: types.Typ[types.String], want: ""},

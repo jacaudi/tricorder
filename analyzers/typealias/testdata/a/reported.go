@@ -81,6 +81,11 @@ type Ints = List[int] // want `^type Ints = List\[int\] aliases a type of this p
 
 type Vec[T any] = List[T] // want `^type Vec\[T any\] = List\[T\] aliases a type of this package; use List\[T\],`
 
+// Table has two type parameters, so an instantiation is an IndexListExpr.
+type Table[K comparable, V any] map[K]V
+
+type kv = Table[string, int] // want `^type kv = Table\[string, int\] aliases a type of this package; use Table\[string, int\],`
+
 // A defined pointer type of this package is a named type, not a pointer
 // literal.
 type ref *Config

@@ -26,7 +26,7 @@ func (*both) Error() string { return "" }
 
 type box[T any] struct{ v T }
 
-func (b *box[T]) String() string { return "" }
+func (b *box[T]) String() string { return fmt.Sprint(*b) }
 
 func warnf(format string, args ...any) { log.Printf(format, args...) }
 
@@ -50,7 +50,7 @@ func printed(w io.Writer, t *testing.T, s ptrS, e ptrE, b both, v dep.Version) {
 	fmt.Printf("%[1]s %[1]v", s) // want `^s is a ptrS value`
 	warnf("%s", s)               // want `^s is a ptrS value, but String is declared on \*ptrS, so warnf prints it`
 	fmt.Println(box[int]{})      // want `^box\[int\]\{\} is a box\[int\] value, but String is declared on \*box\[int\]`
-	fmt.Printf("%d %s", 1, (s))  // want `^\(s\) is a ptrS value`
+	fmt.Printf("%d %s", 1, (s))  // want `^\(s\) is a ptrS value, but String is declared on \*ptrS, so fmt\.Printf prints it without calling String; pass &s \(Effective Go: printing\)$`
 	aVeryLongLoggerVariableNameForThisTest := log.Default()
 	aVeryLongLoggerVariableNameForThisTest.Println(s) // want `^s is a ptrS value, but String is declared on \*ptrS, so Println prints it`
 }
@@ -115,7 +115,7 @@ func notPrinted(s ptrS, ps *ptrS, format string, args []any, i stringer, m pmap,
 // Inside String or Error of the type, as in ptrS and ptrE above, printing
 // the value without its method is how the method avoids recursing. Other
 // methods, and other types' values, are still reported.
-func (b *both) describe() string { return fmt.Sprint(*b) } // want `^\*b is a both value`
+func (b *both) describe() string { return fmt.Sprint(*b) } // want `^\*b is a both value, but Error is declared on \*both, so fmt\.Sprint prints it without calling Error; pass b \(Effective Go: printing\)$`
 
 type wrapper struct{ s ptrS }
 

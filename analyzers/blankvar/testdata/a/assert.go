@@ -59,11 +59,12 @@ var handler = &Handler{}
 
 var named fmt.Stringer = &Handler{}
 
-// A type parameter is not an interface type.
+// A type parameter is not an interface type, and its zero value is *new(T).
 func generic[T interface {
 	~struct{ Name string }
 	fmt.Stringer
 }]() {
 	var _ T = T{Name: "t"}
 	var _ T = zero[T]()
+	var _ fmt.Stringer = T{Name: "t"} // want `^interface assertion builds a T value; use the zero value \*new\(T\)`
 }

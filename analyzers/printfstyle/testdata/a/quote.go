@@ -39,13 +39,22 @@ func quoted(w io.Writer, t *testing.T, s string, n name, b []byte, err error, l 
 // Not reported: Sprintf and Appendf output, %v forms, operands %q prints
 // differently, formats fmt rejects, spread calls and non-constant formats.
 
-func notQuoted(s string, args []any, any1 any, list []string, p ptrLabel, format string) {
+// fmtLabel has a String method, but fmt prints it through Format for %s and
+// %q alike.
+type fmtLabel struct{}
+
+func (fmtLabel) String() string { return "" }
+
+func (fmtLabel) Format(fmt.State, rune) {}
+
+func notQuoted(s string, args []any, any1 any, list []string, p ptrLabel, fl fmtLabel, format string) {
 	_ = fmt.Sprintf("SET x='%s'", s)
 	_ = fmt.Appendf(nil, "'%s'", s)
 	fmt.Printf("'%v' \"%v\"", s, s)
 	fmt.Printf("'%s'", list)
 	fmt.Printf("'%s'", any1)
 	fmt.Printf("'%s'", p)
+	fmt.Printf("'%s'", fl)
 	fmt.Printf("'%s' %d", s)
 	fmt.Printf("'%s'", args...)
 	fmt.Printf(format, s)

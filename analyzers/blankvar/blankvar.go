@@ -78,9 +78,12 @@ func builds(info *types.Info, v ast.Expr) bool {
 
 // zero returns the zero value of t, printed as name, written as Uber's
 // examples write it: (*E)(nil) for a pointer to E, T{} for a struct or array,
-// T(0), T("") or T(false) for a numeric, string or bool type, and T(nil)
-// otherwise.
+// T(0), T("") or T(false) for a numeric, string or bool type, *new(T) for a
+// type parameter, and T(nil) otherwise.
 func zero(t types.Type, name string) string {
+	if _, ok := types.Unalias(t).(*types.TypeParam); ok {
+		return "*new(" + name + ")"
+	}
 	if _, ok := types.Unalias(t).(*types.Pointer); ok {
 		return "(" + name + ")(nil)"
 	}
