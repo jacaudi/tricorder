@@ -271,5 +271,6 @@ tricorder/timeunit up078/up078.go:12
 tricorder/timeunit up078/up078.go:8
 tricorder/typealias up081/up081.go:10
 tricorder/typednilerr up038/up038.go:17
+tricorder/yodaconst up097/up097.go:14
 typecheck up124/up124.go:1
 usetesting up054/up054_test.go:9

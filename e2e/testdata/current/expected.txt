@@ -84,3 +84,4 @@ tlsfloor: net.go:10
 typealias: typealias.go:4
 typednilerr: typednilerr.go:16
 versionvars: cmd/tool/main.go:3
+yodaconst: yodaconst.go:9

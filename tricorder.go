@@ -81,6 +81,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/typealias"
 	"github.com/jacaudi/tricorder/analyzers/typednilerr"
 	"github.com/jacaudi/tricorder/analyzers/versionvars"
+	"github.com/jacaudi/tricorder/analyzers/yodaconst"
 )
 
 // All returns every tricorder analyzer, one per rule. Adding a rule means
@@ -161,6 +162,7 @@ func All() []*analysis.Analyzer {
 		typealias.Analyzer,
 		typednilerr.Analyzer,
 		versionvars.Analyzer,
+		yodaconst.Analyzer,
 	}
 }
 

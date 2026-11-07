@@ -145,6 +145,7 @@ overwrites them.
 | <a id="tr-typealias"></a>TR-typealias | reports a type alias of a predeclared type, a type literal other than a pointer, or a type of this package | GD#type-aliases; D194; Phase 5c addendum §5.9 | tricorder `typealias` | ENFORCED | P5 |
 | <a id="tr-typednilerr"></a>TR-typednilerr | reports a concrete error value that may be nil converted to error, and an exported function that returns a concrete error type | GD#returning-errors; samber/cc-skills-golang `safety SKILL.md:12; common-go-bugs.md:67`; D153, D154, D169; Phase 5 design §6.1 | tricorder `typednilerr` | ENFORCED | P5 |
 | <a id="tr-versionvars"></a>TR-versionvars | reports a main package that does not declare the version, commit and date variables | go-standards §9.2; D70, D76, D81, D123, D124; Phase 3 design §8.3 | tricorder `versionvars` | ENFORCED | P3 |
+| <a id="tr-yodaconst"></a>TR-yodaconst | reports a named constant on the left of an equality comparison with a non-constant | GD#conditionals-and-loops; D216; Phase 5dg addendum §5.9 | tricorder `yodaconst` | ENFORCED | P5 |
 
 <!-- END GENERATED: tr-table -->
 
@@ -524,7 +525,7 @@ was mapped.
 | UP-94 | Same variable assigned in both branches → default value plus a single `if` | U#unnecessary-else | tricorder `ifassign` | ENFORCED | P5 |
 | UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | tricorder `ifassign` — missing: non-error variables (D209) | PARTIAL | — |
 | UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | tricorder `rawstring` | ENFORCED | P5 |
-| UP-97 | No Yoda conditions (constant on the left) | GD#conditionals-and-loops | gocritic `yodaStyleExpr`; staticcheck `ST1017` — missing: named constant on the left (P5) | PARTIAL | P5 |
+| UP-97 | No Yoda conditions (constant on the left) | GD#conditionals-and-loops | gocritic `yodaStyleExpr`; staticcheck `ST1017`; tricorder `yodaconst` | ENFORCED | P5 |
 | UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | — (line-broken signatures, conditions, case lists) | GAP | P5 |
 | UP-99 | No redundant unlabeled `break` at the end of a `switch` case | GD#switch-and-break | staticcheck `S1023` | ENFORCED | P2 |
 | UP-100 | Naked returns only in short funcs; don't name results just for naked returns or when the name repeats the type | CRC#named-result-parameters, CRC#naked-returns, GD#named-result-parameters | nakedret — missing: result name repeats its type (P5); "named only for naked returns" is intent (`bare-return`, D37) | PARTIAL | P5 |
