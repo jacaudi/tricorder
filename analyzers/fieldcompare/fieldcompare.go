@@ -26,9 +26,9 @@ variables as that comparison writes them. The comparisons may be in separate
 statements or joined by || and &&. Only a field selected directly from a
 variable counts: a.b.F is not followed, and a comparison with any other
 operator is not one. A call bytes.Equal(x, y) where x and y are both variables
-declared in the same function, each assigned (with = or :=, multi-value
-included) from a call of encoding/json's Marshal or MarshalIndent in it → one
-diagnostic, at the call. Known false positive (D153): a comparison of only the
+declared in the same function, each assigned (with =, := or var, multi-value
+included) only from calls of encoding/json's Marshal or MarshalIndent in it,
+never from anything else → one diagnostic, at the call. Known false positive (D153): a comparison of only the
 fields that matter, where the others are irrelevant or unexported; suppress with
 //nolint:tricorder // fieldcompare: <why>. Fewer than three fields are not
 reported (design §8.2). Checks _test.go files only.
@@ -61,18 +61,19 @@ type comparison struct {
 
 // scan collects what one function's body holds: the comparisons of each pair
 // of variables, the bytes.Equal calls and the variables assigned from a
-// Marshal.
+// Marshal, and those assigned from anything else.
 type scan struct {
 	info      *types.Info
 	pairs     []*comparison // first-seen order, so reports are stable
 	byPair    map[pairKey]*comparison
 	equals    []*ast.CallExpr
 	marshaled map[types.Object]bool
+	other     map[types.Object]bool
 }
 
 // check reports fn's field-by-field comparisons and JSON byte comparisons.
 func check(pass *analysis.Pass, fn *ast.FuncDecl) {
-	s := &scan{info: pass.TypesInfo, byPair: map[pairKey]*comparison{}, marshaled: map[types.Object]bool{}}
+	s := &scan{info: pass.TypesInfo, byPair: map[pairKey]*comparison{}, marshaled: map[types.Object]bool{}, other: map[types.Object]bool{}}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.BinaryExpr:
@@ -82,7 +83,9 @@ func check(pass *analysis.Pass, fn *ast.FuncDecl) {
 				s.equals = append(s.equals, n)
 			}
 		case *ast.AssignStmt:
-			s.assign(n)
+			s.assign(n.Lhs, n.Rhs)
+		case *ast.ValueSpec:
+			s.assign(identExprs(n.Names), n.Values) // var x T has no values: no assignment
 		}
 		return true
 	})
@@ -123,27 +126,46 @@ func (s *scan) compare(be *ast.BinaryExpr) {
 	c.fields[field] = true
 }
 
-// assign records the variables stmt assigns from a Marshal call.
-func (s *scan) assign(stmt *ast.AssignStmt) {
-	for i, lhs := range stmt.Lhs {
+// assign records, for each variable of lhs, whether the matching value of rhs
+// is a Marshal call. A variable counts as marshaled by one assignment, and as
+// assigned otherwise by any other, op-assignments included.
+func (s *scan) assign(lhs, rhs []ast.Expr) {
+	if len(rhs) == 0 {
+		return
+	}
+	for i, l := range lhs {
+		id, isIdent := ast.Unparen(l).(*ast.Ident)
+		if !isIdent {
+			continue
+		}
 		// x, err := f() has one value on the right for every variable.
-		call, ok := ast.Unparen(stmt.Rhs[min(i, len(stmt.Rhs)-1)]).(*ast.CallExpr)
-		id, isIdent := ast.Unparen(lhs).(*ast.Ident)
-		if ok && isIdent && isMarshal(s.info, call) {
+		call, ok := ast.Unparen(rhs[min(i, len(rhs)-1)]).(*ast.CallExpr)
+		if ok && isMarshal(s.info, call) {
 			s.marshaled[s.info.ObjectOf(id)] = true
+		} else {
+			s.other[s.info.ObjectOf(id)] = true
 		}
 	}
 }
 
-// fromMarshal reports whether e is a variable declared in fn and assigned
-// from a Marshal call.
+// identExprs returns ids as expressions.
+func identExprs(ids []*ast.Ident) []ast.Expr {
+	out := make([]ast.Expr, len(ids))
+	for i, id := range ids {
+		out[i] = id
+	}
+	return out
+}
+
+// fromMarshal reports whether e is a variable declared in fn whose every
+// assignment is a Marshal call.
 func (s *scan) fromMarshal(fn *ast.FuncDecl, e ast.Expr) bool {
 	id, ok := ast.Unparen(e).(*ast.Ident)
 	if !ok {
 		return false
 	}
 	obj := s.info.Uses[id]
-	return s.marshaled[obj] && fn.Pos() <= obj.Pos() && obj.Pos() < fn.End()
+	return s.marshaled[obj] && !s.other[obj] && fn.Pos() <= obj.Pos() && obj.Pos() < fn.End()
 }
 
 // fieldOf returns the variable and the field name of e when e, through

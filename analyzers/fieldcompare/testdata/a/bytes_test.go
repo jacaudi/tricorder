@@ -94,3 +94,48 @@ func TestOthers(t *testing.T) {
 		t.Error("differ")
 	}
 }
+
+func twoValues() ([]byte, error) { return nil, nil }
+
+// A variable counts only when every assignment of it is a Marshal result.
+func TestReassigned(t *testing.T) {
+	got, _ := json.Marshal(point{})
+	want, _ := json.Marshal(point{X: 1})
+	got = []byte("x")
+	if !bytes.Equal(got, want) {
+		t.Error("differ")
+	}
+}
+
+func TestReassignedMultiValue(t *testing.T) {
+	var err error
+	got, err := json.Marshal(point{})
+	want, err := json.Marshal(point{X: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err = twoValues()
+	if !bytes.Equal(got, want) {
+		t.Error("differ")
+	}
+}
+
+// A var declaration with values assigns like := does.
+func TestVarDeclaration(t *testing.T) {
+	var got, err = json.Marshal(point{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want, _ = json.MarshalIndent(point{}, "", " ")
+	if !bytes.Equal(got, want) { // want `compares JSON bytes`
+		t.Error("differ")
+	}
+}
+
+func TestVarDeclarationOtherValue(t *testing.T) {
+	var got, _ = json.Marshal(point{})
+	var want = []byte("x")
+	if !bytes.Equal(got, want) {
+		t.Error("differ")
+	}
+}
