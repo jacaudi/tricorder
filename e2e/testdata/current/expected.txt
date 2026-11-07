@@ -64,6 +64,7 @@ ptrstringer: ptrstringer.go:14
 rawstring: rawstring.go:4
 rawstring: rawstring.go:8
 refrecv: refrecv.go:6
+resultname: resultname.go:7
 reverseloop: reverseloop.go:5
 secretfield: secretfield.go:6
 sigchan: sigchan.go:6

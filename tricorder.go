@@ -63,6 +63,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/ptrstringer"
 	"github.com/jacaudi/tricorder/analyzers/rawstring"
 	"github.com/jacaudi/tricorder/analyzers/refrecv"
+	"github.com/jacaudi/tricorder/analyzers/resultname"
 	"github.com/jacaudi/tricorder/analyzers/reverseloop"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
 	"github.com/jacaudi/tricorder/analyzers/sigchan"
@@ -145,6 +146,7 @@ func All() []*analysis.Analyzer {
 		ptrstringer.Analyzer,
 		rawstring.Analyzer,
 		refrecv.Analyzer,
+		resultname.Analyzer,
 		reverseloop.Analyzer,
 		secretfield.Analyzer,
 		sigchan.Analyzer,

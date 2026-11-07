@@ -108,8 +108,8 @@ func candidates(pass *analysis.Pass, body *ast.BlockStmt) map[types.Object]*cand
 }
 
 // singleVar matches x := e, var x = e and var x T = e, returning the
-// statement, x, e and T (nil when absent). stmt is nil for any other node.
-func singleVar(n ast.Node) (stmt ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
+// statement, x, e and T (nil when absent). def is nil for any other node.
+func singleVar(n ast.Node) (def ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
 	switch n := n.(type) {
 	case *ast.AssignStmt:
 		if n.Tok == token.DEFINE && len(n.Lhs) == 1 && len(n.Rhs) == 1 {

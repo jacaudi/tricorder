@@ -263,6 +263,7 @@ tricorder/rawstring up096/up096.go:11
 tricorder/rawstring up096/up096.go:5
 tricorder/rawstring up096/up096.go:8
 tricorder/refrecv up059/up059.go:25
+tricorder/resultname up100/up100.go:12
 tricorder/subtestname up121/up121_test.go:15
 tricorder/subtestname up121/up121_test.go:16
 tricorder/subtestname up121/up121_test.go:17
