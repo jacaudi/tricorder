@@ -209,7 +209,7 @@ func (c *checker) owned(v *types.Var, stack []ast.Node) bool {
 	if !c.zero[v] {
 		return false
 	}
-	if stack == nil {
+	if len(stack) == 0 {
 		return !v.Exported()
 	}
 	if v.Parent() == c.pass.Pkg.Scope() {
