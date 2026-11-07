@@ -252,6 +252,8 @@ tricorder/refrecv up059/up059.go:25
 tricorder/subtestname up121/up121_test.go:15
 tricorder/subtestname up121/up121_test.go:16
 tricorder/subtestname up121/up121_test.go:17
+tricorder/tablerow up116/up116_test.go:15
+tricorder/tablerow up123/up123_test.go:23
 tricorder/testdouble up073/up073.go:34
 tricorder/testpanic up048/up048_test.go:12
 tricorder/timeunit up078/up078.go:12

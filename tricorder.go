@@ -66,6 +66,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
 	"github.com/jacaudi/tricorder/analyzers/strenumcodec"
 	"github.com/jacaudi/tricorder/analyzers/subtestname"
+	"github.com/jacaudi/tricorder/analyzers/tablerow"
 	"github.com/jacaudi/tricorder/analyzers/testdouble"
 	"github.com/jacaudi/tricorder/analyzers/testifymix"
 	"github.com/jacaudi/tricorder/analyzers/testpanic"
@@ -140,6 +141,7 @@ func All() []*analysis.Analyzer {
 		srvtimeout.Analyzer,
 		strenumcodec.Analyzer,
 		subtestname.Analyzer,
+		tablerow.Analyzer,
 		testdouble.Analyzer,
 		testifymix.Analyzer,
 		testpanic.Analyzer,

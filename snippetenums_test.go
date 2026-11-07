@@ -1,9 +1,9 @@
 package tricorder
 
 import (
+	"encoding"
 	"encoding/json"
-	"fmt"
-	"maps"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -42,54 +42,23 @@ func TestSnippetEnumsMarshalAsNames(t *testing.T) {
 // each name, as a value and as a map key (go-standards §4.2).
 func TestSnippetEnumsUnmarshalNames(t *testing.T) {
 	tests := []struct {
-		name  string
-		check func() error
+		name string
+		give string
+		dst  any // a pointer to the zero value json.Unmarshal fills
+		want any
 	}{
-		{name: "health_state", check: func() error {
-			var s health.State
-			if err := json.Unmarshal([]byte(`"draining"`), &s); err != nil {
-				return err
-			}
-			if s != health.Draining {
-				return fmt.Errorf("decoded %v, want %v", s, health.Draining)
-			}
-			return nil
-		}},
-		{name: "validation_issue_type", check: func() error {
-			var v core.ValidationIssueType
-			if err := json.Unmarshal([]byte(`"missing_dependency"`), &v); err != nil {
-				return err
-			}
-			if v != core.MissingDependency {
-				return fmt.Errorf("decoded %v, want %v", v, core.MissingDependency)
-			}
-			return nil
-		}},
-		{name: "lifecycle_status_stub", check: func() error {
-			var s core.LifecycleStatus
-			if err := json.Unmarshal([]byte(`"destroying"`), &s); err != nil {
-				return err
-			}
-			if s != core.Destroying {
-				return fmt.Errorf("decoded %v, want %v", s, core.Destroying)
-			}
-			return nil
-		}},
-		{name: "map_key", check: func() error {
-			var m map[health.State]health.State
-			if err := json.Unmarshal([]byte(`{"ready":"draining"}`), &m); err != nil {
-				return err
-			}
-			if want := map[health.State]health.State{health.Ready: health.Draining}; !maps.Equal(m, want) {
-				return fmt.Errorf("decoded %v, want %v", m, want)
-			}
-			return nil
-		}},
+		{name: "health_state", give: `"draining"`, dst: new(health.State), want: health.Draining},
+		{name: "validation_issue_type", give: `"missing_dependency"`, dst: new(core.ValidationIssueType), want: core.MissingDependency},
+		{name: "lifecycle_status_stub", give: `"destroying"`, dst: new(core.LifecycleStatus), want: core.Destroying},
+		{name: "map_key", give: `{"ready":"draining"}`, dst: &map[health.State]health.State{}, want: map[health.State]health.State{health.Ready: health.Draining}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := tt.check(); err != nil {
-				t.Error(err)
+			if err := json.Unmarshal([]byte(tt.give), tt.dst); err != nil {
+				t.Fatalf("json.Unmarshal(%s) error = %v", tt.give, err)
+			}
+			if got := reflect.ValueOf(tt.dst).Elem().Interface(); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("json.Unmarshal(%s) decoded %v, want %v", tt.give, got, tt.want)
 			}
 		})
 	}
@@ -99,41 +68,37 @@ func TestSnippetEnumsUnmarshalNames(t *testing.T) {
 // out-of-range value and an unknown name with their own errors (go-standards
 // §4.2), not a generic encoding/json type error.
 func TestSnippetEnumsRejectBadText(t *testing.T) {
-	tests := []struct {
+	marshals := []struct {
 		name    string
-		run     func() error
+		give    any
 		wantErr string
 	}{
-		{name: "marshal_out_of_range_state", run: func() error {
-			_, err := json.Marshal(health.State(99))
-			return err
-		}, wantErr: "invalid state 99"},
-		{name: "marshal_out_of_range_issue_type", run: func() error {
-			_, err := json.Marshal(core.ValidationIssueType(99))
-			return err
-		}, wantErr: "invalid validation issue type 99"},
-		{name: "marshal_out_of_range_stub", run: func() error {
-			_, err := json.Marshal(core.LifecycleStatus(99))
-			return err
-		}, wantErr: "invalid lifecycle status 99"},
-		{name: "unmarshal_unknown_state", run: func() error {
-			var s health.State
-			return s.UnmarshalText([]byte("bogus"))
-		}, wantErr: `unknown state "bogus"`},
-		{name: "unmarshal_unknown_issue_type", run: func() error {
-			var v core.ValidationIssueType
-			return v.UnmarshalText([]byte("bogus"))
-		}, wantErr: `unknown validation issue type "bogus"`},
-		{name: "unmarshal_unknown_stub", run: func() error {
-			var s core.LifecycleStatus
-			return s.UnmarshalText([]byte("bogus"))
-		}, wantErr: `unknown lifecycle status "bogus"`},
+		{name: "marshal_out_of_range_state", give: health.State(99), wantErr: "invalid state 99"},
+		{name: "marshal_out_of_range_issue_type", give: core.ValidationIssueType(99), wantErr: "invalid validation issue type 99"},
+		{name: "marshal_out_of_range_stub", give: core.LifecycleStatus(99), wantErr: "invalid lifecycle status 99"},
 	}
-	for _, tt := range tests {
+	for _, tt := range marshals {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.run()
+			_, err := json.Marshal(tt.give)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
-				t.Errorf("error = %v, want one containing %q", err, tt.wantErr)
+				t.Errorf("json.Marshal(%v) error = %v, want one containing %q", tt.give, err, tt.wantErr)
+			}
+		})
+	}
+	unmarshals := []struct {
+		name    string
+		dst     encoding.TextUnmarshaler
+		wantErr string
+	}{
+		{name: "unmarshal_unknown_state", dst: new(health.State), wantErr: `unknown state "bogus"`},
+		{name: "unmarshal_unknown_issue_type", dst: new(core.ValidationIssueType), wantErr: `unknown validation issue type "bogus"`},
+		{name: "unmarshal_unknown_stub", dst: new(core.LifecycleStatus), wantErr: `unknown lifecycle status "bogus"`},
+	}
+	for _, tt := range unmarshals {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.dst.UnmarshalText([]byte("bogus"))
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
+				t.Errorf("UnmarshalText(\"bogus\") error = %v, want one containing %q", err, tt.wantErr)
 			}
 		})
 	}

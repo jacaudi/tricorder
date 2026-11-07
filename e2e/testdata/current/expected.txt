@@ -64,6 +64,8 @@ sprintfbytes: gated.go:15
 srvtimeout: srvtimeout.go:5
 strenumcodec: strenumcodec.go:12
 subtestname: subtestname_test.go:6
+tablerow: tablerow_test.go:12
+tablerow: tablerow_test.go:8
 testdouble: testdouble.go:5
 testifymix: testifymix_test.go:12
 testpanic: testpanic_test.go:7

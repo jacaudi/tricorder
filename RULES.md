@@ -130,6 +130,7 @@ overwrites them.
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | reports an http.Server literal that does not set all four timeouts, or sets one to zero or less | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | reports a string enum that declares MarshalJSON, MarshalText or UnmarshalJSON | go-standards §4.3; D71, D92; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |
 | <a id="tr-subtestname"></a>TR-subtestname | reports a t.Run or b.Run subtest name with a space, a slash or a non-printing character | GD#subtest-names, TC#choose-human-readable-subtest-names; D167, D228; Phase 5dg addendum §5.1 | tricorder `subtestname` | ENFORCED | P5 |
+| <a id="tr-tablerow"></a>TR-tablerow | reports a table-driven test that identifies its rows by index or calls a func-typed row field | TC#identify-the-input, GD#identifying-the-row, U#test-tables, GD#table-driven-tests; D168, D223; Phase 5dg addendum §5.2 | tricorder `tablerow` | ENFORCED | P5 |
 | <a id="tr-testdouble"></a>TR-testdouble | reports an exported fake, mock, stub, spy or dummy type in a production package; move it to a test package or a _test.go file | GD#interfaces, GB#test-double-and-helper-packages; D153, D196; Phase 5c addendum §5.8 | tricorder `testdouble` | ENFORCED | P5 |
 | <a id="tr-testifymix"></a>TR-testifymix | reports a stdlib assertion in a test file that imports testify's assert or require | go-standards §8.2; Phase 3 design §7.2 | tricorder `testifymix` | ENFORCED | P3 |
 | <a id="tr-testpanic"></a>TR-testpanic | reports a panic in a test file outside functions that recover it | U#dont-panic; go-standards §8.1; D63, D88, D111; Phase 3 design §7.6 | tricorder `testpanic` | ENFORCED | P3 |
@@ -537,14 +538,14 @@ was mapped.
 | UP-113 | `crypto/rand`, not `math/rand` (or `/v2`), for keys | CRC#crypto-rand, GD#cryptorand | gosec `G404`; depguard (`math/rand`) | ENFORCED | P2 |
 | UP-114 | No assertion libraries or third-party test frameworks | TC#assert-libraries, GD#assertion-libraries, GD#use-package-testing | — (C11, D23) | DECLINED | — |
 | UP-115 | Failure message: got before want, using "got/want" (not expected/actual), and name the function: `F(%v) = %v, want %v` | CRC#useful-test-failures, TC#got-before-want, TC#identify-the-function, GD#got-before-want, GD#identify-the-function | — (got before want, got/want wording, name the function) | GAP | P5 |
-| UP-116 | Don't identify table rows by index | TC#identify-the-input, GD#identifying-the-row | — (table rows identified by index) | GAP | P5 |
+| UP-116 | Don't identify table rows by index | TC#identify-the-input, GD#identifying-the-row | tricorder `tablerow` | ENFORCED | P5 |
 | UP-117 | Keep going: `t.Error` + `continue` in non-subtest loops; `t.Fatal` only for setup or inside `t.Run` | TC#keep-going, GD#keep-going, GB#terror-vs-tfatal | tricorder `fatalloop` — missing: `if err != nil { t.Fatal }` inside an assertion loop, which is statically indistinguishable from setup (P5) | PARTIAL | P5 |
 | UP-118 | Helpers that take `testing.TB` and report failures call `t.Helper()` | TC#mark-test-helpers, GD#test-helpers | thelper | ENFORCED | P2 |
 | UP-119 | `cmp.Equal`/`cmp.Diff`, not `reflect.DeepEqual`; diffs carry a `(-want +got)` legend | TC#equality-comparison-and-diffs, TC#print-diffs, GD#equality-comparison-and-diffs, GD#print-diffs | — (go-cmp vs testify: D23, D50) | DECLINED | — |
 | UP-120 | Compare full structs, not field by field; don't compare serialized bytes | TC#compare-full-structures, TC#compare-stable-results, GD#full-structure-comparisons | — (whole-struct comparison; low priority, D50) | GAP | P5 |
 | UP-121 | Subtest names have no spaces, slashes or non-printing characters | TC#choose-human-readable-subtest-names, GD#subtest-names | tricorder `subtestname` | ENFORCED | P5 |
 | UP-122 | Table-test conventions: `tests`, `tt`, `give`/`want` | U#test-tables | — (Uber-only table naming: D5, D50) | DECLINED | — |
-| UP-123 | No conditional logic or func-typed fields in test tables (one `shouldErr` is OK) | U#test-tables, GD#table-driven-tests, TC#table-driven-tests-vs-multiple-test-functions | — (branching bools or func fields in test tables) | GAP | P5 |
+| UP-123 | No conditional logic or func-typed fields in test tables (one `shouldErr` is OK) | U#test-tables, GD#table-driven-tests, TC#table-driven-tests-vs-multiple-test-functions | tricorder `tablerow` — missing: branching bool fields (declined, D168) | PARTIAL | — |
 | UP-124 | Same-package tests don't import the package under test | GD#tests-in-the-same-package | the Go compiler (`typecheck`: import cycle not allowed in test) | ENFORCED | P2 |
 
 ## Upstream conflicts
