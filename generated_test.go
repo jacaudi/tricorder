@@ -59,12 +59,12 @@ func TestTitleProblem(t *testing.T) {
 		title string
 		want  string
 	}{
-		{name: "one sentence", title: "reports a bidirectional channel parameter used in only one direction", want: ""},
-		{name: "ends with a full stop", title: "reports a panic in library code.", want: ""},
-		{name: "dots inside names and ellipses", title: "suggests fmt.Appendf over []byte(fmt.Sprintf(...)) and append(b, s...)", want: ""},
-		{name: "question mark inside quotes", title: `reports an error string ending in "?", or a wrap`, want: ""},
-		{name: "two sentences", title: "reports a panic. Use an error instead", want: "has more than one sentence"},
-		{name: "two sentences with a question", title: "is it a panic? Use an error", want: "has more than one sentence"},
+		{name: "one_sentence", title: "reports a bidirectional channel parameter used in only one direction", want: ""},
+		{name: "ends_with_a_full_stop", title: "reports a panic in library code.", want: ""},
+		{name: "dots_inside_names_and_ellipses", title: "suggests fmt.Appendf over []byte(fmt.Sprintf(...)) and append(b, s...)", want: ""},
+		{name: "question_mark_inside_quotes", title: `reports an error string ending in "?", or a wrap`, want: ""},
+		{name: "two_sentences", title: "reports a panic. Use an error instead", want: "has more than one sentence"},
+		{name: "two_sentences_with_a_question", title: "is it a panic? Use an error", want: "has more than one sentence"},
 		{name: "newline", title: "reports a panic\nin library code", want: "runs over more than one line"},
 		{name: "empty", title: "", want: "is empty"},
 		{name: "pipe", title: "reports a | b", want: "contains a pipe, which would split the table cell"},
@@ -109,15 +109,15 @@ func TestRewriteSection(t *testing.T) {
 		wantErr     bool
 	}{
 		{
-			name:        "replaces the body and keeps the text around it",
+			name:        "replaces_the_body_and_keeps_the_text_around_it",
 			doc:         "before\n" + begin + "\nold\n\n" + end + "after\n",
 			want:        "before\n" + begin + "\nnew\n\n" + end + "after\n",
 			wantCurrent: "old",
 		},
-		{name: "no begin marker", doc: "text\n" + end, wantErr: true},
-		{name: "no end marker", doc: begin + "\nold\n", wantErr: true},
-		{name: "end before begin", doc: end + begin, wantErr: true},
-		{name: "begin twice", doc: begin + end + begin + end, wantErr: true},
+		{name: "no_begin_marker", doc: "text\n" + end, wantErr: true},
+		{name: "no_end_marker", doc: begin + "\nold\n", wantErr: true},
+		{name: "end_before_begin", doc: end + begin, wantErr: true},
+		{name: "begin_twice", doc: begin + end + begin + end, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -239,7 +239,7 @@ func TestTRTable(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name:    "description from Doc, hand cells kept, order from All",
+			name:    "description_from_Doc,_hand_cells_kept,_order_from_All",
 			all:     fakeAnalyzers("beta", "reports beta", "alpha", "reports alpha"),
 			current: current,
 			want: trHeader +
@@ -247,20 +247,20 @@ func TestTRTable(t *testing.T) {
 				"| <a id=\"tr-alpha\"></a>TR-alpha | reports alpha | go-standards §1 | tricorder `alpha` | ENFORCED | P1 |",
 		},
 		{
-			name:    "only the title of a Doc with detail after a blank line",
+			name:    "only_the_title_of_a_Doc_with_detail_after_a_blank_line",
 			all:     fakeAnalyzers("alpha", "reports alpha\n\nlonger text"),
 			current: current,
 			want: trHeader +
 				"| <a id=\"tr-alpha\"></a>TR-alpha | reports alpha | go-standards §1 | tricorder `alpha` | ENFORCED | P1 |",
 		},
 		{
-			name:    "a rule without a row",
+			name:    "a_rule_without_a_row",
 			all:     fakeAnalyzers("alpha", "reports alpha", "newrule", "reports new"),
 			current: current,
 			wantErr: "newrule",
 		},
 		{
-			name:    "a row with the wrong cell count",
+			name:    "a_row_with_the_wrong_cell_count",
 			all:     fakeAnalyzers("alpha", "reports alpha"),
 			current: trHeader + "| <a id=\"tr-alpha\"></a>TR-alpha | only | four | cells |",
 			wantErr: "alpha",

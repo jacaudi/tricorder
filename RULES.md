@@ -129,6 +129,7 @@ overwrites them.
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | suggests fmt.Appendf over []byte(fmt.Sprintf(...)) and append(b, fmt.Sprintf(...)...) | modern-go-guidelines Go 1.19; D7, D34, D141; design §6.10; Phase 4 design §7.1 | tricorder `sprintfbytes` | ENFORCED | P1 |
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | reports an http.Server literal that does not set all four timeouts, or sets one to zero or less | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | reports a string enum that declares MarshalJSON, MarshalText or UnmarshalJSON | go-standards §4.3; D71, D92; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |
+| <a id="tr-subtestname"></a>TR-subtestname | reports a t.Run or b.Run subtest name with a space, a slash or a non-printing character | GD#subtest-names, TC#choose-human-readable-subtest-names; D167, D228; Phase 5dg addendum §5.1 | tricorder `subtestname` | ENFORCED | P5 |
 | <a id="tr-testdouble"></a>TR-testdouble | reports an exported fake, mock, stub, spy or dummy type in a production package; move it to a test package or a _test.go file | GD#interfaces, GB#test-double-and-helper-packages; D153, D196; Phase 5c addendum §5.8 | tricorder `testdouble` | ENFORCED | P5 |
 | <a id="tr-testifymix"></a>TR-testifymix | reports a stdlib assertion in a test file that imports testify's assert or require | go-standards §8.2; Phase 3 design §7.2 | tricorder `testifymix` | ENFORCED | P3 |
 | <a id="tr-testpanic"></a>TR-testpanic | reports a panic in a test file outside functions that recover it | U#dont-panic; go-standards §8.1; D63, D88, D111; Phase 3 design §7.6 | tricorder `testpanic` | ENFORCED | P3 |
@@ -541,7 +542,7 @@ was mapped.
 | UP-118 | Helpers that take `testing.TB` and report failures call `t.Helper()` | TC#mark-test-helpers, GD#test-helpers | thelper | ENFORCED | P2 |
 | UP-119 | `cmp.Equal`/`cmp.Diff`, not `reflect.DeepEqual`; diffs carry a `(-want +got)` legend | TC#equality-comparison-and-diffs, TC#print-diffs, GD#equality-comparison-and-diffs, GD#print-diffs | — (go-cmp vs testify: D23, D50) | DECLINED | — |
 | UP-120 | Compare full structs, not field by field; don't compare serialized bytes | TC#compare-full-structures, TC#compare-stable-results, GD#full-structure-comparisons | — (whole-struct comparison; low priority, D50) | GAP | P5 |
-| UP-121 | Subtest names have no spaces, slashes or non-printing characters | TC#choose-human-readable-subtest-names, GD#subtest-names | — (subtest names without spaces, slashes or escapes) | GAP | P5 |
+| UP-121 | Subtest names have no spaces, slashes or non-printing characters | TC#choose-human-readable-subtest-names, GD#subtest-names | tricorder `subtestname` | ENFORCED | P5 |
 | UP-122 | Table-test conventions: `tests`, `tt`, `give`/`want` | U#test-tables | — (Uber-only table naming: D5, D50) | DECLINED | — |
 | UP-123 | No conditional logic or func-typed fields in test tables (one `shouldErr` is OK) | U#test-tables, GD#table-driven-tests, TC#table-driven-tests-vs-multiple-test-functions | — (branching bools or func fields in test tables) | GAP | P5 |
 | UP-124 | Same-package tests don't import the package under test | GD#tests-in-the-same-package | the Go compiler (`typecheck`: import cycle not allowed in test) | ENFORCED | P2 |

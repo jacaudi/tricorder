@@ -977,6 +977,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
 | 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
 | 2026-10-18 | go-tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder Phase 5c addendum D197 |
+| 2026-11-06 | go-tricorder Phase 5dg: Appendix F subtest names without spaces (§8.1, Appendix F) | go-tricorder Phase 5dg addendum D228 |
 
 ---
 ---
@@ -1562,25 +1563,25 @@ func TestMergeConfigs(t *testing.T) {
         want     map[string]string
     }{
         {
-            name:     "empty base and override",
+            name:     "empty_base_and_override",
             base:     nil,
             override: nil,
             want:     map[string]string{},
         },
         {
-            name:     "override wins on conflict",
+            name:     "override_wins_on_conflict",
             base:     map[string]string{"key": "base"},
             override: map[string]string{"key": "override"},
             want:     map[string]string{"key": "override"},
         },
         {
-            name:     "disjoint keys are merged",
+            name:     "disjoint_keys_are_merged",
             base:     map[string]string{"a": "1"},
             override: map[string]string{"b": "2"},
             want:     map[string]string{"a": "1", "b": "2"},
         },
         {
-            name:     "nil override preserves base",
+            name:     "nil_override_preserves_base",
             base:     map[string]string{"key": "value"},
             override: nil,
             want:     map[string]string{"key": "value"},
