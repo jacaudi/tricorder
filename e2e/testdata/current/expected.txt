@@ -60,6 +60,8 @@ persistflag: persistflag.go:7
 printfstyle: printfstyle.go:7
 ptrparam: ptrparam.go:4
 ptrstringer: ptrstringer.go:14
+rawstring: rawstring.go:4
+rawstring: rawstring.go:8
 refrecv: refrecv.go:6
 reverseloop: reverseloop.go:5
 secretfield: secretfield.go:6

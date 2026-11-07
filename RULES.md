@@ -124,6 +124,7 @@ overwrites them.
 | <a id="tr-printfstyle"></a>TR-printfstyle | reports '%s' or "%s" in a printf call where %q fits, a constant format held in a variable, and a printf call with nothing to format | GD#use-q, U#format-strings-outside-printf, GD#logging; D153, D191; Phase 5c addendum §5.1 | tricorder `printfstyle` | ENFORCED | P5 |
 | <a id="tr-ptrparam"></a>TR-ptrparam | reports a pointer-to-basic or pointer-to-interface-alias parameter that is only read as *p; take the value | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values; D195; Phase 5c addendum §5.10 | tricorder `ptrparam` | ENFORCED | P5 |
 | <a id="tr-ptrstringer"></a>TR-ptrstringer | reports a value printed with a String or Error method declared only on its pointer type, which fmt then skips; pass a pointer | Effective Go #printing; D200; Phase 5c addendum §5.2 | tricorder `ptrstringer` | ENFORCED | P5 |
+| <a id="tr-rawstring"></a>TR-rawstring | reports a string literal that escapes only quotes or backslashes, and a constant joined from \n-terminated literals | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings; Phase 5dg addendum §5.8 | tricorder `rawstring` | ENFORCED | P5 |
 | <a id="tr-refrecv"></a>TR-refrecv | reports a pointer receiver on a map, chan or func type that no method reassigns | CRC#receiver-type, GD#receiver-type; Phase 5 design §7.6 | tricorder `refrecv` | ENFORCED | P5 |
 | <a id="tr-reverseloop"></a>TR-reverseloop | reports a loop that reverses a slice one swap at a time; use slices.Reverse | modern-go-guidelines Go 1.21; D132, D146; Phase 4 design §5.4 | tricorder `reverseloop` | ENFORCED | P4 |
 | <a id="tr-secretfield"></a>TR-secretfield | reports a Secret that bypasses redaction, and a secret-named plain config field | go-standards §15.2; D40, D60; Phase 3 design §5.5 | tricorder `secretfield` | ENFORCED | P3 |
@@ -522,7 +523,7 @@ was mapped.
 | UP-93 | Group adjacent related const/var/type/import declarations | U#group-similar-declarations | goimports (imports) — missing: const/var/type grouping (declined, D163: formatter-owned) | PARTIAL | — |
 | UP-94 | Same variable assigned in both branches → default value plus a single `if` | U#unnecessary-else | tricorder `ifassign` | ENFORCED | P5 |
 | UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | tricorder `ifassign` — missing: non-error variables (D209) | PARTIAL | — |
-| UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | — (raw strings to avoid escapes) | GAP | P5 |
+| UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | tricorder `rawstring` | ENFORCED | P5 |
 | UP-97 | No Yoda conditions (constant on the left) | GD#conditionals-and-loops | gocritic `yodaStyleExpr`; staticcheck `ST1017` — missing: named constant on the left (P5) | PARTIAL | P5 |
 | UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | — (line-broken signatures, conditions, case lists) | GAP | P5 |
 | UP-99 | No redundant unlabeled `break` at the end of a `switch` case | GD#switch-and-break | staticcheck `S1023` | ENFORCED | P2 |

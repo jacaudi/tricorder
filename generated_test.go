@@ -262,7 +262,7 @@ func TestTRTable(t *testing.T) {
 		{
 			name:    "a_row_with_the_wrong_cell_count",
 			all:     fakeAnalyzers("alpha", "reports alpha"),
-			current: trHeader + "| <a id=\"tr-alpha\"></a>TR-alpha | only | four | cells |",
+			current: trHeader + `| <a id="tr-alpha"></a>TR-alpha | only | four | cells |`,
 			wantErr: "alpha",
 		},
 	}

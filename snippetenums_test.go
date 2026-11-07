@@ -96,7 +96,7 @@ func TestSnippetEnumsRejectBadText(t *testing.T) {
 	for _, tt := range unmarshals {
 		t.Run(tt.name, func(t *testing.T) {
 			if err := tt.dst.UnmarshalText([]byte("bogus")); err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
-				t.Errorf("UnmarshalText(\"bogus\") error = %v, want one containing %q", err, tt.wantErr)
+				t.Errorf(`UnmarshalText("bogus") error = %v, want one containing %q`, err, tt.wantErr)
 			}
 		})
 	}

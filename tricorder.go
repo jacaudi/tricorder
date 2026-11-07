@@ -60,6 +60,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/printfstyle"
 	"github.com/jacaudi/tricorder/analyzers/ptrparam"
 	"github.com/jacaudi/tricorder/analyzers/ptrstringer"
+	"github.com/jacaudi/tricorder/analyzers/rawstring"
 	"github.com/jacaudi/tricorder/analyzers/refrecv"
 	"github.com/jacaudi/tricorder/analyzers/reverseloop"
 	"github.com/jacaudi/tricorder/analyzers/secretfield"
@@ -139,6 +140,7 @@ func All() []*analysis.Analyzer {
 		printfstyle.Analyzer,
 		ptrparam.Analyzer,
 		ptrstringer.Analyzer,
+		rawstring.Analyzer,
 		refrecv.Analyzer,
 		reverseloop.Analyzer,
 		secretfield.Analyzer,

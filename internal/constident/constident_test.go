@@ -48,7 +48,7 @@ func TestStringAndIsTrue(t *testing.T) {
 func TestNilExpression(t *testing.T) {
 	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
 	if s, ok := String(info, nil); ok || s != "" {
-		t.Errorf("String(info, nil) = %q, %t; want \"\", false", s, ok)
+		t.Errorf(`String(info, nil) = %q, %t; want "", false`, s, ok)
 	}
 	if IsTrue(info, nil) {
 		t.Error("IsTrue(info, nil) = true, want false")
