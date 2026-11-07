@@ -33,6 +33,12 @@ func caseSkips(n int, p point2, ch chan int) {
 		y: 2,
 	}:
 	}
+	// The last expression starts on the case line; only its literal continues.
+	switch p {
+	case point2{x: 1}, point2{
+		x: 2,
+	}:
+	}
 	// A communication clause has no expression list.
 	select {
 	case ch <- 1:

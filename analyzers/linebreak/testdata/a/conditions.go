@@ -25,8 +25,10 @@ func conditions(a, b int) {
 		a < 0 {
 		return
 	}
+	// A break inside a call is the call's; the break at && is not.
 	if f(a, // want `if condition is broken across lines`
-		b) > 0 {
+		b) > 0 &&
+		a < 0 {
 		return
 	}
 	if a == // want `if condition is broken across lines`
@@ -53,8 +55,8 @@ func conditions(a, b int) {
 		b < 3 {
 		a++
 	}
-	for _, v := range slices.Repeat([]int{1}, // want `for condition is broken across lines`
-		2) {
+	for _, v := range // want `for condition is broken across lines`
+	slices.Repeat([]int{1}, 2) {
 		_ = v
 	}
 	switch x := // want `switch condition is broken across lines`

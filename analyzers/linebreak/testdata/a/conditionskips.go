@@ -60,6 +60,27 @@ func conditionSkips(a, b int, p pair, xs []int) error {
 b` {
 		return nil
 	}
+	// A break inside a call's arguments is the call's, as at a call site.
+	if slices.Equal(xs,
+		[]int{1}) {
+		return nil
+	}
+	for _, v := range slices.Repeat([]int{1},
+		2) {
+		_ = v
+	}
+	// A break inside an interface or struct type literal is the literal's.
+	var v any = p
+	if _, ok := v.(interface {
+		M()
+	}); ok {
+		return nil
+	}
+	if s, ok := v.(struct {
+		A int
+	}); ok && s.A > 0 {
+		return nil
+	}
 	// The body may span lines freely.
 	if a > 0 {
 		b++
