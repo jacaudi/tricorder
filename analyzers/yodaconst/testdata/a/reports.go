@@ -55,8 +55,8 @@ func inCondition(x int) {
 }
 
 // A call or an index on the right is not constant.
-func nonConstantRight(s []int) bool {
-	return Limit == len(s) // want `constant Limit is on the left of the comparison`
+func nonConstantRight(s []int) (bool, bool) {
+	return Limit == len(s), Limit == s[0] // want `constant Limit is on the left of the comparison` `constant Limit is on the left of the comparison`
 }
 
 func twice(x, y int) bool {

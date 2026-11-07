@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -38,28 +39,13 @@ func run(pass *analysis.Pass) (any, error) {
 				return true
 			}
 			left := ast.Unparen(be.X)
-			if namedConst(pass.TypesInfo, left) && pass.TypesInfo.Types[be.Y].Value == nil {
+			k := objident.Const(pass.TypesInfo, left)
+			// The predeclared true and false are not named constants here.
+			if k != nil && k.Parent() != types.Universe && pass.TypesInfo.Types[be.Y].Value == nil {
 				pass.Reportf(be.Pos(), "constant %s is on the left of the comparison; put the variable on the left (Google style: conditionals and loops)", exprident.Print(left))
 			}
 			return true
 		})
 	}
 	return nil, nil
-}
-
-// namedConst reports whether e is an identifier or a qualified identifier that
-// denotes a constant declared in source; the predeclared true, false and iota
-// are not.
-func namedConst(info *types.Info, e ast.Expr) bool {
-	var id *ast.Ident
-	switch e := e.(type) {
-	case *ast.Ident:
-		id = e
-	case *ast.SelectorExpr:
-		id = e.Sel
-	default:
-		return false
-	}
-	c, ok := info.Uses[id].(*types.Const)
-	return ok && c.Parent() != types.Universe
 }

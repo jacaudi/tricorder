@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -124,7 +125,7 @@ func (c *checker) report(e ast.Expr) {
 		return
 	}
 	c.reported[e.Pos()] = true
-	if k := c.constObj(e); k != nil {
+	if k := objident.Const(c.pass.TypesInfo, e); k != nil {
 		if c.constants[k] {
 			return
 		}
@@ -145,20 +146,4 @@ func problem(s string) string {
 		return "a non-printing character"
 	}
 	return ""
-}
-
-// constObj returns the named constant e is, an identifier or a qualified
-// identifier, or nil.
-func (c *checker) constObj(e ast.Expr) *types.Const {
-	var id *ast.Ident
-	switch e := ast.Unparen(e).(type) {
-	case *ast.Ident:
-		id = e
-	case *ast.SelectorExpr:
-		id = e.Sel
-	default:
-		return nil
-	}
-	k, _ := c.pass.TypesInfo.Uses[id].(*types.Const)
-	return k
 }

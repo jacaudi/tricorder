@@ -1,5 +1,5 @@
 // Package objident identifies the object an expression or a call denotes,
-// for the analyzers that match predeclared identifiers and package-level
-// functions, what a name a suggestion writes would denote where it is
-// written, and which declared functions are used as values.
+// for the analyzers that match predeclared identifiers, named constants and
+// package-level functions, what a name a suggestion writes would denote where
+// it is written, and which declared functions are used as values.
 package objident

@@ -179,3 +179,37 @@ var reportValues = &analysis.Analyzer{
 func TestUsedAsValues(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "values"), reportValues, "./...")
 }
+
+// reportConsts reports, at every call of probe, the constant Const finds for
+// its argument, or none.
+var reportConsts = &analysis.Analyzer{
+	Name: "reportconsts",
+	Doc:  "reports what Const finds for the argument of each probe call",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok || !isProbe(call) {
+					return true
+				}
+				if k := Const(pass.TypesInfo, call.Args[0]); k != nil {
+					pass.Reportf(call.Pos(), "const %s", k.Name())
+				} else {
+					pass.Reportf(call.Pos(), "none")
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+// isProbe reports whether call is a call of the function probe.
+func isProbe(call *ast.CallExpr) bool {
+	id, ok := call.Fun.(*ast.Ident)
+	return ok && id.Name == "probe"
+}
+
+func TestConst(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "consts"), reportConsts, "./...")
+}

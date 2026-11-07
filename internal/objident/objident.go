@@ -29,6 +29,23 @@ func Builtin(info *types.Info, call *ast.CallExpr, name string) bool {
 	return Predeclared(info, ast.Unparen(call.Fun), name)
 }
 
+// Const returns the constant that e names, an identifier or a qualified
+// identifier (pkg.Name), looking through parentheses, or nil when e names
+// anything else. The predeclared true, false and iota are constants too.
+func Const(info *types.Info, e ast.Expr) *types.Const {
+	var id *ast.Ident
+	switch e := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		id = e
+	case *ast.SelectorExpr:
+		id = e.Sel
+	default:
+		return nil
+	}
+	k, _ := info.Uses[id].(*types.Const)
+	return k
+}
+
 // PkgFunc returns the name of the function call invokes when that is a
 // package-level function of the package whose import path is path. It
 // returns "" for anything else: a method, a builtin, a conversion, a
