@@ -704,6 +704,36 @@ Phase 5 design §15 with D202, copied into each slice's handoff and briefing, wi
 - **Precondition:** this addendum, the evidence pack and the roadmap and design pointers are
   committed on `main` before 5dg-a forks.
 
+## 9a. Amended by the slice 5dg-a run (2026-11-07)
+
+The run's controller ruled these against the spec; each is in the run ledger with its reason. The
+code is authoritative where the text above differs.
+
+- **§5.1 `subtestname`:** a named constant used by several `t.Run` calls is reported once, at its
+  first use. Corpus churn is about 104/279/400 lines (about 783 renames), not about 375: the probe
+  read only keyed `name:` fields, and positional table rows are true positives too.
+- **§5.2 `tablerow`:** the table body is found with `testident.OuterBody`, shared with
+  `subtestname` and `fatalloop`.
+- **§5.4 `gotwant`:** (b) compares the first whole-word `got` with the first whole-word `want`; an
+  `actual` hit names that word in the message.
+- **§5.5 `fieldcompare`:** a `bytes.Equal` operand counts only when every assignment of it is a
+  `Marshal`/`MarshalIndent` result (`var x, err = json.Marshal(v)` included).
+- **§5.6 `emptyslice`:** the message mirrors the operator (`x != nil` → `len(x) != 0`); range and
+  type-switch values from a call, an iterator or a channel count as call results.
+- **§5.7 `ifassign`:** UP-94 hoists only a panic-free else value (`exprident.PanicFree`); when the
+  condition calls a function, the value must be a constant and `x` a local that no closure or
+  pointer reaches (`varident.Escapes`, moved from `cmpor`); when `x` escapes, the condition must
+  also be panic-free. UP-94 corpus churn is 0/0/0. UP-95's message uses "are … declare them" for
+  several names.
+- **§5.9 `yodaconst`:** the predeclared `true`/`false`/`iota` are skipped (staticcheck S1002 owns
+  `true == b`); constant resolution is `objident.Const`, shared with `subtestname`.
+- **§5.10 `linebreak`:** a break inside a call's arguments or an inline interface/struct type in a
+  header is a call site, not a broken header; the case message ends "…or start every expression on
+  a line after case (Google style: conditionals and loops)".
+- **§5.11 `resultname`:** the comparison uses the type name as written (an alias's own name), and
+  every function type is checked (declarations, literals, function types, interface methods);
+  universe aliases such as `any` are skipped.
+
 ## 10. Open questions and unverified claims
 
 - Churn figures are probe counts; true-positive rates beyond the hand-read samples are
