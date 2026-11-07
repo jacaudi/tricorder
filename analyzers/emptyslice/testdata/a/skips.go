@@ -120,3 +120,41 @@ type vector interface{ ~[]float64 }
 func constrained[V vector](v V) bool {
 	return v == nil
 }
+
+func rowsOf() [][]string { return nil }
+
+func value() any { return nil }
+
+// A range variable over a call result is a call result.
+func rangeOverCall() int {
+	n := 0
+	for _, row := range rowsOf() {
+		if row == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// The same with = instead of :=.
+func rangeAssignOverCall() int {
+	n := 0
+	var row []string
+	for _, row = range rowsOf() {
+		if row == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// A type-switch value from a call is a call result, in every clause.
+func typeSwitchOverCall() bool {
+	switch s := value().(type) {
+	case []string:
+		return s == nil
+	case []int:
+		return s != nil
+	}
+	return false
+}

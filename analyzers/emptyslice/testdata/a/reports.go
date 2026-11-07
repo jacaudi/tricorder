@@ -76,8 +76,8 @@ func commaOK(m map[string][]int, k string) bool {
 	return ok && v == nil // want `tests slice emptiness with v == nil; use len\(v\) == 0`
 }
 
-// A range variable is not assigned from a call (Ruling); like a parameter,
-// its value comes from elsewhere.
+// A range variable over a variable is not assigned from a call (Ruling); like
+// a parameter, its value comes from elsewhere.
 func ranged(rows [][]int) int {
 	n := 0
 	for _, row := range rows {
@@ -110,4 +110,13 @@ func otherCall(in []string) bool {
 	parts := strings.Split("a,b", ",")
 	_ = parts
 	return in == nil // want `tests slice emptiness with in == nil; use len\(in\) == 0`
+}
+
+// A type-switch value from a variable is not a call result.
+func typeSwitch(v any) bool {
+	switch s := v.(type) {
+	case []string:
+		return s == nil // want `tests slice emptiness with s == nil; use len\(s\) == 0`
+	}
+	return false
 }

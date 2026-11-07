@@ -28,8 +28,9 @@ and len(x) != 0 for x != nil. Calls are the ones a value can
 come out of with a meaningful nil: a conversion, len and cap are not calls,
 append and make are, and so is a receive; a variable whose address is taken is
 skipped, since a write through the pointer is not seen. Multi-value
-assignments count, and a range variable is not assigned from a call. Test
-files are checked too. Known false positive (D153): JSON normalisation
+assignments count, and so do a range variable and a type-switch variable whose
+value comes from a call. Test files
+are checked too. Known false positive (D153): JSON normalisation
 if s == nil { s = []T{} }, where len(s) == 0 works too; suppress with
 //nolint:tricorder // emptyslice: <why>.
 
@@ -85,6 +86,10 @@ func scan(info *types.Info, fn ast.Node) (map[types.Object]bool, []nilTest) {
 			assign(info, skip, n.Lhs, n.Rhs)
 		case *ast.ValueSpec:
 			assign(info, skip, identExprs(n.Names), n.Values)
+		case *ast.RangeStmt:
+			skipFromCall(info, skip, n.X, n.Key, n.Value)
+		case *ast.TypeSwitchStmt:
+			skipClauses(info, skip, n)
 		case *ast.UnaryExpr:
 			if id, ok := ast.Unparen(n.X).(*ast.Ident); ok && n.Op == token.AND {
 				skip[info.Uses[id]] = true
@@ -97,6 +102,38 @@ func scan(info *types.Info, fn ast.Node) (map[types.Object]bool, []nilTest) {
 		return true
 	})
 	return skip, tests
+}
+
+// skipFromCall marks the variables of vars when e, the value they take their
+// own values from, runs a call.
+func skipFromCall(info *types.Info, skip map[types.Object]bool, e ast.Expr, vars ...ast.Expr) {
+	if exprident.CallFree(info, e) {
+		return
+	}
+	for _, v := range vars {
+		if id, ok := ast.Unparen(v).(*ast.Ident); ok {
+			skip[info.ObjectOf(id)] = true
+		}
+	}
+}
+
+// skipClauses marks the variable a type switch binds in each clause when its
+// guard runs a call. The guard's own identifier has no object; each clause has
+// an implicit one.
+func skipClauses(info *types.Info, skip map[types.Object]bool, sw *ast.TypeSwitchStmt) {
+	var guard ast.Expr
+	switch a := sw.Assign.(type) {
+	case *ast.AssignStmt:
+		guard = a.Rhs[0]
+	case *ast.ExprStmt:
+		guard = a.X
+	}
+	if guard == nil || exprident.CallFree(info, guard) {
+		return
+	}
+	for _, clause := range sw.Body.List {
+		skip[info.Implicits[clause]] = true
+	}
 }
 
 // resultNames returns the names of ft's named results.
