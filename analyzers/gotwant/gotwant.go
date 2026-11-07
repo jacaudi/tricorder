@@ -24,14 +24,17 @@ var Analyzer = &analysis.Analyzer{
 
 Call of Error, Errorf, Fatal or Fatalf on a testing.T, testing.B or testing.TB
 whose format (Errorf, Fatalf) or first operand (Error, Fatal) is a constant
-string with (a) the whole word expected or actual, in any case, or (b) the
-whole word want before the whole word got → one diagnostic per call, at the
-call; (a) wins, naming the first of the two words in the text. A word is a
+string with (a) the whole word expected or actual, in any case, or (b) the first
+whole word want before the first whole word got → one diagnostic per call, at
+the call; (a) wins, naming the first of the two words in the text. A word is a
 maximal run of letters, so unexpected and expectedValue are not words, and a
 run followed by a dot and a letter is part of a file name (expected.txt) and
 does not count. Non-constant messages, testify's assertions (testifylint
 expected-actual covers them) and testing.F are not reported. Naming the
-function under test is not checked (D168). Checks _test.go files only.
+function under test is not checked (D168). Known false positive (D153): a
+message that prints the got value first as "= %v" and adds a trailing
+"(got …)", such as "state = %q, want %q (got %+v)"; suppress with
+//nolint:tricorder // gotwant: <why>. Checks _test.go files only.
 
 (Go test comments: got before want; Google style: got before want)`,
 	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-gotwant",
@@ -85,20 +88,20 @@ func isFailure(recv testident.Receiver, name string) bool {
 
 // wording returns the fault of the failure message text, or "": it says
 // expected or actual, naming the first of the two, which wins; or it has the
-// word want before the word got.
+// word want before the word got, comparing the first of each.
 func wording(text string) string {
-	wantSeen, wantBeforeGot := false, false
+	wantFirst, gotSeen := false, false
 	for _, w := range words(text) {
 		switch w = strings.ToLower(w); w {
 		case "expected", "actual":
 			return `failure message says "` + w + `"`
 		case "want":
-			wantSeen = true
+			wantFirst = wantFirst || !gotSeen // no got precedes this want
 		case "got":
-			wantBeforeGot = wantBeforeGot || wantSeen
+			gotSeen = true
 		}
 	}
-	if wantBeforeGot {
+	if wantFirst && gotSeen {
 		return "failure message prints want before got"
 	}
 	return ""

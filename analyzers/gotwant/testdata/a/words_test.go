@@ -27,9 +27,13 @@ func TestOrder(t *testing.T) {
 	t.Fatalf("WANT %d GOT %d", 2, 3)                 // want `^failure message prints want before got;`
 }
 
-// A got after a want is enough, even when a got comes first too.
-func TestOrderMixed(t *testing.T) {
-	t.Errorf("got %d, want %d, got %d", 1, 2, 3) // want `^failure message prints want before got;`
+// The first got is compared with the first want; a later got does not matter,
+// and a got before the first want does not stop rule (a).
+func TestOrderFirst(t *testing.T) {
+	t.Errorf("want %d, got %d, got %d", 1, 2, 3)      // want `^failure message prints want before got;`
+	t.Errorf("got %d, want %d, expected %d", 1, 2, 3) // want `^failure message says "expected";`
+	// Known false positive (D153): the got value is printed first as "= %q".
+	t.Errorf("state = %q, want %q (got %+v)", "a", "b", 1) // want `^failure message prints want before got;`
 }
 
 // One diagnostic per call, at the call, and rule (a) wins over (b); the first

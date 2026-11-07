@@ -20,6 +20,7 @@ func describe(s string) string { return s }
 func TestGotWantFine(t *testing.T) {
 	t.Errorf("got %d, want %d", 1, 2)
 	t.Error("got 1, want 2")
+	t.Errorf("got %d, want %d, got %d", 1, 2, 3)
 	t.Errorf("want %d", 1)
 	t.Errorf("got %d", 1)
 	t.Errorf("unexpected %d", 1)
