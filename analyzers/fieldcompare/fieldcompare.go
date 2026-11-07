@@ -28,10 +28,11 @@ variable counts: a.b.F is not followed, and a comparison with any other
 operator is not one. A call bytes.Equal(x, y) where x and y are both variables
 declared in the same function, each assigned (with =, := or var, multi-value
 included) only from calls of encoding/json's Marshal or MarshalIndent in it,
-never from anything else → one diagnostic, at the call. Known false positive (D153): a comparison of only the
-fields that matter, where the others are irrelevant or unexported; suppress with
-//nolint:tricorder // fieldcompare: <why>. Fewer than three fields are not
-reported (design §8.2). Checks _test.go files only.
+never from anything else → one diagnostic, at the call. Known false positive
+(D153): a comparison of only the fields that matter, where the others are
+irrelevant or unexported; suppress with //nolint:tricorder // fieldcompare:
+<why>. Fewer than three fields are not reported (design §8.2). Checks _test.go
+files only.
 
 (Go test comments: compare full structures, compare stable results; Google style: full structure comparisons)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fieldcompare",

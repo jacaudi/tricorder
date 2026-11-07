@@ -42,3 +42,6 @@ const Doubled = "\\\\" // want `string literal escapes quotes or backslashes`
 
 // A literal that ends in an escaped backslash and is followed by more.
 var Trailing = "dir\\" + "file" // want `string literal escapes quotes or backslashes`
+
+// AfterVerb has its escaped quote after the verb, with none before it.
+var AfterVerb = fmt.Sprintf("x=%s\"", "v") // want `string literal escapes quotes or backslashes`

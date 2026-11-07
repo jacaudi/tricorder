@@ -24,10 +24,11 @@ composite literal, function literal, multi-line string, call and interface or
 struct type literal it contains is reported at the keyword. A case clause of
 two or more expressions whose first starts on the case line and whose last
 starts on a later line is reported at the case keyword; a case whose
-expressions all start after the case line (the long form) and a single
-expression spanning lines are not. Call sites, function
-literals' signatures, function types and interface methods are skipped.
-Generated files are skipped; test files are checked too.
+expressions all start after the case line (the long form, with one or
+several expressions per line) and a single expression spanning lines are
+not. Call sites, function literals' signatures, function types and
+interface methods are skipped. Generated files are skipped; test files are
+checked too.
 
 (Google style: function formatting, conditionals and loops)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-linebreak",
@@ -64,7 +65,7 @@ func run(pass *analysis.Pass) (any, error) {
 				header("switch", n.Switch, n.Body, n.Init, n.Assign)
 			case *ast.CaseClause:
 				if caseBroken(line, n) {
-					pass.Reportf(n.Case, "case list continues from the case line; keep it on one line, or put every expression on its own indented line (Google style: conditionals and loops)")
+					pass.Reportf(n.Case, "case list continues from the case line; keep it on one line, or start every expression on a line after case (Google style: conditionals and loops)")
 				}
 			}
 			return true

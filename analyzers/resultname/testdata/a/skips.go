@@ -82,3 +82,8 @@ func aliasOfError() (e E) {
 var fnLiteral = func() (n *Node) {
 	return
 }
+
+// A predeclared alias is not a name the author wrote: any any.
+func universeAlias() (any any) {
+	return
+}

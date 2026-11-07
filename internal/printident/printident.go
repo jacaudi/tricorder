@@ -101,7 +101,11 @@ func TextMethod(t types.Type) string {
 			continue
 		}
 		sig, ok := sel.Type().(*types.Signature)
-		if ok && sig.Params().Len() == 0 && sig.Results().Len() == 1 && types.Identical(sig.Results().At(0).Type(), types.Typ[types.String]) {
+		if !ok {
+			continue
+		}
+		returnsString := sig.Results().Len() == 1 && types.Identical(sig.Results().At(0).Type(), types.Typ[types.String])
+		if sig.Params().Len() == 0 && returnsString {
 			return name
 		}
 	}

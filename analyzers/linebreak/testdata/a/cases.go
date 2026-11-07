@@ -4,7 +4,7 @@ type point2 struct{ x, y int }
 
 func cases(n int, s any, p point2, ch chan int) {
 	switch n {
-	case 1, // want `case list continues from the case line; keep it on one line, or put every expression on its own indented line \(Google style: conditionals and loops\)`
+	case 1, // want `case list continues from the case line; keep it on one line, or start every expression on a line after case \(Google style: conditionals and loops\)`
 		2:
 	case 3, 4, // want `case list continues from the case line`
 		5:

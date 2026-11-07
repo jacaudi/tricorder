@@ -68,14 +68,17 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 }
 
 // typeName returns the name, as written, of t after removing one pointer, or
-// "" when t is not a named or alias type. An alias is not resolved: its own
-// name is the one the author repeated.
+// "" when t is not a named or alias type, or is the universe alias any. An
+// alias is not resolved: its own name is the one the author repeated.
 func typeName(t types.Type) string {
 	if ptr, ok := t.(*types.Pointer); ok {
 		t = ptr.Elem()
 	}
 	switch t := t.(type) {
 	case *types.Alias:
+		if t.Obj().Parent() == types.Universe {
+			return "" // any: the language's name, not the author's
+		}
 		return t.Obj().Name()
 	case *types.Named:
 		return t.Obj().Name()
