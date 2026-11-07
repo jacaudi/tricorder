@@ -229,6 +229,8 @@ tricorder/fatalloop up117/setup_test.go:19
 tricorder/fatalloop up117/up117_test.go:17
 tricorder/gofatal up062/up062_test.go:24
 tricorder/golife up061/up061.go:8
+tricorder/gotwant up115/up115_test.go:10
+tricorder/gotwant up115/up115_test.go:17
 tricorder/inband up040/up040.go:13
 tricorder/inband up040/up040.go:22
 tricorder/initstyle up085/up085.go:6

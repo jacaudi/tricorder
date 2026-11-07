@@ -31,6 +31,8 @@ fatalloop: fatalloop_test.go:8
 flagname: flagname.go:7
 gofatal: gofatal_test.go:11
 golife: golife.go:4
+gotwant: gotwant_test.go:6
+gotwant: gotwant_test.go:7
 httptimeout: net.go:9
 inband: inband.go:9
 initstyle: initstyle.go:9
