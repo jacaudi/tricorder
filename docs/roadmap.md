@@ -7,8 +7,8 @@ package per rule, one line in `All()`, the §4.2 message contract, and version g
 has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
 slice runs in its own session and merges locally into `main`.
 
-**Where things stand (2026-11-05):** Phases 1–4 are done. Phase 5 has shipped slices 5a, 5a.1,
-5b and 5c; slices 5d–5g remain. Phase 6, the repo-structure checker and fleet integration have not
+**Where things stand (2026-11-07):** Phases 1–4 are done. Phase 5 has shipped slices 5a, 5a.1,
+5b, 5c and 5dg-a; slice 5dg-b remains. Phase 6, the repo-structure checker and fleet integration have not
 started. `RULES.md` lists every rule `All()` holds.
 
 **How to pick up a phase or slice:**
@@ -125,6 +125,17 @@ Addendum [`2026-10-18-go-tricorder-phase5c-addendum.md`](designs/2026-10-18-go-t
   names Google's interface-return exceptions and §8.4 takes the canon's test-double order, in
   `docs/proposed/` (D197).
 
+### Phase 5, slice 5dg-a (done 2026-11-07)
+
+Addendum [`2026-11-06-go-tricorder-phase5dg-addendum.md`](designs/2026-11-06-go-tricorder-phase5dg-addendum.md)
+(D203–D231), built without a transcribed plan (D204).
+- **5dg-a tests, declarations and control flow:** `testident.TableOf`, `testident.OuterBody`,
+  `exprident.PanicFree`, `objident.Const` and `varident.Escapes` (moved from `cmpor`);
+  `subtestname`, `tablerow`, `gotwant`, `fieldcompare`, `emptyslice`, `ifassign`, `rawstring`,
+  `yodaconst`, `linebreak`, `resultname`; `fatalloop` reports a setup-shaped `Fatal` for one table
+  entry (D221). go-standards Appendix F names its subtests without spaces, in `docs/proposed/`
+  (D228). `All()` holds 77 rules; the upstream golden has 280 lines.
+
 ---
 
 ## Remaining work
@@ -135,8 +146,8 @@ Addendum [`2026-10-18-go-tricorder-phase5c-addendum.md`](designs/2026-10-18-go-t
 [`designs/2026-11-06-go-tricorder-phase5dg-addendum.md`](designs/2026-11-06-go-tricorder-phase5dg-addendum.md)
 (D203–D231), from the evidence pack
 [`research/2026-11-06-phase5dg-evidence.md`](research/2026-11-06-phase5dg-evidence.md). It
-amends D152: the 37 rows run as two slices, **5dg-a** (5d + 5g, 13 rows, tag `v0.3.0`) then
-**5dg-b** (5e + 5f, 24 rows, tag `v0.4.0`), each built on its branch without a transcribed plan
+amends D152: the 37 rows run as two slices, **5dg-a** (5d + 5g, 13 rows, tag `v0.3.0`, done
+2026-11-07) then **5dg-b** (5e + 5f, 24 rows, tag `v0.4.0`), each built on its branch without a transcribed plan
 (D204). The table below is the recon the addendum started from; where they differ, the addendum
 wins.
 
@@ -146,7 +157,7 @@ settled for each). Slices run in this order. Each starts with a design addendum
 after the previous slice, with its own design gate and jacaudi's approval, before its plan is
 written (D152). The addendum may merge or rename the candidate analyzers below.
 
-37 rows are open: `grep -cE '\| (GAP|PARTIAL) \| P5' RULES.md`. The phase is done when that grep
+24 rows are open, all slice 5dg-b's: `grep -cE '\| (GAP|PARTIAL) \| P5' RULES.md`. The phase is done when that grep
 prints nothing; each row then ends ENFORCED, PARTIAL with its missing clause declined or
 deferred (Phase `—` or `P6`), or DECLINED.
 
@@ -244,7 +255,17 @@ settled (D21–D24). Every conflict found in the same audit is now settled too:
 
 ## Follow-ups (unscheduled)
 
-Each was checked against the code on 2026-10-17, the slice-5c items on 2026-11-05, and still applies.
+Each was checked against the code on 2026-10-17, the slice-5c items on 2026-11-05, the slice-5dg-a
+items on 2026-11-07, and still applies.
+
+**Tests, declarations and control flow (slice 5dg-a):**
+- `linebreak`: an `if`/`for`/`switch` header broken only inside a call's arguments
+  (`if err := rows.Scan(\n…); err != nil`) is treated as a call site and not reported. Google's
+  "an if statement should not be line broken" can be read to cover it; that reading adds about
+  100 corpus lines (1/7/7 production, 17/7/62 tests) and needs jacaudi's decision.
+- `subtestname`: a `tt := tt` copy is not resolved, so names read through it are not checked.
+- `emptyslice` and `fieldcompare` each carry a small `identExprs` adapter; extract it at a third
+  copy.
 
 **Modern idioms (Phase 4):**
 - `clearloop`: `clear(a[:])` for arrays (D144); `stmtident`'s index loops accept slices only.

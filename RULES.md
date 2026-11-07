@@ -13,7 +13,8 @@ the design documents:
 [Phase 4](docs/designs/2026-10-14-go-tricorder-phase4-design.md) (D131–D151), and
 [Phase 5](docs/designs/2026-10-16-go-tricorder-phase5-design.md) with its
 [slice 5a.1](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) and
-[slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) addenda (D152–D202).
+[slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) and
+[slices 5d–5g](docs/designs/2026-11-06-go-tricorder-phase5dg-addendum.md) addenda (D152–D231).
 A row changes in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
