@@ -186,3 +186,14 @@ func FuzzRows(f *testing.F) {
 		f.Fatalf("case %d", i)
 	}
 }
+
+// A table in a package-level function literal is read like one in a function
+// declaration: the literal's body declares the variable the table is held in.
+var _ = func(t *testing.T) {
+	tests := []row{{give: 1, want: 2}}
+	for i, tt := range tests { // want `table row is identified by its index i;`
+		if got := double(tt.give); got != tt.want {
+			t.Errorf("case %d: double() = %d, want %d", i, got, tt.want)
+		}
+	}
+}

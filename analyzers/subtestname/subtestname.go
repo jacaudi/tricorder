@@ -86,7 +86,7 @@ func (c *checker) names(arg ast.Expr, stack []ast.Node) []ast.Expr {
 	if v == nil {
 		return []ast.Expr{arg}
 	}
-	body := outerBody(stack)
+	body := testident.OuterBody(stack)
 	for _, n := range stack {
 		rng, ok := n.(*ast.RangeStmt)
 		if !ok {
@@ -110,20 +110,6 @@ func (c *checker) names(arg ast.Expr, stack []ast.Node) []ast.Expr {
 		}
 	}
 	return []ast.Expr{arg}
-}
-
-// outerBody returns the body of the outermost function in stack, which
-// declares every local a table may be held in.
-func outerBody(stack []ast.Node) *ast.BlockStmt {
-	for _, n := range stack {
-		switch fn := n.(type) {
-		case *ast.FuncDecl:
-			return fn.Body
-		case *ast.FuncLit:
-			return fn.Body
-		}
-	}
-	return nil
 }
 
 // report reports e when it is a constant string with a problem.

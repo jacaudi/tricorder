@@ -110,11 +110,13 @@ var ss [][]int
 	for _, tt := range tests {
 		e, err := parser.ParseExpr(tt.expr)
 		if err != nil {
-			t.Fatalf("ParseExpr(%q): %v", tt.expr, err)
+			t.Errorf("ParseExpr(%q): %v", tt.expr, err)
+			continue
 		}
 		info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
 		if err := types.CheckExpr(fset, pkg, token.NoPos, e, info); err != nil {
-			t.Fatalf("CheckExpr(%q): %v", tt.expr, err)
+			t.Errorf("CheckExpr(%q): %v", tt.expr, err)
+			continue
 		}
 		if got := Mentions(info, e, pkg.Scope().Lookup("i")); got != tt.want {
 			t.Errorf("Mentions(%q, i) = %v, want %v", tt.expr, got, tt.want)
@@ -137,7 +139,8 @@ func TestHasGoto(t *testing.T) {
 		src := "package p\nfunc f(x int) {\n" + tt.body + "\n}\n"
 		file, err := parser.ParseFile(token.NewFileSet(), "p.go", src, 0)
 		if err != nil {
-			t.Fatalf("ParseFile(%q): %v", tt.body, err)
+			t.Errorf("ParseFile(%q): %v", tt.body, err)
+			continue
 		}
 		fn, ok := file.Decls[0].(*ast.FuncDecl)
 		if !ok {

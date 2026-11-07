@@ -2,6 +2,8 @@ package testident
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
 	"path/filepath"
 	"testing"
@@ -182,4 +184,51 @@ func varName(v *types.Var) string {
 
 func TestTableOf(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "table"), reportTable, "./...")
+}
+
+func TestOuterBody(t *testing.T) {
+	const src = `package p
+
+func decl() {
+	_ = func() { probe() }
+}
+
+var _ = func() { probe() }
+
+var _ = probe()
+
+func probe() int { return 0 }
+`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name     string
+		callLine int // the line of the probe call
+		want     int // the line of the returned body's opening brace; 0 for nil
+	}{
+		{name: "literal_in_a_declaration", callLine: 4, want: 3},
+		{name: "package-level_literal", callLine: 7, want: 7},
+		{name: "no_enclosing_function", callLine: 9, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got *ast.BlockStmt
+			ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok && fset.Position(call.Pos()).Line == tt.callLine {
+					got = OuterBody(stack)
+				}
+				return true
+			})
+			line := 0
+			if got != nil {
+				line = fset.Position(got.Lbrace).Line
+			}
+			if line != tt.want {
+				t.Errorf("OuterBody opens on line %d, want line %d", line, tt.want)
+			}
+		})
+	}
 }

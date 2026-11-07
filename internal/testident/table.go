@@ -74,6 +74,22 @@ func TableOf(info *types.Info, body *ast.BlockStmt, rng *ast.RangeStmt) (Table, 
 	return t, true
 }
 
+// OuterBody returns the body of the outermost function, declared or literal,
+// in stack, the ancestors of a node: the scope that declares every local a
+// table may be held in, so it is what TableOf reads its body argument from.
+// It returns nil when stack holds no function.
+func OuterBody(stack []ast.Node) *ast.BlockStmt {
+	for _, n := range stack {
+		switch fn := n.(type) {
+		case *ast.FuncDecl:
+			return fn.Body
+		case *ast.FuncLit:
+			return fn.Body
+		}
+	}
+	return nil
+}
+
 // tableLit returns the composite literal x is, or the one a local variable
 // x names holds as its only value, or nil.
 func tableLit(info *types.Info, body *ast.BlockStmt, x ast.Expr) *ast.CompositeLit {

@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"go/types"
 	"slices"
+	"strings"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -19,7 +20,9 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest
 
 t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest, except the
-if err != nil setup shape
+if err != nil setup shape; the setup shape is reported too in a loop over a
+table of struct rows whose body reads a field of the row variable whose name
+starts with want, since there the failure belongs to one entry
 
 (Go test comments: keep going)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fatalloop",
@@ -37,7 +40,7 @@ func run(pass *analysis.Pass) (any, error) {
 			if (recv != testident.T && recv != testident.TB) || !stopsTest(name) {
 				return true
 			}
-			if inLoop(stack) && !isSetup(pass.TypesInfo, stack) {
+			if inLoop(stack) && (!isSetup(pass.TypesInfo, stack) || inWantTable(pass.TypesInfo, stack)) {
 				pass.Reportf(call.Pos(), "t.%s in a loop stops at the first failing case; use t.Error and continue, or a t.Run subtest (Go test comments: keep going)", name)
 			}
 			return true
@@ -92,4 +95,43 @@ func isSetup(info *types.Info, stack []ast.Node) bool {
 		return false
 	}
 	return typeident.IsError(info.TypeOf(id))
+}
+
+// inWantTable reports whether a node under stack is in a range over a table
+// (testident.TableOf) whose body reads a want field of the row variable, in
+// its own function: there a failure that stops the test belongs to one entry,
+// not to the setup (Go test comments: keep going). A function literal is a
+// boundary, as in inLoop.
+func inWantTable(info *types.Info, stack []ast.Node) bool {
+	for _, n := range slices.Backward(stack) {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.RangeStmt:
+			tbl, ok := testident.TableOf(info, testident.OuterBody(stack), n)
+			if ok && readsWant(info, n.Body, tbl.Value) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// readsWant reports whether body selects a field whose name starts with want
+// from the row variable row, function literals included.
+func readsWant(info *types.Info, body *ast.BlockStmt, row *types.Var) bool {
+	if row == nil {
+		return false
+	}
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if ok && strings.HasPrefix(sel.Sel.Name, "want") {
+			id, isIdent := ast.Unparen(sel.X).(*ast.Ident)
+			s := info.Selections[sel]
+			found = found || isIdent && s != nil && s.Kind() == types.FieldVal && info.Uses[id] == row
+		}
+		return !found
+	})
+	return found
 }

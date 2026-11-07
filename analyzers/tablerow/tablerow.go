@@ -37,29 +37,21 @@ fields that branch the loop are not reported. Checks _test.go files only.
 func run(pass *analysis.Pass) (any, error) {
 	fields := map[token.Pos]bool{}
 	for _, f := range scope.TestFiles(pass) {
-		// ponytail: loops in package-level function literals are skipped; walk
-		// the outermost function of any kind if one turns up.
-		for _, decl := range f.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil {
-				continue
-			}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				rng, ok := n.(*ast.RangeStmt)
-				if !ok {
-					return true
-				}
-				tbl, ok := testident.TableOf(pass.TypesInfo, fn.Body, rng)
-				if !ok {
-					return true
-				}
-				if !tbl.IsMap {
-					checkIndex(pass, rng, tbl)
-				}
-				checkFuncFields(pass, f, rng, tbl, fields)
+		ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
+			rng, ok := n.(*ast.RangeStmt)
+			if !ok {
 				return true
-			})
-		}
+			}
+			tbl, ok := testident.TableOf(pass.TypesInfo, testident.OuterBody(stack), rng)
+			if !ok {
+				return true
+			}
+			if !tbl.IsMap {
+				checkIndex(pass, rng, tbl)
+			}
+			checkFuncFields(pass, f, rng, tbl, fields)
+			return true
+		})
 	}
 	return nil, nil
 }
