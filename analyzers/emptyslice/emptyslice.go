@@ -23,7 +23,8 @@ json.RawMessage is skipped, and so is a type parameter), whose object is a
 parameter or a local variable of the enclosing function (a field, a
 package-level variable and a named result are skipped), and no assignment or
 definition of which in that function has a call on its right-hand side → one
-diagnostic per comparison, at the comparison. Calls are the ones a value can
+diagnostic per comparison, at the comparison, suggesting len(x) == 0 for x == nil
+and len(x) != 0 for x != nil. Calls are the ones a value can
 come out of with a meaningful nil: a conversion, len and cap are not calls,
 append and make are, and so is a receive; a variable whose address is taken is
 skipped, since a write through the pointer is not seen. Multi-value
@@ -65,7 +66,7 @@ func check(pass *analysis.Pass, fn ast.Node) {
 		if skip[t.v] || !isSlice(t.v.Type()) || !declaredIn(t.v, fn) {
 			continue
 		}
-		pass.Reportf(t.cmp.Pos(), "tests slice emptiness with %s; use len(%s) == 0 (Uber: nil is a valid slice)", exprident.Print(t.cmp), t.v.Name())
+		pass.Reportf(t.cmp.Pos(), "tests slice emptiness with %s; use len(%s) %s 0 (Uber: nil is a valid slice)", exprident.Print(t.cmp), t.v.Name(), t.cmp.Op)
 	}
 }
 

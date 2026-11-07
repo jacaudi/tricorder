@@ -10,7 +10,7 @@ func param(s []string) bool {
 }
 
 func notNil(s []string) bool {
-	return s != nil // want `tests slice emptiness with s != nil; use len\(s\) == 0 \(Uber: nil is a valid slice\)`
+	return s != nil // want `tests slice emptiness with s != nil; use len\(s\) != 0 \(Uber: nil is a valid slice\)`
 }
 
 func nilFirst(s []int) bool {
@@ -23,7 +23,7 @@ func parens(s []int) (bool, bool) {
 
 // Each comparison is its own report, in a condition or not.
 func twice(a, b []int) bool {
-	if a == nil && b != nil { // want `tests slice emptiness with a == nil; use len\(a\) == 0` `tests slice emptiness with b != nil; use len\(b\) == 0`
+	if a == nil && b != nil { // want `tests slice emptiness with a == nil; use len\(a\) == 0` `tests slice emptiness with b != nil; use len\(b\) != 0`
 		return true
 	}
 	return false
@@ -46,7 +46,7 @@ func locals(in []string) []string {
 		return nil
 	}
 	var zero []string
-	if zero != nil { // want `tests slice emptiness with zero != nil; use len\(zero\) == 0`
+	if zero != nil { // want `tests slice emptiness with zero != nil; use len\(zero\) != 0`
 		return nil
 	}
 	copied := in
