@@ -100,3 +100,60 @@ func beforeOtherIf(a bool) string {
 	}
 	return s
 }
+
+type point struct{ name string }
+
+// Values that cannot panic or change: a map read, a field of a value, a
+// division by a non-zero constant, float division, a shift by an unsigned
+// count, a comparison with nil.
+func safeValues(b bool, m map[string]int, pt point, n int, f, g float64, u uint, e error) (int, string, float64, int, bool) {
+	var a int
+	if b { // want `assigns a in both branches`
+		a = 0
+	} else {
+		a = m["k"]
+	}
+	var name string
+	if b { // want `assigns name in both branches`
+		name = ""
+	} else {
+		name = pt.name
+	}
+	var q float64
+	if g == 0 { // want `assigns q in both branches`
+		q = 0
+	} else {
+		q = f / g
+	}
+	var h int
+	if b { // want `assigns h in both branches`
+		h = 0
+	} else {
+		h = n/2 + n%3 + n<<u
+	}
+	var isNil bool
+	if b { // want `assigns isNil in both branches`
+		isNil = true
+	} else {
+		isNil = e == nil
+	}
+	return a, name, q, h, isNil
+}
+
+// A call in the condition may read the variable through a closure or a
+// pointer, so only a constant default hoists, and only into a local.
+func callCondConstant(next func() bool) (int, *point) {
+	var n int
+	if next() { // want `assigns n in both branches`
+		n = 1
+	} else {
+		n = 2
+	}
+	var p *point
+	if next() { // want `assigns p in both branches`
+		p = &point{}
+	} else {
+		p = nil
+	}
+	return n, p
+}

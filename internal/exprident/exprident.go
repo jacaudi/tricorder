@@ -283,6 +283,125 @@ func CallFree(info *types.Info, n ast.Node) bool {
 	return ok
 }
 
+// PanicFree reports whether evaluating n can neither run a call (CallFree)
+// nor panic, so a rewrite may evaluate it earlier, or when the original would
+// not have, and keep the program's behaviour. Constants and types are not
+// evaluated. What it rejects: a dereference; a field or method value reached
+// through a pointer, or a method value of an interface; an index of a slice,
+// array, pointer to array, string or type parameter (a map read is fine); a
+// slice expression; a type assertion; an integer / or % whose divisor is not
+// a non-zero constant; a shift by a signed count that is not constant; ==
+// or != between two values that may hold interfaces (a struct or array with an
+// interface inside included) unless one side is nil; and a conversion to an
+// array or a pointer to an array from a different type.
+func PanicFree(info *types.Info, n ast.Node) bool {
+	if !CallFree(info, n) {
+		return false
+	}
+	ok := true
+	ast.Inspect(n, func(m ast.Node) bool {
+		if e, isExpr := m.(ast.Expr); isExpr && (info.Types[e].Value != nil || info.Types[e].IsType()) {
+			return false // a constant or a type is not evaluated
+		}
+		switch m := m.(type) {
+		case *ast.StarExpr, *ast.SliceExpr, *ast.TypeAssertExpr:
+			ok = false
+		case *ast.IndexExpr:
+			ok = isMapOrFunc(info.TypeOf(m.X))
+		case *ast.SelectorExpr:
+			ok = safeSelector(info, m)
+		case *ast.BinaryExpr:
+			ok = safeBinary(info, m)
+		case *ast.CallExpr: // a conversion, since CallFree holds
+			ok = safeConversion(info, m)
+		}
+		return ok
+	})
+	return ok
+}
+
+// isMapOrFunc reports whether indexing a value of type t cannot panic: a map
+// read, or the instantiation of a generic function.
+func isMapOrFunc(t types.Type) bool {
+	switch t.Underlying().(type) {
+	case *types.Map, *types.Signature:
+		return true
+	}
+	return false
+}
+
+// safeSelector reports whether selecting sel cannot dereference a nil pointer
+// or a nil interface.
+func safeSelector(info *types.Info, sel *ast.SelectorExpr) bool {
+	s := info.Selections[sel]
+	if s == nil { // a qualified identifier, pkg.Name
+		return true
+	}
+	return !s.Indirect() && (s.Kind() != types.MethodVal || !types.IsInterface(s.Recv()))
+}
+
+// safeBinary reports whether be cannot panic: the division, shift and
+// comparison cases that can.
+func safeBinary(info *types.Info, be *ast.BinaryExpr) bool {
+	if be.Op == token.QUO || be.Op == token.REM {
+		if b, ok := info.TypeOf(be).Underlying().(*types.Basic); ok && b.Info()&(types.IsFloat|types.IsComplex) != 0 {
+			return true
+		}
+		v := info.Types[be.Y].Value
+		return v != nil && constant.Sign(v) != 0
+	}
+	if be.Op == token.SHL || be.Op == token.SHR {
+		if info.Types[be.Y].Value != nil {
+			return true
+		}
+		b, ok := info.TypeOf(be.Y).Underlying().(*types.Basic)
+		return ok && b.Info()&types.IsUnsigned != 0
+	}
+	if be.Op == token.EQL || be.Op == token.NEQ {
+		return objident.Predeclared(info, ast.Unparen(be.X), "nil") || objident.Predeclared(info, ast.Unparen(be.Y), "nil") ||
+			!holdsInterface(info.TypeOf(be.X)) || !holdsInterface(info.TypeOf(be.Y))
+	}
+	return true
+}
+
+// holdsInterface reports whether comparing two values of type t can compare
+// interface values, which panics when their dynamic types are not comparable.
+func holdsInterface(t types.Type) bool {
+	switch u := t.Underlying().(type) {
+	case *types.Interface:
+		return true
+	case *types.Array:
+		return holdsInterface(u.Elem())
+	case *types.Struct:
+		for f := range u.Fields() {
+			if holdsInterface(f.Type()) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// safeConversion reports whether call, when it is a conversion, cannot panic:
+// converting a slice to an array or a pointer to an array panics when the
+// slice is too short.
+func safeConversion(info *types.Info, call *ast.CallExpr) bool {
+	if !info.Types[call.Fun].IsType() {
+		return true
+	}
+	t := info.TypeOf(call)
+	ptr, isPtr := t.Underlying().(*types.Pointer)
+	if _, isArray := t.Underlying().(*types.Array); !isArray && (!isPtr || !isArrayType(ptr.Elem())) {
+		return true
+	}
+	return types.Identical(t, info.TypeOf(call.Args[0]))
+}
+
+func isArrayType(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Array)
+	return ok
+}
+
 // OwnType reports whether e has a type of its own, which it keeps wherever it
 // is written: e is not a constant, nil or a generic function left to type
 // inference, and through parentheses it is a call, an identifier, a selector,

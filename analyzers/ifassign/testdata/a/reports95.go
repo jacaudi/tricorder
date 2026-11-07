@@ -26,7 +26,7 @@ func onlyErr(name string) error {
 
 // Two new error variables, both unused after the if: both are named.
 func twoNew() error {
-	e1, e2 := twoErrors() // want `e1, e2 is used only by the next if; declare it in the if statement`
+	e1, e2 := twoErrors() // want `e1, e2 are used only by the next if; declare them in the if statement \(Uber: reduce scope of variables\)`
 	if e1 != nil || e2 != nil {
 		return e1
 	}
@@ -35,7 +35,7 @@ func twoNew() error {
 
 // One of them used only in the if's body: still not used after it.
 func usedInBody() error {
-	e1, e2 := twoErrors() // want `e1, e2 is used only by the next if; declare it in the if statement`
+	e1, e2 := twoErrors() // want `e1, e2 are used only by the next if; declare them in the if statement`
 	if e1 != nil {
 		return e2
 	}

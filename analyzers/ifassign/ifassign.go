@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -24,11 +25,14 @@ var Analyzer = &analysis.Analyzer{
 if c { x = A } else { x = B } → one diagnostic, at the if, when each branch holds
 exactly one plain = assignment of one value to the same variable x, written as
 an identifier (a field or an element is skipped), the if has no init statement
-and is not the else of another if, none of A, B and c mentions x, and B has no
-call, receive or function literal (D220: the rewrite x = B; if c { x = A } moves
-B before the test, so a call in it would run eagerly; A stays in the if, where
-a call is fine). A B that can panic (an index, a dereference) is still
-reported (D153).
+and is not the else of another if, and none of A, B and c mentions x. The
+rewrite x = B; if c { x = A } moves B before the test, and D135 says a rewrite
+never changes behaviour, so B must be panic-free (exprident.PanicFree: no call,
+receive or function literal, dereference, index of a slice, array or string,
+slice expression, type assertion, division by a value that may be zero, signed
+shift count or interface comparison). When c has a call, B must also be a
+constant or nil and x a variable of the function, since the call may read x
+through a closure or a pointer. A stays in the if, where a call is fine.
 
 A := statement on one line whose names, ignoring _, are at least one, all new
 (a redeclared name in a multi-name := is reused, and moving it would change which
@@ -77,10 +81,21 @@ func checkBranches(pass *analysis.Pass, ifs *ast.IfStmt) {
 	// The condition is read before either branch writes x; after the rewrite it
 	// would read x = B.
 	if x == nil || x != y || stmtident.Mentions(info, a, x) || stmtident.Mentions(info, b, x) ||
-		stmtident.Mentions(info, ifs.Cond, x) || !exprident.CallFree(info, b) {
+		stmtident.Mentions(info, ifs.Cond, x) || !exprident.PanicFree(info, b) {
+		return
+	}
+	// A call in the condition may read x through a closure or a pointer, or
+	// change what B reads, so only a constant default hoists past it, and only
+	// into a variable of the function.
+	if !exprident.CallFree(info, ifs.Cond) && (!isConstant(info, b) || x.Parent() == x.Pkg().Scope()) {
 		return
 	}
 	pass.Reportf(ifs.Pos(), "assigns %s in both branches; assign the else value first and drop the else (Uber: unnecessary else)", x.Name())
+}
+
+// isConstant reports whether e is a constant or nil, a value no call changes.
+func isConstant(info *types.Info, e ast.Expr) bool {
+	return info.Types[e].Value != nil || objident.Predeclared(info, ast.Unparen(e), "nil")
 }
 
 // soleAssign returns the variable and the value of block, when it holds
@@ -122,7 +137,11 @@ func checkScope(pass *analysis.Pass, list []ast.Stmt) {
 		for j, v := range vars {
 			names[j] = v.Name()
 		}
-		pass.Reportf(decl.Pos(), "%s is used only by the next if; declare it in the if statement (Uber: reduce scope of variables)", strings.Join(names, ", "))
+		verb, pronoun := "is", "it"
+		if len(names) > 1 {
+			verb, pronoun = "are", "them"
+		}
+		pass.Reportf(decl.Pos(), "%s %s used only by the next if; declare %s in the if statement (Uber: reduce scope of variables)", strings.Join(names, ", "), verb, pronoun)
 	}
 }
 

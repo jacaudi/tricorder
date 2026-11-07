@@ -233,3 +233,119 @@ func otherElse(b bool) string {
 	}
 	return s
 }
+
+var counter int
+
+func next() bool { return true }
+
+// A default that can panic must not run before the test that guards it.
+func panics(p *point, xs []int, arr [4]int, pa *[4]int, str string, a, b int, v any, q *int, i int) {
+	var name string
+	if p == nil {
+		name = ""
+	} else {
+		name = p.name
+	}
+	var first int
+	if len(xs) == 0 {
+		first = -1
+	} else {
+		first = xs[0]
+	}
+	if i >= len(arr) {
+		first = 0
+	} else {
+		first = arr[i]
+	}
+	if pa == nil {
+		first = 0
+	} else {
+		first = pa[i]
+	}
+	var by byte
+	if str == "" {
+		by = 0
+	} else {
+		by = str[0]
+	}
+	var quo int
+	if b == 0 {
+		quo = 0
+	} else {
+		quo = a / b
+	}
+	if b == 0 {
+		quo = 0
+	} else {
+		quo = a % b
+	}
+	var s string
+	if v == nil {
+		s = ""
+	} else {
+		s = v.(string)
+	}
+	var n int
+	if q == nil {
+		n = 0
+	} else {
+		n = *q
+	}
+	var tail []int
+	if len(xs) == 0 {
+		tail = nil
+	} else {
+		tail = xs[1:]
+	}
+	_, _, _, _, _, _, _ = name, first, by, quo, s, n, tail
+}
+
+// A call in the condition may change what the default reads.
+func callCondReads(b int) int {
+	var n int
+	if next() {
+		n = 1
+	} else {
+		n = counter + b
+	}
+	return n
+}
+
+// A call in the condition may read a package-level variable.
+func callCondGlobal() {
+	if next() {
+		counter = 1
+	} else {
+		counter = 2
+	}
+}
+
+func callCondNonConstant(b int) int {
+	var n int
+	if next() {
+		n = 1
+	} else {
+		n = b
+	}
+	return n
+}
+
+func shiftSigned(b bool, x, k int) int {
+	var n int
+	if b {
+		n = 0
+	} else {
+		n = x << k
+	}
+	return n
+}
+
+func compareInterfaces(b bool, x, y any) bool {
+	var eq bool
+	if b {
+		eq = false
+	} else {
+		eq = x == y
+	}
+	return eq
+}

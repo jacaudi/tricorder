@@ -18,7 +18,7 @@ import (
 // AddressOf, part(root, e) PartOf with root as the root, indexable(e)
 // Indexable, owntype(e) and owntypeOf[F](e) OwnType, instance(e) and
 // instanceOf[F](e) Instance and its type argument count, callfree(e) CallFree,
-// show(e) Print, and the second pair(key, e) with a given key reports Same for
+// show(e) Print, panicfree(e) PanicFree, and the second pair(key, e) with a given key reports Same for
 // the two e.
 // analysistest checks each report.
 var reportJudgements = &analysis.Analyzer{
@@ -75,6 +75,8 @@ var reportJudgements = &analysis.Analyzer{
 					pass.Reportf(call.Pos(), "print %s", Print(call.Args[0]))
 				case "callfree":
 					pass.Reportf(call.Pos(), "%s", verdict(CallFree(info, call.Args[0]), "call free"))
+				case "panicfree":
+					pass.Reportf(call.Pos(), "%s", verdict(PanicFree(info, call.Args[0]), "panic free"))
 				case "pair":
 					key := constant.StringVal(info.Types[call.Args[0]].Value)
 					if first, ok := pairs[key]; ok {
