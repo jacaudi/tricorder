@@ -103,6 +103,7 @@ overwrites them.
 | <a id="tr-golife"></a>TR-golife | reports a go statement whose goroutine has no way to stop or be waited for | CRC#goroutine-lifetimes, GD#goroutine-lifetimes, U#dont-fire-and-forget-goroutines; go-standards §13; D153, D170; Phase 5 design §7.3 | tricorder `golife` | ENFORCED | P5 |
 | <a id="tr-gotwant"></a>TR-gotwant | reports a test failure message that says expected or actual, or prints want before got | TC#got-before-want, GD#got-before-want, CRC#useful-test-failures; D168; Phase 5dg addendum §5.4 | tricorder `gotwant` | ENFORCED | P5 |
 | <a id="tr-httptimeout"></a>TR-httptimeout | reports an http.Client literal without a Timeout | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
+| <a id="tr-ifassign"></a>TR-ifassign | reports an if/else that assigns one variable in both branches, and an error variable declared just before the only if that uses it | U#unnecessary-else, U#reduce-scope-of-variables; D209, D220; Phase 5dg addendum §5.7 | tricorder `ifassign` | ENFORCED | P5 |
 | <a id="tr-inband"></a>TR-inband | reports -1 or "" returned under an error or ok guard instead of an error or ok result | CRC#in-band-errors, GD#in-band-errors; D153, D173, D184; Phase 5 design §6.9 | tricorder `inband` | ENFORCED | P5 |
 | <a id="tr-initstyle"></a>TR-initstyle | reports new([]T), new(T) or &T{} filled field by field, var x = v in a function, and x := T{} for a zero value | Effective Go #allocation_make, Effective Go #composite_literals, U#local-variable-declarations, GB#initialization, U#use-var-for-zero-value-structs, GB#declaring-variables-with-zero-values; D199; Phase 5c addendum §5.5 | tricorder `initstyle` | ENFORCED | P5 |
 | <a id="tr-integtag"></a>TR-integtag | reports an _integration_test.go file whose //go:build line does not require the integration tag | go-standards §8.1; Phase 3 design §7.1 | tricorder `integtag` | ENFORCED | P3 |
@@ -519,8 +520,8 @@ was mapped.
 | UP-91 | Closing brace of a multi-line literal on its own line; cuddled braces only in limited cases | GD#matching-braces, GD#cuddled-braces | — (declined, D163: formatter-owned) | DECLINED | — |
 | UP-92 | Omit repeated type names in slice/map literals | GD#repeated-type-names | gofmt (`simplify`) | ENFORCED | P2 |
 | UP-93 | Group adjacent related const/var/type/import declarations | U#group-similar-declarations | goimports (imports) — missing: const/var/type grouping (declined, D163: formatter-owned) | PARTIAL | — |
-| UP-94 | Same variable assigned in both branches → default value plus a single `if` | U#unnecessary-else | — (same variable assigned in both branches) | GAP | P5 |
-| UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | — (scope reducible with if-init) | GAP | P5 |
+| UP-94 | Same variable assigned in both branches → default value plus a single `if` | U#unnecessary-else | tricorder `ifassign` | ENFORCED | P5 |
+| UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | tricorder `ifassign` — missing: non-error variables (D209) | PARTIAL | — |
 | UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | — (raw strings to avoid escapes) | GAP | P5 |
 | UP-97 | No Yoda conditions (constant on the left) | GD#conditionals-and-loops | gocritic `yodaStyleExpr`; staticcheck `ST1017` — missing: named constant on the left (P5) | PARTIAL | P5 |
 | UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | — (line-broken signatures, conditions, case lists) | GAP | P5 |

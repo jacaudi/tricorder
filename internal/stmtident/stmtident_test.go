@@ -124,6 +124,58 @@ var ss [][]int
 	}
 }
 
+// TestMentionsStatements checks Mentions on statement nodes, which is how a
+// rule asks whether a variable is used in the rest of a block.
+func TestMentionsStatements(t *testing.T) {
+	const src = `package p
+
+var i, j int
+
+func f() {
+	_ = j
+	if j > 0 {
+		_ = func() int { return i }
+	}
+	_ = j
+}
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
+	pkg, err := new(types.Config).Check("p", fset, []*ast.File{file}, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, ok := file.Decls[1].(*ast.FuncDecl)
+	if !ok {
+		t.Fatalf("Decls[1] is %T, want *ast.FuncDecl", file.Decls[1])
+	}
+	list := fn.Body.List
+	i, j := pkg.Scope().Lookup("i"), pkg.Scope().Lookup("j")
+	tests := []struct {
+		name string
+		stmt ast.Stmt
+		obj  types.Object
+		want bool
+	}{
+		{"if_reads_j", list[1], j, true},
+		{"if_reads_i_in_literal", list[1], i, true},
+		{"first_assignment_skips_i", list[0], i, false},
+		{"last_assignment_reads_j", list[2], j, true},
+		{"last_assignment_skips_i", list[2], i, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Mentions(info, tt.stmt, tt.obj); got != tt.want {
+				t.Errorf("Mentions(%s) = %v, want %v", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestHasGoto(t *testing.T) {
 	tests := []struct {
 		body string

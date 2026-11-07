@@ -79,8 +79,7 @@ func TestSnippetEnumsRejectBadText(t *testing.T) {
 	}
 	for _, tt := range marshals {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := json.Marshal(tt.give)
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
+			if _, err := json.Marshal(tt.give); err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
 				t.Errorf("json.Marshal(%v) error = %v, want one containing %q", tt.give, err, tt.wantErr)
 			}
 		})
@@ -96,8 +95,7 @@ func TestSnippetEnumsRejectBadText(t *testing.T) {
 	}
 	for _, tt := range unmarshals {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.dst.UnmarshalText([]byte("bogus"))
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
+			if err := tt.dst.UnmarshalText([]byte("bogus")); err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message text is the contract under test
 				t.Errorf("UnmarshalText(\"bogus\") error = %v, want one containing %q", err, tt.wantErr)
 			}
 		})

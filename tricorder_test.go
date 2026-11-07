@@ -61,8 +61,7 @@ func TestSelectDisablesNamedRule(t *testing.T) {
 }
 
 func TestSelectErrorListsValidRules(t *testing.T) {
-	_, err := Select([]string{"nosuchrule"})
-	if err == nil || !strings.Contains(err.Error(), "valid rules: ") || !strings.Contains(err.Error(), "ctxname") { //nolint:tricorder // errstrcmp: the message text is the contract under test
+	if _, err := Select([]string{"nosuchrule"}); err == nil || !strings.Contains(err.Error(), "valid rules: ") || !strings.Contains(err.Error(), "ctxname") { //nolint:tricorder // errstrcmp: the message text is the contract under test
 		t.Errorf("Select([nosuchrule]) error = %v, want it to list the valid rules, including ctxname", err)
 	}
 }

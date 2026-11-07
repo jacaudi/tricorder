@@ -37,6 +37,8 @@ golife: golife.go:4
 gotwant: gotwant_test.go:6
 gotwant: gotwant_test.go:7
 httptimeout: net.go:9
+ifassign: ifassign.go:20
+ifassign: ifassign.go:9
 inband: inband.go:9
 initstyle: initstyle.go:9
 integtag: x_integration_test.go:1

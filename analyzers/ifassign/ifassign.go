@@ -1,0 +1,153 @@
+package ifassign
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"slices"
+	"strings"
+
+	"golang.org/x/tools/go/analysis"
+
+	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/stmtident"
+	"github.com/jacaudi/tricorder/internal/typeident"
+)
+
+// Analyzer reports an if/else that assigns one variable in both branches and
+// an error variable whose scope is wider than the next if.
+var Analyzer = &analysis.Analyzer{
+	Name: "ifassign",
+	Doc: `reports an if/else that assigns one variable in both branches, and an error variable declared just before the only if that uses it
+
+if c { x = A } else { x = B } → one diagnostic, at the if, when each branch holds
+exactly one plain = assignment of one value to the same variable x, written as
+an identifier (a field or an element is skipped), the if has no init statement
+and is not the else of another if, none of A, B and c mentions x, and B has no
+call, receive or function literal (D220: the rewrite x = B; if c { x = A } moves
+B before the test, so a call in it would run eagerly; A stays in the if, where
+a call is fine). A B that can panic (an index, a dereference) is still
+reported (D153).
+
+A := statement on one line whose names, ignoring _, are at least one, all new
+(a redeclared name in a multi-name := is reused, and moving it would change which
+variable the code means) and all of type error, immediately followed in the same
+block by an if without an init statement whose condition uses one of them, when
+none of them is used after that if → one diagnostic, at the assignment, naming
+the variables. Uses inside the if, its else-if conditions and its else are fine.
+Variables of any other type are not reported (D209: the guides write
+got := f(); if got != want themselves). Test files are checked too; suppress
+with //nolint:tricorder // ifassign: <why>.
+
+(Uber: unnecessary else, reduce scope of variables)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ifassign",
+	Run: run,
+}
+
+func run(pass *analysis.Pass) (any, error) {
+	for _, f := range scope.Files(pass, true) {
+		elseOf := map[*ast.IfStmt]bool{} // ifs that are the else of another if
+		ast.Inspect(f, func(n ast.Node) bool {
+			if ifs, ok := n.(*ast.IfStmt); ok {
+				if next, ok := ifs.Else.(*ast.IfStmt); ok {
+					elseOf[next] = true // the outer if is visited first
+				}
+				if !elseOf[ifs] {
+					checkBranches(pass, ifs)
+				}
+			}
+			return true
+		})
+		stmtident.Lists(f, func(list []ast.Stmt) { checkScope(pass, list) })
+	}
+	return nil, nil
+}
+
+// checkBranches reports ifs when both of its branches assign one value to the
+// same variable and the else value can become the default.
+func checkBranches(pass *analysis.Pass, ifs *ast.IfStmt) {
+	els, ok := ifs.Else.(*ast.BlockStmt)
+	if !ok || ifs.Init != nil {
+		return
+	}
+	info := pass.TypesInfo
+	x, a := soleAssign(info, ifs.Body)
+	y, b := soleAssign(info, els)
+	// The condition is read before either branch writes x; after the rewrite it
+	// would read x = B.
+	if x == nil || x != y || stmtident.Mentions(info, a, x) || stmtident.Mentions(info, b, x) ||
+		stmtident.Mentions(info, ifs.Cond, x) || !exprident.CallFree(info, b) {
+		return
+	}
+	pass.Reportf(ifs.Pos(), "assigns %s in both branches; assign the else value first and drop the else (Uber: unnecessary else)", x.Name())
+}
+
+// soleAssign returns the variable and the value of block, when it holds
+// exactly one statement x = v with x an identifier.
+func soleAssign(info *types.Info, block *ast.BlockStmt) (*types.Var, ast.Expr) {
+	if len(block.List) != 1 {
+		return nil, nil
+	}
+	as, ok := block.List[0].(*ast.AssignStmt)
+	if !ok || as.Tok != token.ASSIGN || len(as.Lhs) != 1 || len(as.Rhs) != 1 {
+		return nil, nil
+	}
+	id, ok := ast.Unparen(as.Lhs[0]).(*ast.Ident)
+	if !ok {
+		return nil, nil
+	}
+	v, _ := info.Uses[id].(*types.Var) // nil for _
+	return v, as.Rhs[0]
+}
+
+// checkScope reports each error-declaring := in list that only the next if
+// uses.
+func checkScope(pass *analysis.Pass, list []ast.Stmt) {
+	info := pass.TypesInfo
+	for i, stmt := range list[:max(len(list)-1, 0)] {
+		decl, ok := stmt.(*ast.AssignStmt)
+		next, isIf := list[i+1].(*ast.IfStmt)
+		if !ok || !isIf || decl.Tok != token.DEFINE || next.Init != nil || !oneLine(pass.Fset, decl) {
+			continue
+		}
+		vars := newErrors(info, decl)
+		uses := func(n ast.Node) bool {
+			return slices.ContainsFunc(vars, func(v *types.Var) bool { return stmtident.Mentions(info, n, v) })
+		}
+		if len(vars) == 0 || !uses(next.Cond) || slices.ContainsFunc(list[i+2:], func(s ast.Stmt) bool { return uses(s) }) {
+			continue
+		}
+		names := make([]string, len(vars))
+		for j, v := range vars {
+			names[j] = v.Name()
+		}
+		pass.Reportf(decl.Pos(), "%s is used only by the next if; declare it in the if statement (Uber: reduce scope of variables)", strings.Join(names, ", "))
+	}
+}
+
+// oneLine reports whether n starts and ends on one line.
+func oneLine(fset *token.FileSet, n ast.Node) bool {
+	return fset.Position(n.Pos()).Line == fset.Position(n.End()).Line
+}
+
+// newErrors returns the variables decl declares, ignoring _, when there is at
+// least one and every one is new and of type error; otherwise nil.
+func newErrors(info *types.Info, decl *ast.AssignStmt) []*types.Var {
+	var vars []*types.Var
+	for _, l := range decl.Lhs {
+		id, ok := l.(*ast.Ident)
+		if !ok {
+			return nil
+		}
+		if id.Name == "_" {
+			continue
+		}
+		v, ok := info.Defs[id].(*types.Var) // nil for a name := reuses
+		if !ok || !typeident.IsError(v.Type()) {
+			return nil
+		}
+		vars = append(vars, v)
+	}
+	return vars
+}

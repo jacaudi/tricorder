@@ -87,11 +87,12 @@ func IsVar(info *types.Info, e ast.Expr, obj types.Object) bool {
 	return ok && obj != nil && info.Uses[id] == obj
 }
 
-// Mentions reports whether any identifier in e denotes obj.
-func Mentions(info *types.Info, e ast.Expr, obj types.Object) bool {
+// Mentions reports whether any identifier in n, an expression or a statement,
+// denotes obj.
+func Mentions(info *types.Info, n ast.Node, obj types.Object) bool {
 	found := false
-	ast.Inspect(e, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && IsVar(info, id, obj) {
+	ast.Inspect(n, func(m ast.Node) bool {
+		if id, ok := m.(*ast.Ident); ok && IsVar(info, id, obj) {
 			found = true
 		}
 		return !found
