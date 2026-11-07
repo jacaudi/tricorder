@@ -17,17 +17,18 @@ var Analyzer = &analysis.Analyzer{
 	Name: "resultname",
 	Doc: `reports a named result whose name repeats its type
 
-In a function, method or function literal, a named result whose name equals,
-ignoring case, the name of its type's named type after removing one pointer
-(node *Node, db *sql.DB, list List[T]) → one diagnostic per result name, at the
-name, asking for a rename: the type already says what the value is. Aliases are
-resolved first. The predeclared error is exempt (err error, D219), since a name
-is acceptable when a deferred closure sets the result and telling that use
-apart needs flow analysis; revive confusing-results wants names, so the fix is
-a different name, not no name. Unnamed and blank results, two pointers, slices,
-maps, type parameters and the result lists of function types and interface
-methods are not reported; naked returns are nakedret's. Test files are checked
-too.
+In any function type (declaration, method, function literal, function type,
+interface method), a named result whose name equals, ignoring case, the name of
+its type's named type after removing one pointer (node *Node, db *sql.DB,
+list List[T]) → one diagnostic per result name, at the name, asking for a
+rename: the type already says what the value is. The type name is the one
+written in the source: an alias counts under its own name, so store Store is
+reported but db Store is not. A result of type error is exempt whatever its
+name (err error, D219), since a name is acceptable when a deferred closure sets
+the result and telling that use apart needs flow analysis; revive
+confusing-results wants names, so the fix is a different name, not no name.
+Unnamed and blank results, two pointers, slices, maps and type parameters are
+not reported; naked returns are nakedret's. Test files are checked too.
 
 (Go code review comments: named result parameters)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-resultname",
@@ -37,11 +38,8 @@ too.
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
 		ast.Inspect(f, func(n ast.Node) bool {
-			switch fn := n.(type) {
-			case *ast.FuncDecl:
-				check(pass, fn.Type)
-			case *ast.FuncLit:
-				check(pass, fn.Type)
+			if ft, ok := n.(*ast.FuncType); ok {
+				check(pass, ft)
 			}
 			return true
 		})
@@ -49,7 +47,8 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// check reports each named result of ft whose name repeats its type.
+// check reports each named result of ft whose name repeats its type, ft being
+// any function type.
 func check(pass *analysis.Pass, ft *ast.FuncType) {
 	if ft.Results == nil {
 		return
@@ -68,15 +67,18 @@ func check(pass *analysis.Pass, ft *ast.FuncType) {
 	}
 }
 
-// typeName returns the name of t's named type after removing aliases and one
-// pointer, or "" when t is not one.
+// typeName returns the name, as written, of t after removing one pointer, or
+// "" when t is not a named or alias type. An alias is not resolved: its own
+// name is the one the author repeated.
 func typeName(t types.Type) string {
-	t = types.Unalias(t)
 	if ptr, ok := t.(*types.Pointer); ok {
-		t = types.Unalias(ptr.Elem())
+		t = ptr.Elem()
 	}
-	if named, ok := t.(*types.Named); ok {
-		return named.Obj().Name()
+	switch t := t.(type) {
+	case *types.Alias:
+		return t.Obj().Name()
+	case *types.Named:
+		return t.Obj().Name()
 	}
 	return ""
 }

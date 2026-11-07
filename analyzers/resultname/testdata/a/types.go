@@ -1,5 +1,7 @@
 package a
 
+import "database/sql"
+
 // Node is a tree node.
 type Node struct{ next *Node }
 
@@ -14,6 +16,12 @@ type NodeAlias = Node
 
 // NodePtr aliases a pointer to Node.
 type NodePtr = *Node
+
+// Store aliases sql.DB.
+type Store = sql.DB
+
+// E aliases error.
+type E = error
 
 type myErr struct{}
 

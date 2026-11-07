@@ -34,15 +34,20 @@ func genericPointer[T any]() (list *List[T]) { // want `result list repeats its 
 	return
 }
 
-func aliased() (node NodeAlias) { // want `result node repeats its type NodeAlias; rename it`
+// An alias is compared by its own name, as written (D219).
+func aliased() (nodeAlias NodeAlias) { // want `result nodeAlias repeats its type NodeAlias; rename it`
 	return
 }
 
-func aliasedPointer() (node *NodeAlias) { // want `result node repeats its type \*NodeAlias; rename it`
+func aliasedPointer() (nodeAlias *NodeAlias) { // want `result nodeAlias repeats its type \*NodeAlias; rename it`
 	return
 }
 
-func aliasOfPointer() (node NodePtr) { // want `result node repeats its type NodePtr; rename it`
+func aliasOfPointer() (nodePtr NodePtr) { // want `result nodePtr repeats its type NodePtr; rename it`
+	return
+}
+
+func aliasOfQualified() (store Store) { // want `result store repeats its type Store; rename it`
 	return
 }
 
@@ -61,7 +66,7 @@ func concreteError() (myErr *myErr) { // want `result myErr repeats its type \*m
 	return
 }
 
-// Node returns the next node.
+// Next returns the next node.
 func (n *Node) Next() (node *Node) { // want `result node repeats its type \*Node; rename it`
 	return
 }
@@ -70,10 +75,16 @@ var literal = func() (node *Node) { // want `result node repeats its type \*Node
 	return
 }
 
-// A literal inside a function is reported; the function type in nested's own
-// result list is not a declaration.
-func nested() func() (config *Config) {
+// Every function type is checked: the literal, and the function type in
+// nested's own result list.
+func nested() func() (config *Config) { // want `result config repeats its type \*Config; rename it`
 	return func() (config *Config) { // want `result config repeats its type \*Config; rename it`
 		return
 	}
+}
+
+type finder func() (node *Node) // want `result node repeats its type \*Node; rename it`
+
+type source interface {
+	Open() (db *sql.DB) // want `result db repeats its type \*sql.DB; rename it`
 }

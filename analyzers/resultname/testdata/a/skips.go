@@ -6,7 +6,7 @@ func errorResult() (err error) {
 	return
 }
 
-// The error exemption is case-insensitive, like the comparison (D219).
+// A result of type error is exempt whatever its name (D219).
 func capitalError() (Error error) {
 	return
 }
@@ -65,11 +65,18 @@ func receiver(node *Node) (n *Node) {
 	return
 }
 
-// A function type and an interface method are not declarations or literals.
-type finder func() (node *Node)
+// An alias is compared by its own name, not its target's (D219).
+func aliasTargetName() (db Store, node NodeAlias) {
+	return
+}
 
-type source interface {
-	Open() (db *sql.DB)
+func aliasOfPointerTargetName() (node NodePtr) {
+	return
+}
+
+// The error exemption looks through an alias of error.
+func aliasOfError() (e E) {
+	return
 }
 
 var fnLiteral = func() (n *Node) {
