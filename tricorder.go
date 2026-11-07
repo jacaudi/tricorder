@@ -32,6 +32,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/errstring"
 	"github.com/jacaudi/tricorder/analyzers/errunwrap"
 	"github.com/jacaudi/tricorder/analyzers/fatalloop"
+	"github.com/jacaudi/tricorder/analyzers/fieldcompare"
 	"github.com/jacaudi/tricorder/analyzers/flagname"
 	"github.com/jacaudi/tricorder/analyzers/gofatal"
 	"github.com/jacaudi/tricorder/analyzers/golife"
@@ -108,6 +109,7 @@ func All() []*analysis.Analyzer {
 		errstring.Analyzer,
 		errunwrap.Analyzer,
 		fatalloop.Analyzer,
+		fieldcompare.Analyzer,
 		flagname.Analyzer,
 		gofatal.Analyzer,
 		golife.Analyzer,
