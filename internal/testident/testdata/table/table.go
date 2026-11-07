@@ -56,6 +56,15 @@ func arrayRows() {
 	}
 }
 
+func indexedArrayRows() {
+	for _, tt := range [...]row{ // want `table rows=2 map=false key=- value=tt`
+		0: {name: "first"}, // want `row name="first"`
+		2: {name: "third"}, // want `row name="third"`
+	} {
+		_ = tt
+	}
+}
+
 func anonymousRows() {
 	for _, tt := range []struct { // want `table rows=1 map=false key=- value=tt`
 		name string

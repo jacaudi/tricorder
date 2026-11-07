@@ -1,6 +1,10 @@
 package a
 
-import "testing"
+import (
+	"testing"
+
+	"a/ext"
+)
 
 const spaced = "named constant"
 
@@ -43,4 +47,16 @@ func TestSkipped(t *testing.T) {
 	built := "variable " + "name"
 	t.Run(built, func(t *testing.T) {})
 	t.Run(t.Name(), func(t *testing.T) {})
+}
+
+const twice = "used twice"
+
+func TestNamedConstantTwice(t *testing.T) {
+	t.Run(twice, func(t *testing.T) {}) // want `^subtest name "used twice" contains a space;`
+	t.Run(twice, func(t *testing.T) {})
+}
+
+func TestQualifiedConstantTwice(t *testing.T) {
+	t.Run(ext.Name, func(t *testing.T) {}) // want `^subtest name "ext name" contains a space;`
+	t.Run(ext.Name, func(t *testing.T) {})
 }

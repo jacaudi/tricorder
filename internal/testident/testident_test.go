@@ -151,6 +151,9 @@ var reportTable = &analysis.Analyzer{
 						return true
 					}
 					pass.Reportf(rng.For, "table rows=%d map=%t key=%s value=%s", len(tbl.Rows), tbl.IsMap, varName(tbl.Key), varName(tbl.Value))
+					if !tbl.IsMap && tbl.Keys != nil {
+						pass.Reportf(rng.For, "keys set on a table that is not a map")
+					}
 					for i, row := range tbl.Rows {
 						name := "-"
 						if e := tbl.Field(row, "name"); e != nil {

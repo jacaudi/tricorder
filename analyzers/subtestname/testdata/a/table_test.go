@@ -103,3 +103,31 @@ func TestUnresolvedTables(t *testing.T) {
 func tableRow() row { return row{} }
 
 func tableRows() []row { return nil }
+
+func TestArrayTable(t *testing.T) {
+	tests := [...]row{
+		{name: "array space"}, // want `subtest name "array space" contains a space;`
+		{name: "array_ok"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {})
+	}
+}
+
+func dynamicKey() string { return "dynamic key" }
+
+func TestMapTableNonConstantKeys(t *testing.T) {
+	for name := range map[string]row{
+		dynamicKey():  {want: 1},
+		"const space": {want: 2}, // want `subtest name "const space" contains a space;`
+	} {
+		t.Run(name, func(t *testing.T) {})
+	}
+}
+
+func TestCopiedRowVariableIsNotResolved(t *testing.T) {
+	for _, tt := range []row{{name: "copied row"}} {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {})
+	}
+}

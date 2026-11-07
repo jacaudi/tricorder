@@ -28,8 +28,10 @@ literal of struct rows, written in the range expression or held in a local
 variable with no other value; a name containing a space, a slash or a rune
 that is not printable (unicode.IsPrint) → one diagnostic per such string, at
 the constant, naming the first of space, slash, non-printing character that it
-contains; checks _test.go files only. The test runner prints spaces as
-underscores, so write the underscores.
+contains, once per named constant; checks _test.go files only. A copy of the
+row variable (tt := tt) is not resolved: names read through it are not
+checked. The test runner prints spaces as underscores, so write the
+underscores.
 
 (Google style: subtest names)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-subtestname",
@@ -37,7 +39,7 @@ underscores, so write the underscores.
 }
 
 func run(pass *analysis.Pass) (any, error) {
-	c := &checker{pass: pass, reported: map[token.Pos]bool{}}
+	c := &checker{pass: pass, reported: map[token.Pos]bool{}, constants: map[*types.Const]bool{}}
 	for _, f := range scope.TestFiles(pass) {
 		ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
@@ -56,11 +58,12 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// checker holds the pass and the positions already reported, so a table
-// name used by two Run calls is reported once.
+// checker holds the pass and what it has already reported, so a table name
+// used by two Run calls, or a named constant used by two, is reported once.
 type checker struct {
-	pass     *analysis.Pass
-	reported map[token.Pos]bool
+	pass      *analysis.Pass
+	reported  map[token.Pos]bool
+	constants map[*types.Const]bool
 }
 
 // names returns the expressions that spell the name arg gives a subtest:
@@ -135,6 +138,12 @@ func (c *checker) report(e ast.Expr) {
 		return
 	}
 	c.reported[e.Pos()] = true
+	if k := c.constObj(e); k != nil {
+		if c.constants[k] {
+			return
+		}
+		c.constants[k] = true
+	}
 	c.pass.Reportf(e.Pos(), "subtest name %q contains %s; name subtests without spaces, slashes or non-printing characters (Google style: subtest names)", s, what)
 }
 
@@ -150,4 +159,20 @@ func problem(s string) string {
 		return "a non-printing character"
 	}
 	return ""
+}
+
+// constObj returns the named constant e is, an identifier or a qualified
+// identifier, or nil.
+func (c *checker) constObj(e ast.Expr) *types.Const {
+	var id *ast.Ident
+	switch e := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		id = e
+	case *ast.SelectorExpr:
+		id = e.Sel
+	default:
+		return nil
+	}
+	k, _ := c.pass.TypesInfo.Uses[id].(*types.Const)
+	return k
 }
