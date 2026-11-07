@@ -2,6 +2,7 @@ package a
 
 import (
 	"encoding/json"
+	"iter"
 	"net"
 	"strings"
 )
@@ -142,6 +143,28 @@ func rangeAssignOverCall() int {
 	var row []string
 	for _, row = range rowsOf() {
 		if row == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// Ranging over an iterator variable calls it, so its values are call results.
+func rangeOverIterator(seq iter.Seq[[]byte]) int {
+	n := 0
+	for b := range seq {
+		if b == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// Ranging over a channel variable receives from it.
+func rangeOverChannel(ch chan []byte) int {
+	n := 0
+	for b := range ch {
+		if b != nil {
 			n++
 		}
 	}

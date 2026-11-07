@@ -34,7 +34,10 @@ receive or function literal, dereference, index of a slice, array or string,
 slice expression, type assertion, division by a value that may be zero, signed
 shift count or interface comparison). When c has a call, B must also be a
 constant or nil and x a variable of the function that no closure captures and
-no address reaches (varident.Escapes), since the call may read x through either. A stays in the if, where a call is fine.
+no address reaches (varident.Escapes), since the call may read x through either.
+When c has no call but x is package-level or escapes, c must also be panic-free,
+since a dereference, an indirect selector or an index reads x through its
+address. A stays in the if, where a call is fine.
 
 A := statement on one line whose names, ignoring _, are at least one, all new
 (a redeclared name in a multi-name := is reused, and moving it would change which
@@ -89,10 +92,18 @@ func checkBranches(pass *analysis.Pass, ifs *ast.IfStmt, escaped func() map[type
 	if stmtident.Mentions(info, a, x) || stmtident.Mentions(info, b, x) || stmtident.Mentions(info, ifs.Cond, x) || !exprident.PanicFree(info, b) {
 		return
 	}
-	// A call in the condition may read x through a closure or a pointer, or
-	// change what B reads, so only a constant default hoists past it, and only
-	// into a variable of the function that no closure or pointer reaches.
-	if !exprident.CallFree(info, ifs.Cond) && (!isConstant(info, b) || x.Parent() == x.Pkg().Scope() || escaped()[x]) {
+	// Hoisting B past the condition is safe only if the condition cannot read x
+	// through an alias. x is reachable when it is package-level or a closure or
+	// an address captures it. A call may read it through either, and may change
+	// what B reads, so only a constant default hoists past a call. With no call,
+	// a dereference, an indirect selector or an index can still read x through
+	// its address, so the condition must read only plain values.
+	reachable := x.Parent() == x.Pkg().Scope() || escaped()[x]
+	if exprident.CallFree(info, ifs.Cond) {
+		if reachable && !exprident.PanicFree(info, ifs.Cond) {
+			return
+		}
+	} else if !isConstant(info, b) || reachable {
 		return
 	}
 	pass.Reportf(ifs.Pos(), "assigns %s in both branches; assign the else value first and drop the else (Uber: unnecessary else)", x.Name())

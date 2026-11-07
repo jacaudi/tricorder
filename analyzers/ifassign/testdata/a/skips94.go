@@ -373,3 +373,36 @@ func callReachesByPointer(check func(*int) bool) int {
 	}
 	return x
 }
+
+// With no call in the condition, an escaped variable can still be read
+// through its address, and the rewrite would show the condition the default.
+func condReadsByPointer() int {
+	x := 0
+	p := &x
+	if *p == 0 {
+		x = 1
+	} else {
+		x = 2
+	}
+	return x
+}
+
+func condReadsGlobalByPointer() {
+	p := &counter
+	if *p == 0 {
+		counter = 1
+	} else {
+		counter = 2
+	}
+}
+
+func condReadsByIndex(xs []int) []int {
+	s := xs
+	p := &s
+	if (*p)[0] == 0 {
+		s = nil
+	} else {
+		s = xs
+	}
+	return s
+}

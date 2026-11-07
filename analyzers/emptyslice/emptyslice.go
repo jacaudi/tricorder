@@ -28,8 +28,9 @@ and len(x) != 0 for x != nil. Calls are the ones a value can
 come out of with a meaningful nil: a conversion, len and cap are not calls,
 append and make are, and so is a receive; a variable whose address is taken is
 skipped, since a write through the pointer is not seen. Multi-value
-assignments count, and so do a range variable and a type-switch variable whose
-value comes from a call. Test files
+assignments count, and so do a type-switch variable whose value comes from a
+call and a range variable whose value comes from a call, an iterator function
+or a channel. Test files
 are checked too. Known false positive (D153): JSON normalisation
 if s == nil { s = []T{} }, where len(s) == 0 works too; suppress with
 //nolint:tricorder // emptyslice: <why>.
@@ -105,10 +106,15 @@ func scan(info *types.Info, fn ast.Node) (map[types.Object]bool, []nilTest) {
 }
 
 // skipFromCall marks the variables of vars when e, the value they take their
-// own values from, runs a call.
+// own values from, runs a call, or is an iterator function that ranging calls
+// or a channel that ranging receives from.
 func skipFromCall(info *types.Info, skip map[types.Object]bool, e ast.Expr, vars ...ast.Expr) {
-	if exprident.CallFree(info, e) {
-		return
+	switch info.TypeOf(e).Underlying().(type) {
+	case *types.Signature, *types.Chan:
+	default:
+		if exprident.CallFree(info, e) {
+			return
+		}
 	}
 	for _, v := range vars {
 		if id, ok := ast.Unparen(v).(*ast.Ident); ok {

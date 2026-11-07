@@ -183,3 +183,16 @@ func callCondOtherEscapes(next func() bool) (int, int) {
 	}
 	return x, f()
 }
+
+// An escaped variable stays reportable when the condition cannot read it
+// through an alias: it compares other locals.
+func escapedPlainCond(y int) int {
+	x := 0
+	p := &x
+	if y == 0 { // want `assigns x in both branches`
+		x = 1
+	} else {
+		x = 2
+	}
+	return x + *p
+}
