@@ -351,7 +351,8 @@ func epoch(info *types.Info, e ast.Expr) bool {
 // unit of time.
 func hasUnit(name string) bool {
 	switch strings.ToLower(lastWord(name)) {
-	case "ns", "nano", "nanos", "nanosecond", "nanoseconds", "nsec",
+	case
+		"ns", "nano", "nanos", "nanosecond", "nanoseconds", "nsec",
 		"us", "micro", "micros", "microsecond", "microseconds", "usec",
 		"ms", "msec", "milli", "millis", "millisecond", "milliseconds",
 		"sec", "secs", "second", "seconds",

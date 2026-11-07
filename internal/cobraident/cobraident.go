@@ -22,7 +22,8 @@ func IsCommand(t types.Type) bool {
 // handler function.
 func IsHandlerField(name string) bool {
 	switch name {
-	case "Run", "RunE",
+	case
+		"Run", "RunE",
 		"PreRun", "PreRunE",
 		"PostRun", "PostRunE",
 		"PersistentPreRun", "PersistentPreRunE",

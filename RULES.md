@@ -109,6 +109,7 @@ overwrites them.
 | <a id="tr-integtag"></a>TR-integtag | reports an _integration_test.go file whose //go:build line does not require the integration tag | go-standards §8.1; Phase 3 design §7.1 | tricorder `integtag` | ENFORCED | P3 |
 | <a id="tr-libloglevel"></a>TR-libloglevel | reports library code that logs at Info or above through slog's Log or LogAttrs | go-standards §7; D173, D179; Phase 5 design §6.7 | tricorder `libloglevel` | ENFORCED | P5 |
 | <a id="tr-libpanic"></a>TR-libpanic | reports a panic in library code outside Must*, init and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
+| <a id="tr-linebreak"></a>TR-linebreak | reports a function signature, if/for/switch header or case list broken across lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion; D218; Phase 5dg addendum §5.10 | tricorder `linebreak` | ENFORCED | P5 |
 | <a id="tr-lockdefer"></a>TR-lockdefer | reports a sync lock still held at an exit; defer the unlock | U#defer-to-clean-up, Effective Go #defer; D180; Phase 5 design §7.1 | tricorder `lockdefer` | ENFORCED | P5 |
 | <a id="tr-logandreturn"></a>TR-logandreturn | reports an error that is logged and then returned in the same statement list | U#handle-errors-once, GB#logging-errors; samber/cc-skills-golang `error-handling ref :14`; D170; Phase 5 design §6.2 | tricorder `logandreturn` | ENFORCED | P5 |
 | <a id="tr-mainexit"></a>TR-mainexit | reports a func main that exits more than once, or exits every cobra Execute error with the same code | U#exit-once; go-standards §6.3; D159; Phase 5 design §6.6 | tricorder `mainexit` | ENFORCED | P5 |
@@ -526,7 +527,7 @@ was mapped.
 | UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | tricorder `ifassign` — missing: non-error variables (D209) | PARTIAL | — |
 | UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | tricorder `rawstring` | ENFORCED | P5 |
 | UP-97 | No Yoda conditions (constant on the left) | GD#conditionals-and-loops | gocritic `yodaStyleExpr`; staticcheck `ST1017`; tricorder `yodaconst` | ENFORCED | P5 |
-| UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | — (line-broken signatures, conditions, case lists) | GAP | P5 |
+| UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | tricorder `linebreak` | ENFORCED | P5 |
 | UP-99 | No redundant unlabeled `break` at the end of a `switch` case | GD#switch-and-break | staticcheck `S1023` | ENFORCED | P2 |
 | UP-100 | Naked returns only in short funcs; don't name results just for naked returns or when the name repeats the type | CRC#named-result-parameters, CRC#naked-returns, GD#named-result-parameters | nakedret — missing: result name repeats its type (P5); "named only for naked returns" is intent (`bare-return`, D37) | PARTIAL | P5 |
 | UP-101 | Naked bool arguments are unclear (see conflicts for the fix) | U#avoid-naked-parameters | — (C07) | DECLINED | — |

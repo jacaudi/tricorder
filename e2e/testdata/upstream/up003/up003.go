@@ -13,7 +13,7 @@ func (s Snake_type) Field_value() int { return s.Field_name } // UP-3: method na
 const Package_const = 1 // UP-3: const
 
 // Do_thing adds one.
-func Do_thing( // UP-3: func name
+func Do_thing( //nolint:tricorder // linebreak: incidental, not UP-98 evidence; UP-3: func name
 	max_count int, // UP-3: parameter
 ) int {
 	local_total := max_count + Package_const // UP-3: local var

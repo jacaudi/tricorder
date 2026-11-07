@@ -172,7 +172,8 @@ func (c checker) report(n ast.Node, expr string, t types.Type) {
 func holds(t types.Type) bool {
 	if named, ok := types.Unalias(t).(*types.Named); ok && named.Obj().Pkg() != nil {
 		switch named.Obj().Pkg().Path() + "." + named.Obj().Name() {
-		case "bytes.Buffer", "bytes.Reader", "strings.Builder", "strings.Reader",
+		case
+			"bytes.Buffer", "bytes.Reader", "strings.Builder", "strings.Reader",
 			"bufio.Reader", "bufio.Writer", "bufio.Scanner", "hash/maphash.Hash":
 			return true
 		}

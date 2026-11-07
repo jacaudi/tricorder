@@ -61,8 +61,8 @@ func TestSnippetsAppearVerbatimInProposedStandards(t *testing.T) {
 // only as whole lines, and the region must hold code.
 func snippetRegion(text string) (string, error) {
 	begin, end := "\n"+beginMarker+"\n", "\n"+endMarker+"\n"
-	if strings.Count(text, beginMarker) != 1 || strings.Count(text, endMarker) != 1 ||
-		!strings.Contains(text, begin) || !strings.Contains(text, end) {
+	oneEach := strings.Count(text, beginMarker) == 1 && strings.Count(text, endMarker) == 1
+	if !oneEach || !strings.Contains(text, begin) || !strings.Contains(text, end) {
 		return "", fmt.Errorf("want exactly one %q line and one %q line", beginMarker, endMarker)
 	}
 	_, after, _ := strings.Cut(text, begin)

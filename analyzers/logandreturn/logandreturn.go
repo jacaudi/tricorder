@@ -104,7 +104,8 @@ func loggerFunc(info *types.Info, call *ast.CallExpr) *types.Func {
 		return nil
 	}
 	switch fn.Pkg().Path() {
-	case "log", "log/slog", "go.uber.org/zap", "github.com/go-logr/logr", "github.com/sirupsen/logrus",
+	case
+		"log", "log/slog", "go.uber.org/zap", "github.com/go-logr/logr", "github.com/sirupsen/logrus",
 		"github.com/rs/zerolog", "github.com/rs/zerolog/log", "k8s.io/klog/v2":
 		return fn
 	}

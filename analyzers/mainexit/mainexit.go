@@ -159,8 +159,10 @@ func isOSExit(info *types.Info, call *ast.CallExpr) bool {
 // isExit reports whether call ends the process: os.Exit, syscall.Exit,
 // log.Fatal*, (*log.Logger).Fatal* or cobra.CheckErr.
 func isExit(info *types.Info, call *ast.CallExpr) bool {
-	if isOSExit(info, call) || objident.PkgFunc(info, call, "syscall") == "Exit" ||
-		objident.PkgFunc(info, call, cobraident.Path) == "CheckErr" || isFatal(objident.PkgFunc(info, call, "log")) {
+	if isOSExit(info, call) || objident.PkgFunc(info, call, "syscall") == "Exit" {
+		return true
+	}
+	if objident.PkgFunc(info, call, cobraident.Path) == "CheckErr" || isFatal(objident.PkgFunc(info, call, "log")) {
 		return true
 	}
 	fn := typeutil.StaticCallee(info, call)

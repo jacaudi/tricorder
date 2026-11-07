@@ -45,6 +45,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/integtag"
 	"github.com/jacaudi/tricorder/analyzers/libloglevel"
 	"github.com/jacaudi/tricorder/analyzers/libpanic"
+	"github.com/jacaudi/tricorder/analyzers/linebreak"
 	"github.com/jacaudi/tricorder/analyzers/lockdefer"
 	"github.com/jacaudi/tricorder/analyzers/logandreturn"
 	"github.com/jacaudi/tricorder/analyzers/mainexit"
@@ -126,6 +127,7 @@ func All() []*analysis.Analyzer {
 		integtag.Analyzer,
 		libloglevel.Analyzer,
 		libpanic.Analyzer,
+		linebreak.Analyzer,
 		lockdefer.Analyzer,
 		logandreturn.Analyzer,
 		mainexit.Analyzer,

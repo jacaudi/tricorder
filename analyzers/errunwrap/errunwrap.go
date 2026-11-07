@@ -61,8 +61,8 @@ func check(pass *analysis.Pass, ts *ast.TypeSpec) {
 func declaresError(named *types.Named) bool {
 	for m := range named.Methods() {
 		sig := m.Signature()
-		if m.Name() == "Error" && sig.Params().Len() == 0 && sig.Results().Len() == 1 &&
-			types.Identical(sig.Results().At(0).Type(), types.Typ[types.String]) {
+		returnsString := sig.Results().Len() == 1 && types.Identical(sig.Results().At(0).Type(), types.Typ[types.String])
+		if m.Name() == "Error" && sig.Params().Len() == 0 && returnsString {
 			return true
 		}
 	}

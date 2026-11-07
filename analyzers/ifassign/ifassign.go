@@ -81,10 +81,12 @@ func checkBranches(pass *analysis.Pass, ifs *ast.IfStmt, escaped func() map[type
 	info := pass.TypesInfo
 	x, a := soleAssign(info, ifs.Body)
 	y, b := soleAssign(info, els)
+	if x == nil || x != y {
+		return
+	}
 	// The condition is read before either branch writes x; after the rewrite it
 	// would read x = B.
-	if x == nil || x != y || stmtident.Mentions(info, a, x) || stmtident.Mentions(info, b, x) ||
-		stmtident.Mentions(info, ifs.Cond, x) || !exprident.PanicFree(info, b) {
+	if stmtident.Mentions(info, a, x) || stmtident.Mentions(info, b, x) || stmtident.Mentions(info, ifs.Cond, x) || !exprident.PanicFree(info, b) {
 		return
 	}
 	// A call in the condition may read x through a closure or a pointer, or
