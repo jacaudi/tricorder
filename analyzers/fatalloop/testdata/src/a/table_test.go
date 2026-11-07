@@ -166,3 +166,50 @@ func TestTableNotTheSetupShape(t *testing.T) {
 		}
 	}
 }
+
+func (tableRow) wantsErr() bool { return false }
+
+// Only a field of the row variable counts: a want field of another value of
+// the row type does not.
+func TestTableWantOfAnotherVariable(t *testing.T) {
+	for _, tt := range []tableRow{{give: "1"}} {
+		other := tableRow{}
+		_ = other.want
+		if err := load(); err != nil {
+			t.Fatal(err)
+		}
+		_ = tt.give
+	}
+}
+
+// A method of the row variable is not a field, whatever its name starts with.
+func TestTableWantMethod(t *testing.T) {
+	for _, tt := range []tableRow{{give: "1"}} {
+		_ = tt.wantsErr()
+		if err := load(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A range with only a key has no row variable to read a want field from.
+func TestTableKeyOnlyRange(t *testing.T) {
+	tests := []tableRow{{give: "1", want: 2}}
+	for i := range tests {
+		if err := load(); err != nil {
+			t.Fatal(err)
+		}
+		_ = tests[i].want
+	}
+}
+
+// A three-clause loop over a table is not a range over it.
+func TestTableIndexedForLoop(t *testing.T) {
+	tests := []tableRow{{give: "1", want: 2}}
+	for i := 0; i < len(tests); i++ {
+		if err := load(); err != nil {
+			t.Fatal(err)
+		}
+		_ = tests[i].want
+	}
+}

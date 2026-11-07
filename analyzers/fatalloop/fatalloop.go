@@ -20,9 +20,11 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest
 
 t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest, except the
-if err != nil setup shape; the setup shape is reported too in a loop over a
-table of struct rows whose body reads a field of the row variable whose name
-starts with want, since there the failure belongs to one entry
+if err != nil setup shape; the setup shape is reported too in a range over a
+table (a slice, array or map literal of struct rows, written in the range
+expression or held in a local variable with no other value) whose body reads a
+field of the row variable whose name starts with want, since there the failure
+belongs to one entry
 
 (Go test comments: keep going)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fatalloop",
