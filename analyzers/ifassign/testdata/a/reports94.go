@@ -157,3 +157,29 @@ func callCondConstant(next func() bool) (int, *point) {
 	}
 	return n, p
 }
+
+// With no call in the condition, nothing can reach the variable in between,
+// escaped or not.
+func escapedNoCall(b bool) int {
+	x := 0
+	f := func() int { return x }
+	p := &x
+	if b { // want `assigns x in both branches`
+		x = 1
+	} else {
+		x = 2
+	}
+	return f() + *p
+}
+
+// A local the call cannot reach stays reportable beside one it can.
+func callCondOtherEscapes(next func() bool) (int, int) {
+	x, y := 0, 0
+	f := func() int { return y }
+	if next() { // want `assigns x in both branches`
+		x = 1
+	} else {
+		x = 2
+	}
+	return x, f()
+}

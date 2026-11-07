@@ -17,6 +17,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
+	"github.com/jacaudi/tricorder/internal/varident"
 )
 
 const gate = "go1.22"
@@ -40,7 +41,7 @@ func run(pass *analysis.Pass) (any, error) {
 		if !gover.FileAtLeast(pass, f, gate) {
 			continue
 		}
-		escaped := escapes(pass.TypesInfo, f)
+		escaped := varident.Escapes(pass.TypesInfo, f)
 		written := writes(pass.TypesInfo, f)
 		stmtident.Lists(f, func(list []ast.Stmt) {
 			checkList(pass, list, escaped, written)
@@ -181,39 +182,6 @@ func fallback(info *types.Info, x, d ast.Expr, escaped, written map[types.Object
 	}
 	v, ok := rootVar(info, d)
 	return !ok || !escaped[v] || !written[v]
-}
-
-// escapes returns the variables of f that code other than their own function
-// body can reach: those a function literal captures, and those whose address,
-// or the address of a part of which, is taken, explicitly or implicitly
-// (exprident.AddressOf).
-func escapes(info *types.Info, f *ast.File) map[types.Object]bool {
-	escaped := map[types.Object]bool{}
-	mark := func(e ast.Expr) bool {
-		if id, ok := e.(*ast.Ident); ok {
-			escaped[info.Uses[id]] = true
-		}
-		return false
-	}
-	ast.Inspect(f, func(n ast.Node) bool {
-		if x := exprident.AddressOf(info, n); x != nil {
-			exprident.PartOf(info, x, mark)
-		}
-		lit, ok := n.(*ast.FuncLit)
-		if !ok {
-			return true
-		}
-		ast.Inspect(lit.Body, func(m ast.Node) bool {
-			if id, ok := m.(*ast.Ident); ok {
-				if v, ok := info.Uses[id].(*types.Var); ok && (v.Pos() < lit.Pos() || v.Pos() >= lit.End()) {
-					escaped[v] = true
-				}
-			}
-			return true
-		})
-		return true
-	})
-	return escaped
 }
 
 // writes returns the variables of f that are written after their declaration:

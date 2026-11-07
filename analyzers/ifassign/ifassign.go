@@ -6,6 +6,7 @@ import (
 	"go/types"
 	"slices"
 	"strings"
+	"sync"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
+	"github.com/jacaudi/tricorder/internal/varident"
 )
 
 // Analyzer reports an if/else that assigns one variable in both branches and
@@ -31,8 +33,8 @@ never changes behaviour, so B must be panic-free (exprident.PanicFree: no call,
 receive or function literal, dereference, index of a slice, array or string,
 slice expression, type assertion, division by a value that may be zero, signed
 shift count or interface comparison). When c has a call, B must also be a
-constant or nil and x a variable of the function, since the call may read x
-through a closure or a pointer. A stays in the if, where a call is fine.
+constant or nil and x a variable of the function that no closure captures and
+no address reaches (varident.Escapes), since the call may read x through either. A stays in the if, where a call is fine.
 
 A := statement on one line whose names, ignoring _, are at least one, all new
 (a redeclared name in a multi-name := is reused, and moving it would change which
@@ -52,13 +54,14 @@ with //nolint:tricorder // ifassign: <why>.
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
 		elseOf := map[*ast.IfStmt]bool{} // ifs that are the else of another if
+		escaped := sync.OnceValue(func() map[types.Object]bool { return varident.Escapes(pass.TypesInfo, f) })
 		ast.Inspect(f, func(n ast.Node) bool {
 			if ifs, ok := n.(*ast.IfStmt); ok {
 				if next, ok := ifs.Else.(*ast.IfStmt); ok {
 					elseOf[next] = true // the outer if is visited first
 				}
 				if !elseOf[ifs] {
-					checkBranches(pass, ifs)
+					checkBranches(pass, ifs, escaped)
 				}
 			}
 			return true
@@ -70,7 +73,7 @@ func run(pass *analysis.Pass) (any, error) {
 
 // checkBranches reports ifs when both of its branches assign one value to the
 // same variable and the else value can become the default.
-func checkBranches(pass *analysis.Pass, ifs *ast.IfStmt) {
+func checkBranches(pass *analysis.Pass, ifs *ast.IfStmt, escaped func() map[types.Object]bool) {
 	els, ok := ifs.Else.(*ast.BlockStmt)
 	if !ok || ifs.Init != nil {
 		return
@@ -86,8 +89,8 @@ func checkBranches(pass *analysis.Pass, ifs *ast.IfStmt) {
 	}
 	// A call in the condition may read x through a closure or a pointer, or
 	// change what B reads, so only a constant default hoists past it, and only
-	// into a variable of the function.
-	if !exprident.CallFree(info, ifs.Cond) && (!isConstant(info, b) || x.Parent() == x.Pkg().Scope()) {
+	// into a variable of the function that no closure or pointer reaches.
+	if !exprident.CallFree(info, ifs.Cond) && (!isConstant(info, b) || x.Parent() == x.Pkg().Scope() || escaped()[x]) {
 		return
 	}
 	pass.Reportf(ifs.Pos(), "assigns %s in both branches; assign the else value first and drop the else (Uber: unnecessary else)", x.Name())

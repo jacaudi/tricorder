@@ -293,7 +293,9 @@ func CallFree(info *types.Info, n ast.Node) bool {
 // a non-zero constant; a shift by a signed count that is not constant; ==
 // or != between two values that may hold interfaces (a struct or array with an
 // interface inside included) unless one side is nil; and a conversion to an
-// array or a pointer to an array from a different type.
+// array or a pointer to an array from a different type. It does not catch a
+// map index or a map literal whose key type is an interface: a key with a
+// non-comparable dynamic type panics.
 func PanicFree(info *types.Info, n ast.Node) bool {
 	if !CallFree(info, n) {
 		return false

@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+
+	"github.com/jacaudi/tricorder/internal/exprident"
 )
 
 // SoleValue returns the expression assigned to the local variable v by the
@@ -93,4 +95,38 @@ func paired(values []ast.Expr, n, i int) ast.Expr {
 		return nil
 	}
 	return values[i]
+}
+
+// Escapes returns the variables under root that code other than their own
+// function body can reach: those a function literal captures, and those whose
+// address, or the address of a part of which, is taken, explicitly or
+// implicitly (exprident.AddressOf). Pass the whole file, so a literal that
+// captures a variable and the variable's declaration are both under root.
+func Escapes(info *types.Info, root ast.Node) map[types.Object]bool {
+	escaped := map[types.Object]bool{}
+	mark := func(e ast.Expr) bool {
+		if id, ok := e.(*ast.Ident); ok {
+			escaped[info.Uses[id]] = true
+		}
+		return false
+	}
+	ast.Inspect(root, func(n ast.Node) bool {
+		if x := exprident.AddressOf(info, n); x != nil {
+			exprident.PartOf(info, x, mark)
+		}
+		lit, ok := n.(*ast.FuncLit)
+		if !ok {
+			return true
+		}
+		ast.Inspect(lit.Body, func(m ast.Node) bool {
+			if id, ok := m.(*ast.Ident); ok {
+				if v, ok := info.Uses[id].(*types.Var); ok && (v.Pos() < lit.Pos() || v.Pos() >= lit.End()) {
+					escaped[v] = true
+				}
+			}
+			return true
+		})
+		return true
+	})
+	return escaped
 }

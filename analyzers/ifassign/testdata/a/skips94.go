@@ -349,3 +349,27 @@ func compareInterfaces(b bool, x, y any) bool {
 	}
 	return eq
 }
+
+// A call in the condition can reach a local through a closure.
+func callReachesByClosure(check func(func() bool) bool) int {
+	x := 0
+	f := func() bool { return x == 0 }
+	if check(f) {
+		x = 1
+	} else {
+		x = 2
+	}
+	return x
+}
+
+// A call in the condition can reach a local through its address.
+func callReachesByPointer(check func(*int) bool) int {
+	x := 0
+	p := &x
+	if check(p) {
+		x = 1
+	} else {
+		x = 2
+	}
+	return x
+}
