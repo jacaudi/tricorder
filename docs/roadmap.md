@@ -131,8 +131,17 @@ Addendum [`2026-10-18-go-tricorder-phase5c-addendum.md`](designs/2026-10-18-go-t
 
 ### Phase 5: slices 5d–5g
 
-The authority is the Phase 5 design, §4.1 (rows per slice) and §8 (what is settled for each).
-Slices run in this order. Each starts with a design addendum
+**Designed in one addendum (2026-11-06):**
+[`designs/2026-11-06-go-tricorder-phase5dg-addendum.md`](designs/2026-11-06-go-tricorder-phase5dg-addendum.md)
+(D203–D231), from the evidence pack
+[`research/2026-11-06-phase5dg-evidence.md`](research/2026-11-06-phase5dg-evidence.md). It
+amends D152: the 37 rows run as two slices, **5dg-a** (5d + 5g, 13 rows, tag `v0.3.0`) then
+**5dg-b** (5e + 5f, 24 rows, tag `v0.4.0`), each built on its branch without a transcribed plan
+(D204). The table below is the recon the addendum started from; where they differ, the addendum
+wins.
+
+The authority before the addendum was the Phase 5 design, §4.1 (rows per slice) and §8 (what is
+settled for each). Slices run in this order. Each starts with a design addendum
 (`docs/designs/<date>-go-tricorder-phase5<x>-addendum.md`), written against the merged `main`
 after the previous slice, with its own design gate and jacaudi's approval, before its plan is
 written (D152). The addendum may merge or rename the candidate analyzers below.

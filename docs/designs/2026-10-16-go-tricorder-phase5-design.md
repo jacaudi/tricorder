@@ -730,6 +730,11 @@ without a fact of its own (amends D169 for it); the shapes above are specified a
 
 ### 8.2 Slice 5d — tests (6 rows)
 
+**Amended by the slices 5d–5g addendum**
+([`2026-11-06-go-tricorder-phase5dg-addendum.md`](2026-11-06-go-tricorder-phase5dg-addendum.md),
+D203–D231): 5d–5g are specified there in one addendum and run as two slices, 5dg-a (5d + 5g) and
+5dg-b (5e + 5f) (D203 amends D152). §8.2–§8.5 below are the recon it started from.
+
 - `gotwant` (UP-115): stdlib `t.Error*`/`Fatal*` constant messages with "expected"/"actual", or
   "want" before "got"; testify skipped (testifylint `expected-actual` covers it). "Name the
   function" declined (D168). 104/34/129 + 2/9/22.
@@ -1030,6 +1035,9 @@ slice plan's header, replacing `<x>` with the slice letter (Phase 4 §14's contr
 - **Between slices:** each run ends with its handoff (the Rulings list and the go-standards text
   diff). jacaudi starts the next session; for 5c–5g that session starts with the slice's addendum
   (D152).
+
+**Amended by the slices 5d–5g addendum (D231):** the contract for 5dg-a and 5dg-b is that
+addendum's §9 (two slices, lean process D204; this section's signing fallback kept).
 
 **Amended by the slice 5c addendum (D202):** `origin` now exists (github.com/jacaudi/tricorder,
 private, owned by jacaudi). The run never pushes and opens no PR; "Direct push to base branch:
