@@ -1,6 +1,10 @@
 package ifaceident
 
-import "go/types"
+import (
+	"go/ast"
+	"go/types"
+	"iter"
+)
 
 // Foreign reports whether fn is a method whose name and signature, receiver
 // excluded, match a method of an exported package-level interface type
@@ -189,4 +193,33 @@ func shape(t types.Type) (k kind, parts []types.Type, ok bool) {
 		return kind{name: "named", typeOrigin: t.Origin()}, parts, true
 	}
 	return kind{}, nil, false
+}
+
+// Declared yields the name of every function and method declared in f, and of
+// every method of a named interface type declaration anywhere in f (D213),
+// in source order. An embedded interface has no method name of its own; its
+// methods are yielded where it is declared. A function literal, a field of
+// function type and an interface written inline in a signature or field are
+// not declarations, and yield nothing.
+func Declared(f *ast.File) iter.Seq[*ast.Ident] {
+	return func(yield func(*ast.Ident) bool) {
+		more := true
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.FuncDecl:
+				more = more && yield(n.Name)
+			case *ast.TypeSpec:
+				iface, ok := n.Type.(*ast.InterfaceType)
+				if !ok {
+					break
+				}
+				for _, m := range iface.Methods.List {
+					if len(m.Names) == 1 && more {
+						more = yield(m.Names[0])
+					}
+				}
+			}
+			return more
+		})
+	}
 }

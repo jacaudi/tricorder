@@ -110,3 +110,13 @@ func (renamed) Close(ctx context.Context, n int) error { return nil } // want `^
 type holds struct{ c *client }
 
 func (holds) Close(ctx context.Context) error { return nil } // want `^Close has a canonical method name but signature func\(ctx context\.Context\) error; use the signature func\(\) error or another name \(Effective Go: interface names\)$`
+
+// An interface fixes ToString like any other name: reported once, at the
+// interface, and not at its implementer.
+type Printer interface {
+	ToString() string // want `^ToString has a canonical method name but signature func\(\) string; use the signature String\(\) string or another name \(Effective Go: interface names\)$`
+}
+
+type printed struct{}
+
+func (printed) ToString() string { return "" }

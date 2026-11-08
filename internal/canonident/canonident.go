@@ -6,7 +6,8 @@ import (
 )
 
 // Signature returns the signature, without receiver, that the canonical method
-// name has in the standard library's interfaces, or nil when name is not
+// name has in the standard library (io.Reader.Read, io.Writer.Write,
+// io.Closer.Close, bufio.Writer.Flush, fmt.Stringer.String), or nil when name is not
 // canonical. Parameters and results are unnamed. Compare it with
 // types.Identical, which ignores names; a variadic parameter makes a different
 // signature.

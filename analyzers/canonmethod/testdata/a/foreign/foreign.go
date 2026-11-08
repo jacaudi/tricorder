@@ -46,5 +46,12 @@ type badImpl struct{}
 
 func (badImpl) Read() (int, string) { return 0, "" } // want `^Read has a canonical method name but signature func\(\) \(int, string\); use the signature func\(\[\]byte\) \(int, error\) or another name \(Effective Go: interface names\)$`
 
-// A type of another package is written by its package name, not its path.
-func (other) Flush(c iface.Closer) {} // want `^Flush has a canonical method name but signature func\(c iface\.Closer\); use the signature func\(\) error or another name \(Effective Go: interface names\)$`
+// A type of another package is qualified by its import path, as go/types writes it relative to the package.
+func (other) Flush(c iface.Closer) {} // want `^Flush has a canonical method name but signature func\(c a/foreign/iface\.Closer\); use the signature func\(\) error or another name \(Effective Go: interface names\)$`
+
+// ToString satisfies iface.Printer, so its name is not printer's to choose.
+type printer struct{}
+
+func (printer) ToString() string { return "" }
+
+var _ iface.Printer = printer{}

@@ -15,7 +15,7 @@ import (
 // Analyzer reports a method with a canonical name and a non-canonical signature, and ToString.
 var Analyzer = &analysis.Analyzer{
 	Name: "canonmethod",
-	Doc: `reports a method named Read, Write, Close, Flush or String with a non-canonical signature, and a method named ToString
+	Doc: `reports a method or interface method named Read, Write, Close, Flush or String with a non-canonical signature, or named ToString
 
 A method declaration, or a method of a named interface type declaration, named
 Read or Write whose signature is not func([]byte) (int, error), Close or Flush
@@ -26,7 +26,8 @@ not), error is the predeclared error, parameter and result names do not matter,
 and a variadic parameter makes a different signature. A method named ToString
 → one diagnostic whatever its signature, which asks for String() string.
 
-The message gives the signature as written, qualified relative to the package.
+The message gives the signature as go/types writes it relative to the package: a
+type of the package unqualified, a type of any other package by its import path.
 Functions, function literals and fields of function type are not methods, and
 an interface written inline in a signature or field is not a named declaration;
 none is checked. Test files are checked; generated files are not.
@@ -52,25 +53,9 @@ suppress with //nolint:tricorder // canonmethod: <why>.
 
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
-		ast.Inspect(f, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.FuncDecl:
-				if n.Recv != nil {
-					check(pass, n.Name)
-				}
-			case *ast.TypeSpec:
-				if iface, ok := n.Type.(*ast.InterfaceType); ok {
-					for _, m := range iface.Methods.List {
-						// An embedded interface has no name here; its methods
-						// are judged where it is declared.
-						if len(m.Names) == 1 {
-							check(pass, m.Names[0])
-						}
-					}
-				}
-			}
-			return true
-		})
+		for name := range ifaceident.Declared(f) {
+			check(pass, name)
+		}
 	}
 	return nil, nil
 }
@@ -83,6 +68,9 @@ func check(pass *analysis.Pass, name *ast.Ident) {
 		return
 	}
 	sig := fn.Signature()
+	if sig.Recv() == nil { // a function, not a method
+		return
+	}
 	var use string // what the message asks for
 	if name.Name == "ToString" {
 		// ToString asks for the method String, so the name is part of the advice.
@@ -98,16 +86,5 @@ func check(pass *analysis.Pass, name *ast.Ident) {
 		return
 	}
 	pass.Reportf(name.Pos(), "%s has a canonical method name but signature %s; use the signature %s or another name (Effective Go: interface names)",
-		name.Name, types.TypeString(sig, qualifier(pass.Pkg)), use)
-}
-
-// qualifier writes a type of the package pkg unqualified and a type of another
-// package by its package name, as the type is written in source.
-func qualifier(pkg *types.Package) types.Qualifier {
-	return func(other *types.Package) string {
-		if other == pkg {
-			return ""
-		}
-		return other.Name()
-	}
+		name.Name, types.TypeString(sig, types.RelativeTo(pass.Pkg)), use)
 }

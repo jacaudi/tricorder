@@ -95,8 +95,6 @@ func (bytesOut) String() []byte { return nil } // want `^String has a canonical 
 // ToString is reported whatever its signature, with String's as the one to use.
 type temp float64
 
-func (temp) ToString() string { return "" } // want `^ToString has a canonical method name but signature func\(\) string; use the signature String\(\) string or another name \(Effective Go: interface names\)$`
-
 func (temp) ToString2() string { return "" }
 
 type tempArg struct{}

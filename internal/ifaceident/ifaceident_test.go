@@ -2,8 +2,11 @@ package ifaceident
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"golang.org/x/tools/go/analysis"
@@ -82,4 +85,63 @@ var reportFixed = &analysis.Analyzer{
 
 func TestFixed(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "fixed"), reportFixed, "./...")
+}
+
+func TestDeclared(t *testing.T) {
+	const src = `package p
+
+func F() {
+	type local interface{ L() }
+}
+
+func (T) M() {}
+
+type I interface {
+	A()
+	fmt.Stringer
+	B() int
+}
+
+type S struct{ Field func() }
+
+type T = interface{ Alias() }
+
+var _ = func() {}
+
+func G[X any]() {}
+`
+	f, err := parser.ParseFile(token.NewFileSet(), "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for name := range Declared(f) {
+		got = append(got, name.Name)
+	}
+	if want := []string{"F", "L", "M", "A", "B", "Alias", "G"}; !slices.Equal(got, want) {
+		t.Errorf("Declared names = %v, want %v", got, want)
+	}
+
+	got = nil
+	for name := range Declared(f) {
+		got = append(got, name.Name)
+		if len(got) == 3 {
+			break
+		}
+	}
+	if want := []string{"F", "L", "M"}; !slices.Equal(got, want) {
+		t.Errorf("Declared names after break = %v, want %v", got, want)
+	}
+
+	// An interface's method after the break must not be yielded.
+	got = nil
+	for name := range Declared(f) {
+		got = append(got, name.Name)
+		if name.Name == "A" {
+			break
+		}
+	}
+	if want := []string{"F", "L", "M", "A"}; !slices.Equal(got, want) {
+		t.Errorf("Declared names after break at A = %v, want %v", got, want)
+	}
 }

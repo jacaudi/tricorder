@@ -52,23 +52,9 @@ prefix that is the operation itself (a key-value store's GetKey); suppress with
 
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
-		ast.Inspect(f, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.FuncDecl:
-				check(pass, n.Name)
-			case *ast.TypeSpec:
-				if iface, ok := n.Type.(*ast.InterfaceType); ok {
-					for _, m := range iface.Methods.List {
-						// An embedded interface has no name here; its methods
-						// are judged where it is declared.
-						if len(m.Names) == 1 {
-							check(pass, m.Names[0])
-						}
-					}
-				}
-			}
-			return true
-		})
+		for name := range ifaceident.Declared(f) {
+			check(pass, name)
+		}
 	}
 	return nil, nil
 }
