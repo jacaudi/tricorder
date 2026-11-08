@@ -95,8 +95,60 @@ func (viaOuter) Other() int { return 0 }
 // A struct embedding another carries its methods without declaring them.
 type wrapper struct{ account }
 
-// Known gap (D153): a method whose signature mentions its type's parameters is
-// not matched against a generic interface, whose parameters are its own.
+// A generic interface fixes the signature of an implementer that binds its
+// parameters: a generic type with its own, and a concrete type with none.
 type produced[T any] struct{ v T }
 
-func (p produced[T]) GetProduct() T { return p.v } // want `^GetProduct has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+func (p produced[T]) GetProduct() T { return p.v }
+
+type intProducer struct{}
+
+func (intProducer) GetProduct() int { return 0 }
+
+var _ Producer[int] = intProducer{}
+
+// A result the instantiation cannot bind is not the interface's signature.
+type stringProducer struct{}
+
+func (stringProducer) GetProduct() (int, string) { return 0, "" } // // want `^GetProduct has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+
+// A generic interface with a result and a parameter, implemented by a concrete type.
+type User struct{}
+
+type Store[T any] interface {
+	GetByID(id string) (T, error) // // want `^GetByID has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+}
+
+type userStore struct{}
+
+func (userStore) GetByID(id string) (User, error) { return User{}, nil }
+
+var _ Store[User] = userStore{}
+
+type badStore struct{}
+
+func (badStore) GetByID(id string) (User, int) { return User{}, 0 } // // want `^GetByID has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+
+// A concrete method overrides one promoted from an embedded field: renaming it
+// would still compile, through the promoted method, and skip the override.
+type client struct{}
+
+func (*client) GetRepo(name string) string { return name } // // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+
+type cached struct{ *client }
+
+func (c cached) GetRepo(name string) string { return c.client.GetRepo(name) }
+
+type cachedValue struct{ client }
+
+func (cachedValue) GetRepo(name string) string { return name }
+
+// A method of the same name with another signature overrides nothing.
+type renamed struct{ *client }
+
+func (renamed) GetRepo(name string, n int) string { return name } // // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+
+// A named field promotes nothing.
+type holds struct{ c *client }
+
+func (holds) GetRepo(name string) string { return name } // // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`

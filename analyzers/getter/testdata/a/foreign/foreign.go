@@ -34,3 +34,10 @@ type embedder interface {
 	iface.Status
 	Other() int
 }
+
+// A concrete type satisfies an imported generic interface instantiated with int.
+type intImpl struct{}
+
+func (intImpl) GetValue() int { return 0 }
+
+var _ iface.Getter[int] = intImpl{}
