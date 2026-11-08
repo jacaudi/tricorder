@@ -250,6 +250,7 @@ tricorder/gofatal up062/up062_test.go:24
 tricorder/golife up061/up061.go:8
 tricorder/gotwant up115/up115_test.go:10
 tricorder/gotwant up115/up115_test.go:17
+tricorder/ifacename up007/up007.go:5
 tricorder/ifassign up094/up094.go:7
 tricorder/ifassign up095/up095.go:17
 tricorder/importalias up021/resolve.go:3

@@ -45,6 +45,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/golife"
 	"github.com/jacaudi/tricorder/analyzers/gotwant"
 	"github.com/jacaudi/tricorder/analyzers/httptimeout"
+	"github.com/jacaudi/tricorder/analyzers/ifacename"
 	"github.com/jacaudi/tricorder/analyzers/ifassign"
 	"github.com/jacaudi/tricorder/analyzers/importalias"
 	"github.com/jacaudi/tricorder/analyzers/inband"
@@ -139,6 +140,7 @@ func All() []*analysis.Analyzer {
 		golife.Analyzer,
 		gotwant.Analyzer,
 		httptimeout.Analyzer,
+		ifacename.Analyzer,
 		ifassign.Analyzer,
 		importalias.Analyzer,
 		inband.Analyzer,

@@ -2,7 +2,7 @@
 package up073
 
 // Store is the storage API, declared next to its implementation for mocking.
-type Store interface { // UP-73: producer-side interface "for mocking"
+type Store interface { //nolint:tricorder // ifacename: incidental, not UP-7 evidence; UP-73: producer-side interface "for mocking"
 	Get(key string) (string, error)
 }
 
@@ -15,7 +15,7 @@ type DBStore struct {
 func (d *DBStore) Get(key string) (string, error) { return d.Rows[key], nil }
 
 // Cache is the cache API returned by NewCache.
-type Cache interface {
+type Cache interface { //nolint:tricorder // ifacename: incidental, not UP-7 evidence
 	Lookup(key string) string
 }
 

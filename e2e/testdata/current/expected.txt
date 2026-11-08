@@ -46,6 +46,7 @@ golife: golife.go:4
 gotwant: gotwant_test.go:6
 gotwant: gotwant_test.go:7
 httptimeout: net.go:9
+ifacename: ifacename.go:4
 ifassign: ifassign.go:20
 ifassign: ifassign.go:9
 importalias: importalias.go:3

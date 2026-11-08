@@ -110,6 +110,7 @@ overwrites them.
 | <a id="tr-golife"></a>TR-golife | reports a go statement whose goroutine has no way to stop or be waited for | CRC#goroutine-lifetimes, GD#goroutine-lifetimes, U#dont-fire-and-forget-goroutines; go-standards §13; D153, D170; Phase 5 design §7.3 | tricorder `golife` | ENFORCED | P5 |
 | <a id="tr-gotwant"></a>TR-gotwant | reports a test failure message that says expected or actual, or prints want before got | TC#got-before-want, GD#got-before-want, CRC#useful-test-failures; D168; Phase 5dg addendum §5.4 | tricorder `gotwant` | ENFORCED | P5 |
 | <a id="tr-httptimeout"></a>TR-httptimeout | reports an http.Client literal without a Timeout | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
+| <a id="tr-ifacename"></a>TR-ifacename | reports a one-method interface whose name does not end in er or or | EG#interface-names; D211; Phase 5dg addendum §5.21 | tricorder `ifacename` | ENFORCED | P5 |
 | <a id="tr-ifassign"></a>TR-ifassign | reports an if/else that assigns one variable in both branches, and an error variable declared just before the only if that uses it | U#unnecessary-else, U#reduce-scope-of-variables; D209, D220; Phase 5dg addendum §5.7 | tricorder `ifassign` | ENFORCED | P5 |
 | <a id="tr-importalias"></a>TR-importalias | reports inconsistent and unneeded import aliases | CRC#imports, GD#import-renaming, GD#package-names, U#import-aliasing; D168, D207, D215, D216; Phase 5dg addendum §5.23 | tricorder `importalias` | ENFORCED | P5 |
 | <a id="tr-inband"></a>TR-inband | reports -1 or "" returned under an error or ok guard instead of an error or ok result | CRC#in-band-errors, GD#in-band-errors; D153, D173, D184; Phase 5 design §6.9 | tricorder `inband` | ENFORCED | P5 |
@@ -310,7 +311,7 @@ outdated (audit §4).
 | EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | Could go in go-standards | NOT-STATIC | — |
 | EG-N8 | No `Get` prefix | Effective Go #Getters | tricorder `getter` | ENFORCED | P5 |
 | EG-N9 | Setter `SetX` | Effective Go #Getters | Compatible with §5.1 | NOT-STATIC | — |
-| EG-N10 | One-method interface named with `-er` | Effective Go #interface-names | Low value | GAP | P5 |
+| EG-N10 | One-method interface named with `-er` | Effective Go #interface-names | tricorder `ifacename` | ENFORCED | P5 |
 | EG-N11 | Canonical method names and signatures | Effective Go #interface-names | tricorder `canonmethod` | ENFORCED | P5 |
 | EG-N12 | MixedCaps | Effective Go #mixed-caps | revive var-naming, ST1003 (`names.go:41`) | ENFORCED | P1 (baseline) |
 | EG-S1 | No semicolons; one statement per line | Effective Go #semicolons | gofmt splits `a := 1; b := 2` | ENFORCED | P1 (baseline) |
@@ -449,7 +450,7 @@ was mapped.
 | UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |
 | UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, IOS, GRPC); staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |
 | UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | tricorder `getter` | ENFORCED | P5 |
-| UP-7 | One-method interfaces named with `-er` | EG#interface-names | — (one-method interfaces named with `-er`) | GAP | P5 |
+| UP-7 | One-method interfaces named with `-er` | EG#interface-names | tricorder `ifacename` | ENFORCED | P5 |
 | UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | tricorder `canonmethod` | ENFORCED | P5 |
 | UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | staticcheck `ST1003`; revive `package-naming` | ENFORCED | P2 |
 | UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | revive `package-naming` (extra bad names) | ENFORCED | P2 |
