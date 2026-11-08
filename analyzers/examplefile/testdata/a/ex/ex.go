@@ -24,8 +24,8 @@ func Example1() {} // want `^example Example1 is in a production file; move it t
 // Examplefoo continues in lower case, so go test does not run it.
 func Examplefoo() {}
 
-// Examplé continues in a lower-case non-ASCII rune.
-func Examplé() {}
+// Exampleé continues in a lower-case non-ASCII rune, which go test does not run.
+func Exampleé() {}
 
 // Examples is lower case after the prefix.
 func Examples() {}
@@ -35,6 +35,9 @@ func ExampleParams(n int) { _ = n }
 
 // ExampleResult returns a value, so it is not an example.
 func ExampleResult() int { return utf8.UTFMax }
+
+// ExampleEmptyResults has an empty result list, which is no result at all.
+func ExampleEmptyResults() () {} // want `^example ExampleEmptyResults is in a production file; move it to a _test\.go file \(Google style: examples\)$`
 
 // ExampleGeneric has type parameters, so it is not an example.
 func ExampleGeneric[T any]() {}

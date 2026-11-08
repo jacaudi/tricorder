@@ -43,7 +43,7 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// isExample reports whether fn is a function go test would run as an example
+// isExample reports whether fn is a function go test would treat as an example
 // if it lived in a _test.go file.
 func isExample(fn *ast.FuncDecl) bool {
 	if fn.Recv != nil || fn.Type.TypeParams != nil || fn.Body == nil {
