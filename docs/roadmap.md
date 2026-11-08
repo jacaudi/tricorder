@@ -7,8 +7,8 @@ package per rule, one line in `All()`, the §4.2 message contract, and version g
 has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
 slice runs in its own session and merges locally into `main`.
 
-**Where things stand (2026-11-07):** Phases 1–4 are done. Phase 5 has shipped slices 5a, 5a.1,
-5b, 5c and 5dg-a; slice 5dg-b remains. Phase 6, the repo-structure checker and fleet integration have not
+**Where things stand (2026-11-08):** Phases 1–5 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
+5dg-a and 5dg-b). Phase 6, the repo-structure checker and fleet integration have not
 started. `RULES.md` lists every rule `All()` holds.
 
 **How to pick up a phase or slice:**
@@ -136,11 +136,25 @@ Addendum [`2026-11-06-go-tricorder-phase5dg-addendum.md`](designs/2026-11-06-go-
   entry (D221). go-standards Appendix F names its subtests without spaces, in `docs/proposed/`
   (D228). `All()` holds 77 rules; the upstream golden has 280 lines.
 
+### Phase 5, slice 5dg-b (done 2026-11-08)
+
+Same addendum, §5.12–§5.26 and §9b (the run's amendments), built without a transcribed plan
+(D204).
+- **5dg-b naming, imports and docs:** `docident.Of` (extracted from `typealias` and `testdouble`)
+  and `docident.PackageDocs`, `nameident.Words`, `dirident.Go` (shared with `mustcall`),
+  `canonident.Signature` (shared with `recvname`), `ifaceident.Fixed`, `ifaceident.Declared` and
+  generic-interface matching, `objident.Collides` (shared by `namerepeat`, `ctorname`,
+  `printfname`); `pkgdocfile`, `cmddoc`, `docphrase`, `examplefile`, `blankimport`, `importalias`,
+  `namecase`, `recvname`, `namerepeat`, `getter`, `canonmethod`, `ifacename`, `ctorname`,
+  `printfname`. revive `package-naming` gains Google's common-variable names (D206), and
+  goprintffuncname is off in favour of `printfname` (D214). `All()` holds 91 rules; the upstream
+  golden has 314 lines. Phase 5 is done: no RULES.md row is GAP or PARTIAL `P5`.
+
 ---
 
 ## Remaining work
 
-### Phase 5: slices 5d–5g
+### Phase 5: slices 5d–5g (done 2026-11-08)
 
 **Designed in one addendum (2026-11-06):**
 [`designs/2026-11-06-go-tricorder-phase5dg-addendum.md`](designs/2026-11-06-go-tricorder-phase5dg-addendum.md)
@@ -157,8 +171,7 @@ settled for each). Slices run in this order. Each starts with a design addendum
 after the previous slice, with its own design gate and jacaudi's approval, before its plan is
 written (D152). The addendum may merge or rename the candidate analyzers below.
 
-24 rows are open, all slice 5dg-b's: `grep -cE '\| (GAP|PARTIAL) \| P5' RULES.md`. The phase is done when that grep
-prints nothing; each row then ends ENFORCED, PARTIAL with its missing clause declined or
+Phase 5 is done: `grep -cE '\| (GAP|PARTIAL) \| P5' RULES.md` prints 0 since slice 5dg-b; each row ends ENFORCED, PARTIAL with its missing clause declined or
 deferred (Phase `—` or `P6`), or DECLINED.
 
 | Slice | Rows | Candidate analyzers (design §8) | Open points for the addendum |
@@ -172,8 +185,7 @@ Already settled for these slices: no auto-fixes (D154); the message form (D172);
 checked unless a rule's addendum says otherwise (D173); UP-11, UP-91 DECLINED and UP-93 Phase `—`
 (D177). Revive `string-format` stays off (D54), so these rows need analyzers.
 
-Kept off the list because existing linters cover them: printf wrappers ending in `f`
-(`goprintffuncname`, for wrappers without results), test helpers calling `t.Helper()`
+Kept off the list because existing linters cover them: test helpers calling `t.Helper()`
 (`thelper`), exiting with pending defers (gocritic `exitAfterDefer`), goroutines in `init()`
 (`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`).
 
@@ -256,7 +268,21 @@ settled (D21–D24). Every conflict found in the same audit is now settled too:
 ## Follow-ups (unscheduled)
 
 Each was checked against the code on 2026-10-17, the slice-5c items on 2026-11-05, the slice-5dg-a
-items on 2026-11-07, and still applies.
+items on 2026-11-07, the slice-5dg-b items on 2026-11-08, and still applies.
+
+**Naming, imports and docs (slice 5dg-b):**
+- A data-driven `pkgname` that reports a package whose name its importers shadow (D206); UP-17
+  ships as a revive `package-naming` denylist.
+- Baseline duplicate pairs: gocritic `importShadow` with revive `import-shadowing`, revive
+  `receiver-naming` with ST1006, revive `var-naming` with ST1003 (evidence pack §7).
+- `timeunit.lastWord` splits camel-case words by hand; `nameident.Words` now holds that knowledge.
+- `ptrparam` spells `!Foreign && !Local` where `ifaceident.Fixed` now exists.
+- `namerepeat.receiverNames` repeats `recvname.namedType`'s receiver-type steps (two copies;
+  extract at a third).
+- `ifaceident`'s generic-interface matching binds type parameters without checking their
+  constraints (it can only lose reports, in contrived code).
+- `blankimport`: revive `blank-imports` skips an uncommented blank import that follows another, so
+  in a group whose first blank import is commented the rest surface only after it is moved.
 
 **Tests, declarations and control flow (slice 5dg-a):**
 - `linebreak`: an `if`/`for`/`switch` header broken only inside a call's arguments
@@ -323,9 +349,6 @@ items on 2026-11-07, and still applies.
   messages (`check` in `printfstyle` and `ptrstringer`, `callee` in `ctxerr`, which differs on
   a long selector); one `exprident` helper could serve all three, but it changes a shipped
   message.
-- Shared doc-comment reading: `typealias` and `testdouble` each read a type's doc (the
-  `TypeSpec`'s, or its `GenDecl`'s when the spec has none, as go/doc reads it); share it when a
-  third rule needs it.
 - `printfstyle`: D191 exempts `fmt.Sprintf` and `fmt.Appendf` by name, so a Sprintf-like wrapper
   (a helper that returns the formatted string) is still reported; narrowing it needs a rule for
   what makes a wrapper Sprintf-like.

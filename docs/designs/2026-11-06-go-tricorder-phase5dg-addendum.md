@@ -734,6 +734,60 @@ code is authoritative where the text above differs.
   every function type is checked (declarations, literals, function types, interface methods);
   universe aliases such as `any` are skipped.
 
+## 9b. Amended by the slice 5dg-b run (2026-11-08)
+
+The run's controller ruled these against the spec; each is in the run ledger with its reason. The
+code is authoritative where the text above differs.
+
+- **§4.3 `docident`:** `Of` reads type and value specs only (an import spec's doc is not read, as
+  in go/doc). `PackageDocs` cannot tell test files apart from `[]*ast.File`, so callers pass
+  `scope.Files(pass, false)`.
+- **§5 preamble:** the `versionvars` note is inverted: `versionvars` fires when a command's version
+  variables are *missing*, so a `cmddoc` current case declares them.
+- **§5.13 `cmddoc`:** the command name is the go command's binary name: the last element of the
+  import path, with a `vN` major-version element replaced by the one before it
+  (`exeFromImportPath`); the directory is used only for `command-line-arguments`. The first word
+  is compared after trailing punctuation is trimmed ("Asm, typically invoked as …").
+- **§5.14 `docphrase`:** UP-29 also checks documented interface methods. UP-30 skips directive
+  lines (`//nolint:…`) inside a doc, as go/doc does. UP-31 strips one leading `*` from block-comment
+  lines.
+- **§5.15 `ctorname`:** the EG-N6 message is used only when the package exports exactly one type
+  and it is named after the package; any other empty rest gets the UP-13 message with `New`. A
+  constructor is skipped when the advised name would collide (`objident.Collides`, shared with
+  `namerepeat` and `printfname`).
+- **§5.16 `namecase`:** methods that satisfy an imported interface are skipped; kilo-unit constants
+  (`KHz`, `KBps`) are a known false positive of UP-4.
+- **§5.17 `recvname`:** an alias that stands for a pointer type (`type P = *T`) is stripped; the
+  writer and reader checks use the `*T` method set.
+- **§5.18 `namerepeat`:** D224 also holds when the stem is declared in a nested scope that the
+  name can see after its declaration, or (for package-level names) in any file scope, imports
+  included; `Error() string` is skipped. A method implementing a same-package interface method
+  whose name repeats the type, and a word that names the result type (`TLSConfig() *tls.Config`),
+  are known false positives.
+- **§5.19–§5.20 `getter`, `canonmethod`:** the shared skip is `ifaceident.Fixed`: Foreign, Local
+  on concrete methods only, or a concrete method that overrides a method promoted from an embedded
+  field (renaming it would silently un-override). Generic interfaces match by unifying their type
+  parameters. The declaration walk is `ifaceident.Declared`. `canonmethod` renders signatures as
+  go/types writes them, relative to the package, and its `ToString` message asks for
+  `String() string`. Measured getter churn after the override skip: 2/3/15 p.
+- **§5.21 `ifacename`:** the `er`/`or` ending is case-sensitive; `error` ends in `or`, so it is not
+  a false positive (D211's text says it is). Sealed marker interfaces (`Node{node()}`) are reported.
+- **§5.22 `printfname`:** methods `ifaceident.Fixed` covers are skipped; a named-interface method is
+  reported when printf classifies it or when a same-package method it fixes is a wrapper (printf
+  classifies interface methods only in go1.26 files with an in-package conversion). A wrapper is
+  skipped when `<name>f` (or `<name>` with a trailing `F` lowercased) would collide. Measured
+  churn: 1/1/0 (goprintffuncname's fleet-cli hit included).
+- **§5.23 `importalias`:** parameters and results of a bodiless function type or interface method
+  are not D215 (3) locals. Measured UP-22 churn after D215: 5/3/2 p, 8/1/2 t; of the pack's 19
+  OpenTelemetry hits 17 remain, (4) covers 2 and (1) none.
+- **§5.24 `blankimport`:** only the import spec's own comments count (an ungrouped import's
+  declaration doc is revive `blank-imports`' finding); `_ "unsafe"` in a file with a
+  `//go:linkname` directive is exempt (the compiler requires it). Directive detection is shared
+  with `mustcall` in `internal/dirident`. revive skips an uncommented blank import that follows
+  another, so a group whose first import is commented hides the rest until it is fixed.
+- **§6.2 (D185):** "another rule's golden line" means another tricorder rule's: `//nolint:tricorder`
+  leaves other linters' lines in place (`up073/up073.go:5`).
+
 ## 10. Open questions and unverified claims
 
 - Churn figures are probe counts; true-positive rates beyond the hand-read samples are
