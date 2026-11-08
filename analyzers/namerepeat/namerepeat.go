@@ -39,8 +39,17 @@ parameter, a defined type such as type Name string, a pointer, a slice and any
 other type are not judged, and neither is a struct field. The name is not
 reported when the name without its last word is already declared in the same
 scope or an enclosing one, the universe and imports included (limit next to
-limitStr), or is a keyword: the rename the message asks for would then collide.
+limitStr), in a scope nested in it that comes after the name (for _, idStr :=
+range xs { id := ... }), or, for a package-level name, in any scope of the
+package, a file's imports included; or when it is a keyword. The rename the
+message asks for would otherwise collide, shadow or be shadowed. A stem declared
+only in an earlier, unrelated scope does not count.
 Test files are checked too; generated files are not.
+
+Known false positives (D153): a method that implements a method of a same-package
+interface and whose name repeats the type (ConfigWriter.WriteConfig on Config),
+and a word that names the result type ((c *Config) TLSConfig() *tls.Config, as
+std's tls.Conn.NetConn does); suppress with //nolint:tricorder // namerepeat: <why>.
 
 (Google best practices: avoid repetition; Google style: repetitive with type)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-namerepeat",
@@ -169,8 +178,37 @@ func checkVar(pass *analysis.Pass, id *ast.Ident) {
 	if token.IsKeyword(stem) {
 		return
 	}
-	if _, taken := obj.Parent().LookupParent(stem, token.NoPos); taken != nil {
+	if collides(pass.Pkg, obj, stem, id.Pos()) {
 		return
 	}
 	pass.Reportf(id.Pos(), "%s repeats its type %s; drop the suffix (Google style: repetitive with type)", id.Name, basic.Name())
+}
+
+// collides reports whether renaming obj to stem would collide: stem is
+// declared in obj's scope or an enclosing one (the universe and the file's
+// imports included), or in a scope nested in obj's scope, where the new name
+// would hide or be hidden by it. For a local only the nested scopes that end
+// after pos count, so a stem in an earlier unrelated scope does not. For a
+// package-level object every nested scope counts, the file scopes, and with
+// them each file's imports, among them.
+func collides(pkg *types.Package, obj types.Object, stem string, pos token.Pos) bool {
+	sc := obj.Parent()
+	if _, found := sc.LookupParent(stem, token.NoPos); found != nil {
+		return true
+	}
+	if sc == pkg.Scope() {
+		pos = token.NoPos
+	}
+	return declaredBelow(sc, stem, pos)
+}
+
+// declaredBelow reports whether name is declared in a scope nested in sc that
+// ends after pos.
+func declaredBelow(sc *types.Scope, name string, pos token.Pos) bool {
+	for child := range sc.Children() {
+		if child.End() > pos && (child.Lookup(name) != nil || declaredBelow(child, name, pos)) {
+			return true
+		}
+	}
+	return false
 }

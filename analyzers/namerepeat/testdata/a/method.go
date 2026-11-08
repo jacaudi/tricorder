@@ -1,6 +1,9 @@
 package a
 
-import "fmt"
+import (
+	"fmt"
+	"io"
+)
 
 // Config is a fixture type.
 type Config struct{}
@@ -91,6 +94,8 @@ func (String) String() string { return "" }
 
 var _ fmt.Stringer = String{}
 
+var _ io.Closer = io.NopCloser(nil)
+
 // Close has the name io.Closer fixes but not its signature.
 type Close struct{}
 
@@ -101,3 +106,11 @@ func (Close) Close(n int) {} // want `^method Close repeats its receiver type Cl
 type Error struct{}
 
 func (e *Error) Error() string { return "" }
+
+// A method that is not named Error is reported even with error's signature.
+type Packet struct{}
+
+func (p *Packet) ReadPacket() string { return "" } // want `^method ReadPacket repeats its receiver type Packet; drop it from the name`
+
+// A name that holds both the alias's name and its target's is reported once.
+func (c *Cfg) CfgConfig() {} // want `^method CfgConfig repeats its receiver type Cfg; drop it from the name`

@@ -60,8 +60,8 @@ minmaxloop: minmaxloop.go:5
 mustcall: mustcall.go:6
 mutexfield: mutexfield.go:7
 namecase: namecase.go:3
-namerepeat: namerepeat.go:10
-namerepeat: namerepeat.go:6
+namerepeat: namerepeat.go:11
+namerepeat: namerepeat.go:7
 newval: gated.go:20
 newval: gated.go:7
 nocopy: nocopy.go:7

@@ -13,6 +13,10 @@ func params(
 	sizeInt64 int64, // want `^sizeInt64 repeats its type int64; drop the suffix`
 	sizeInt int64, // want `^sizeInt repeats its type int64; drop the suffix`
 	sizeInt32 int,
+	lengthInt int8, // want `^lengthInt repeats its type int8; drop the suffix`
+	widthInt int16, // want `^widthInt repeats its type int16; drop the suffix`
+	heightInt int32, // want `^heightInt repeats its type int32; drop the suffix`
+	rateFloat float32, // want `^rateFloat repeats its type float32; drop the suffix`
 	sizeInt8 int8, // want `^sizeInt8 repeats its type int8; drop the suffix`
 	ratioFloat float64, // want `^ratioFloat repeats its type float64; drop the suffix`
 	ratioFloat32 float32, // want `^ratioFloat32 repeats its type float32; drop the suffix`

@@ -78,3 +78,75 @@ func predeclared() {
 	rangeInt := 1
 	_, _, _, _ = lenInt, copyStr, typeStr, rangeInt
 }
+
+// A stem declared in a scope nested below the name is shadowed by the rename:
+// the inner declaration would hide the renamed variable.
+func nestedRange(xs []string) {
+	for _, idStr := range xs {
+		id := len(idStr)
+		_ = id
+	}
+}
+
+func nestedBlock(cond bool) {
+	limitStr := "1"
+	if cond {
+		limit := len(limitStr)
+		_ = limit
+	}
+}
+
+func nestedUse(prefix string, xs []string) {
+	nameStr := prefix
+	for _, name := range xs {
+		if name == nameStr {
+			return
+		}
+	}
+}
+
+func nestedLiteral() {
+	countStr := "1"
+	func() {
+		count := len(countStr)
+		_ = count
+	}()
+}
+
+// A stem in an earlier scope that ended before the name is no conflict.
+func earlierScope() {
+	{
+		span := 1
+		_ = span
+	}
+	spanStr := "1" // want `^spanStr repeats its type string; drop the suffix`
+	_ = spanStr
+}
+
+// A stem declared in another function does not matter to a local.
+func otherFunction() {
+	stretch := 1
+	_ = stretch
+}
+
+func stretchLocal() {
+	stretchStr := "1" // want `^stretchStr repeats its type string; drop the suffix`
+	_ = stretchStr
+}
+
+// A package-level name conflicts with a stem declared in any scope of the
+// package, as every function's scope nests in the package scope.
+var tmpStr = "x"
+
+func tmpUser() {
+	tmp := 1
+	_ = tmp
+}
+
+// Also a stem in a function that comes before the package-level name.
+func gapUser() {
+	gap := 1
+	_ = gap
+}
+
+var gapStr = "x"
