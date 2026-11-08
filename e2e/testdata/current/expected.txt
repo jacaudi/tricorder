@@ -33,6 +33,7 @@ enumtext: enumtext.go:4
 errstrcmp: errstrcmp.go:5
 errstring: errstring.go:7
 errunwrap: errunwrap.go:4
+examplefile: examplefile.go:4
 fatalloop: fatalloop_test.go:8
 fieldcompare: fieldcompare_test.go:13
 fieldcompare: fieldcompare_test.go:21

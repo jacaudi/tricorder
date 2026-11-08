@@ -232,6 +232,7 @@ tricorder/errstring up034/up034.go:21
 tricorder/errstring up041/up041.go:17
 tricorder/errstring up041/up041.go:9
 tricorder/errstring up042/up042.go:15
+tricorder/examplefile up033/up033.go:8
 tricorder/fatalloop up117/setup_test.go:19
 tricorder/fatalloop up117/up117_test.go:17
 tricorder/fieldcompare up120/up120_test.go:20
