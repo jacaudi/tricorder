@@ -134,6 +134,7 @@ overwrites them.
 | <a id="tr-ptrparam"></a>TR-ptrparam | reports a pointer-to-basic or pointer-to-interface-alias parameter that is only read as *p; take the value | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values; D195; Phase 5c addendum §5.10 | tricorder `ptrparam` | ENFORCED | P5 |
 | <a id="tr-ptrstringer"></a>TR-ptrstringer | reports a value printed with a String or Error method declared only on its pointer type, which fmt then skips; pass a pointer | Effective Go #printing; D200; Phase 5c addendum §5.2 | tricorder `ptrstringer` | ENFORCED | P5 |
 | <a id="tr-rawstring"></a>TR-rawstring | reports a string literal that escapes only quotes or backslashes, and a constant joined from \n-terminated literals | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings; Phase 5dg addendum §5.8 | tricorder `rawstring` | ENFORCED | P5 |
+| <a id="tr-recvname"></a>TR-recvname | reports a receiver named me and a one or two letter receiver that does not abbreviate its type | CRC#receiver-names, GD#receiver-names; D212; Phase 5dg addendum §5.17 | tricorder `recvname` | ENFORCED | P5 |
 | <a id="tr-refrecv"></a>TR-refrecv | reports a pointer receiver on a map, chan or func type that no method reassigns | CRC#receiver-type, GD#receiver-type; Phase 5 design §7.6 | tricorder `refrecv` | ENFORCED | P5 |
 | <a id="tr-resultname"></a>TR-resultname | reports a named result whose name repeats its type | CRC#named-result-parameters, GD#named-result-parameters; D219; Phase 5dg addendum §5.11 | tricorder `resultname` | ENFORCED | P5 |
 | <a id="tr-reverseloop"></a>TR-reverseloop | reports a loop that reverses a slice one swap at a time; use slices.Reverse | modern-go-guidelines Go 1.21; D132, D146; Phase 4 design §5.4 | tricorder `reverseloop` | ENFORCED | P4 |
@@ -439,7 +440,7 @@ was mapped.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
-| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | staticcheck `ST1006`; revive `receiver-naming` (max-length 2) — missing: `me`; abbreviates the type (P5) | PARTIAL | P5 |
+| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | staticcheck `ST1006`; revive `receiver-naming` (max-length 2); tricorder `recvname` | ENFORCED | P5 |
 | UP-2 | Receiver name is the same across all methods of a type | CRC#receiver-names, GD#receiver-names, DC#func | staticcheck `ST1016`; revive `receiver-naming` | ENFORCED | P2 |
 | UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | revive `var-naming`; staticcheck `ST1003` | ENFORCED | P2 |
 | UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |

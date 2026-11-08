@@ -73,6 +73,9 @@ ptrparam: ptrparam.go:4
 ptrstringer: ptrstringer.go:14
 rawstring: rawstring.go:4
 rawstring: rawstring.go:8
+recvname: buildererr.go:13
+recvname: buildererr.go:8
+recvname: recvname.go:6
 refrecv: refrecv.go:6
 resultname: resultname.go:7
 reverseloop: reverseloop.go:5

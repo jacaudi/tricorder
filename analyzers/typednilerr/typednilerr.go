@@ -51,7 +51,7 @@ type nonNil struct {
 func (*nonNil) AFact() {}
 
 // String prints the fact as nonNil[0] or nonNil[0 1], for analysistest.
-func (f *nonNil) String() string { return fmt.Sprintf("nonNil%v", f.Results) }
+func (n *nonNil) String() string { return fmt.Sprintf("nonNil%v", n.Results) }
 
 type checker struct {
 	pass  *analysis.Pass
