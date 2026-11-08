@@ -2,13 +2,13 @@ package recvname
 
 import (
 	"go/ast"
-	"go/token"
 	"go/types"
 	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/canonident"
 	"github.com/jacaudi/tricorder/internal/nameident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
@@ -49,16 +49,6 @@ handler type or f for a fake; suppress with //nolint:tricorder // recvname: <why
 
 // maxLen is the longest receiver name, in letters, the abbreviation clause judges.
 const maxLen = 2
-
-// ioSig returns the signature of io.Writer's Write and io.Reader's Read.
-func ioSig() *types.Signature {
-	return types.NewSignatureType(nil, nil, nil,
-		types.NewTuple(types.NewVar(token.NoPos, nil, "p", types.NewSlice(types.Typ[types.Byte]))),
-		types.NewTuple(
-			types.NewVar(token.NoPos, nil, "n", types.Typ[types.Int]),
-			types.NewVar(token.NoPos, nil, "err", types.Universe.Lookup("error").Type()),
-		), false)
-}
 
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
@@ -167,5 +157,5 @@ func blessed(name string, t types.Type) bool {
 	// *T's method set holds every method of T, whichever receiver declares it.
 	obj, _, _ := types.LookupFieldOrMethod(types.NewPointer(t), false, nil, method)
 	fn, ok := obj.(*types.Func)
-	return ok && types.Identical(fn.Type(), ioSig())
+	return ok && types.Identical(fn.Type(), canonident.Signature(method))
 }

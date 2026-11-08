@@ -79,6 +79,7 @@ overwrites them.
 | <a id="tr-blankvar"></a>TR-blankvar | reports an interface assertion var _ I = v that builds a value, and a var _ = x, var _ T or _ = x placeholder that silences the compiler | U#verify-interface-compliance, Effective Go #blank_unused; D200; Phase 5c addendum §5.4 | tricorder `blankvar` | ENFORCED | P5 |
 | <a id="tr-boundarycopy"></a>TR-boundarycopy | reports a method that locks and returns a receiver slice or map field, or an exported method that stores a slice or map parameter in one; copy it | U#copy-slices-and-maps-at-boundaries; D153, D192; Phase 5c addendum §5.6 | tricorder `boundarycopy` | ENFORCED | P5 |
 | <a id="tr-buildererr"></a>TR-buildererr | reports a builder that returns an error mid-chain or whose Build drops the error it records | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
+| <a id="tr-canonmethod"></a>TR-canonmethod | reports a method named Read, Write, Close, Flush or String with a non-canonical signature, and a method named ToString | EG#interface-names; D213, D229; Phase 5dg addendum §5.20 | tricorder `canonmethod` | ENFORCED | P5 |
 | <a id="tr-chandir"></a>TR-chandir | reports a bidirectional channel parameter used in only one direction | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
 | <a id="tr-clearloop"></a>TR-clearloop | reports a loop that empties a map or zeroes a slice; use clear | modern-go-guidelines Go 1.21; D132, D144, D146; Phase 4 design §5.1 | tricorder `clearloop` | ENFORCED | P4 |
 | <a id="tr-cmddoc"></a>TR-cmddoc | reports a package main doc comment that does not start with the command name | CRC#package-comments, GD#package-comments, DC#package, DC#cmd; D158; Phase 5dg addendum §5.13 | tricorder `cmddoc` | ENFORCED | P5 |
@@ -310,7 +311,7 @@ outdated (audit §4).
 | EG-N8 | No `Get` prefix | Effective Go #Getters | tricorder `getter` | ENFORCED | P5 |
 | EG-N9 | Setter `SetX` | Effective Go #Getters | Compatible with §5.1 | NOT-STATIC | — |
 | EG-N10 | One-method interface named with `-er` | Effective Go #interface-names | Low value | GAP | P5 |
-| EG-N11 | Canonical method names and signatures | Effective Go #interface-names | GAP #2 | GAP | P5 |
+| EG-N11 | Canonical method names and signatures | Effective Go #interface-names | tricorder `canonmethod` | ENFORCED | P5 |
 | EG-N12 | MixedCaps | Effective Go #mixed-caps | revive var-naming, ST1003 (`names.go:41`) | ENFORCED | P1 (baseline) |
 | EG-S1 | No semicolons; one statement per line | Effective Go #semicolons | gofmt splits `a := 1; b := 2` | ENFORCED | P1 (baseline) |
 | EG-S2 | Brace on the same line | Effective Go #semicolons | Compiler + gofmt | ENFORCED | P1 (baseline) |
@@ -449,7 +450,7 @@ was mapped.
 | UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, IOS, GRPC); staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |
 | UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | tricorder `getter` | ENFORCED | P5 |
 | UP-7 | One-method interfaces named with `-er` | EG#interface-names | — (one-method interfaces named with `-er`) | GAP | P5 |
-| UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | — (canonical method names and signatures; vet `stdmethods` skips them) | GAP | P5 |
+| UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | tricorder `canonmethod` | ENFORCED | P5 |
 | UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | staticcheck `ST1003`; revive `package-naming` | ENFORCED | P2 |
 | UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | revive `package-naming` (extra bad names) | ENFORCED | P2 |
 | UP-11 | Package name not plural | U#package-names | — (declined, D160: the standard library uses plural names) | DECLINED | — |

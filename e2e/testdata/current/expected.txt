@@ -6,6 +6,7 @@ blankimport: blankimport.go:3
 blankvar: blankvar.go:11
 boundarycopy: boundarycopy.go:10
 buildererr: buildererr.go:13
+canonmethod: canonmethod.go:6
 chandir: chan.go:3
 clearloop: clearloop.go:5
 cmddoc: cmd/cmddoc/doc.go:1
