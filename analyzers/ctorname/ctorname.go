@@ -2,12 +2,14 @@ package ctorname
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/nameident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -21,19 +23,25 @@ New, then a run of words that spell the package name, then the rest → one
 diagnostic at the function name. The run is compared joined and ignoring case,
 so tabwriter.NewTabWriter, ipv4.NewIPv4Conn and oauth2.NewOAuth2Client are
 reported and log.NewLogger, widget.NewWidgets and widget.NewMyWidget are not.
-The package name is compared without underscores. A function whose rest is
-empty is advised to be called New (Effective Go: the sole type's constructor is
-New; the advice is the same when the package exports more types); otherwise it
-is advised to be called New followed by the rest (widget.NewWidgetWithName →
-widget.NewWithName), without the underscores that opened it.
+The package name is compared without underscores. The advice is New followed by
+the rest (widget.NewWidgetWithName → widget.NewWithName), without the
+underscores that opened it, and New when the rest is empty. The message cites
+Effective Go when the package exports exactly one type and it is named after
+the package, ignoring case (ring.NewRing, with type Ring: the sole type's
+constructor is New), and Google style otherwise.
 
-A function is not reported when the advised name is already declared in the
-package or is the name of a file's import, since the rename would not compile.
+A function is not reported when the advised name would collide: it is declared
+in the package, is the name of a file's import, or is declared in a nested
+scope that could hide it (objident.Collides), since the rename would not
+compile or would change what a call means.
+
 package main and test files are skipped; generated files are skipped too.
 
 Known false positive (D153): a function that does not construct a value of the
-package's type but whose name starts with New and the package name; suppress
-with //nolint:tricorder // ctorname: <why>.
+package's type but whose name starts with New and the package name, and a
+one-letter package name, which nameident.Words can split inside a word (package
+i, NewIPv4Conn: advice NewPv4Conn); suppress with
+//nolint:tricorder // ctorname: <why>.
 
 (Effective Go: package names; Google style: repetitive with package)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctorname",
@@ -45,17 +53,18 @@ func run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	target := strings.Join(nameident.Words(pass.Pkg.Name()), "")
+	egN6 := soleTypeNamedAfterPackage(pass.Pkg)
 	for _, f := range scope.Files(pass, false) {
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil {
+			if !ok || fn.Recv != nil || !fn.Name.IsExported() {
 				continue
 			}
 			rest, ok := restAfterPackage(fn.Name.Name, target)
-			if !ok || declared(pass.Pkg, "New"+rest) {
+			if !ok || objident.Collides(pass.Pkg, pass.TypesInfo.Defs[fn.Name], "New"+rest) {
 				continue
 			}
-			if rest == "" {
+			if rest == "" && egN6 {
 				pass.Reportf(fn.Name.Pos(), "constructor %s repeats the package name; call it New (Effective Go: package names)", fn.Name.Name)
 			} else {
 				pass.Reportf(fn.Name.Pos(), "%s repeats the package name; call it New%s (Google style: repetitive with package)", fn.Name.Name, rest)
@@ -86,16 +95,17 @@ func restAfterPackage(name, target string) (string, bool) {
 	return "", false
 }
 
-// declared reports whether name is declared in pkg's scope or as a file's
-// import, the file scopes being the package scope's children.
-func declared(pkg *types.Package, name string) bool {
-	if pkg.Scope().Lookup(name) != nil {
-		return true
-	}
-	for file := range pkg.Scope().Children() {
-		if file.Lookup(name) != nil {
-			return true
+// soleTypeNamedAfterPackage reports whether pkg exports exactly one type and
+// its name is the package's, ignoring case: the shape Effective Go gives the
+// constructor name New for.
+func soleTypeNamedAfterPackage(pkg *types.Package) bool {
+	var sole string
+	n := 0
+	for _, name := range pkg.Scope().Names() {
+		if _, ok := pkg.Scope().Lookup(name).(*types.TypeName); ok && token.IsExported(name) {
+			sole = name
+			n++
 		}
 	}
-	return false
+	return n == 1 && strings.EqualFold(sole, pkg.Name())
 }

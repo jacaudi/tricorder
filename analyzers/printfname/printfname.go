@@ -71,14 +71,14 @@ func run(pass *analysis.Pass) (any, error) {
 }
 
 // taken reports whether fn's advised name, its own followed by f, is already
-// declared where fn is: in the package or as a file's import for a function,
-// or as a field or method of the receiver type, promoted ones included, for a
-// method.
+// declared where fn is: for a function, as objident.Collides finds it (in the
+// package, a file's imports or a nested scope), or, for a method, as a field or
+// method of the receiver type, promoted ones included.
 func taken(pkg *types.Package, fn *types.Func) bool {
 	name := fn.Name() + "f"
 	if recv := fn.Signature().Recv(); recv != nil {
 		obj, _, _ := types.LookupFieldOrMethod(recv.Type(), true, pkg, name)
 		return obj != nil
 	}
-	return objident.Declared(pkg, name)
+	return objident.Collides(pkg, fn, name)
 }

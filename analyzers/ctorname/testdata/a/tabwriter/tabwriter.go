@@ -4,7 +4,7 @@ package tabwriter
 type Writer struct{}
 
 // NewTabWriter spells the package name as two words.
-func NewTabWriter() *Writer { return nil } // want `^constructor NewTabWriter repeats the package name; call it New \(Effective Go: package names\)$`
+func NewTabWriter() *Writer { return nil } // want `^NewTabWriter repeats the package name; call it New \(Google style: repetitive with package\)$`
 
 // NewTabWriterFor spells the package name as two words, then has a rest.
 func NewTabWriterFor(n int) *Writer { return nil } // want `^NewTabWriterFor repeats the package name; call it NewFor \(Google style: repetitive with package\)$`

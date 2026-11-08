@@ -3,11 +3,12 @@ package widget
 // Widget is the package's type.
 type Widget struct{}
 
-// Gadget is a second exported type; the advice is still New.
+// Gadget is a second exported type, so the package is not Widget alone.
 type Gadget struct{}
 
-// NewWidget repeats the package name and nothing else.
-func NewWidget() *Widget { return &Widget{} } // want `^constructor NewWidget repeats the package name; call it New \(Effective Go: package names\)$`
+// NewWidget repeats the package name and nothing else. The package exports
+// two types, so the advice is Google style's, not Effective Go's.
+func NewWidget() *Widget { return &Widget{} } // want `^NewWidget repeats the package name; call it New \(Google style: repetitive with package\)$`
 
 // NewWidgetWithName repeats the package name and adds a rest.
 func NewWidgetWithName(name string) *Widget { return &Widget{} } // want `^NewWidgetWithName repeats the package name; call it NewWithName \(Google style: repetitive with package\)$`
@@ -19,7 +20,7 @@ func NewWidgetOf[T any](v T) *Widget { return &Widget{} } // want `^NewWidgetOf 
 func NewWidget_Writer() *Widget { return &Widget{} } // want `^NewWidget_Writer repeats the package name; call it NewWriter \(Google style: repetitive with package\)$`
 
 // NewWIDGET is matched ignoring case.
-func NewWIDGET() *Widget { return &Widget{} } // want `^constructor NewWIDGET repeats the package name; call it New \(Effective Go: package names\)$`
+func NewWIDGET() *Widget { return &Widget{} } // want `^NewWIDGET repeats the package name; call it New \(Google style: repetitive with package\)$`
 
 // NewWidgets is a different word than widget.
 func NewWidgets() []*Widget { return nil }
@@ -44,6 +45,9 @@ func newWidget() *Widget { return nil }
 
 // MakeWidget has the package name but does not start with New.
 func MakeWidget() *Widget { return nil }
+
+// A blank function has a name with no words.
+func _() {}
 
 // Widgetize does not start with New.
 func Widgetize() *Widget { return nil }

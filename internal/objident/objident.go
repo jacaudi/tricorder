@@ -136,15 +136,31 @@ func calleeName(fun ast.Expr) *ast.Ident {
 	return id
 }
 
-// Declared reports whether name is declared in pkg's scope or is the name of
-// a file's import, the file scopes being the package scope's children, so a
-// declaration of that name in pkg would not compile.
-func Declared(pkg *types.Package, name string) bool {
-	if pkg.Scope().Lookup(name) != nil {
+// Collides reports whether renaming obj to name would collide: name is
+// declared in obj's scope or an enclosing one (the universe and the file's
+// imports included), or in a scope nested in obj's scope, where the new name
+// would hide or be hidden by it. For a local only the nested scopes that end
+// after obj's position count, so a name in an earlier unrelated scope does
+// not. For a package-level object every nested scope counts, the file scopes,
+// and with them each file's imports, among them. obj must have a parent scope:
+// a method or a struct field has none.
+func Collides(pkg *types.Package, obj types.Object, name string) bool {
+	sc := obj.Parent()
+	if _, found := sc.LookupParent(name, token.NoPos); found != nil {
 		return true
 	}
-	for file := range pkg.Scope().Children() {
-		if file.Lookup(name) != nil {
+	pos := obj.Pos()
+	if sc == pkg.Scope() {
+		pos = token.NoPos
+	}
+	return declaredBelow(sc, name, pos)
+}
+
+// declaredBelow reports whether name is declared in a scope nested in sc that
+// ends after pos.
+func declaredBelow(sc *types.Scope, name string, pos token.Pos) bool {
+	for child := range sc.Children() {
+		if child.End() > pos && (child.Lookup(name) != nil || declaredBelow(child, name, pos)) {
 			return true
 		}
 	}

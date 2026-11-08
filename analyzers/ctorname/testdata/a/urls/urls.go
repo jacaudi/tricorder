@@ -4,7 +4,7 @@ package urls
 type List struct{}
 
 // NewURLs splits as UR, Ls, which together spell the package name.
-func NewURLs() *List { return nil } // want `^constructor NewURLs repeats the package name; call it New \(Effective Go: package names\)$`
+func NewURLs() *List { return nil } // want `^NewURLs repeats the package name; call it New \(Google style: repetitive with package\)$`
 
 // NewURL is not the package name.
 func NewURL() *List { return nil }

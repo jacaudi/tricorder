@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/ifaceident"
 	"github.com/jacaudi/tricorder/internal/nameident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -178,37 +179,8 @@ func checkVar(pass *analysis.Pass, id *ast.Ident) {
 	if token.IsKeyword(stem) {
 		return
 	}
-	if collides(pass.Pkg, obj, stem, id.Pos()) {
+	if objident.Collides(pass.Pkg, obj, stem) {
 		return
 	}
 	pass.Reportf(id.Pos(), "%s repeats its type %s; drop the suffix (Google style: repetitive with type)", id.Name, basic.Name())
-}
-
-// collides reports whether renaming obj to stem would collide: stem is
-// declared in obj's scope or an enclosing one (the universe and the file's
-// imports included), or in a scope nested in obj's scope, where the new name
-// would hide or be hidden by it. For a local only the nested scopes that end
-// after pos count, so a stem in an earlier unrelated scope does not. For a
-// package-level object every nested scope counts, the file scopes, and with
-// them each file's imports, among them.
-func collides(pkg *types.Package, obj types.Object, stem string, pos token.Pos) bool {
-	sc := obj.Parent()
-	if _, found := sc.LookupParent(stem, token.NoPos); found != nil {
-		return true
-	}
-	if sc == pkg.Scope() {
-		pos = token.NoPos
-	}
-	return declaredBelow(sc, stem, pos)
-}
-
-// declaredBelow reports whether name is declared in a scope nested in sc that
-// ends after pos.
-func declaredBelow(sc *types.Scope, name string, pos token.Pos) bool {
-	for child := range sc.Children() {
-		if child.End() > pos && (child.Lookup(name) != nil || declaredBelow(child, name, pos)) {
-			return true
-		}
-	}
-	return false
 }
