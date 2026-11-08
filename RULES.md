@@ -123,6 +123,7 @@ overwrites them.
 | <a id="tr-oncefunc"></a>TR-oncefunc | reports a sync.Once that only guards one function; use sync.OnceFunc, OnceValue or OnceValues | modern-go-guidelines Go 1.21; D132, D139; Phase 4 design §6.2 | tricorder `oncefunc` | ENFORCED | P4 |
 | <a id="tr-optionstyle"></a>TR-optionstyle | reports an option constructor not named With…, taking a pointer to a non-struct, or taking no value | go-standards §5.1; D68, D121; Phase 3 design §8.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | <a id="tr-persistflag"></a>TR-persistflag | reports a persistent cobra flag other than json, verbose, config and log-format | go-standards §6, §7; D80; Phase 3 design §6.2 | tricorder `persistflag` | ENFORCED | P3 |
+| <a id="tr-pkgdocfile"></a>TR-pkgdocfile | reports a package doc comment in a file other than doc.go | go-standards §11.2; D157, D222; Phase 5dg addendum §5.12 | tricorder `pkgdocfile` | ENFORCED | P5 |
 | <a id="tr-printfstyle"></a>TR-printfstyle | reports '%s' or "%s" in a printf call where %q fits, a constant format held in a variable, and a printf call with nothing to format | GD#use-q, U#format-strings-outside-printf, GD#logging; D153, D191; Phase 5c addendum §5.1 | tricorder `printfstyle` | ENFORCED | P5 |
 | <a id="tr-ptrparam"></a>TR-ptrparam | reports a pointer-to-basic or pointer-to-interface-alias parameter that is only read as *p; take the value | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values; D195; Phase 5c addendum §5.10 | tricorder `ptrparam` | ENFORCED | P5 |
 | <a id="tr-ptrstringer"></a>TR-ptrstringer | reports a value printed with a String or Error method declared only on its pointer type, which fmt then skips; pass a pointer | Effective Go #printing; D200; Phase 5c addendum §5.2 | tricorder `ptrstringer` | ENFORCED | P5 |
@@ -198,7 +199,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-36 | No cgo (`import "C"`) | go-standards §9.3 | repo-structure checker (`go list -f '{{.CgoFiles}}'`) | NOT-STATIC | repo checker |
 | GS-37 | Every exported symbol has a doc comment | go-standards §11.2 | revive `exported`, godoclint `require-doc` | ENFORCED | P1 (baseline) |
 | GS-38 | Doc comment starts with the name | go-standards §11.2 | revive, ST1020/ST1021, godoclint `start-with-name` | ENFORCED | P1 (baseline) |
-| GS-39 | Package doc exists (in `doc.go`) | go-standards §11.2 | godoclint `require-pkg-doc` and `single-pkg-doc`, revive `package-comments`; the `doc.go` file name is unchecked until tricorder `pkgdocfile` | GAP | P5 (`pkgdocfile`) |
+| GS-39 | Package doc exists (in `doc.go`) | go-standards §11.2 | godoclint `require-pkg-doc` and `single-pkg-doc`, revive `package-comments`, tricorder `pkgdocfile` | ENFORCED | P5 |
 | GS-40 | Interfaces defined where they're used | go-standards §12 | iface `unused`/`opaque` | PARTIAL | unscheduled |
 | GS-41 | ≤ 5 methods per interface | go-standards §12 | interfacebloat `max:5` | ENFORCED | P1 (baseline) |
 | GS-42 | Accept interfaces, return structs | go-standards §12 | ireturn | ENFORCED | P1 (baseline) |

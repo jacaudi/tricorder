@@ -22,3 +22,18 @@ func Of(gd *ast.GenDecl, spec ast.Spec) *ast.CommentGroup {
 	}
 	return gd.Doc
 }
+
+// PackageDocs returns the files of files that carry a package doc comment,
+// in the order given. A comment group go/doc reads as empty (a directive
+// such as //nolint:x alone above the package clause) is not a doc comment.
+// The files are read as given: an ast.File carries no file name, so the
+// caller drops test and generated files first, as scope.Files does.
+func PackageDocs(files []*ast.File) []*ast.File {
+	var docs []*ast.File
+	for _, f := range files {
+		if f.Doc != nil && f.Doc.Text() != "" {
+			docs = append(docs, f)
+		}
+	}
+	return docs
+}

@@ -283,7 +283,8 @@ func TestMusttagCoversViperMethods(t *testing.T) {
 func upstreamLines(t *testing.T) []string {
 	t.Helper()
 	dir := copyModule(t, "upstream")
-	config := repoPath(t, "config", "golangci.yml")
+	// pkgdocfile is disabled: the fixtures keep their package docs in upNNN.go and GS-39 has no UP row (D222).
+	config := configWithDisable(t, "[pkgdocfile]")
 	outer := lintDir(t, dir, config)
 	nested := lintDir(t, filepath.Join(dir, nestedUpstream), config)
 	if outer.exit != 1 || nested.exit != 1 {
