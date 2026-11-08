@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/optionident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -25,6 +26,11 @@ defined type of another named interface is judged where that interface is
 declared. An interface written inline in a signature, field, variable or
 constraint is not named; none is checked. Test files are checked; generated
 files are not.
+
+An option interface (optionident.IsOption: one unexported method taking a
+pointer to a struct, Uber's type Option interface{ apply(*options) }) is not
+checked: its unexported method seals the set of options, and no agent noun is
+built from it.
 
 The message names the method, not a suggested name: Close plus er is not
 Closer, so an agent noun built from the method is the author's to choose.
@@ -50,6 +56,9 @@ func run(pass *analysis.Pass) (any, error) {
 			// lone element without one is not a method.
 			if !ok || len(iface.Methods.List) != 1 || len(iface.Methods.List[0].Names) != 1 {
 				return true
+			}
+			if optionident.IsOption(pass.Pkg, pass.TypesInfo.Defs[spec.Name].Type()) {
+				return true // Uber's Option interface seals its set with an unexported method
 			}
 			if name := spec.Name.Name; !strings.HasSuffix(name, "er") && !strings.HasSuffix(name, "or") {
 				pass.Reportf(spec.Name.Pos(), "one-method interface %s is not named with -er; name it with an agent noun built from its method %s (Effective Go: interface names)",

@@ -20,8 +20,9 @@ func (Config) DumpConfig() {} // want `^method DumpConfig repeats its receiver t
 // Case does not matter: the unexported configWrite repeats Config.
 func (c *Config) configWrite() {} // want `^method configWrite repeats its receiver type Config; drop it from the name`
 
-// A method named like its type is the shortest repetition.
-func (c *Config) Config() {} // want `^method Config repeats its receiver type Config; drop it from the name`
+// A method named like its type has nothing left once the type is dropped, so no
+// rename could follow the advice.
+func (c *Config) Config() {}
 
 // A word that only starts with the type's word is another word.
 func (c *Config) WriteConfigs() {}
@@ -47,7 +48,7 @@ func (s *ServerConfig) ConfigOnly() {}
 // A generic receiver is judged by its type's name.
 type Box[T any] struct{}
 
-func (b *Box[T]) UnboxBox() {} // want `^method UnboxBox repeats its receiver type Box; drop it from the name`
+func (b *Box[T]) UnwrapBox() {} // want `^method UnwrapBox repeats its receiver type Box; drop it from the name`
 
 func (b *Box[T]) Unbox() {}
 
@@ -55,13 +56,13 @@ func (b *Box[T]) Unbox() {}
 // the words are matched as a joined run.
 type IPv4Addr struct{}
 
-func (a *IPv4Addr) ParseIPv4Addr() {} // want `^method ParseIPv4Addr repeats its receiver type IPv4Addr; drop it from the name`
+func (a *IPv4Addr) ParseIPv4AddrFast() {} // want `^method ParseIPv4AddrFast repeats its receiver type IPv4Addr; drop it from the name`
 
 func (a *IPv4Addr) Parse() {}
 
 type OAuth2 struct{}
 
-func (o *OAuth2) RefreshOAuth2() {} // want `^method RefreshOAuth2 repeats its receiver type OAuth2; drop it from the name`
+func (o *OAuth2) RefreshOAuth2Token() {} // want `^method RefreshOAuth2Token repeats its receiver type OAuth2; drop it from the name`
 
 func (o *OAuth2) Refresh() {}
 
@@ -69,9 +70,9 @@ func (o *OAuth2) Refresh() {}
 // stands for.
 type Cfg = Config
 
-func (c *Cfg) WriteCfg() {} // want `^method WriteCfg repeats its receiver type Cfg; drop it from the name`
+func (c *Cfg) DeleteCfg() {} // want `^method DeleteCfg repeats its receiver type Cfg; drop it from the name`
 
-func (c *Cfg) ReadConfig() {} // want `^method ReadConfig repeats its receiver type Config; drop it from the name`
+func (c *Cfg) ParseConfig() {} // want `^method ParseConfig repeats its receiver type Config; drop it from the name`
 
 func (c *Cfg) Read() {}
 
@@ -96,10 +97,11 @@ var _ fmt.Stringer = String{}
 
 var _ io.Closer = io.NopCloser(nil)
 
-// Close has the name io.Closer fixes but not its signature.
+// Close has the name io.Closer fixes but not its signature; its name is the type,
+// so there is nothing to drop.
 type Close struct{}
 
-func (Close) Close(n int) {} // want `^method Close repeats its receiver type Close; drop it from the name`
+func (Close) Close(n int) {}
 
 // Error implements the predeclared error interface, which no import declares
 // and which fixes the name.
@@ -112,5 +114,57 @@ type Packet struct{}
 
 func (p *Packet) ReadPacket() string { return "" } // want `^method ReadPacket repeats its receiver type Packet; drop it from the name`
 
-// A name that holds both the alias's name and its target's is reported once.
-func (c *Cfg) CfgConfig() {} // want `^method CfgConfig repeats its receiver type Cfg; drop it from the name`
+// A name that holds both the alias's name and its target's is reported once,
+// under the first of them whose removal leaves a name that is free: dropping Cfg
+// leaves Config, the method above, so the report names Config.
+func (c *Cfg) CfgConfig() {} // want `^method CfgConfig repeats its receiver type Config; drop it from the name`
+
+// The advice is skipped when the name without the type's words is already a
+// method or a field of the receiver: dropping the type would collide.
+type Store struct{ Count int }
+
+func (s *Store) WriteTo() {}
+
+func (s *Store) WriteStoreTo() {}
+
+func (s *Store) CountStore() {}
+
+func (s *Store) Open() {}
+
+// A promoted method or field counts too.
+type Holder struct {
+	Store
+	Label string
+}
+
+func (h *Holder) OpenHolder() {}
+
+func (h *Holder) LabelHolder() {}
+
+// An unexported name is looked up as unexported: dropping the type from
+// storeFlush leaves flush, which exists, while storeSync leaves sync, which
+// does not.
+func (s *Store) flush() {}
+
+func (s *Store) storeFlush() {}
+
+func (s *Store) storeSync() {} // want `^method storeSync repeats its receiver type Store; drop it from the name`
+
+// Only the receiver's own method set counts: Close is a method of another type.
+func (s *Store) CloseStore() {} // want `^method CloseStore repeats its receiver type Store; drop it from the name`
+
+// The name left must be an identifier: dropping Go from goFor leaves the
+// keyword for, and dropping Config from Config_2 leaves 2.
+type Go struct{}
+
+func (g *Go) goFor() {}
+
+func (g *Go) goTo() {} // want `^method goTo repeats its receiver type Go; drop it from the name`
+
+func (c *Config) Config_2() {}
+
+// A pointer-receiver method counts for a value receiver: the rename would
+// collide for the addressable value too.
+func (s *Store) Read() {}
+
+func (s Store) ReadStore() {}

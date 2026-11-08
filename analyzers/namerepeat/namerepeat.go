@@ -4,7 +4,10 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -26,9 +29,12 @@ so (c *Config) WriteConfigTo and (c *Config) configWrite are reported and
 base type name is the one written in the receiver, without pointer, parentheses
 and type arguments; for an alias both its own name and the name of the type it
 stands for count. A method that satisfies an imported interface
-(ifaceident.Foreign) or is Error() string, which the predeclared error interface
-fixes, is skipped, since its name is fixed there. Parameters and
-results of functions are not judged against the receiver.
+(ifaceident.Foreign) is skipped, since its name is fixed there. A method is also
+skipped when the rename the message asks for cannot be followed: the name left
+once the type's words are dropped is empty ((c *Config) Config, Error() string
+on Error), is not an identifier (a keyword), or is already a field or method of
+the receiver, promoted ones included (WriteConfigTo when WriteTo exists).
+Parameters and results of functions are not judged against the receiver.
 
 A variable, constant, parameter or named result whose type is a predeclared
 basic type, and whose name has two or more words, the last one the type's name
@@ -91,24 +97,17 @@ func run(pass *analysis.Pass) (any, error) {
 // checkMethod reports fn when its name repeats its receiver type.
 func checkMethod(pass *analysis.Pass, fn *ast.FuncDecl) {
 	obj, ok := pass.TypesInfo.Defs[fn.Name].(*types.Func)
-	if !ok || ifaceident.Foreign(pass.Pkg, obj) || isErrorMethod(obj) {
+	if !ok || ifaceident.Foreign(pass.Pkg, obj) {
 		return
 	}
 	words := nameident.Words(fn.Name.Name)
-	for _, typeName := range receiverNames(obj.Signature().Recv().Type()) {
-		if hasRun(words, typeName) {
+	recv := obj.Signature().Recv().Type()
+	for _, typeName := range receiverNames(recv) {
+		if stripped, ok := dropRun(words, typeName); ok && advisable(pass.Pkg, recv, fn.Name.Name, stripped) {
 			pass.Reportf(fn.Name.Pos(), "method %s repeats its receiver type %s; drop it from the name (Google best practices: avoid repetition)", fn.Name.Name, typeName)
 			return
 		}
 	}
-}
-
-// isErrorMethod reports whether fn has the name and signature of the
-// predeclared error interface's method, which ifaceident.Foreign cannot see
-// because no package declares error.
-func isErrorMethod(fn *types.Func) bool {
-	want, _, _ := types.LookupFieldOrMethod(types.Universe.Lookup("error").Type(), false, nil, "Error")
-	return fn.Name() == want.Name() && types.Identical(fn.Type(), want.Type())
 }
 
 // receiverNames returns the name of the receiver type t, T or *T, as written,
@@ -132,19 +131,44 @@ func receiverNames(t types.Type) []string {
 	return names
 }
 
-// hasRun reports whether a run of adjacent words, joined, equals typeName's
-// words joined, ignoring case. Joining first keeps a type such as IPv4Addr,
-// which splits into I, Pv4 and Addr, comparable.
-func hasRun(words []string, typeName string) bool {
+// dropRun reports whether a run of adjacent words, joined, equals typeName's
+// words joined, ignoring case, and returns the words left once the first such
+// run is dropped, joined. Joining first keeps a type such as IPv4Addr, which
+// splits into I, Pv4 and Addr, comparable.
+func dropRun(words []string, typeName string) (string, bool) {
 	want := strings.Join(nameident.Words(typeName), "")
 	for i := range words {
 		for j := i + 1; j <= len(words); j++ {
 			if strings.EqualFold(strings.Join(words[i:j], ""), want) {
-				return true
+				return strings.Join(slices.Concat(words[:i], words[j:]), ""), true
 			}
 		}
 	}
-	return false
+	return "", false
+}
+
+// advisable reports whether the rename the message asks for can be followed: what
+// is left of name once the type's words are dropped, cased like name's first
+// letter, is an identifier (not empty, as in (c *Config) Config, and not a
+// keyword) and is not already a field or method of recv, promoted ones
+// included.
+func advisable(pkg *types.Package, recv types.Type, name, stripped string) bool {
+	if !token.IsIdentifier(stripped) {
+		return false // empty, or it starts with a digit
+	}
+	first, _ := utf8.DecodeRuneInString(name)
+	r, n := utf8.DecodeRuneInString(stripped)
+	if unicode.IsUpper(first) {
+		r = unicode.ToUpper(r)
+	} else {
+		r = unicode.ToLower(r)
+	}
+	stripped = string(r) + stripped[n:]
+	if token.IsKeyword(stripped) {
+		return false
+	}
+	obj, _, _ := types.LookupFieldOrMethod(recv, true, pkg, stripped)
+	return obj == nil
 }
 
 // checkVar reports id when it declares a variable, constant or parameter of a

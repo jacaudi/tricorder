@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/docident"
+	"github.com/jacaudi/tricorder/internal/pathident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -64,18 +65,9 @@ func commandName(pkgPath, dir string) string {
 		pkgPath = filepath.ToSlash(dir)
 	}
 	_, elem := path.Split(pkgPath)
-	if elem != pkgPath && isVersionElement(elem) {
+	if elem != pkgPath && pathident.IsMajorVersion(elem) {
 		_, elem = path.Split(path.Dir(pkgPath))
 	}
 	r, n := utf8.DecodeRuneInString(elem)
 	return string(unicode.ToUpper(r)) + elem[n:]
-}
-
-// isVersionElement is cmd/go's test for a /vN major-version path element
-// (N of 2 or more, no leading zero).
-func isVersionElement(s string) bool {
-	if len(s) < 2 || s[0] != 'v' || s[1] == '0' || s[1] == '1' && len(s) == 2 {
-		return false
-	}
-	return strings.Trim(s[1:], "0123456789") == ""
 }

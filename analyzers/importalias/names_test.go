@@ -54,6 +54,9 @@ func TestNameMatchesPath(t *testing.T) {
 		{"yaml.v3", "gopkg.in/yaml.v3", true},
 		{"yamlx", "gopkg.in/yaml.v3", false},
 		{"chi", "github.com/go-chi/chi/v5", true},
+		// cmd/go rejects a major-version element with a leading zero.
+		{"dep", "example.com/dep/v02", false},
+		{"v02", "example.com/dep/v02", true},
 		{"thing", "example.com/go-thing", false},
 		{"go-thing", "example.com/go-thing", true},
 		{"v1", "example.com/api/v1", true},

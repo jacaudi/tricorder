@@ -14,6 +14,7 @@ func TestCommandName(t *testing.T) {
 		{name: "hyphen_kept", pkgPath: "example.com/m/cmd/diyddns-client", dir: "/src/x", want: "Diyddns-client"},
 		{name: "major_version_skipped", pkgPath: "example.com/foo/v2", dir: "/src/foo", want: "Foo"},
 		{name: "v1_is_a_name", pkgPath: "example.com/foo/v1", dir: "/src/foo", want: "V1"},
+		{name: "leading_zero_is_a_name", pkgPath: "example.com/foo/v02", dir: "/src/foo", want: "V02"},
 		{name: "single_element_version_is_a_name", pkgPath: "v2", dir: "/src/foo", want: "V2"},
 		{name: "file_arguments_use_the_directory", pkgPath: "command-line-arguments", dir: "/src/étoile", want: "Étoile"},
 		{name: "file_arguments_skip_a_version_directory", pkgPath: "command-line-arguments", dir: "/src/foo/v3", want: "Foo"},

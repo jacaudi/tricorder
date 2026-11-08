@@ -7,11 +7,11 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/pathident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -244,10 +244,8 @@ func nameMatchesPath(name, path string) bool {
 	if i := strings.LastIndex(last, ".v"); i > 0 && isDigits(last[i+2:]) {
 		return name == last[:i]
 	}
-	if n, ok := strings.CutPrefix(last, "v"); ok && len(elems) > 1 && isDigits(n) {
-		if major, err := strconv.Atoi(n); err == nil && major >= 2 {
-			return name == elems[len(elems)-2]
-		}
+	if len(elems) > 1 && pathident.IsMajorVersion(last) {
+		return name == elems[len(elems)-2]
 	}
 	return false
 }
