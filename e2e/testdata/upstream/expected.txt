@@ -68,7 +68,6 @@ goimports up031/list.go:6
 goimports up031/up031.go:7
 goimports up093/up093.go:4
 goimports up104/up104.go:6
-goprintffuncname up020/up020.go:10
 gosec/G404 up113/up113.go:11
 gosec/G404 up113/up113.go:16
 govet/composites up089/up089.go:13
@@ -285,6 +284,8 @@ tricorder/namerepeat up015/up015.go:9
 tricorder/nocopy up058/up058.go:30
 tricorder/optionstyle up083/up083.go:19
 tricorder/optionstyle up083/up083.go:19
+tricorder/printfname up020/up020.go:10
+tricorder/printfname up020/up020.go:18
 tricorder/printfstyle up106/up106.go:18
 tricorder/printfstyle up106/up106.go:23
 tricorder/printfstyle up107/up107.go:8

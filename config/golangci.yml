@@ -75,7 +75,7 @@ linters:
     - sqlclosecheck
     - rowserrcheck
     # naming and receivers (Effective Go, samber review)
-    - goprintffuncname
+    # goprintffuncname is off: tricorder printfname (UP-20, D214) reports every printf wrapper, value-returning ones too.
     - recvcheck
     - nakedret
     # marshaling (samber review)

@@ -70,6 +70,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
 	"github.com/jacaudi/tricorder/analyzers/pkgdocfile"
+	"github.com/jacaudi/tricorder/analyzers/printfname"
 	"github.com/jacaudi/tricorder/analyzers/printfstyle"
 	"github.com/jacaudi/tricorder/analyzers/ptrparam"
 	"github.com/jacaudi/tricorder/analyzers/ptrstringer"
@@ -166,6 +167,7 @@ func All() []*analysis.Analyzer {
 		optionstyle.Analyzer,
 		persistflag.Analyzer,
 		pkgdocfile.Analyzer,
+		printfname.Analyzer,
 		printfstyle.Analyzer,
 		ptrparam.Analyzer,
 		ptrstringer.Analyzer,

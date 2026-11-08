@@ -135,3 +135,18 @@ func calleeName(fun ast.Expr) *ast.Ident {
 	id, _ := fun.(*ast.Ident)
 	return id
 }
+
+// Declared reports whether name is declared in pkg's scope or is the name of
+// a file's import, the file scopes being the package scope's children, so a
+// declaration of that name in pkg would not compile.
+func Declared(pkg *types.Package, name string) bool {
+	if pkg.Scope().Lookup(name) != nil {
+		return true
+	}
+	for file := range pkg.Scope().Children() {
+		if file.Lookup(name) != nil {
+			return true
+		}
+	}
+	return false
+}
