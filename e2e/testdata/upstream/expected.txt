@@ -271,6 +271,8 @@ tricorder/namecase up004/up004.go:7
 tricorder/namecase up005/up005.go:17
 tricorder/namecase up005/up005.go:27
 tricorder/namecase up005/up005.go:28
+tricorder/namerepeat up014/up014.go:10
+tricorder/namerepeat up015/up015.go:9
 tricorder/nocopy up058/up058.go:30
 tricorder/optionstyle up083/up083.go:19
 tricorder/optionstyle up083/up083.go:19

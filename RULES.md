@@ -123,6 +123,7 @@ overwrites them.
 | <a id="tr-mustcall"></a>TR-mustcall | reports a Must* call or a constant regexp compile inside a function body | GD#must-functions; go-standards §4.5, §5.4; D155, D156, D173, D178; Phase 5 design §6.5; D186; Phase 5a.1 addendum §4.1 | tricorder `mustcall` | ENFORCED | P5 |
 | <a id="tr-mutexfield"></a>TR-mutexfield | reports a named struct field of type *sync.Mutex or *sync.RWMutex; use a value mutex | U#zero-value-mutexes-are-valid; Phase 5 design §7.7 | tricorder `mutexfield` | ENFORCED | P5 |
 | <a id="tr-namecase"></a>TR-namecase | reports a k-prefixed constant name and a DDoS, gRPC or iOS initialism in the wrong case | CRC#mixed-caps, GG#mixedcaps, GD#constant-names, CRC#initialisms, GD#initialisms; D165; Phase 5dg addendum §5.16 | tricorder `namecase` | ENFORCED | P5 |
+| <a id="tr-namerepeat"></a>TR-namerepeat | reports a method name that repeats its receiver type and a variable name that repeats its basic type | GB#avoid-repetition, GD#repetitive-with-type; D164, D224; Phase 5dg addendum §5.18 | tricorder `namerepeat` | ENFORCED | P5 |
 | <a id="tr-newval"></a>TR-newval | reports a variable declared only to take its address; use new(expr) | modern-go-guidelines Go 1.26; D143; design §6.7; Phase 4 design §7.3 | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nocopy"></a>TR-nocopy | reports a copy of a value, such as a bytes.Buffer or strings.Builder, whose methods use a pointer receiver | CRC#copying, GD#copying; D182; Phase 5 design §7.4 | tricorder `nocopy` | ENFORCED | P5 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | reports a goroutine started in a library constructor or Build method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
@@ -453,8 +454,8 @@ was mapped.
 | UP-11 | Package name not plural | U#package-names | — (declined, D160: the standard library uses plural names) | DECLINED | — |
 | UP-12 | Package name equals the last import-path element (and the directory) | EG#package-names, U#import-aliasing | revive `package-directory-mismatch` | ENFORCED | P2 |
 | UP-13 | No stutter with the package name (`chubby.ChubbyFile`, `widget.NewWidget` → `New`) | CRC#package-names, EG#package-names, GD#repetitive-with-package, GB#avoid-repetition | revive `exported` (stutter) — missing: `NewWidget` → `New` (P5) | PARTIAL | P5 |
-| UP-14 | Method name doesn't repeat the receiver type; function name doesn't repeat param/result names | GB#avoid-repetition | — (name repeats receiver, param or result type) | GAP | P5 |
-| UP-15 | Variable name doesn't repeat its type (`nameString`, `primaryProject *Project`) | GD#repetitive-with-type | — (variable name repeats its type) | GAP | P5 |
+| UP-14 | Method name doesn't repeat the receiver type; function name doesn't repeat param/result names | GB#avoid-repetition | tricorder `namerepeat` — missing: parameter and result names (D164) | PARTIAL | — |
+| UP-15 | Variable name doesn't repeat its type (`nameString`, `primaryProject *Project`) | GD#repetitive-with-type | tricorder `namerepeat` — missing: named types (D164) | PARTIAL | — |
 | UP-16 | Don't shadow predeclared identifiers (`len`, `error`, `new`, `string`, …) | U#avoid-using-built-in-names | gocritic `builtinShadow`, `builtinShadowDecl` | ENFORCED | P2 |
 | UP-17 | Local variables don't shadow imported package names (`url`, `path`); package names avoid common variable names | GB#shadowing, GD#package-names | revive `import-shadowing`, `package-naming` (user-defined-bad-names, D206); gocritic `importShadow` | ENFORCED | P5 |
 | UP-18 | Error variables prefixed `Err`/`err`; error types end in `Error` | U#error-naming | errname; revive `error-naming`; staticcheck `ST1012` | ENFORCED | P2 |
