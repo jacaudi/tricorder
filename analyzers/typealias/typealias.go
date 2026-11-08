@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/docident"
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
@@ -55,7 +56,7 @@ func run(pass *analysis.Pass) (any, error) {
 			}
 			for _, spec := range gd.Specs {
 				ts, ok := spec.(*ast.TypeSpec)
-				if !ok || !ts.Assign.IsValid() || strings.Contains(doc(gd, ts).Text(), "Deprecated:") {
+				if !ok || !ts.Assign.IsValid() || strings.Contains(docident.Of(gd, ts).Text(), "Deprecated:") {
 					continue
 				}
 				if format := message(pass, ts.Type); format != "" {
@@ -120,15 +121,6 @@ func isInterface(t types.Type) bool {
 		return false
 	}
 	return types.IsInterface(t)
-}
-
-// doc returns ts's doc comment as go/doc reads it: the spec's own, or its
-// declaration's when the spec has none (go/doc/reader.go readType).
-func doc(gd *ast.GenDecl, ts *ast.TypeSpec) *ast.CommentGroup {
-	if ts.Doc != nil {
-		return ts.Doc
-	}
-	return gd.Doc
 }
 
 // name returns ts's alias name with its type parameter list as written, as

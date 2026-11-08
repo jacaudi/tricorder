@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/docident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -62,22 +63,13 @@ func run(pass *analysis.Pass) (any, error) {
 				if !ok || !ts.Name.IsExported() || types.IsInterface(pass.TypesInfo.TypeOf(ts.Name)) {
 					continue
 				}
-				if doubleName.MatchString(ts.Name.Name) || defines(ts.Name.Name, doc(gd, ts)) {
+				if doubleName.MatchString(ts.Name.Name) || defines(ts.Name.Name, docident.Of(gd, ts)) {
 					pass.Reportf(ts.Name.Pos(), "exported %s is a test double in a production package; move it to package %stest, or to a _test.go file if only this package's tests use it (Google best practices: test doubles)", ts.Name.Name, pkg)
 				}
 			}
 		}
 	}
 	return nil, nil
-}
-
-// doc returns ts's doc comment as go/doc reads it: the spec's own, or its
-// declaration's when the spec has none (go/doc/reader.go readType).
-func doc(gd *ast.GenDecl, ts *ast.TypeSpec) *ast.CommentGroup {
-	if ts.Doc != nil {
-		return ts.Doc
-	}
-	return gd.Doc
 }
 
 // defines reports whether the doc comment c defines the type name as a
