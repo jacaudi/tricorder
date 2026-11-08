@@ -53,7 +53,7 @@ func run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	target := strings.Join(nameident.Words(pass.Pkg.Name()), "")
-	egN6 := soleTypeNamedAfterPackage(pass.Pkg)
+	egN6 := soleTypeNamedAfterPackage(pass.Pkg, target)
 	for _, f := range scope.Files(pass, false) {
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
@@ -96,9 +96,9 @@ func restAfterPackage(name, target string) (string, bool) {
 }
 
 // soleTypeNamedAfterPackage reports whether pkg exports exactly one type and
-// its name is the package's, ignoring case: the shape Effective Go gives the
-// constructor name New for.
-func soleTypeNamedAfterPackage(pkg *types.Package) bool {
+// its name is target, the package name without its underscores, ignoring case:
+// the shape Effective Go gives the constructor name New for.
+func soleTypeNamedAfterPackage(pkg *types.Package, target string) bool {
 	var sole string
 	n := 0
 	for _, name := range pkg.Scope().Names() {
@@ -107,5 +107,5 @@ func soleTypeNamedAfterPackage(pkg *types.Package) bool {
 			n++
 		}
 	}
-	return n == 1 && strings.EqualFold(sole, pkg.Name())
+	return n == 1 && strings.EqualFold(sole, target)
 }

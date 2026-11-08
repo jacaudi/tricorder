@@ -34,3 +34,25 @@ func Emitf() {}
 func trace(format string, args ...any) {
 	fmt.Printf(format, args...)
 }
+
+// A method whose advised name is a pointer-receiver method of its type is
+// skipped: the lookup is addressable.
+type ptrRecv struct{}
+
+func (ptrRecv) Pt(format string, args ...any) {
+	fmt.Printf(format, args...)
+}
+
+func (*ptrRecv) Ptf() {}
+
+// A function whose advised name a nested scope declares is skipped: the local
+// would hide the renamed function at its call.
+func relay(format string, args ...any) {
+	fmt.Printf(format, args...)
+}
+
+func Run() {
+	relayf := func(format string, args ...any) { fmt.Printf(format, args...) }
+	relay("x %d", 1)
+	relayf("y")
+}

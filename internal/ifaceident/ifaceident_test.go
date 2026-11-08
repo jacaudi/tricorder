@@ -145,3 +145,69 @@ func G[X any]() {}
 		t.Errorf("Declared names after break at A = %v, want %v", got, want)
 	}
 }
+
+func TestLocalMethods(t *testing.T) {
+	const src = `package p
+
+type A interface{ Do(n int) }
+
+type B interface {
+	A
+	Other()
+}
+
+type G[T any] interface{ Do(v T) }
+
+type C interface{ Do(s string) }
+
+type S struct{}
+
+func (S) Do(n int) {}
+
+func (S) Lone() {}
+
+func Do(n int) {}
+`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := new(types.Config).Check("p", fset, []*ast.File{f}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := pkg.Scope().Lookup("S").Type().(*types.Named)
+	do, okDo := pkg.Scope().Lookup("Do").(*types.Func)
+	if !ok || !okDo {
+		t.Fatal("S is not a named type or Do is not a function")
+	}
+	tests := []struct {
+		fn   *types.Func
+		want int
+	}{
+		// A's Do, B's (the embedded A's, so the same one) and G's, not C's.
+		{s.Method(0), 3},
+		{s.Method(1), 0},
+		// A function is never fixed by an interface.
+		{do, 0},
+	}
+	for _, tt := range tests {
+		got := 0
+		for range LocalMethods(pkg, tt.fn) {
+			got++
+		}
+		if got != tt.want {
+			t.Errorf("LocalMethods(%s) yielded %d methods, want %d", tt.fn.FullName(), got, tt.want)
+		}
+	}
+	// Stopping early stops the walk.
+	n := 0
+	for range LocalMethods(pkg, s.Method(0)) {
+		n++
+		break
+	}
+	if n != 1 {
+		t.Errorf("LocalMethods yielded %d methods before break, want 1", n)
+	}
+}

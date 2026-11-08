@@ -35,6 +35,18 @@ func Local(pkg *types.Package, fn *types.Func) bool {
 	return fn.Signature().Recv() != nil && matches(pkg.Scope(), fn, false)
 }
 
+// LocalMethods yields the method of each interface type declared at package
+// level in pkg that fn, a method, matches by name and signature, receiver
+// excluded; Local holds exactly when it yields one. The method set counts, so a
+// method an interface embeds is yielded as the embedded interface's own, and so
+// do type parameters, as for Foreign.
+func LocalMethods(pkg *types.Package, fn *types.Func) iter.Seq[*types.Func] {
+	if fn.Signature().Recv() == nil {
+		return func(func(*types.Func) bool) {}
+	}
+	return matched(pkg.Scope(), fn, false)
+}
+
 // Fixed reports whether fn's name and signature are fixed by something other
 // than fn's own package: an interface the package imports declares them
 // (Foreign), or fn is a concrete method and an interface declared in the
@@ -83,26 +95,41 @@ func overrides(recv types.Type, fn *types.Func) bool {
 // level in sc has fn's name and signature, receiver excluded. With
 // exportedOnly, an interface whose name is not exported is skipped.
 func matches(sc *types.Scope, fn *types.Func, exportedOnly bool) bool {
-	for _, name := range sc.Names() {
-		obj, ok := sc.Lookup(name).(*types.TypeName)
-		if !ok || exportedOnly && !obj.Exported() {
-			continue
-		}
-		iface, ok := obj.Type().Underlying().(*types.Interface)
-		if !ok {
-			continue
-		}
-		var tparams *types.TypeParamList
-		if named, ok := obj.Type().(*types.Named); ok {
-			tparams = named.TypeParams()
-		}
-		for m := range iface.Methods() {
-			if m.Name() == fn.Name() && sameSignature(m.Type(), fn.Type(), tparams) {
-				return true
+	for range matched(sc, fn, exportedOnly) {
+		return true
+	}
+	return false
+}
+
+// matched yields, once per interface type declared at package level in sc
+// (exported ones only with exportedOnly), the method of its method set that has
+// fn's name and signature, receiver excluded. A method an interface embeds is
+// the embedded interface's own, so two interfaces can yield the same method.
+func matched(sc *types.Scope, fn *types.Func, exportedOnly bool) iter.Seq[*types.Func] {
+	return func(yield func(*types.Func) bool) {
+		for _, name := range sc.Names() {
+			obj, ok := sc.Lookup(name).(*types.TypeName)
+			if !ok || exportedOnly && !obj.Exported() {
+				continue
+			}
+			iface, ok := obj.Type().Underlying().(*types.Interface)
+			if !ok {
+				continue
+			}
+			var tparams *types.TypeParamList
+			if named, ok := obj.Type().(*types.Named); ok {
+				tparams = named.TypeParams()
+			}
+			for m := range iface.Methods() {
+				if m.Name() == fn.Name() && sameSignature(m.Type(), fn.Type(), tparams) {
+					if !yield(m) {
+						return
+					}
+					break
+				}
 			}
 		}
 	}
-	return false
 }
 
 // sameSignature reports whether the interface method type want has fn's type

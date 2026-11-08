@@ -21,6 +21,8 @@ var _ = strs.ToUpper
 
 func Run() {}
 
+func _() {}
+
 func Other() {}
 
 func Outer() {
@@ -86,4 +88,18 @@ func Outer() {
 			}
 		})
 	}
+
+	// A blank function is never declared in a scope, so it has no parent and
+	// nothing to collide with.
+	t.Run("blank-function", func(t *testing.T) {
+		for id, obj := range info.Defs {
+			if fn, ok := obj.(*types.Func); ok && id.Name == "_" {
+				if Collides(pkg, fn, "Other") {
+					t.Error("Collides(blank function) = true, want false")
+				}
+				return
+			}
+		}
+		t.Fatal("no definition of the blank function")
+	})
 }

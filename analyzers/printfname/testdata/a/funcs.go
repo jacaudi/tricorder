@@ -1,11 +1,6 @@
 package a
 
-import (
-	"errors"
-	"fmt"
-)
-
-const msg = "x"
+import "fmt"
 
 // A printf wrapper whose name lacks f is reported.
 func Logw(format string, args ...any) { // want `^Logw is a printf wrapper; end its name with f \(Uber: naming printf style functions\)$`
@@ -47,8 +42,13 @@ func Generic[T any](v T, format string, args ...any) { // want `^Generic is a pr
 	fmt.Printf(format, args...)
 }
 
-// A capital F is not the suffix printf's analyzer reads.
-func LogF(format string, args ...any) { // want `^LogF is a printf wrapper; end its name with f \(Uber: naming printf style functions\)$`
+// A capital F is not the suffix printf's analyzer reads, and Logf is taken.
+func LogF(format string, args ...any) {
+	fmt.Printf(format, args...)
+}
+
+// A capital F is reported when the lower-case name is free.
+func AlertF(format string, args ...any) { // want `^AlertF is a printf wrapper; end its name with f \(Uber: naming printf style functions\)$`
 	fmt.Printf(format, args...)
 }
 
@@ -67,4 +67,7 @@ var quiet = func(format string, args ...any) {
 	fmt.Printf(format, args...)
 }
 
-var _ = errors.New(msg)
+// A blank function is never declared in a scope; nothing is reported.
+func _(format string, args ...any) {
+	fmt.Printf(format, args...)
+}

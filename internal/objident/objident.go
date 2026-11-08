@@ -142,10 +142,14 @@ func calleeName(fun ast.Expr) *ast.Ident {
 // would hide or be hidden by it. For a local only the nested scopes that end
 // after obj's position count, so a name in an earlier unrelated scope does
 // not. For a package-level object every nested scope counts, the file scopes,
-// and with them each file's imports, among them. obj must have a parent scope:
-// a method or a struct field has none.
+// and with them each file's imports, among them. obj must have a parent scope,
+// which a method and a struct field lack and Collides does not support; a
+// blank function lacks one too, has nothing to collide with, and reports false.
 func Collides(pkg *types.Package, obj types.Object, name string) bool {
 	sc := obj.Parent()
+	if sc == nil {
+		return false
+	}
 	if _, found := sc.LookupParent(name, token.NoPos); found != nil {
 		return true
 	}

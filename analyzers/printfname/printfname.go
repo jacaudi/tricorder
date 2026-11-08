@@ -2,6 +2,7 @@ package printfname
 
 import (
 	"errors"
+	"go/ast"
 	"go/types"
 	"strings"
 
@@ -31,11 +32,17 @@ A method whose name and signature something else fixes is skipped
 (ifaceident.Fixed): an interface declared in an imported package, for a
 concrete method an interface declared in the package, so the violation is
 reported once, at the interface (D213), and a method of the same name and
-signature promoted from an embedded field, which the method overrides. A
-function or method is also skipped when the advised name (its own followed by
-f) is already declared, so following the advice never fails to compile: in the
-package scope or as a file's import for a function, or as a field or method,
-promoted ones included, of the receiver type for a method (D135).
+signature promoted from an embedded field, which the method overrides. printf
+classifies an interface's method only in a go1.26 file and only when the package
+assigns an implementer to the interface, so a method of a named interface is
+also reported when a concrete method of the package that the interface fixes
+(ifaceident.LocalMethods) is a wrapper; each interface method is reported once,
+a method an interface embeds where it is declared. A function or method is also
+skipped when the advised name (its own followed by f, or for a trailing F the
+name with a lower-case f) is already declared, so following the advice never
+fails to compile: as objident.Collides finds it for a function (in the package,
+a file's imports or a nested scope), or as a field or method, promoted ones
+included, of the receiver type for a method (D135).
 
 Known false positive (D153): a function whose name is chosen to match something
 outside the package, such as a plugin's exported symbol; suppress with
@@ -52,13 +59,12 @@ func run(pass *analysis.Pass) (any, error) {
 	if !ok {
 		return nil, errors.New("printf analyzer result missing")
 	}
-	for _, f := range scope.Files(pass, true) {
+	files := scope.Files(pass, true)
+	implemented := implementedBy(pass, res, files)
+	for _, f := range files {
 		for name := range ifaceident.Declared(f) {
 			fn, ok := pass.TypesInfo.Defs[name].(*types.Func)
-			if !ok || strings.HasSuffix(name.Name, "f") {
-				continue
-			}
-			if kind := res.Kind(fn); kind != printf.KindPrintf && kind != printf.KindErrorf {
+			if !ok || name.Name == "_" || strings.HasSuffix(name.Name, "f") || !wrapper(res, fn) && !implemented[fn] {
 				continue
 			}
 			if ifaceident.Fixed(pass.Pkg, fn) || taken(pass.Pkg, fn) {
@@ -70,15 +76,53 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
+// wrapper reports whether printf classifies fn as a printf or errorf wrapper.
+// A print wrapper has no format, so its name has no f to end in.
+func wrapper(res *printf.Result, fn *types.Func) bool {
+	kind := res.Kind(fn)
+	return kind == printf.KindPrintf || kind == printf.KindErrorf
+}
+
 // taken reports whether fn's advised name, its own followed by f, is already
 // declared where fn is: for a function, as objident.Collides finds it (in the
 // package, a file's imports or a nested scope), or, for a method, as a field or
-// method of the receiver type, promoted ones included.
+// method of the receiver type, promoted ones included. A trailing F counts as
+// the f, so LogF is also checked against Logf.
 func taken(pkg *types.Package, fn *types.Func) bool {
-	name := fn.Name() + "f"
-	if recv := fn.Signature().Recv(); recv != nil {
-		obj, _, _ := types.LookupFieldOrMethod(recv.Type(), true, pkg, name)
-		return obj != nil
+	names := []string{fn.Name() + "f"}
+	if stem, ok := strings.CutSuffix(fn.Name(), "F"); ok {
+		names = append(names, stem+"f")
 	}
-	return objident.Collides(pkg, fn, name)
+	for _, name := range names {
+		if recv := fn.Signature().Recv(); recv != nil {
+			if obj, _, _ := types.LookupFieldOrMethod(recv.Type(), true, pkg, name); obj != nil {
+				return true
+			}
+		} else if objident.Collides(pkg, fn, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// implementedBy returns the methods of the package's named interfaces that a
+// wrapper declared in files, a method the interface fixes, implements.
+// printf classifies an interface's method only in a go1.26 file and only when
+// the package assigns an implementer to the interface; a concrete wrapper that
+// an interface fixes is skipped by run, so without this the violation would be
+// reported nowhere.
+func implementedBy(pass *analysis.Pass, res *printf.Result, files []*ast.File) map[*types.Func]bool {
+	implemented := map[*types.Func]bool{}
+	for _, f := range files {
+		for name := range ifaceident.Declared(f) {
+			fn, ok := pass.TypesInfo.Defs[name].(*types.Func)
+			if !ok || !wrapper(res, fn) {
+				continue
+			}
+			for m := range ifaceident.LocalMethods(pass.Pkg, fn) {
+				implemented[m] = true
+			}
+		}
+	}
+	return implemented
 }
