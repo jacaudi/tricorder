@@ -279,7 +279,8 @@ func TestMusttagCoversViperMethods(t *testing.T) {
 }
 
 // upstreamLines lints a copy of the upstream fixture module and its nested
-// up124 module with the full baseline config and returns the golden lines.
+// up124 module with the baseline config, pkgdocfile disabled (D222), and
+// returns the golden lines.
 func upstreamLines(t *testing.T) []string {
 	t.Helper()
 	dir := copyModule(t, "upstream")
