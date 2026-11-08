@@ -8,5 +8,5 @@ type Status interface {
 
 // Getter is a generic exported interface.
 type Getter[T any] interface {
-	GetValue() T // // want `^GetValue has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+	GetValue() T // want `^GetValue has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
 }

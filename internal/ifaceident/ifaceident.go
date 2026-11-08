@@ -56,7 +56,7 @@ func Fixed(pkg *types.Package, fn *types.Func) bool {
 // field, at any depth. The lookup is addressable, so a pointer-receiver method
 // of an embedded value counts.
 func overrides(recv types.Type, fn *types.Func) bool {
-	if ptr, ok := recv.(*types.Pointer); ok {
+	if ptr, ok := types.Unalias(recv).(*types.Pointer); ok {
 		recv = ptr.Elem()
 	}
 	st, ok := recv.Underlying().(*types.Struct)

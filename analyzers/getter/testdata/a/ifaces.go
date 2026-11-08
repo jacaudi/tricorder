@@ -110,13 +110,13 @@ var _ Producer[int] = intProducer{}
 // A result the instantiation cannot bind is not the interface's signature.
 type stringProducer struct{}
 
-func (stringProducer) GetProduct() (int, string) { return 0, "" } // // want `^GetProduct has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+func (stringProducer) GetProduct() (int, string) { return 0, "" } // want `^GetProduct has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
 
 // A generic interface with a result and a parameter, implemented by a concrete type.
 type User struct{}
 
 type Store[T any] interface {
-	GetByID(id string) (T, error) // // want `^GetByID has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+	GetByID(id string) (T, error) // want `^GetByID has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
 }
 
 type userStore struct{}
@@ -127,13 +127,13 @@ var _ Store[User] = userStore{}
 
 type badStore struct{}
 
-func (badStore) GetByID(id string) (User, int) { return User{}, 0 } // // want `^GetByID has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+func (badStore) GetByID(id string) (User, int) { return User{}, 0 } // want `^GetByID has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
 
 // A concrete method overrides one promoted from an embedded field: renaming it
 // would still compile, through the promoted method, and skip the override.
 type client struct{}
 
-func (*client) GetRepo(name string) string { return name } // // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+func (*client) GetRepo(name string) string { return name } // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
 
 type cached struct{ *client }
 
@@ -146,9 +146,16 @@ func (cachedValue) GetRepo(name string) string { return name }
 // A method of the same name with another signature overrides nothing.
 type renamed struct{ *client }
 
-func (renamed) GetRepo(name string, n int) string { return name } // // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+func (renamed) GetRepo(name string, n int) string { return name } // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
 
 // A named field promotes nothing.
 type holds struct{ c *client }
 
-func (holds) GetRepo(name string) string { return name } // // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+func (holds) GetRepo(name string) string { return name } // want `^GetRepo has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+
+// A receiver written as an alias for a pointer is still the pointer.
+type clientHolder struct{ *client }
+
+type clientHolderPtr = *clientHolder
+
+func (h clientHolderPtr) GetRepo(name string) string { return name }

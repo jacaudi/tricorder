@@ -53,3 +53,14 @@ type count int
 func (count) Total() int { return 0 } // want `^not fixed$`
 
 func (*count) Add(n int) {} // want `^not fixed$`
+
+// A receiver written as an alias for a pointer is still the pointer.
+type inner struct{}
+
+func (*inner) Hello() int { return 0 } // want `^not fixed$`
+
+type outer struct{ *inner }
+
+type outerPtr = *outer
+
+func (o outerPtr) Hello() int { return 1 } // want `^fixed$`
