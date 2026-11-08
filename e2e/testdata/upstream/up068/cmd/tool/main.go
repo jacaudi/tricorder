@@ -1,4 +1,4 @@
-// Command tool defines its flags in package main under cmd/, which GD#flags
+// Tool defines its flags in package main under cmd/, which GD#flags
 // allows: a positive control for the flags-in-main-only exemption (UP-68).
 package main
 

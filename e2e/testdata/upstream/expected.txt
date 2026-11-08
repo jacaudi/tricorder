@@ -214,6 +214,7 @@ tricorder/boundarycopy up084/snapshot.go:15
 tricorder/boundarycopy up084/up084.go:11
 tricorder/chandir up063/up063.go:10
 tricorder/chandir up063/up063.go:5
+tricorder/cmddoc up028/mainform/main.go:1
 tricorder/cobractx up054/cmd/up054.go:15
 tricorder/constbytes up110/up110.go:9
 tricorder/ctxerr up055/up055.go:7

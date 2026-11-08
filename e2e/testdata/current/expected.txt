@@ -7,6 +7,7 @@ boundarycopy: boundarycopy.go:10
 buildererr: buildererr.go:13
 chandir: chan.go:3
 clearloop: clearloop.go:5
+cmddoc: cmd/cmddoc/doc.go:1
 cmpor: cmpor.go:5
 cobractx: cobractx.go:15
 cobrahelp: cobra.go:6

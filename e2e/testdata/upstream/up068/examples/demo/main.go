@@ -1,4 +1,4 @@
-// Command demo defines its flags in an examples/ program (design D24): a
+// Demo defines its flags in an examples/ program (design D24): a
 // positive control for the flags-in-main-only exemption (UP-68).
 package main
 

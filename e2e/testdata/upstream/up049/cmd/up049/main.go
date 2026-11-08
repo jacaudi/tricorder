@@ -1,4 +1,4 @@
-// Command up049 plants more than one exit in main (UP-49).
+// Up049 plants more than one exit in main (UP-49).
 package main
 
 import (

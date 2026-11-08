@@ -1,4 +1,4 @@
-// Command up050 plants exits that skip pending defers (UP-50).
+// Up050 plants exits that skip pending defers (UP-50).
 package main
 
 import (
