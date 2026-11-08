@@ -36,7 +36,7 @@ The message names the method, not a suggested name: Close plus er is not
 Closer, so an agent noun built from the method is the author's to choose.
 
 Known false positives (D153): role nouns in the standard library's style (fs.FS,
-rand.Source) and a one-method interface for a sealed set (a Node with a
+rand.Source, a Clock) and a one-method interface for a sealed set (a Node with a
 node method); suppress with //nolint:tricorder // ifacename: <why>.
 
 (Effective Go: interface names)`,

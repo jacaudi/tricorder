@@ -17,7 +17,8 @@ func TestGo(t *testing.T) {
 		{"directive-in-doc-group", "package p\n\n// S is text.\n//\n//go:embed data.txt\nvar s string\n", "embed", true},
 		{"directive-far-from-decl", "package p\n\n//go:embed data.txt\n\nvar s string\n", "embed", true},
 		// ast.ParseDirective, as go/build, splits the name at any space; cmd/compile
-		// accepts only a space, so a tab is a build error the caller sees anyway.
+		// accepts only a space and ignores the tab form, so it is no build error and
+		// the variable stays empty; the directive counts here as go/build counts it.
 		{"directive-tab-before-args", "package p\n\n//go:embed\tdata.txt\nvar s string\n", "embed", true},
 		{"directive-without-args", "package p\n\n//go:embed\nvar s string\n", "embed", true},
 		{"indented-in-func", "package p\n\nfunc f() {\n\t//go:embed data.txt\n\tvar s string\n\t_ = s\n}\n", "embed", true},

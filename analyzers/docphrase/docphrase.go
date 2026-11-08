@@ -58,9 +58,8 @@ var (
 	// inlineDeprecation is a notice that follows a sentence end on its line.
 	inlineDeprecation = regexp.MustCompile(`\. Deprecated: `)
 	// directive matches a //-comment's text (less the //) that go/doc drops
-	// from a doc: go/ast's isDirective, which is not exported, without
-	// its //line form, which a doc comment does not carry.
-	directive = regexp.MustCompile(`^(?:(?:extern|export) |[a-z0-9]+:[a-z0-9])`)
+	// from a doc: go/ast's isDirective, which is not exported, exactly.
+	directive = regexp.MustCompile(`^(?:(?:line|extern|export) |[a-z0-9]+:[a-z0-9])`)
 )
 
 func run(pass *analysis.Pass) (any, error) {

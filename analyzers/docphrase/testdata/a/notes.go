@@ -61,5 +61,11 @@ func markers() {
 	// see TODO: a marker not at the line start.
 	// A line that mentions BUG: in its middle.
 	/* TODO: */
+	// TODO:	
+	// TODO: 
+	/* TODO:   */
+	/*
+	 * FIXME:	
+	 */
 	/* TODO(uid): has an owner. */
 }

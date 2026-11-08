@@ -42,7 +42,10 @@ alias for either, is an HTTP GET handler and is skipped.
 
 Known false positives (D153): an HTTP GET client helper (getPage, getBody; Google
 style: "e.g. an HTTP GET" is exempt, but only handlers are recognised), and a Get
-prefix that is the operation itself (a key-value store's GetKey); suppress with
+prefix that is the operation itself (a key-value store's GetKey), and a
+consumer-side interface that mirrors the methods of an imported concrete type
+(an s3.Client's GetObject): the skip sees only imported interfaces, so the
+interface's own method is reported. Suppress with
 //nolint:tricorder // getter: <why>.
 
 (Effective Go: getters; Google style: getters)`,

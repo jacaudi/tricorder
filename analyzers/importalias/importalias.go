@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/pathident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
@@ -34,7 +35,8 @@ element), _ and . are not renames.
    identifier in the file, whose alias does not end in pkg: call it urlpkg.
 3. A rename that no allowance covers: drop the alias. A rename is allowed when
    (1) the package's name collides in the file with another import's local or
-   package name, or with a package-level declaration; (2) the package's name
+   package name, with a package-level declaration, or with a predeclared
+   identifier the file uses (len, new), which the import would hide; (2) the package's name
    differs from the import path's last element (a /vN or .vN suffix does not
    count); (3) the name is declared as a local identifier in the file, in which
    case report 2 applies; (4) the same alias is used for the path in another
@@ -43,6 +45,11 @@ element), _ and . are not renames.
    parameters and results of an interface method or func type are not local
    identifiers: they scope over no code. A spec gets at most one of reports 2
    and 3.
+
+Known false positives (D153): a pkg-suffix rename (report 2) that says more than
+the collision with a local name, such as sdklog or otellog beside a local log;
+the style guide says "preferred", not "must". Suppress with
+//nolint:tricorder // importalias: <why>.
 
 Known limitation: with test files off (run.tests: false, go vet, a bare
 single checker) a package-level declaration made only by an in-package _test.go
@@ -104,6 +111,7 @@ func fileRenames(pass *analysis.Pass, f *ast.File) []*renamed {
 			continue
 		}
 		collides := pass.Pkg.Scope().Lookup(b.name) != nil ||
+			usesPredeclared(pass.TypesInfo, f, b.name) ||
 			slices.ContainsFunc(bindings, func(o binding) bool {
 				return o.spec != b.spec && (o.local == b.name || o.name == b.name)
 			})
@@ -119,6 +127,18 @@ func fileRenames(pass *analysis.Pass, f *ast.File) []*renamed {
 		})
 	}
 	return out
+}
+
+// usesPredeclared reports whether f uses the predeclared identifier name, which
+// an import of that name would hide: dropping the alias would break the build.
+func usesPredeclared(info *types.Info, f *ast.File, name string) bool {
+	found := false
+	ast.Inspect(f, func(n ast.Node) bool {
+		id, ok := n.(*ast.Ident)
+		found = found || ok && objident.Predeclared(info, id, name)
+		return !found
+	})
+	return found
 }
 
 // pkgName returns the package name s binds, or nil when it binds none.

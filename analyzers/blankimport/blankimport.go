@@ -21,8 +21,8 @@ in a non-test file of a package other than main → one diagnostic at the import
 spec. The exceptions are _ "embed" in a file with a //go:embed directive and
 _ "unsafe" in a file with a //go:linkname directive: moving either breaks the
 build. A comment above an ungrouped import declaration is the declaration's
-doc, not the spec's, and revive blank-imports reports that import; so does it
-report every uncommented one, so neither is reported here. Generated files are
+doc, not the spec's, and revive blank-imports reports that import and owns every
+uncommented one, so neither is reported here. Generated files are
 skipped. Test files are not read.
 
 (Google style: blank imports)`,

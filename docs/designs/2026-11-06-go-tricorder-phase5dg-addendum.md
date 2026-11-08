@@ -746,11 +746,15 @@ code is authoritative where the text above differs.
   variables are *missing*, so a `cmddoc` current case declares them.
 - **§5.13 `cmddoc`:** the command name is the go command's binary name: the last element of the
   import path, with a `vN` major-version element replaced by the one before it
-  (`exeFromImportPath`); the directory is used only for `command-line-arguments`. The first word
+  (`exeFromImportPath`); the directory is used only for `command-line-arguments`. The
+  `/vN` test is `pathident.IsMajorVersion`, cmd/go's `isVersionElement` (N of 2 or more, no
+  leading zero: `v02` is a name), shared with `importalias`. The first word
   is compared after trailing punctuation is trimmed ("Asm, typically invoked as …").
 - **§5.14 `docphrase`:** UP-29 also checks documented interface methods. UP-30 skips directive
   lines (`//nolint:…`) inside a doc, as go/doc does. UP-31 strips one leading `*` from block-comment
-  lines.
+  lines. The directive test is go/ast's `isDirective` exactly,
+  `//line ` included. A note whose body is only whitespace (`// TODO:` then a space, tab or
+  no-break space) is not a note.
 - **§5.15 `ctorname`:** the EG-N6 message is used only when the package exports exactly one type
   and it is named after the package; any other empty rest gets the UP-13 message with `New`. A
   constructor is skipped when the advised name would collide (`objident.Collides`, shared with
@@ -763,7 +767,15 @@ code is authoritative where the text above differs.
   name can see after its declaration, or (for package-level names) in any file scope, imports
   included; `Error() string` is skipped. A method implementing a same-package interface method
   whose name repeats the type, and a word that names the result type (`TLSConfig() *tls.Config`),
-  are known false positives.
+  are known false positives. A method is
+  also skipped when the rename its message asks for cannot be followed (D135): the name left
+  once the type's words are dropped is empty (`(c *Config) Config`, `Error() string` on
+  `Error`, which replaces the `Error() string` special case), is a keyword or not an
+  identifier, or is already a field or method of the receiver, promoted ones included
+  (`WriteConfigTo` when `WriteTo` exists); for an alias the next name is tried when dropping
+  the first collides. UP-15 judges every predeclared basic type by its own name (`Uint8`,
+  `Complex128`); short forms exist only for `string` (`Str`), the signed ints (`Int`) and the
+  floats (`Float`).
 - **§5.19–§5.20 `getter`, `canonmethod`:** the shared skip is `ifaceident.Fixed`: Foreign, Local
   on concrete methods only, or a concrete method that overrides a method promoted from an embedded
   field (renaming it would silently un-override). Generic interfaces match by unifying their type
@@ -771,7 +783,9 @@ code is authoritative where the text above differs.
   go/types writes them, relative to the package, and its `ToString` message asks for
   `String() string`. Measured getter churn after the override skip: 2/3/15 p.
 - **§5.21 `ifacename`:** the `er`/`or` ending is case-sensitive; `error` ends in `or`, so it is not
-  a false positive (D211's text says it is). Sealed marker interfaces (`Node{node()}`) are reported.
+  a false positive (D211's text says it is). Sealed marker interfaces (`Node{node()}`) are reported. An
+  option interface (`optionident.IsOption`: Uber's `type Option interface{ apply(*options) }`)
+  is skipped.
 - **§5.22 `printfname`:** methods `ifaceident.Fixed` covers are skipped; a named-interface method is
   reported when printf classifies it or when a same-package method it fixes is a wrapper (printf
   classifies interface methods only in go1.26 files with an in-package conversion). A wrapper is
@@ -779,12 +793,16 @@ code is authoritative where the text above differs.
   churn: 1/1/0 (goprintffuncname's fleet-cli hit included).
 - **§5.23 `importalias`:** parameters and results of a bodiless function type or interface method
   are not D215 (3) locals. Measured UP-22 churn after D215: 5/3/2 p, 8/1/2 t; of the pack's 19
-  OpenTelemetry hits 17 remain, (4) covers 2 and (1) none.
+  OpenTelemetry hits 17 remain, (4) covers 2 and (1) none. A package name that is a predeclared
+  identifier the file uses (`len`, `new`) counts as a D215 (1) collision, since dropping the
+  alias would hide the builtin and break the build. The `/vN` element test is shared with
+  `cmddoc` (`pathident.IsMajorVersion`): `v02` is not a version element, as in cmd/go.
 - **§5.24 `blankimport`:** only the import spec's own comments count (an ungrouped import's
   declaration doc is revive `blank-imports`' finding); `_ "unsafe"` in a file with a
   `//go:linkname` directive is exempt (the compiler requires it). Directive detection is shared
   with `mustcall` in `internal/dirident`. revive skips an uncommented blank import that follows
   another, so a group whose first import is commented hides the rest until it is fixed.
+- **§5.25 `examplefile`:** a function with type parameters is skipped, like one with parameters or results.
 - **§6.2 (D185):** "another rule's golden line" means another tricorder rule's: `//nolint:tricorder`
   leaves other linters' lines in place (`up073/up073.go:5`).
 
