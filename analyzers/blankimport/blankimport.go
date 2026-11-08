@@ -2,18 +2,12 @@ package blankimport
 
 import (
 	"go/ast"
-	"strings"
+	"strconv"
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/dirident"
 	"github.com/jacaudi/tricorder/internal/scope"
-)
-
-const (
-	// embedPath is the one blank import a library may need: go:embed requires it.
-	embedPath = `"embed"`
-	// embedDirective starts a //go:embed directive; go requires a space or tab after it.
-	embedDirective = "//go:embed"
 )
 
 // Analyzer reports a commented blank import in a non-test file of a package
@@ -22,13 +16,14 @@ var Analyzer = &analysis.Analyzer{
 	Name: "blankimport",
 	Doc: `reports a commented blank import in a library package
 
-A blank import (_ "path") that has a doc comment or a line comment, in a
-non-test file of a package other than main → one diagnostic at the import
-spec. A comment above an ungrouped import declaration counts as the spec's
-doc comment; a comment above a parenthesised group does not. The exception is
-_ "embed" in a file with a //go:embed directive. An uncommented blank import
-is revive blank-imports' and is not reported. Generated files are skipped.
-Test files are not read.
+A blank import (_ "path") that has a doc comment or a line comment of its own,
+in a non-test file of a package other than main → one diagnostic at the import
+spec. The exceptions are _ "embed" in a file with a //go:embed directive and
+_ "unsafe" in a file with a //go:linkname directive: moving either breaks the
+build. A comment above an ungrouped import declaration is the declaration's
+doc, not the spec's, and revive blank-imports reports that import; so does it
+report every uncommented one, so neither is reported here. Generated files are
+skipped. Test files are not read.
 
 (Google style: blank imports)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-blankimport",
@@ -40,21 +35,14 @@ func run(pass *analysis.Pass) (any, error) {
 		if f.Name.Name == "main" {
 			continue
 		}
-		for _, d := range f.Decls {
-			gd, ok := d.(*ast.GenDecl)
-			if !ok {
+		for _, imp := range f.Imports {
+			if !isBlank(imp) || imp.Doc == nil && imp.Comment == nil {
 				continue
 			}
-			for _, spec := range gd.Specs {
-				imp, ok := spec.(*ast.ImportSpec)
-				if !ok || !isBlank(imp) || !commented(gd, imp) {
-					continue
-				}
-				if imp.Path.Value == embedPath && hasEmbedDirective(f) {
-					continue
-				}
-				pass.Reportf(imp.Pos(), "blank import of %s in a library package; move it to package main or a test (Google style: blank imports)", imp.Path.Value)
+			if exempt(f, imp) {
+				continue
 			}
+			pass.Reportf(imp.Pos(), "blank import of %s in a library package; move it to package main or a test (Google style: blank imports)", imp.Path.Value)
 		}
 	}
 	return nil, nil
@@ -65,21 +53,19 @@ func isBlank(imp *ast.ImportSpec) bool {
 	return imp.Name != nil && imp.Name.Name == "_"
 }
 
-// commented reports whether imp carries a doc or line comment. The parser
-// leaves a comment above an ungrouped import declaration on the declaration,
-// so for one spec without parentheses that comment is the spec's doc.
-func commented(gd *ast.GenDecl, imp *ast.ImportSpec) bool {
-	return imp.Doc != nil || imp.Comment != nil || (!gd.Lparen.IsValid() && gd.Doc != nil)
-}
-
-// hasEmbedDirective reports whether f has a //go:embed directive.
-func hasEmbedDirective(f *ast.File) bool {
-	for _, cg := range f.Comments {
-		for _, c := range cg.List {
-			if rest, ok := strings.CutPrefix(c.Text, embedDirective); ok && (strings.HasPrefix(rest, " ") || strings.HasPrefix(rest, "\t")) {
-				return true
-			}
-		}
+// exempt reports whether imp is a blank import its file cannot do without:
+// "embed" for a //go:embed directive (a string or []byte variable needs it),
+// "unsafe" for a //go:linkname directive. Moving either breaks the build.
+func exempt(f *ast.File, imp *ast.ImportSpec) bool {
+	path, err := strconv.Unquote(imp.Path.Value)
+	if err != nil {
+		return false
+	}
+	switch path {
+	case "embed":
+		return dirident.Go("embed", f.Comments...)
+	case "unsafe":
+		return dirident.Go("linkname", f.Comments...)
 	}
 	return false
 }

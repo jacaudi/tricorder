@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/types/typeutil"
 
+	"github.com/jacaudi/tricorder/internal/dirident"
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/panicident"
@@ -208,7 +209,7 @@ func embeddedVars(pass *analysis.Pass) map[types.Object]bool {
 				if !gen.Lparen.IsValid() {
 					doc = gen.Doc
 				}
-				if embeds(doc) {
+				if dirident.Go("embed", doc) {
 					for _, name := range vs.Names {
 						vars[pass.TypesInfo.Defs[name]] = true
 					}
@@ -217,15 +218,4 @@ func embeddedVars(pass *analysis.Pass) map[types.Object]bool {
 		}
 	}
 	return vars
-}
-
-// embeds reports whether doc holds a //go:embed directive.
-func embeds(doc *ast.CommentGroup) bool {
-	if doc == nil {
-		return false
-	}
-	return slices.ContainsFunc(doc.List, func(c *ast.Comment) bool {
-		d, ok := ast.ParseDirective(c.Pos(), c.Text)
-		return ok && d.Tool == "go" && d.Name == "embed"
-	})
 }
