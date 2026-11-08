@@ -267,6 +267,10 @@ tricorder/logandreturn up044/up044.go:13
 tricorder/mainexit up049/cmd/up049/main.go:14
 tricorder/mustcall up019/up019.go:25
 tricorder/mutexfield up057/up057.go:19
+tricorder/namecase up004/up004.go:7
+tricorder/namecase up005/up005.go:17
+tricorder/namecase up005/up005.go:27
+tricorder/namecase up005/up005.go:28
 tricorder/nocopy up058/up058.go:30
 tricorder/optionstyle up083/up083.go:19
 tricorder/optionstyle up083/up083.go:19

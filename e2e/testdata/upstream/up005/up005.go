@@ -21,3 +21,10 @@ func IosVersion() int { return 6 } // UP-5: iOS
 
 // GrpcPort returns a constant.
 func GrpcPort() int { return 7 } // UP-5: gRPC
+
+// Ports returns the default ports.
+func Ports() int {
+	grpcServer := 1 // UP-5: unexported gRPC (want gRPCServer)
+	iosVersion := 2 // UP-5: unexported iOS (want iOSVersion)
+	return grpcServer + iosVersion
+}

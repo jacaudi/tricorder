@@ -59,6 +59,7 @@ mainexit: cmd/mainexit/main.go:16
 minmaxloop: minmaxloop.go:5
 mustcall: mustcall.go:6
 mutexfield: mutexfield.go:7
+namecase: namecase.go:3
 newval: gated.go:20
 newval: gated.go:7
 nocopy: nocopy.go:7
