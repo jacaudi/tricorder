@@ -454,7 +454,7 @@ was mapped.
 | UP-14 | Method name doesn't repeat the receiver type; function name doesn't repeat param/result names | GB#avoid-repetition | — (name repeats receiver, param or result type) | GAP | P5 |
 | UP-15 | Variable name doesn't repeat its type (`nameString`, `primaryProject *Project`) | GD#repetitive-with-type | — (variable name repeats its type) | GAP | P5 |
 | UP-16 | Don't shadow predeclared identifiers (`len`, `error`, `new`, `string`, …) | U#avoid-using-built-in-names | gocritic `builtinShadow`, `builtinShadowDecl` | ENFORCED | P2 |
-| UP-17 | Local variables don't shadow imported package names (`url`, `path`); package names avoid common variable names | GB#shadowing, GD#package-names | revive `import-shadowing`; gocritic `importShadow` — missing: package named like a common variable (P5) | PARTIAL | P5 |
+| UP-17 | Local variables don't shadow imported package names (`url`, `path`); package names avoid common variable names | GB#shadowing, GD#package-names | revive `import-shadowing`, `package-naming` (user-defined-bad-names, D206); gocritic `importShadow` | ENFORCED | P5 |
 | UP-18 | Error variables prefixed `Err`/`err`; error types end in `Error` | U#error-naming | errname; revive `error-naming`; staticcheck `ST1012` | ENFORCED | P2 |
 | UP-19 | Functions that stop the program on error are named `Must*`, and are called only at package init or in tests | GD#must-functions | tricorder `libpanic` (a panicking function is named `Must*`), `mustcall` (`Must*` called only at package init, in `main`, or in tests) | ENFORCED | P5 |
 | UP-20 | Printf-style wrappers have names ending in `f` | U#naming-printf-style-functions | goprintffuncname — missing: value-returning wrappers (P5) | PARTIAL | P5 |

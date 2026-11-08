@@ -188,11 +188,12 @@ linters:
         - name: receiver-naming
           arguments:
             - max-length: 2
-        # UP-10 (GD#package-names): no uninformative package names.
+        # UP-10, UP-17 (GD#package-names): no uninformative package names, and none named like a
+        # common variable (D206; path and url stay off, they are std names).
         - name: package-naming
           arguments:
             - check-extra-bad-name: true
-              user-defined-bad-names: [utility, helper, lib, model, testhelper]
+              user-defined-bad-names: [utility, helper, lib, model, testhelper, count, user, name, value, item, data, result, buf, key, msg, req, resp]
         # UP-21 (GD#import-renaming): import aliases follow package-name rules.
         - name: import-alias-naming
         # UP-22 (CRC#imports): no alias that repeats the package name.

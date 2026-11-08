@@ -144,6 +144,7 @@ revive/package-naming up010/testhelper/testhelper.go:2
 revive/package-naming up010/types/types.go:2
 revive/package-naming up010/util/util.go:2
 revive/package-naming up010/utility/utility.go:2
+revive/package-naming up017/count/count.go:2
 revive/receiver-naming up001/up001.go:20
 revive/receiver-naming up001/up001.go:26
 revive/receiver-naming up001/up001.go:38
