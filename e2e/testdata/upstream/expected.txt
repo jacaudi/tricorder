@@ -244,6 +244,13 @@ tricorder/gotwant up115/up115_test.go:10
 tricorder/gotwant up115/up115_test.go:17
 tricorder/ifassign up094/up094.go:7
 tricorder/ifassign up095/up095.go:17
+tricorder/importalias up021/resolve.go:3
+tricorder/importalias up021/resolve.go:3
+tricorder/importalias up021/up021.go:5
+tricorder/importalias up021/up021.go:5
+tricorder/importalias up021/up021.go:6
+tricorder/importalias up021/up021.go:8
+tricorder/importalias up022/up022.go:5
 tricorder/inband up040/up040.go:13
 tricorder/inband up040/up040.go:22
 tricorder/initstyle up085/up085.go:6
