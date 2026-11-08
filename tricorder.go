@@ -27,6 +27,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/ctxtype"
 	"github.com/jacaudi/tricorder/analyzers/deletefunc"
+	"github.com/jacaudi/tricorder/analyzers/docphrase"
 	"github.com/jacaudi/tricorder/analyzers/emptyslice"
 	"github.com/jacaudi/tricorder/analyzers/enumstringer"
 	"github.com/jacaudi/tricorder/analyzers/enumtext"
@@ -112,6 +113,7 @@ func All() []*analysis.Analyzer {
 		ctxname.Analyzer,
 		ctxtype.Analyzer,
 		deletefunc.Analyzer,
+		docphrase.Analyzer,
 		emptyslice.Analyzer,
 		enumstringer.Analyzer,
 		enumtext.Analyzer,

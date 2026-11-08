@@ -220,6 +220,11 @@ tricorder/constbytes up110/up110.go:9
 tricorder/ctxerr up055/up055.go:7
 tricorder/ctxtype up053/up053.go:23
 tricorder/ctxtype up053/up053.go:7
+tricorder/docphrase up029/up029.go:5
+tricorder/docphrase up029/up029.go:8
+tricorder/docphrase up030/up030.go:16
+tricorder/docphrase up030/up030.go:19
+tricorder/docphrase up031/note.go:5
 tricorder/emptyslice up087/up087.go:14
 tricorder/errstrcmp up043/up043.go:13
 tricorder/errstrcmp up043/up043.go:8

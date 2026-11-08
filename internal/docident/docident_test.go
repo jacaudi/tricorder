@@ -12,7 +12,7 @@ func TestOf(t *testing.T) {
 	tests := []struct {
 		name string
 		src  string
-		spec string // the spec asked about: its type or first value name, or import path
+		spec string // the spec asked about: its type or first value name
 		want string // the doc comment's text; empty means nil
 	}{
 		{"grouped-type-own-doc-beats-decl", "// decl\ntype (\n\t// own\n\tA int\n)", "A", "own\n"},
@@ -28,8 +28,6 @@ func TestOf(t *testing.T) {
 		{"grouped-const-own-doc-beats-decl", "// decl\nconst (\n\t// own\n\tc = 1\n)", "c", "own\n"},
 		{"grouped-const-falls-back-to-decl", "// decl\nconst (\n\tc = 1\n)", "c", "decl\n"},
 		{"grouped-const-no-doc", "const (\n\tc = 1\n)", "c", ""},
-		{"grouped-import-own-doc-beats-decl", "// decl\nimport (\n\t// own\n\t\"os\"\n)", "os", "own\n"},
-		{"grouped-import-falls-back-to-decl", "// decl\nimport (\n\t\"os\"\n)", "os", "decl\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -81,12 +79,6 @@ func specName(t *testing.T, s ast.Spec) string {
 		return s.Name.Name
 	case *ast.ValueSpec:
 		return s.Names[0].Name
-	case *ast.ImportSpec:
-		path, err := strconv.Unquote(s.Path.Value)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return path
 	}
 	t.Fatalf("unexpected spec %T", s)
 	return ""

@@ -14,8 +14,6 @@ func Of(gd *ast.GenDecl, spec ast.Spec) *ast.CommentGroup {
 		own = s.Doc
 	case *ast.ValueSpec:
 		own = s.Doc
-	case *ast.ImportSpec: // same own-doc-then-declaration rule as types and values
-		own = s.Doc
 	}
 	if own != nil {
 		return own

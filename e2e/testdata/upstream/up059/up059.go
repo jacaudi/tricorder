@@ -21,7 +21,7 @@ func (p Point) Move(d int) { p.X += d } // UP-59: value receiver on a mutating m
 // Set is a string set.
 type Set map[string]bool
 
-// Has reports membership.
+// Has reports whether k is in s.
 func (s *Set) Has(k string) bool { return (*s)[k] } // UP-59: pointer receiver on a map type
 
 // Pair has two fields.

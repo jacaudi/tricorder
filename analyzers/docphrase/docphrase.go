@@ -1,0 +1,170 @@
+package docphrase
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"regexp"
+	"strings"
+
+	"golang.org/x/tools/go/analysis"
+
+	"github.com/jacaudi/tricorder/internal/docident"
+	"github.com/jacaudi/tricorder/internal/scope"
+)
+
+// Analyzer reports a bool function whose doc avoids "reports whether", an inline deprecation notice and an ownerless note.
+var Analyzer = &analysis.Analyzer{
+	Name: "docphrase",
+	Doc: `reports a bool function's doc that avoids "reports whether", an inline deprecation notice and an ownerless note
+
+Three checks, over every non-generated file, test files included.
+
+UP-29: a documented function or method with exactly one result of the
+predeclared bool type (an alias of bool is bool; a defined bool type is not).
+When its doc contains "returns true if", "returns true when", "returns whether"
+or "whether or not", ignoring case and with whitespace collapsed across lines →
+one diagnostic at the function name, quoting the leftmost such phrase as
+written. Otherwise, when the name is exported and the doc lacks "reports
+whether" → one diagnostic at the name.
+
+UP-30: in a package, function, type, const or var doc comment (an import
+declaration's is not a doc comment; struct field and interface method docs are
+not read), a single comment line, not joined with its neighbours, that contains
+"@deprecated" in any case, or "Deprecated: " right after a sentence end (". ")
+→ one diagnostic at that line. Other comments are not read.
+
+UP-31: in any comment, a line that starts, less leading white space, with
+TODO, FIXME, BUG, XXX or HACK, then a colon directly, then a non-empty body →
+one diagnostic at that line, naming the marker. TODO(owner): x, a bare FIXME,
+lower-case markers and other words (DEPRECATED:, NOTE:) are not reported. A
+block comment is read line by line, a leading * is not stripped.
+
+Known false positives: an exported bool function whose doc says what it does
+in other words ("Sent reports a successful delivery"); a test's TODO: placeholder.
+
+(Go doc comments: functions, deprecations, notes)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-docphrase",
+	Run: run,
+}
+
+var (
+	// returnsTrue matches the phrases D210 replaces with "reports whether",
+	// as a substring so that "returns true iff" matches too.
+	returnsTrue    = regexp.MustCompile(`(?i)returns true if|returns true when|returns whether|whether or not`)
+	reportsWhether = regexp.MustCompile(`(?i)reports whether`)
+	// inlineDeprecation is a notice that follows a sentence end on its line.
+	inlineDeprecation = regexp.MustCompile(`\. Deprecated: `)
+)
+
+func run(pass *analysis.Pass) (any, error) {
+	for _, f := range scope.Files(pass, true) {
+		checkBools(pass, f)
+		checkDeprecations(pass, f)
+		checkNotes(pass, f)
+	}
+	return nil, nil
+}
+
+// checkBools reports the documented single-bool-result functions of f whose
+// doc does not say "reports whether" (UP-29).
+func checkBools(pass *analysis.Pass, f *ast.File) {
+	for _, decl := range f.Decls {
+		fd, ok := decl.(*ast.FuncDecl)
+		if !ok || fd.Doc.Text() == "" || !returnsBool(pass.TypesInfo, fd) {
+			continue
+		}
+		// lines joined and white space collapsed, so a phrase may wrap
+		doc := strings.Join(strings.Fields(fd.Doc.Text()), " ")
+		switch phrase := returnsTrue.FindString(doc); {
+		case phrase != "":
+			pass.Reportf(fd.Name.Pos(), `doc says %q; describe a bool result with "reports whether" (Go doc comments: functions)`, phrase)
+		case fd.Name.IsExported() && !reportsWhether.MatchString(doc):
+			pass.Reportf(fd.Name.Pos(), `doc of %s does not say "reports whether"; describe a bool result with it (Go doc comments: functions)`, fd.Name.Name)
+		}
+	}
+}
+
+// returnsBool reports whether fd has exactly one result and it is the
+// predeclared bool, which an alias of bool is.
+func returnsBool(info *types.Info, fd *ast.FuncDecl) bool {
+	fn, ok := info.Defs[fd.Name].(*types.Func)
+	if !ok {
+		return false
+	}
+	results := fn.Signature().Results()
+	return results.Len() == 1 && types.Identical(results.At(0).Type(), types.Typ[types.Bool])
+}
+
+// checkDeprecations reports the doc comment lines of f that carry a
+// deprecation notice other than a paragraph of its own (UP-30).
+func checkDeprecations(pass *analysis.Pass, f *ast.File) {
+	seen := map[*ast.CommentGroup]bool{}
+	check := func(g *ast.CommentGroup) {
+		if g == nil || seen[g] {
+			return
+		}
+		seen[g] = true
+		for _, c := range g.List {
+			eachLine(pass.Fset, c, func(pos token.Pos, line string) {
+				if strings.Contains(strings.ToLower(line), "@deprecated") || inlineDeprecation.MatchString(line) {
+					pass.Reportf(pos, `deprecation notice is not a paragraph starting "Deprecated: "; start a new paragraph with it (Go doc comments: deprecations)`)
+				}
+			})
+		}
+	}
+	check(f.Doc)
+	for _, decl := range f.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			check(d.Doc)
+		case *ast.GenDecl:
+			if d.Tok == token.IMPORT { // go/doc reads no import doc
+				continue
+			}
+			check(d.Doc)
+			for _, spec := range d.Specs {
+				check(docident.Of(d, spec))
+			}
+		}
+	}
+}
+
+// checkNotes reports every comment line of f that starts a note with no
+// owner: TODO: x rather than TODO(owner): x (UP-31).
+func checkNotes(pass *analysis.Pass, f *ast.File) {
+	for _, g := range f.Comments {
+		for _, c := range g.List {
+			eachLine(pass.Fset, c, func(pos token.Pos, line string) {
+				marker, body, ok := strings.Cut(strings.TrimSpace(line), ":")
+				if !ok || strings.TrimSpace(body) == "" {
+					return
+				}
+				switch marker { // the markers the probe measured; "any upper-case word" would hit DEPRECATED: and NOTE:
+				case "TODO", "FIXME", "BUG", "XXX", "HACK":
+					pass.Reportf(pos, "note %[1]s: has no owner; write %[1]s(owner): (Go doc comments: notes)", marker)
+				}
+			})
+		}
+	}
+}
+
+// eachLine calls fn with the text of each line of c, less its comment
+// markers, and a position on that line: c's start for the first line, the
+// start of the line for the others.
+func eachLine(fset *token.FileSet, c *ast.Comment, fn func(pos token.Pos, line string)) {
+	if text, ok := strings.CutPrefix(c.Text, "//"); ok {
+		fn(c.Slash, text)
+		return
+	}
+	text := strings.TrimSuffix(strings.TrimPrefix(c.Text, "/*"), "*/")
+	file := fset.File(c.Slash)
+	first := fset.PositionFor(c.Slash, false).Line
+	for i, line := range strings.Split(text, "\n") {
+		pos := c.Slash
+		if i > 0 {
+			pos = file.LineStart(first + i)
+		}
+		fn(pos, line)
+	}
+}
