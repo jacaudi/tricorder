@@ -55,8 +55,14 @@ func antiddos() int { return 23 }
 
 func x_ddos() int { return 24 } // want `^x_ddos spells ddos; write x_DDoS \(Google style: initialisms\)$`
 
+// Only the first word of a name is "first": ddos after an underscore-led first
+// word is still right, and a second ddos is fixed in place.
+func _ddosX() int { return 28 }
+
+func ddos_ddos() int { return 29 } // want `^ddos_ddos spells ddos; write ddos_DDoS \(Google style: initialisms\)$`
+
 func Dos() int { return 25 }
 
 func D() int { return 26 }
 
-var _ = []func() int{_DDoSAttack, ddos, ddosLimit, ddoses, addos, antiddos, x_ddos}
+var _ = []func() int{_ddosX, ddos_ddos, _DDoSAttack, ddos, ddosLimit, ddoses, addos, antiddos, x_ddos}

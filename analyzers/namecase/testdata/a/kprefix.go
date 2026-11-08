@@ -6,7 +6,8 @@ const kMaxSize = 20 // want `^constant kMaxSize has a k prefix; use MixedCaps wi
 const KMaxUsersPergroup = 5 // want `^constant KMaxUsersPergroup has a k prefix; use MixedCaps without it \(Google style: constant names\)$`
 
 // KHz is reported: the rule is K, an upper-case letter, a lower-case letter
-// (D165), so a unit that spells that way is suppressed with a reason.
+// (Phase 5dg addendum §5.16, gate 1 S9), so a unit that spells that way is
+// suppressed with a reason.
 const KHz = 1000 // want `^constant KHz has a k prefix; use MixedCaps without it`
 
 type kind int
@@ -49,3 +50,11 @@ type kType struct{ kField int }
 func (kType) kMethod() {}
 
 var _ = []any{kVar, kFunc, kType{}}
+
+// A type switch's variable is a variable, never a constant.
+func typeSwitchVar(anything any) {
+	switch kSwitch := anything.(type) {
+	case int:
+		_ = kSwitch
+	}
+}

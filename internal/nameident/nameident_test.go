@@ -23,6 +23,12 @@ func TestWords(t *testing.T) {
 		{"initialism-middle", "ServeHTTPNow", []string{"Serve", "HTTP", "Now"}},
 		{"initialism-then-lower-run", "ServeHTTP", []string{"Serve", "HTTP"}},
 		{"k-prefix", "kMaxSize", []string{"k", "Max", "Size"}},
+		// Ruling: a plural initialism splits like any other run (userIDs: user, I, Ds);
+		// a lower-case first letter before a capital run is its own word.
+		{"plural-id", "userIDs", []string{"user", "I", "Ds"}},
+		{"plural-initialism", "URLs", []string{"UR", "Ls"}},
+		{"lower-first-initialism-ios", "iOSVersion", []string{"i", "OS", "Version"}},
+		{"lower-first-initialism-grpc", "gRPCServer", []string{"g", "RPC", "Server"}},
 		{"digit-then-upper", "s3Dest", []string{"s3", "Dest"}},
 		{"digit-then-upper-at-end", "a1B", []string{"a1", "B"}},
 		{"digit-then-upper-run", "s3DEST", []string{"s3", "DEST"}},

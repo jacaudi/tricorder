@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/ifaceident"
 	"github.com/jacaudi/tricorder/internal/nameident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
@@ -21,8 +22,10 @@ var Analyzer = &analysis.Analyzer{
 Every identifier a declaration introduces is checked, exported or not: constants,
 variables, functions, methods, types, type parameters, struct fields, interface
 methods, parameters, results, receivers, locals, range variables, a type switch's
-variable and labels. Embedded fields take their name from the type and import
-names are not renamed here. Test files are checked; generated files are not.
+variable and labels. Embedded fields take their name from the type, import
+names are not renamed here, and a method that satisfies an imported interface
+(ifaceident.Foreign) is skipped, since its name is fixed there. Test files are
+checked; generated files are not.
 
 A constant named k or K, an upper-case letter, then a lower-case letter
 (kMaxSize, KMaxUsersPergroup) has a k prefix → one diagnostic at the name. KB,
@@ -37,6 +40,9 @@ gRPC or iOS. The diagnostic names the misspelt word as written and the whole nam
 corrected, and a name can carry both. Exported gRPC and iOS forms (GrpcServer,
 IosVersion) are revive var-naming's, whose initialisms include DB, IOS and GRPC.
 
+Known false positive (D153): a kilo unit constant such as KHz or KBps; suppress
+with //nolint:tricorder // namecase: <why>.
+
 (Google style: constant names; Google style: initialisms)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-namecase",
 	Run: run,
@@ -47,7 +53,7 @@ func run(pass *analysis.Pass) (any, error) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.Ident:
-				if obj := pass.TypesInfo.Defs[n]; declared(obj) {
+				if obj := pass.TypesInfo.Defs[n]; declared(pass.Pkg, obj) {
 					_, isConst := obj.(*types.Const)
 					check(pass, n, isConst)
 				}
@@ -67,14 +73,16 @@ func run(pass *analysis.Pass) (any, error) {
 }
 
 // declared reports whether obj is a name its author chose: not a package
-// name, which the import rules judge, and not an embedded field, which takes
-// the name of its type.
-func declared(obj types.Object) bool {
+// name, which the import rules judge, not an embedded field, which takes the
+// name of its type, and not a method an imported interface fixes.
+func declared(pkg *types.Package, obj types.Object) bool {
 	switch obj := obj.(type) {
 	case nil, *types.PkgName:
 		return false
 	case *types.Var:
 		return !obj.Embedded()
+	case *types.Func:
+		return !ifaceident.Foreign(pkg, obj)
 	}
 	return true
 }
