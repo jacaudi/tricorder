@@ -1,4 +1,4 @@
-// Étoile is a module-root command whose directory starts with a multi-byte letter.
+// Zeta is named by its module path, not by this directory (étoile).
 package main
 
 func main() {}

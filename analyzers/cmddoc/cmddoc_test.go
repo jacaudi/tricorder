@@ -10,9 +10,9 @@ import (
 )
 
 func TestCmddoc(t *testing.T) {
-	// a has a correct module-root command, b a wrong one, and étoile one whose
-	// directory starts with a multi-byte letter.
-	for _, mod := range []string{"a", "b", "étoile"} {
+	// a has a correct module-root command and b a wrong one; the others are
+	// named by their module path, not their directory (étoile is non-ASCII).
+	for _, mod := range []string{"a", "b", "étoile", "renamedwrong", "vmod"} {
 		analysistest.Run(t, filepath.Join(analysistest.TestData(), mod), cmddoc.Analyzer, "./...")
 	}
 }
