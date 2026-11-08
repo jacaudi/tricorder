@@ -86,3 +86,19 @@ func (d *Drum[T]) Write(p []byte) (int, error) { return len(p), nil }
 func (w *Drum[T]) Name() {}
 
 func (r *Drum[T]) Size() {} // want `^receiver r does not abbreviate Drum; use a one or two letter abbreviation of the type`
+
+// Valve implements io.Writer; P is an alias for a pointer to it, so the
+// receiver's type is *Valve spelled through an alias.
+type Valve struct{}
+
+func (v *Valve) Write(p []byte) (int, error) { return len(p), nil }
+
+type P = *Valve
+
+func (w P) Open() {}
+
+func (v P) Close() {}
+
+func (p P) Alias() {}
+
+func (x P) Neither() {} // want `^receiver x does not abbreviate P; use a one or two letter abbreviation of the type`

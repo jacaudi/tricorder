@@ -27,7 +27,9 @@ ServerRunner has the words Server and Runner, and sr and rs both abbreviate it)
 → one diagnostic at the name. The base type name is the one written in the
 receiver, without the pointer, parentheses and type arguments; for an alias it
 is the alias's name or the name of the type it stands for. A receiver
-reported for being me is not reported again.
+reported for being me is not reported again. An alias chain is followed
+only to its end (type Top = Mid; type Mid = Widget counts Top and Widget, not
+Mid), and a generic Write(p T) with T constrained to ~[]byte is not a writer.
 
 A receiver w is not reported when the type's pointer method set has a
 Write([]byte) (int, error) method, which io.Writer and http.ResponseWriter both
@@ -77,11 +79,7 @@ func check(pass *analysis.Pass, field *ast.Field) {
 		return
 	}
 	id := field.Names[0]
-	recv, ok := pass.TypesInfo.Defs[id].(*types.Var)
 	base := baseName(field.Type)
-	if !ok || base == "" {
-		return
-	}
 	if id.Name == "me" {
 		pass.Reportf(id.Pos(), "receiver name me is generic; use a one or two letter abbreviation of %s (Go code review comments: receiver names)", base)
 		return
@@ -89,7 +87,7 @@ func check(pass *analysis.Pass, field *ast.Field) {
 	if utf8.RuneCountInString(id.Name) > maxLen {
 		return
 	}
-	t, standsFor := namedType(recv.Type())
+	t, standsFor := namedType(pass.TypesInfo.Defs[id].Type())
 	if abbreviates(id.Name, base, standsFor) || blessed(id.Name, t) {
 		return
 	}
@@ -97,7 +95,8 @@ func check(pass *analysis.Pass, field *ast.Field) {
 }
 
 // baseName returns the type name written in the receiver type expression e,
-// without pointer, parentheses and type arguments, or "" for any other form.
+// without pointer, parentheses and type arguments. A type-checked receiver is
+// always one of these forms.
 func baseName(e ast.Expr) string {
 	for {
 		switch x := e.(type) {
@@ -118,7 +117,8 @@ func baseName(e ast.Expr) string {
 }
 
 // namedType returns the defined type a receiver of type t, T or *T, belongs to,
-// and the name of that type when t is spelled through an alias, else "".
+// and the name of that type when t is spelled through an alias, else "". An
+// alias may stand for a pointer (type P = *T), which is stripped too.
 func namedType(t types.Type) (types.Type, string) {
 	if ptr, ok := t.(*types.Pointer); ok {
 		t = ptr.Elem()
@@ -128,6 +128,9 @@ func namedType(t types.Type) (types.Type, string) {
 		return t, ""
 	}
 	t = types.Unalias(alias)
+	if ptr, ok := t.(*types.Pointer); ok { // type P = *T
+		t = types.Unalias(ptr.Elem())
+	}
 	if named, ok := t.(*types.Named); ok {
 		return t, named.Obj().Name()
 	}
