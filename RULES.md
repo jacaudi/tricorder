@@ -104,6 +104,7 @@ overwrites them.
 | <a id="tr-fatalloop"></a>TR-fatalloop | reports t.Fatal, t.Fatalf or t.FailNow in a loop outside a t.Run subtest | TC#keep-going, GD#keep-going, GB#terror-vs-tfatal; go-standards §8.1; D69; Phase 3 design §7.5; D221; Phase 5dg addendum §5.3 | tricorder `fatalloop` | ENFORCED | P3 |
 | <a id="tr-fieldcompare"></a>TR-fieldcompare | reports a test that compares structs field by field or compares marshaled JSON bytes | TC#compare-full-structures, TC#compare-stable-results, GD#full-structure-comparisons; D226; Phase 5dg addendum §5.5 | tricorder `fieldcompare` | ENFORCED | P5 |
 | <a id="tr-flagname"></a>TR-flagname | reports a pflag flag whose name is not kebab-case or whose shorthand is longer than one ASCII character | go-standards §6; Phase 3 design §6.1 | tricorder `flagname` | ENFORCED | P3 |
+| <a id="tr-getter"></a>TR-getter | reports a function, method or interface method named with a Get prefix | EG#Getters, GD#getters, GB#naming-conventions; D161, D213; Phase 5dg addendum §5.19 | tricorder `getter` | ENFORCED | P5 |
 | <a id="tr-gofatal"></a>TR-gofatal | reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go or errgroup | GB#dont-call-tfatal-from-separate-goroutines; D170, D173; Phase 5 design §7.2 | tricorder `gofatal` | ENFORCED | P5 |
 | <a id="tr-golife"></a>TR-golife | reports a go statement whose goroutine has no way to stop or be waited for | CRC#goroutine-lifetimes, GD#goroutine-lifetimes, U#dont-fire-and-forget-goroutines; go-standards §13; D153, D170; Phase 5 design §7.3 | tricorder `golife` | ENFORCED | P5 |
 | <a id="tr-gotwant"></a>TR-gotwant | reports a test failure message that says expected or actual, or prints want before got | TC#got-before-want, GD#got-before-want, CRC#useful-test-failures; D168; Phase 5dg addendum §5.4 | tricorder `gotwant` | ENFORCED | P5 |
@@ -306,7 +307,7 @@ outdated (audit §4).
 | EG-N5 | Use the package name to avoid repetition | Effective Go #package-names | revive stutter (`names.go:36`), §3 | ENFORCED | P1 (baseline) |
 | EG-N6 | Sole type's constructor is `New` | Effective Go #package-names | GAP #11 | GAP | P5 |
 | EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | Could go in go-standards | NOT-STATIC | — |
-| EG-N8 | No `Get` prefix | Effective Go #Getters | GAP #1 | GAP | P5 |
+| EG-N8 | No `Get` prefix | Effective Go #Getters | tricorder `getter` | ENFORCED | P5 |
 | EG-N9 | Setter `SetX` | Effective Go #Getters | Compatible with §5.1 | NOT-STATIC | — |
 | EG-N10 | One-method interface named with `-er` | Effective Go #interface-names | Low value | GAP | P5 |
 | EG-N11 | Canonical method names and signatures | Effective Go #interface-names | GAP #2 | GAP | P5 |
@@ -446,7 +447,7 @@ was mapped.
 | UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | revive `var-naming`; staticcheck `ST1003` | ENFORCED | P2 |
 | UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |
 | UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, IOS, GRPC); staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |
-| UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | — (getters without `Get`) | GAP | P5 |
+| UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | tricorder `getter` | ENFORCED | P5 |
 | UP-7 | One-method interfaces named with `-er` | EG#interface-names | — (one-method interfaces named with `-er`) | GAP | P5 |
 | UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | — (canonical method names and signatures; vet `stdmethods` skips them) | GAP | P5 |
 | UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | staticcheck `ST1003`; revive `package-naming` | ENFORCED | P2 |

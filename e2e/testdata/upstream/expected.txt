@@ -239,6 +239,7 @@ tricorder/fatalloop up117/setup_test.go:19
 tricorder/fatalloop up117/up117_test.go:17
 tricorder/fieldcompare up120/up120_test.go:20
 tricorder/fieldcompare up120/up120_test.go:34
+tricorder/getter up006/up006.go:8
 tricorder/gofatal up062/up062_test.go:24
 tricorder/golife up061/up061.go:8
 tricorder/gotwant up115/up115_test.go:10

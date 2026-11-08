@@ -43,3 +43,43 @@ var reportMatches = &analysis.Analyzer{
 func TestMatches(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportMatches, "./...")
 }
+
+// reportFixed reports, at every function declaration and every method of a
+// named interface in the testdata, whether Fixed holds for it.
+var reportFixed = &analysis.Analyzer{
+	Name: "reportfixed",
+	Doc:  "reports what ifaceident.Fixed finds",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				var name *ast.Ident
+				switch n := n.(type) {
+				case *ast.FuncDecl:
+					name = n.Name
+				case *ast.Field:
+					if _, ok := n.Type.(*ast.FuncType); !ok || len(n.Names) != 1 {
+						return true
+					}
+					name = n.Names[0]
+				default:
+					return true
+				}
+				obj, ok := pass.TypesInfo.Defs[name].(*types.Func)
+				if !ok {
+					return true
+				}
+				msg := "not fixed"
+				if Fixed(pass.Pkg, obj) {
+					msg = "fixed"
+				}
+				pass.Reportf(name.Pos(), "%s", msg)
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestFixed(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "fixed"), reportFixed, "./...")
+}

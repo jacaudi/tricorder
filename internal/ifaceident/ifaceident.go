@@ -50,3 +50,17 @@ func matches(sc *types.Scope, fn *types.Func, exportedOnly bool) bool {
 	}
 	return false
 }
+
+// Fixed reports whether fn's name and signature are fixed by an interface
+// rather than chosen by fn's own package: an interface the package imports
+// declares them (Foreign), or fn is a concrete method and an interface
+// declared in the package does (Local). Local is not asked of an interface's
+// own method, which it would always match against its own declaration, so the
+// interface that declares a method is where that method's name is judged.
+func Fixed(pkg *types.Package, fn *types.Func) bool {
+	if Foreign(pkg, fn) {
+		return true
+	}
+	recv := fn.Signature().Recv()
+	return recv != nil && !types.IsInterface(recv.Type()) && Local(pkg, fn)
+}

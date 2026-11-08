@@ -39,6 +39,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/fatalloop"
 	"github.com/jacaudi/tricorder/analyzers/fieldcompare"
 	"github.com/jacaudi/tricorder/analyzers/flagname"
+	"github.com/jacaudi/tricorder/analyzers/getter"
 	"github.com/jacaudi/tricorder/analyzers/gofatal"
 	"github.com/jacaudi/tricorder/analyzers/golife"
 	"github.com/jacaudi/tricorder/analyzers/gotwant"
@@ -131,6 +132,7 @@ func All() []*analysis.Analyzer {
 		fatalloop.Analyzer,
 		fieldcompare.Analyzer,
 		flagname.Analyzer,
+		getter.Analyzer,
 		gofatal.Analyzer,
 		golife.Analyzer,
 		gotwant.Analyzer,
