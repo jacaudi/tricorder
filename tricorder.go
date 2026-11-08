@@ -10,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/appendclone"
 	"github.com/jacaudi/tricorder/analyzers/assertreuse"
 	"github.com/jacaudi/tricorder/analyzers/benchloop"
+	"github.com/jacaudi/tricorder/analyzers/blankimport"
 	"github.com/jacaudi/tricorder/analyzers/blankvar"
 	"github.com/jacaudi/tricorder/analyzers/boundarycopy"
 	"github.com/jacaudi/tricorder/analyzers/buildererr"
@@ -97,6 +98,7 @@ func All() []*analysis.Analyzer {
 		appendclone.Analyzer,
 		assertreuse.Analyzer,
 		benchloop.Analyzer,
+		blankimport.Analyzer,
 		blankvar.Analyzer,
 		boundarycopy.Analyzer,
 		buildererr.Analyzer,
