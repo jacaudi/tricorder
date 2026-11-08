@@ -225,6 +225,7 @@ tricorder/chandir up063/up063.go:5
 tricorder/cmddoc up028/mainform/main.go:1
 tricorder/cobractx up054/cmd/up054.go:15
 tricorder/constbytes up110/up110.go:9
+tricorder/ctorname up013/widget/widget.go:11
 tricorder/ctxerr up055/up055.go:7
 tricorder/ctxtype up053/up053.go:23
 tricorder/ctxtype up053/up053.go:7

@@ -90,6 +90,7 @@ overwrites them.
 | <a id="tr-cobrarune"></a>TR-cobrarune | reports a cobra.Command that sets Run instead of RunE | go-standards §6; design §6.1 | tricorder `cobrarune` | ENFORCED | P1 |
 | <a id="tr-cobravar"></a>TR-cobravar | reports a package-level cobra.Command variable | go-standards §6; Phase 3 design §5.1 | tricorder `cobravar` | ENFORCED | P3 |
 | <a id="tr-constbytes"></a>TR-constbytes | reports a []byte conversion of a constant string in a loop whose result escapes; convert it once before the loop | U#avoid-repeated-string-to-byte-conversions; D200; Phase 5c addendum §5.3 | tricorder `constbytes` | ENFORCED | P5 |
+| <a id="tr-ctorname"></a>TR-ctorname | reports a New function whose name repeats the package name | EG#package-names, GD#repetitive-with-package; D205; Phase 5dg addendum §5.15 | tricorder `ctorname` | ENFORCED | P5 |
 | <a id="tr-ctxerr"></a>TR-ctxerr | reports a function that takes a context.Context, returns no error, and hides a cancellation or failure | GD#returning-errors; D153, D181; Phase 5 design §7.9 | tricorder `ctxerr` | ENFORCED | P5 |
 | <a id="tr-ctxname"></a>TR-ctxname | reports a context.Context parameter not named ctx | go-standards §13; design §6.2 | tricorder `ctxname` | ENFORCED | P1 |
 | <a id="tr-ctxtype"></a>TR-ctxtype | reports an interface that includes context.Context, and a parameter of a custom context type | CRC#contexts, GD#custom-contexts; Phase 5 design §7.8 | tricorder `ctxtype` | ENFORCED | P5 |
@@ -307,7 +308,7 @@ outdated (audit §4).
 | EG-N3 | Short names; don't pre-worry about collisions | Effective Go #package-names | §3 | NOT-STATIC | — |
 | EG-N4 | No dot imports except tests | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`) | ENFORCED | P1 (baseline) |
 | EG-N5 | Use the package name to avoid repetition | Effective Go #package-names | revive stutter (`names.go:36`), §3 | ENFORCED | P1 (baseline) |
-| EG-N6 | Sole type's constructor is `New` | Effective Go #package-names | GAP #11 | GAP | P5 |
+| EG-N6 | Sole type's constructor is `New` | Effective Go #package-names | tricorder `ctorname` | ENFORCED | P5 |
 | EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | Could go in go-standards | NOT-STATIC | — |
 | EG-N8 | No `Get` prefix | Effective Go #Getters | tricorder `getter` | ENFORCED | P5 |
 | EG-N9 | Setter `SetX` | Effective Go #Getters | Compatible with §5.1 | NOT-STATIC | — |
@@ -456,7 +457,7 @@ was mapped.
 | UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | revive `package-naming` (extra bad names) | ENFORCED | P2 |
 | UP-11 | Package name not plural | U#package-names | — (declined, D160: the standard library uses plural names) | DECLINED | — |
 | UP-12 | Package name equals the last import-path element (and the directory) | EG#package-names, U#import-aliasing | revive `package-directory-mismatch` | ENFORCED | P2 |
-| UP-13 | No stutter with the package name (`chubby.ChubbyFile`, `widget.NewWidget` → `New`) | CRC#package-names, EG#package-names, GD#repetitive-with-package, GB#avoid-repetition | revive `exported` (stutter) — missing: `NewWidget` → `New` (P5) | PARTIAL | P5 |
+| UP-13 | No stutter with the package name (`chubby.ChubbyFile`, `widget.NewWidget` → `New`) | CRC#package-names, EG#package-names, GD#repetitive-with-package, GB#avoid-repetition | revive `exported` (stutter); tricorder `ctorname` | ENFORCED | P5 |
 | UP-14 | Method name doesn't repeat the receiver type; function name doesn't repeat param/result names | GB#avoid-repetition | tricorder `namerepeat` — missing: parameter and result names (D164) | PARTIAL | — |
 | UP-15 | Variable name doesn't repeat its type (`nameString`, `primaryProject *Project`) | GD#repetitive-with-type | tricorder `namerepeat` — missing: named types (D164) | PARTIAL | — |
 | UP-16 | Don't shadow predeclared identifiers (`len`, `error`, `new`, `string`, …) | U#avoid-using-built-in-names | gocritic `builtinShadow`, `builtinShadowDecl` | ENFORCED | P2 |

@@ -25,6 +25,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/cobrarune"
 	"github.com/jacaudi/tricorder/analyzers/cobravar"
 	"github.com/jacaudi/tricorder/analyzers/constbytes"
+	"github.com/jacaudi/tricorder/analyzers/ctorname"
 	"github.com/jacaudi/tricorder/analyzers/ctxerr"
 	"github.com/jacaudi/tricorder/analyzers/ctxname"
 	"github.com/jacaudi/tricorder/analyzers/ctxtype"
@@ -120,6 +121,7 @@ func All() []*analysis.Analyzer {
 		cobrarune.Analyzer,
 		cobravar.Analyzer,
 		constbytes.Analyzer,
+		ctorname.Analyzer,
 		ctxerr.Analyzer,
 		ctxname.Analyzer,
 		ctxtype.Analyzer,
