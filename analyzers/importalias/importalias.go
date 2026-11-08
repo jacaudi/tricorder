@@ -25,7 +25,8 @@ var Analyzer = &analysis.Analyzer{
 Three reports, each at the import spec, over every file the pass sees (test
 files of the package included, generated files not; an external _test package
 is a separate pass). A default name, an alias equal to the package's own name
-(revive redundant-import-alias reports it), _ and . are not renames.
+(revive redundant-import-alias reports it when the name is also the path's last
+element), _ and . are not renames.
 1. An import path renamed to two or more different aliases in the package: every
    spec of that path is reported, naming the other aliases and files, so the
    result does not depend on file order.
@@ -38,8 +39,16 @@ is a separate pass). A default name, an alias equal to the package's own name
    count); (3) the name is declared as a local identifier in the file, in which
    case report 2 applies; (4) the same alias is used for the path in another
    file where (1) to (3) hold; (5) the package's name is util, utils, common,
-   misc, helper, helpers, lib, model, types, client, api, shared or v<N>. A spec
-   gets at most one of reports 2 and 3.
+   misc, helper, helpers, lib, model, types, client, api, shared or v<N>. The
+   parameters and results of an interface method or func type are not local
+   identifiers: they scope over no code. A spec gets at most one of reports 2
+   and 3.
+
+Known limitation: with test files off (run.tests: false, go vet, a bare
+single checker) a package-level declaration made only by an in-package _test.go
+file is invisible to the non-test pass, so a rename it justifies is reported as
+unneeded. golangci-lint keeps only the test variant, so the shipped
+configuration does not reach it.
 
 (Google style: import renaming)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-importalias",
@@ -127,12 +136,29 @@ func pkgName(info *types.Info, s *ast.ImportSpec) *types.PkgName {
 // declaredNames returns the names f declares as variables, constants, types
 // or type parameters anywhere in the file. A package-level function is not
 // listed: it collides through the package scope. Struct fields, methods,
-// labels and imports declare names no import can collide with.
+// labels and imports declare names no import can collide with, and neither do
+// the parameters and results of a function type with no body (an interface
+// method, a func type): they scope over no code.
 func declaredNames(info *types.Info, f *ast.File) map[string]bool {
 	names := map[string]bool{}
+	bodied := map[*ast.FuncType]bool{}
+	bodiless := map[*ast.Ident]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch n := n.(type) {
+		case *ast.FuncDecl:
+			bodied[n.Type] = n.Body != nil
+		case *ast.FuncLit:
+			bodied[n.Type] = true
+		case *ast.FuncType:
+			if !bodied[n] {
+				for _, id := range signatureNames(n) {
+					bodiless[id] = true
+				}
+			}
 		case *ast.Ident:
+			if bodiless[n] {
+				break
+			}
 			switch obj := info.Defs[n].(type) {
 			case *types.Var:
 				if !obj.IsField() {
@@ -229,4 +255,18 @@ func nameMatchesPath(name, path string) bool {
 // isDigits reports whether s is one or more ASCII digits.
 func isDigits(s string) bool {
 	return s != "" && !strings.ContainsFunc(s, func(r rune) bool { return r < '0' || r > '9' })
+}
+
+// signatureNames returns the parameter and result names of ft.
+func signatureNames(ft *ast.FuncType) []*ast.Ident {
+	var ids []*ast.Ident
+	for _, fl := range []*ast.FieldList{ft.Params, ft.Results} {
+		if fl == nil {
+			continue
+		}
+		for _, field := range fl.List {
+			ids = append(ids, field.Names...)
+		}
+	}
+	return ids
 }
