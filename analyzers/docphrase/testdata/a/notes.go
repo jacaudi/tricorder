@@ -29,6 +29,19 @@ func markers() {
 		The line above starts a note; this one does not: TODO: x
 	*/
 
+	// want +2 `^note TODO: has no owner; write TODO\(owner\): \(Go doc comments: notes\)$`
+	/*
+	 * TODO: star decorated.
+	 */
+
+	/** FIXME: javadoc opener. // want `^note FIXME: has no owner; write FIXME\(owner\): \(Go doc comments: notes\)$` */
+
+	// * TODO: a bullet in a line comment keeps its star.
+	/*
+	 ** TODO: only one star is stripped.
+	 * TODO(uid): has an owner.
+	 */
+
 	// TODO(uid): has an owner.
 	// BUG(uid): has an owner.
 	// TODO(): has an empty owner, which is not the (uid) form but is not this rule's.

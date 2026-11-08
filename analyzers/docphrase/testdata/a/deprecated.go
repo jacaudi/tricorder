@@ -88,6 +88,29 @@ var (
 // Single is a single variable. Deprecated: use Two. // want `^deprecation notice is not a paragraph starting "Deprecated: "; start a new paragraph with it \(Go doc comments: deprecations\)$`
 var Single = 1
 
+// Directive returns one.
+//
+//nolint:staticcheck // calls the @deprecated Bar
+func Directive() int { return 1 }
+
+// Generate returns one.
+//
+//go:generate echo @deprecated. Deprecated: gone
+func Generate() int { return 1 }
+
+// Exported returns one.
+//
+//export Exported calls the @deprecated Bar
+func Exported() int { return 1 }
+
+// Extern returns one.
+//
+//extern extern_one is @deprecated
+func Extern() int { return 1 }
+
+// Spaced returns one.
+// nolint:staticcheck calls the @deprecated Bar // want `^deprecation notice is not a paragraph starting "Deprecated: "; start a new paragraph with it \(Go doc comments: deprecations\)$`
+func SpacedDirective() int { return 1 }
 
 // Plain comments are not read.
 func ordinary() int {
