@@ -64,7 +64,12 @@ type want struct {
 // one rename alias); lib/gen (the second alias is in a generated file);
 // lib/within (c1 renames it twice, which importalias reports, so only c2's
 // spec remains); lib/mixed's mx spec (importalias reports it as an unneeded
-// rename, so the remaining my and mz decide and the messages never name mx).
+// rename, so the remaining my and mz decide and the messages never name mx);
+// lib/vari (v1 renames it in a file and differently in its in-package test,
+// which importalias reports only in the test variant, and v2 renames it
+// alone: the removal takes every variant's reports); lib/lnrem (r1's k1 spec
+// sits in a //line region and importalias reports it, which the removal must
+// match by the unadjusted key, so r2's k3 stands alone).
 func TestReportsAPathRenamedDifferentlyAcrossThePackages(t *testing.T) {
 	tests := []want{
 		{

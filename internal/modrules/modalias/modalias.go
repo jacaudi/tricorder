@@ -48,7 +48,11 @@ Suppress with //tricorder:ignore modalias // <why>.
 
 Known misses: specs importalias reports are removed from its raw output, so in a
 repo that disables importalias in the plugin, or suppresses it on a line, those
-specs are reported by neither rule.`,
+specs are reported by neither rule. The removal is the union over a package and its
+test variant: a rename that only the plain package judges unneeded (the one
+declaration that justifies it is in a _test.go file) is removed too, though
+golangci-lint, which keeps only the test variant, does not report it, so a
+disagreement with another package's alias can go unreported.`,
 		Run: run,
 	}
 }
@@ -150,13 +154,16 @@ func joinAliases(a []string) string {
 func reportedByImportalias(m *modcheck.Module) map[string]bool {
 	graph, err := checker.Analyze([]*analysis.Analyzer{importalias.Analyzer}, m.Pkgs, nil)
 	if err != nil {
-		// Load type-checked every package and importalias always returns a nil
-		// error, so this cannot happen; dropping it would hide a broken invariant.
+		// Analyze fails only when analysis.Validate rejects the analyzers, and
+		// importalias.Analyzer is valid (no Requires, no facts): this cannot happen,
+		// and dropping it would hide a broken invariant.
 		panic(fmt.Sprintf("modalias: running importalias after a successful load (D243): %v", err)) //nolint:tricorder // libpanic: invariant, see the comment above
 	}
 	drop := map[string]bool{}
 	for _, act := range graph.Roots {
 		if act.Err != nil {
+			// importalias's run always returns a nil error, and Load type-checked every
+			// package, so no action fails either.
 			panic(fmt.Sprintf("modalias: importalias failed on %s after a successful load (D243): %v", act.Package, act.Err)) //nolint:tricorder // libpanic: invariant, importalias returns a nil error
 		}
 		for _, d := range act.Diagnostics {
