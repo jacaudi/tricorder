@@ -80,6 +80,7 @@ func TestReportsAnInterfaceUsedOnlyInsideItsPackage(t *testing.T) {
 		{"the_constraint_of_an_unexported_generic_function", "notapi/notapi.go:20:6", fmt.Sprintf(messageLib, "ViaGenericFunc", "notapi")},
 		{"used_in_the_body_of_an_exported_function", "notapi/notapi.go:23:6", fmt.Sprintf(messageLib, "ViaBody", "notapi")},
 		{"embedded_in_an_unexported_interface", "notapi/notapi.go:45:6", fmt.Sprintf(messageLib, "ViaEmbed", "notapi")},
+		{"its_own_method_is_not_the_api", "notapi/notapi.go:51:6", fmt.Sprintf(messageLib, "SelfRef", "notapi")},
 	}
 	m, findings := report(t, "module", false)
 	got := map[string]modcheck.Finding{}

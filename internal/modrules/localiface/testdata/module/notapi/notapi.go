@@ -45,3 +45,9 @@ func Body() {
 type ViaEmbed interface{ A() }
 
 type embedder interface{ ViaEmbed }
+
+// SelfRef names itself in its own method and is used by useSelf alone: its own
+// declaration does not put it in the API.
+type SelfRef interface{ Next() SelfRef }
+
+func useSelf(SelfRef) {}

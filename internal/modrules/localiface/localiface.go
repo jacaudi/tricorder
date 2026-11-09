@@ -91,7 +91,8 @@ func onlyOwnPackage(m *modcheck.Module, iface *types.TypeName) bool {
 
 // inAPI reports whether iface occurs in the exported API of pkg, the plain
 // package that declares it (D241). Constants are not walked: a constant's type
-// cannot mention an interface.
+// cannot mention an interface. iface's own declaration is not walked: naming
+// itself in its own method does not expose it, as References ignores such a use.
 func inAPI(pkg *types.Package, iface *types.TypeName) bool {
 	f := finder{iface}
 	scope := pkg.Scope()
@@ -103,7 +104,9 @@ func inAPI(pkg *types.Package, iface *types.TypeName) bool {
 				exposed = []types.Type{obj.Type()}
 			}
 		case *types.TypeName:
-			exposed = reachable(obj)
+			if obj != iface {
+				exposed = reachable(obj)
+			}
 		}
 		if slices.ContainsFunc(exposed, f.in) {
 			return true
@@ -113,11 +116,14 @@ func inAPI(pkg *types.Package, iface *types.TypeName) bool {
 }
 
 // reachable returns the types a client of the package reaches through the
-// package-level type tn: its exported fields, its exported methods and, for an
-// exported generic or interface, its constraints and embedded types. Promoted
-// fields and methods need no walk of their own: a promoted field is an
-// exported field of an embedded type of this package, which is itself a
-// package-level type walked here, and the method set already holds promoted
+// package-level type tn: its exported fields and every embedded field (a
+// field promoted through an embedded generic type is reached through its type
+// arguments), its exported methods, an underlying type that is neither a struct
+// nor an interface (a defined func, slice, map, channel, array or pointer type
+// is entered here, because in does not enter a named type) and, for an exported
+// generic or interface, its constraints and embedded types. Promoted fields of
+// a type declared in this package need no walk of their own: it is itself a
+// package-level type walked here. The method set already holds promoted
 // methods.
 func reachable(tn *types.TypeName) []types.Type {
 	t := tn.Type()
@@ -128,12 +134,16 @@ func reachable(tn *types.TypeName) []types.Type {
 			out = slices.AppendSeq(out, it.EmbeddedTypes())
 		}
 	}
-	if st, ok := t.Underlying().(*types.Struct); ok {
-		for fld := range st.Fields() {
-			if fld.Exported() {
+	switch u := t.Underlying().(type) {
+	case *types.Struct:
+		for fld := range u.Fields() {
+			if fld.Exported() || fld.Embedded() {
 				out = append(out, fld.Type())
 			}
 		}
+	case *types.Interface: // its embedded types are above, its methods below
+	default:
+		out = append(out, u)
 	}
 	// The method set of T lacks the pointer-receiver methods, and that of *T
 	// lacks an interface's methods.
@@ -164,9 +174,9 @@ func typeParams(t types.Type) *types.TypeParamList {
 type finder struct{ target *types.TypeName }
 
 // in reports whether the interface occurs anywhere inside t. A named type is
-// not entered: its own declaration is walked when it is a package-level type
-// of this package, and a type of another package cannot name this one. That is
-// also why the walk ends on a recursive type.
+// not entered, only its type arguments: reachable walks the underlying type of
+// each package-level type, and a type of another package cannot name this one.
+// That is also why the walk ends on a recursive type.
 func (f finder) in(t types.Type) bool {
 	if n, ok := t.(*types.Named); ok && n.Obj() == f.target {
 		return true

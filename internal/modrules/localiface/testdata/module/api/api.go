@@ -220,3 +220,48 @@ type Right struct{ L *Left }
 
 // Sort has a constraint that names its own type parameter.
 func Sort[X interface{ Less(X) bool }](x []X) {}
+
+// Defined types whose underlying type is not a struct or an interface.
+
+// InDefinedFunc is a parameter and a result of a defined function type.
+type InDefinedFunc interface{ A() }
+
+// InDefinedSlice is the element of a defined slice type.
+type InDefinedSlice interface{ A() }
+
+// InDefinedMap is the value of a defined map type.
+type InDefinedMap interface{ A() }
+
+// InDefinedConstraint is the element of a defined slice type that constrains
+// a generic function.
+type InDefinedConstraint interface{ A() }
+
+// Middleware is a defined function type.
+type Middleware func(InDefinedFunc) InDefinedFunc
+
+// Walkers is a defined slice type.
+type Walkers []InDefinedSlice
+
+// Registry is a defined map type.
+type Registry map[string]InDefinedMap
+
+// Elems is a defined slice type used as a constraint.
+type Elems []InDefinedConstraint
+
+func Use(Middleware) {}
+
+func All() Walkers { return nil }
+
+var Default Registry
+
+func Collect[X Elems](X) {}
+
+// Promotion through an unexported generic type.
+
+// PromotedGeneric is a type argument of an embedded unexported generic type.
+type PromotedGeneric interface{ A() }
+
+type gbox[T any] struct{ V T }
+
+// OuterGeneric promotes the exported field V of gbox[PromotedGeneric].
+type OuterGeneric struct{ gbox[PromotedGeneric] }
