@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strings"
@@ -73,7 +71,7 @@ func reportError(ran *cobra.Command, err error) error {
 		return nil
 	}
 	if jsonMode(ran) {
-		return writeJSON(ran.OutOrStdout(), struct {
+		return modcheck.EncodeJSON(ran.OutOrStdout(), struct {
 			Message string `json:"message"`
 		}{err.Error()})
 	}
@@ -95,17 +93,9 @@ func flagValue(cmd *cobra.Command, name string) string {
 	return ""
 }
 
-// writeJSON writes v as JSON indented by two spaces (personal Go standards
-// §6.1), leaving <, > and & as written.
-func writeJSON(w io.Writer, v any) error {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	enc.SetEscapeHTML(false)
-	return enc.Encode(v)
-}
-
-// noArgs is the Args of every command: none take arguments, and Cobra's own
-// legacy check would let one through on a command with subcommands (D235).
+// noArgs is the Args of every command: none take arguments. Cobra's legacyArgs
+// would reject an argument to the root as a plain error (exit 1, not a usage
+// error) and accept one to version, which has no subcommands (D235).
 func noArgs(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 {
 		return usageError{fmt.Errorf("unexpected argument %q; %s takes no arguments", args[0], cmd.CommandPath())}
@@ -120,7 +110,6 @@ func newRootCmd() *cobra.Command {
 		format   string
 		asJSON   bool
 	)
-	formats := []string{modcheck.FormatText, modcheck.FormatJSON, modcheck.FormatSARIF}
 	cmd := &cobra.Command{
 		Use:   "tricorder-module",
 		Short: "Check a Go module against go-tricorder's module-wide rules",
@@ -145,8 +134,8 @@ usage error.
 		SilenceErrors:     true,
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 		PreRunE: func(cmd *cobra.Command, _ []string) error {
-			if !slices.Contains(formats, format) {
-				return usageError{fmt.Errorf("unknown --format %q; use one of: %s", format, strings.Join(formats, ", "))}
+			if !slices.Contains(modcheck.Formats(), format) {
+				return usageError{fmt.Errorf("unknown --format %q; use one of: %s", format, strings.Join(modcheck.Formats(), ", "))}
 			}
 			if asJSON {
 				if cmd.Flags().Changed("format") && format != modcheck.FormatJSON {
@@ -180,7 +169,7 @@ usage error.
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
 	cmd.Flags().StringSliceVar(&tags, "tags", nil, "build tags to load the module with, comma separated; use your linter's run.build-tags")
 	cmd.Flags().StringSliceVar(&disabled, "disable", nil, "rules to switch off, comma separated (the ignore checks cannot be switched off)")
-	cmd.Flags().StringVar(&format, "format", modcheck.FormatText, "output format: "+strings.Join(formats, ", "))
+	cmd.Flags().StringVar(&format, "format", modcheck.FormatText, "output format: "+strings.Join(modcheck.Formats(), ", "))
 	cmd.Flags().BoolVar(&asJSON, "json", false, "shorthand for --format json")
 	cmd.AddCommand(newVersionCmd())
 	return cmd

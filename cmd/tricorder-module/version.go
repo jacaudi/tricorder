@@ -5,6 +5,8 @@ import (
 	"runtime/debug"
 
 	"github.com/spf13/cobra"
+
+	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
 // versionInfo is what the version command prints and SARIF names as the tool
@@ -65,7 +67,7 @@ date.
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			v := currentVersion()
 			if asJSON {
-				return writeJSON(cmd.OutOrStdout(), versionJSON{"tricorder-module " + v.Version, v.Version, v.Commit, v.Date})
+				return modcheck.EncodeJSON(cmd.OutOrStdout(), versionJSON{"tricorder-module " + v.Version, v.Version, v.Commit, v.Date})
 			}
 			_, err := fmt.Fprintf(cmd.OutOrStdout(), "tricorder-module %s (commit %s, built %s)\n", v.Version, v.Commit, v.Date)
 			return err

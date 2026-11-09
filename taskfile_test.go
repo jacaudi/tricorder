@@ -7,8 +7,12 @@ import (
 	"testing"
 )
 
+// lintTask is the lint task of .taskfiles/go.yml: its key and every following line
+// indented deeper, or blank, up to the next task.
+var lintTask = regexp.MustCompile(`(?m)^ {2}lint:\n(?:(?: {4}.*)?\n)*`)
+
 // moduleTagsFlag finds the --tags value of the tricorder-module command in the
-// lint task (D247).
+// lint task (D247); lintTags scopes the match to that task.
 var moduleTagsFlag = regexp.MustCompile(`(?m)^\s*- go run \./cmd/tricorder-module --tags (\S+)\s*$`)
 
 // buildTagsList finds the entries of run.build-tags in config/golangci.yml.
@@ -16,7 +20,7 @@ var buildTagsList = regexp.MustCompile(`(?m)^ {2}build-tags:\n((?: {4}- \S+\n)+)
 
 // lintTags returns the tags the lint task passes to tricorder-module.
 func lintTags(taskfile string) []string {
-	m := moduleTagsFlag.FindStringSubmatch(taskfile)
+	m := moduleTagsFlag.FindStringSubmatch(lintTask.FindString(taskfile))
 	if m == nil {
 		return nil
 	}
@@ -46,6 +50,7 @@ func TestTagParsersReadBothFiles(t *testing.T) {
 	}{
 		{"taskfile", lintTags(task), []string{"a", "b"}},
 		{"golangci", buildTags(yml), []string{"a", "b"}},
+		{"taskfile with the command in another task", lintTags("  lint:\n    cmds:\n      - bin/custom-gcl run\n  fmt:\n    cmds:\n      - go run ./cmd/tricorder-module --tags a,b\n"), nil},
 		{"taskfile without the command", lintTags("  lint:\n    cmds:\n      - bin/custom-gcl run\n"), nil},
 		{"golangci without build-tags", buildTags("run:\n  timeout: 5m\n"), nil},
 		{"taskfile with the tags reordered", lintTags(strings.Replace(task, "a,b", "b,a", 1)), []string{"b", "a"}},

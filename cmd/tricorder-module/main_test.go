@@ -44,7 +44,7 @@ func run(t *testing.T, dir string, args ...string) result {
 	cmd := newRootCmd()
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
-	cmd.SetArgs(args)
+	cmd.SetArgs(append(make([]string, 0, len(args)), args...)) // never nil: Cobra would read os.Args
 	code := exitCode(execute(t.Context(), cmd))
 	return result{stdout.String(), stderr.String(), code}
 }
@@ -278,6 +278,7 @@ func TestUsageErrorsExitTwoBeforeLoading(t *testing.T) {
 		{"an_argument", []string{"foo"}, false, `unexpected argument "foo"; tricorder-module takes no arguments`},
 		{"no_completion_command", []string{"completion"}, false, `unexpected argument "completion"; tricorder-module takes no arguments`},
 		{"an_argument_to_version", []string{"version", "foo"}, false, `unexpected argument "foo"; tricorder-module version takes no arguments`},
+		{"an_argument_to_version_under_json", []string{"version", "--json", "foo"}, true, `unexpected argument "foo"; tricorder-module version takes no arguments`},
 		{"an_unknown_flag", []string{"--bogus"}, false, `unknown flag: --bogus`},
 		{"a_flag_error_after_json", []string{"--json", "--bogus"}, true, `unknown flag: --bogus`},
 		// pflag stops at --bogus before it reaches --json: the documented limit of parse order.

@@ -202,7 +202,7 @@ func TestWriteJSONMessageCountsFindings(t *testing.T) {
 
 func TestWriteRejectsAnUnknownFormat(t *testing.T) {
 	m := load(t, "output")
-	if err := modcheck.Write(&bytes.Buffer{}, m, nil, "yaml", ""); err == nil || !regexp.MustCompile(`^unknown output format "yaml"$`).MatchString(err.Error()) {
+	if err := modcheck.Write(&bytes.Buffer{}, m, nil, "yaml", ""); err == nil || !regexp.MustCompile(`^unknown output format "yaml"; use one of: text, json, sarif$`).MatchString(err.Error()) {
 		t.Errorf("Write(yaml) = %v, want unknown output format", err)
 	}
 }
@@ -449,5 +449,22 @@ func TestWriteSARIFNeverFailsOnAPosition(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), `"startColumn": 0`) {
 		t.Errorf("a column below 1 is written as startColumn 0:\n%s", buf.String())
+	}
+}
+
+func TestEncodeJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := modcheck.EncodeJSON(&buf, map[string]string{"message": "<a> & b"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "{\n  \"message\": \"<a> & b\"\n}\n"; buf.String() != want {
+		t.Errorf("EncodeJSON = %q, want %q: two-space indent, <, > and & as written", buf.String(), want)
+	}
+}
+
+func TestFormatsListsWhatWriteRenders(t *testing.T) {
+	want := []string{modcheck.FormatText, modcheck.FormatJSON, modcheck.FormatSARIF}
+	if got := modcheck.Formats(); !slices.Equal(got, want) {
+		t.Errorf("Formats() = %q, want %q", got, want)
 	}
 }

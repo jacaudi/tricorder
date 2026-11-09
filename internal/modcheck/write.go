@@ -15,6 +15,9 @@ const (
 	FormatSARIF = "sarif"
 )
 
+// Formats returns the output formats Write renders, in the order help lists them.
+func Formats() []string { return []string{FormatText, FormatJSON, FormatSARIF} }
+
 // toolName is the command's name in the text and SARIF output.
 const toolName = "tricorder-module"
 
@@ -31,7 +34,7 @@ func Write(w io.Writer, m *Module, findings []Finding, format, version string) e
 	case FormatSARIF:
 		return writeSARIF(w, m, findings, version)
 	}
-	return fmt.Errorf("unknown output format %q", format)
+	return fmt.Errorf("unknown output format %q; use one of: %s", format, strings.Join(Formats(), ", "))
 }
 
 // where prints pos as path:line:col with the path relative to the working
@@ -91,12 +94,13 @@ func writeJSON(w io.Writer, m *Module, findings []Finding) error {
 		}
 		out.Findings = append(out.Findings, jf)
 	}
-	return encode(w, out)
+	return EncodeJSON(w, out)
 }
 
-// encode writes v as JSON indented by two spaces, with <, > and & left as
-// written: messages hold <rule> and the like.
-func encode(w io.Writer, v any) error {
+// EncodeJSON writes v as JSON indented by two spaces, with <, > and & left as
+// written: messages hold <rule> and the like. It is the one JSON wire format of
+// the command: Write and the command's failure and version output all use it.
+func EncodeJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	enc.SetEscapeHTML(false)

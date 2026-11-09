@@ -1,7 +1,7 @@
-# Go module — checks fail on drift, never fix it. From the github-actions-align template with one
-# deliberate deviation (design D25): lint and fmt run through bin/custom-gcl, the golangci-lint
-# binary built with the tricorder plugin, because the stock binary cannot load it; lint also runs
-# tricorder-module, the module-wide command (D247).
+# Go module — checks fail on drift, never fix it. From the github-actions-align template with two
+# deliberate deviations: lint and fmt run through bin/custom-gcl, the golangci-lint binary built
+# with the tricorder plugin, because the stock binary cannot load it (design D25); and lint also
+# runs tricorder-module, the module-wide command (D247).
 version: '3'
 
 vars:
@@ -47,7 +47,7 @@ tasks:
       - rm -rf '{{.GCL_CACHE}}'
 
   lint:
-    desc: golangci-lint with the tricorder plugin
+    desc: golangci-lint with the tricorder plugin, then tricorder-module
     deps: [gcl:build]
     cmds:
       - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run

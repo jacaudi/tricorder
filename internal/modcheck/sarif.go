@@ -92,7 +92,7 @@ func writeSARIF(w io.Writer, m *Module, findings []Finding, version string) erro
 	for _, f := range findings {
 		run.Results = append(run.Results, m.sarifResult(f))
 	}
-	return encode(w, sarifLog{Schema: sarifSchema, Version: "2.1.0", Runs: []sarifRun{run}})
+	return EncodeJSON(w, sarifLog{Schema: sarifSchema, Version: "2.1.0", Runs: []sarifRun{run}})
 }
 
 // sarifResult converts a finding. GitHub code scanning and the VS Code SARIF
