@@ -293,9 +293,13 @@ func moduleLines(t *testing.T, dir string) []string {
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	exitErr, ok := errors.AsType[*exec.ExitError](cmd.Run())
+	err := cmd.Run()
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if err != nil && !ok {
+		t.Fatalf("run %s: %v", bin, err)
+	}
 	if !ok || exitErr.ExitCode() != 1 {
-		t.Fatalf("tricorder-module: %v, want exit 1 (findings)\nstdout:\n%s\nstderr:\n%s", exitErr, stdout.String(), stderr.String())
+		t.Fatalf("tricorder-module exit = %d, want 1 (findings)\nstdout:\n%s\nstderr:\n%s", cmd.ProcessState.ExitCode(), stdout.String(), stderr.String())
 	}
 	var r struct {
 		Findings []struct {

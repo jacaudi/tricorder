@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,28 +59,42 @@ func moduleDocs() []ruleDoc {
 // the diff.
 func TestRulesTableIsCurrent(t *testing.T) {
 	doc := readFile(t, rulesPath)
-	got := doc
-	for _, tt := range []struct {
-		table table
-		rules []ruleDoc
-	}{{trTable, analyzerDocs()}, {tmTable, moduleDocs()}} {
-		var err error
-		got, err = rewriteSection(got, tt.table.section, func(current string) (string, error) {
-			return ruleTable(tt.table, tt.rules, current)
-		})
-		if err != nil {
-			t.Fatalf("%s: %v", rulesPath, err)
-		}
+	got, stale, err := renderTables(doc)
+	if err != nil {
+		t.Fatalf("%s: %v", rulesPath, err)
 	}
-	if got == doc {
+	if len(stale) == 0 {
 		return
 	}
 	if !*update {
-		t.Fatalf("%s: a generated section is stale; run `go test -run TestRulesTableIsCurrent -update .`, review the diff and commit it", rulesPath)
+		t.Fatalf("%s: the %s section(s) are stale; run `go test -run TestRulesTableIsCurrent -update .`, review the diff and commit it", rulesPath, strings.Join(stale, ", "))
 	}
 	if err := os.WriteFile(rulesPath, []byte(got), 0o600); err != nil { //nolint:tricorder // testrelpath: -update rewrites the checked-in RULES.md, which is the golden file
 		t.Fatalf("write %s: %v", rulesPath, err)
 	}
+}
+
+// renderTables returns doc with every generated table rebuilt, and the
+// names of the sections that changed.
+func renderTables(doc string) (string, []string, error) {
+	got := doc
+	var stale []string
+	for _, tt := range []struct {
+		table table
+		rules []ruleDoc
+	}{{trTable, analyzerDocs()}, {tmTable, moduleDocs()}} {
+		next, err := rewriteSection(got, tt.table.section, func(current string) (string, error) {
+			return ruleTable(tt.table, tt.rules, current)
+		})
+		if err != nil {
+			return "", nil, err
+		}
+		if next != got {
+			stale = append(stale, tt.table.section)
+		}
+		got = next
+	}
+	return got, stale, nil
 }
 
 // TestDocTitlesAreOneSentence holds every Doc, the analyzers' and the
@@ -265,11 +280,11 @@ func fakeRules(docs ...string) []ruleDoc {
 
 func TestRuleTable(t *testing.T) {
 	current := tableHeader +
-		"| <a id=\"tr-alpha\"></a>TR-alpha | stale text | go-standards §1 | tricorder `alpha` | ENFORCED | P1 |\n" +
-		"| <a id=\"tr-beta\"></a>TR-beta | stale text | go-standards §2 | tricorder `beta` | PARTIAL | P3 |\n" +
+		"| <a id=\"tr-alpha\"></a>TR-old | stale text | go-standards §1 | tricorder `stale` | ENFORCED | P1 |\n" +
+		"| <a id=\"tr-beta\"></a>TR-older | stale text | go-standards §2 | tricorder `staler` | PARTIAL | P3 |\n" +
 		"| <a id=\"tr-gone\"></a>TR-gone | removed rule | — | tricorder `gone` | ENFORCED | P1 |"
 	currentTM := tableHeader +
-		"| <a id=\"tm-alpha\"></a>TM-alpha | stale text | go-standards §1 | tricorder-module `alpha` | ENFORCED | P6 |\n" +
+		"| <a id=\"tm-alpha\"></a>TM-old | stale text | go-standards §1 | tricorder-module `stale` | ENFORCED | P6 |\n" +
 		"| <a id=\"tm-gone\"></a>TM-gone | removed rule | — | tricorder-module `gone` | ENFORCED | P6 |"
 	tests := []struct {
 		name    string
@@ -340,6 +355,33 @@ func TestRuleTable(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Errorf("ruleTable =\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRenderTablesNamesTheStaleSections(t *testing.T) {
+	doc := readFile(t, rulesPath)
+	tests := []struct {
+		name string
+		doc  string
+		want []string
+	}{
+		{name: "current", doc: doc, want: nil},
+		{name: "a_stale_module_row", doc: strings.Replace(doc, "</a>TM-singleimpl | ", "</a>TM-singleimpl | stale ", 1), want: []string{"tm-table"}},
+		{name: "a_stale_analyzer_row", doc: strings.Replace(doc, "</a>TR-ctxname | ", "</a>TR-ctxname | stale ", 1), want: []string{"tr-table"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.doc == doc && tt.name != "current" {
+				t.Fatal("the test row was not found, so nothing is stale")
+			}
+			_, got, err := renderTables(tt.doc)
+			if err != nil {
+				t.Fatalf("renderTables error = %v, want nil", err)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("renderTables stale sections = %q, want %q", got, tt.want)
 			}
 		})
 	}

@@ -61,7 +61,9 @@ not reported; an implementor-side interface whose only production type sits
 beside it, plus a generated mock (Go Code Review Comments' "DO NOT DO IT"
 case), is not reported because the mock counts; an interface kept in a
 standalone package of its own is judged by that package's imports, not its
-consumers', so the visible-cycle skip can miss it.`,
+consumers', so the visible-cycle skip can miss it. The implementation is named as
+declared: a function-local type in another package reads as pkg.name, which no
+code can refer to, so move it to package level before using the name.`,
 		Run: run,
 	}
 }

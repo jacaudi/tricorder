@@ -107,11 +107,12 @@ func packageLevel(tn *types.TypeName) bool {
 // underlying type is an interface with methods and no type terms, declared in
 // a non-test file. singleimpl and localiface both filter by it.
 func (m *Module) ExportedInterface(tn *types.TypeName) bool {
-	if !tn.Exported() || !packageLevel(tn) || scope.IsTestFilename(m.filename(tn.Pos())) {
+	if tn.IsAlias() || !tn.Exported() || !packageLevel(tn) || scope.IsTestFilename(m.filename(tn.Pos())) {
 		return false
 	}
-	// An alias is a *types.Alias and a type parameter a *types.TypeParam:
-	// neither is a *types.Named, so both stop here.
+	// A type parameter is a *types.TypeParam, not a *types.Named. So is an
+	// alias with GODEBUG=gotypesalias=1, but go 1.26 still honours =0, where an
+	// alias of a named interface is its *types.Named: IsAlias above stops it.
 	named, ok := tn.Type().(*types.Named)
 	if !ok || named.TypeParams().Len() > 0 {
 		return false
@@ -137,10 +138,12 @@ func (m *Module) filename(pos token.Pos) string {
 // import closure, because a package and its test variant type-check the same
 // source twice and share no types.Object.
 //
-// iface must be a package-level declaration, as the rules filter for (a
-// function-local interface is looked up by name in its package's scope, which
-// would find a package-level one instead); it should come from Defs. It
-// returns nil for anything else, a type that is not an interface included.
+// iface should come from Defs. A function-local interface is looked up by name
+// in its package's scope, which would find a package-level one instead, so
+// Implementations, SingleImpl and References return nil (false for SingleImpl)
+// for an iface that is not package-level, and the rules rely on that rather
+// than filtering for it. They also return nil for a type that is not an
+// interface.
 func (m *Module) Implementations(iface *types.TypeName) []*types.TypeName {
 	if !packageLevel(iface) {
 		return nil
@@ -207,7 +210,7 @@ func (m *Module) closure(pkg *types.Package) map[string]*types.Package {
 // The declaration is not a use. A use is one source position, so the same
 // code seen in a package and in its test variant counts once. A use inside the
 // interface's own type declaration (a method returning the interface itself)
-// is not a reference. iface must be package-level; otherwise it returns nil.
+// is not a reference. It returns nil for an iface that is not package-level.
 func (m *Module) References(iface *types.TypeName) map[string]int {
 	if !packageLevel(iface) {
 		return nil
