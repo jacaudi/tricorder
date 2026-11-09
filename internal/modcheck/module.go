@@ -1,0 +1,86 @@
+package modcheck
+
+import (
+	"cmp"
+	"fmt"
+	"go/token"
+	"go/types"
+	"iter"
+	"os"
+	"slices"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+)
+
+// definition is one declared object and the package variant it was seen in.
+type definition struct {
+	pkg *packages.Package
+	obj types.Object
+}
+
+// collectDefs lists every declared object once across variants, the first
+// variant seen winning: packages are in ID order, so a declaration in a
+// non-test file comes from the plain package and one in a _test.go file from
+// its test variant. Objects are in position order within a package.
+func (m *Module) collectDefs() []definition {
+	var defs []definition
+	seen := map[string]bool{}
+	for _, pkg := range m.Pkgs {
+		objs := make([]types.Object, 0, len(pkg.TypesInfo.Defs))
+		for _, obj := range pkg.TypesInfo.Defs {
+			if obj != nil { // the package clause's name has no object
+				objs = append(objs, obj)
+			}
+		}
+		slices.SortFunc(objs, func(a, b types.Object) int { return cmp.Compare(a.Pos(), b.Pos()) })
+		for _, obj := range objs {
+			if key := m.Key(obj.Pos()); !seen[key] {
+				seen[key] = true
+				defs = append(defs, definition{pkg, obj})
+			}
+		}
+	}
+	return defs
+}
+
+// Defs iterates each declared object of the module once (types, functions,
+// variables, fields, parameters, at any scope), with the package variant it
+// is taken from: the plain package for a declaration in a non-test file, the
+// test variant for one in a _test.go file. The order is deterministic.
+func (m *Module) Defs() iter.Seq2[*packages.Package, types.Object] {
+	return func(yield func(*packages.Package, types.Object) bool) {
+		for _, d := range m.defs {
+			if !yield(d.pkg, d.obj) {
+				return
+			}
+		}
+	}
+}
+
+// Key returns D236's identity of a declaration: its file:line:col from
+// Fset.PositionFor(pos, false), so //line directives are ignored. A package
+// and its test variant type-check the same source twice and give each
+// declaration two types.Objects, but one Key.
+func (m *Module) Key(pos token.Pos) string {
+	return m.Fset.PositionFor(pos, false).String()
+}
+
+// Importable reports whether other modules can import pkg: its path has no
+// internal element and it is not package main.
+func (*Module) Importable(pkg *types.Package) bool {
+	return pkg.Name() != "main" && !slices.Contains(strings.Split(pkg.Path(), "/"), "internal")
+}
+
+// source returns the bytes of a file go/packages loaded, read once.
+func (m *Module) source(name string) ([]byte, error) {
+	if b, ok := m.src[name]; ok {
+		return b, nil
+	}
+	b, err := os.ReadFile(name) //nolint:gosec // G304: name is a file go/packages loaded, never user input
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	m.src[name] = b
+	return b, nil
+}

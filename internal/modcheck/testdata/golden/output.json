@@ -1,0 +1,39 @@
+{
+  "message": "2 findings",
+  "findings": [
+    {
+      "path": "u.go",
+      "line": 1,
+      "column": 1,
+      "rule": "demo",
+      "message": "plain"
+    },
+    {
+      "path": "u.go",
+      "line": 3,
+      "column": 16,
+      "rule": "demo",
+      "message": "a \"quoted\" <tag> & more; fix it",
+      "related": [
+        {
+          "path": "u.go",
+          "line": 5,
+          "column": 5,
+          "message": "other [one] \\ here"
+        },
+        {
+          "path": "v.go",
+          "line": 3,
+          "column": 5,
+          "message": "second"
+        },
+        {
+          "path": "u.go",
+          "line": 3,
+          "column": 16,
+          "message": "same line"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "tricorder-module",
+          "version": "v1.2.3",
+          "informationUri": "https://github.com/jacaudi/tricorder",
+          "rules": [
+            {
+              "id": "demo",
+              "shortDescription": {
+                "text": "demo reports fixed findings."
+              },
+              "helpUri": "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tm-demo"
+            },
+            {
+              "id": "quiet",
+              "shortDescription": {
+                "text": "quiet reports fixed findings."
+              },
+              "helpUri": "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tm-quiet"
+            },
+            {
+              "id": "ignore",
+              "shortDescription": {
+                "text": "reports a //tricorder:ignore directive that names no rule, gives no reason or names an unknown rule."
+              }
+            }
+          ]
+        }
+      },
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "ruleId": "demo",
+          "level": "warning",
+          "message": {
+            "text": "plain"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "u.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "ruleId": "demo",
+          "level": "warning",
+          "message": {
+            "text": "a \"quoted\" <tag> & more; fix it\n\t[other \\[one\\] \\\\ here](1)\n\t[second](2)\n\t[same line](3)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "u.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 13
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "u.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5,
+                  "startColumn": 5
+                }
+              },
+              "message": {
+                "text": "other [one] \\ here"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "v.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 5
+                }
+              },
+              "message": {
+                "text": "second"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "u.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 13
+                }
+              },
+              "message": {
+                "text": "same line"
+              }
+            }
+          ],
+          "suppressions": []
+        }
+      ]
+    }
+  ]
+}
