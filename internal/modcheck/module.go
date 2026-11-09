@@ -3,11 +3,13 @@ package modcheck
 import (
 	"cmp"
 	"fmt"
+	"go/ast"
 	"go/token"
 	"go/types"
 	"iter"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -83,4 +85,21 @@ func (m *Module) source(name string) ([]byte, error) {
 	}
 	m.src[name] = b
 	return b, nil
+}
+
+// indexGeneratedLines records where each line of the generated file f prints:
+// its position with //line directives applied. A generator that emits //line
+// (goyacc, cgo) moves its code into other file names, and §4.1 puts no finding
+// in generated code however it prints.
+func (m *Module) indexGeneratedLines(f *ast.File) {
+	tf := m.Fset.File(f.FileStart)
+	for line := 1; line <= tf.LineCount(); line++ {
+		p := tf.PositionFor(tf.LineStart(line), true)
+		m.genLines[p.Filename+":"+strconv.Itoa(p.Line)] = true
+	}
+}
+
+// inGenerated reports whether pos, as printed, is on a line of generated code.
+func (m *Module) inGenerated(pos token.Position) bool {
+	return m.genLines[pos.Filename+":"+strconv.Itoa(pos.Line)]
 }

@@ -377,3 +377,77 @@ func TestWriteJSONPathsAreRelativeToTheWorkingDirectory(t *testing.T) {
 		t.Errorf("paths from a subdirectory = %q and %q, want ../u.go and ../v.go", f.Path, f.Related[1].Path)
 	}
 }
+
+func TestWriteTextSortsByPrintedPath(t *testing.T) {
+	// Run from output/sub, v.go prints as ../v.go and sub/sub.go as sub.go:
+	// ../v.go sorts first, though the absolute path of sub/sub.go sorts before
+	// v.go.
+	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", "output", "sub"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(file string) token.Position {
+		return token.Position{Filename: filepath.Join(m.Root, file), Line: 1, Column: 1}
+	}
+	rule := fixedRule("demo",
+		modcheck.Finding{Pos: at(filepath.Join("sub", "sub.go")), Message: "b"},
+		modcheck.Finding{Pos: at("v.go"), Message: "a"},
+	)
+	findings, err := modcheck.Report(m, []modcheck.Rule{rule}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := modcheck.Write(&buf, m, findings, modcheck.FormatText, ""); err != nil {
+		t.Fatal(err)
+	}
+	const want = "../v.go:1:1: demo: a (tricorder-module)\nsub.go:1:1: demo: b (tricorder-module)\n"
+	if got := buf.String(); got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+}
+
+func TestWriteSARIFNeverFailsOnAPosition(t *testing.T) {
+	m := load(t, "output")
+	at := func(file string, line, col int) token.Position {
+		return token.Position{Filename: filepath.Join(m.Root, file), Line: line, Column: col}
+	}
+	// A //line directive can name a file that does not exist, give no column,
+	// or leave a position past the end of the file.
+	rule := fixedRule("demo",
+		modcheck.Finding{Pos: at("missing.y", 3, 0), Message: "no file, no column"},
+		modcheck.Finding{Pos: at("missing.y", 4, 5), Message: "no file", Related: []modcheck.Related{{Pos: at("u.go", 3, 0), Message: "no column"}}},
+		modcheck.Finding{Pos: at("u.go", 3, 0), Message: "no column"},
+		modcheck.Finding{Pos: at("u.go", 99, 7), Message: "no such line"},
+	)
+	findings, err := modcheck.Report(m, []modcheck.Rule{rule}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := modcheck.Write(&buf, m, findings, modcheck.FormatSARIF, ""); err != nil {
+		t.Fatalf("Write(sarif) = %v, want no error", err)
+	}
+	var log sarifLog
+	if err := json.Unmarshal(buf.Bytes(), &log); err != nil {
+		t.Fatal(err)
+	}
+	// The byte column stands in where the line cannot be read; a column below 1
+	// is omitted, because SARIF columns start at 1.
+	wantRegions := []sarifRegion{{3, 0}, {4, 5}, {3, 0}, {99, 7}}
+	results := log.Runs[0].Results
+	if len(results) != len(wantRegions) {
+		t.Fatalf("%d results, want %d", len(results), len(wantRegions))
+	}
+	for i, w := range wantRegions {
+		if got := results[i].Locations[0].PhysicalLocation.Region; got != w {
+			t.Errorf("result %d region = %+v, want %+v", i, got, w)
+		}
+	}
+	if got := results[1].RelatedLocations[0].PhysicalLocation.Region; got != (sarifRegion{3, 0}) {
+		t.Errorf("related region = %+v, want line 3 with no column", got)
+	}
+	if strings.Contains(buf.String(), `"startColumn": 0`) {
+		t.Errorf("a column below 1 is written as startColumn 0:\n%s", buf.String())
+	}
+}

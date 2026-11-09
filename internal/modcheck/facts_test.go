@@ -73,8 +73,9 @@ func TestImplementationsAcrossTestVariants(t *testing.T) {
 			want:  []string{"p.Real", "p.fake", "p_test.xfake"},
 		},
 		{
-			// r imports p, so r is rebuilt against p [p.test] for the external
-			// test package: its Taker is a third object.
+			// The external test package reaches r only through s (p_test -> s -> r)
+			// and r imports p, so r is rebuilt against p [p.test]: its Taker is a
+			// third object, two imports away, found only by a transitive closure.
 			name:  "interface_in_a_package_rebuilt_for_the_external_test",
 			iface: "Taker",
 			pkg:   "fixture/variants/r",
@@ -175,5 +176,46 @@ func TestReferencesCountsEachUseSiteOncePerPackage(t *testing.T) {
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("References = %v, want %v", got, want)
+	}
+}
+
+func TestReferencesIgnoresTheDeclarationsOwnType(t *testing.T) {
+	m := load(t, "refs")
+	// Node names itself in its declaration and is used once, by Visit; Tree
+	// only names itself, so nothing references it (D241: unused, not "used only
+	// internally").
+	if got, want := m.References(typeNamed(t, m, "fixture/refs/a", "Node")), (map[string]int{"fixture/refs/a": 1}); !maps.Equal(got, want) {
+		t.Errorf("References(Node) = %v, want %v", got, want)
+	}
+	if got := m.References(typeNamed(t, m, "fixture/refs/a", "Tree")); len(got) != 0 {
+		t.Errorf("References(Tree) = %v, want none", got)
+	}
+}
+
+func TestInterfacesThatAreNotPackageLevelAreNotJudged(t *testing.T) {
+	m := load(t, "single")
+	const path = "fixture/single/localiface"
+	var local *types.TypeName
+	for _, obj := range m.Defs() {
+		if tn, ok := obj.(*types.TypeName); ok && tn.Name() == "Port" && tn.Pkg().Path() == path && tn.Parent() != tn.Pkg().Scope() {
+			local = tn
+		}
+	}
+	if local == nil {
+		t.Fatal("the function-local Port is not declared")
+	}
+	if got := m.Implementations(local); got != nil {
+		t.Errorf("Implementations(local Port) = %q, want nil", names(got))
+	}
+	if impl, ok := m.SingleImpl(local); ok || impl != nil {
+		t.Errorf("SingleImpl(local Port) = %v, %v, want nil, false", impl, ok)
+	}
+	if got := m.References(local); got != nil {
+		t.Errorf("References(local Port) = %v, want nil", got)
+	}
+	// The package-level Port of the same name is still judged.
+	pkgLevel := typeNamed(t, m, path, "Port")
+	if impl, ok := m.SingleImpl(pkgLevel); !ok || qualified(impl) != "localiface.Adapter" {
+		t.Errorf("SingleImpl(package-level Port) = %v, %v, want localiface.Adapter", impl, ok)
 	}
 }

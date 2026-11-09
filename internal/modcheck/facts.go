@@ -1,6 +1,7 @@
 package modcheck
 
 import (
+	"go/ast"
 	"go/token"
 	"go/types"
 
@@ -22,6 +23,7 @@ type candidate struct {
 // indexFacts builds, in one pass over the module, what Implementations and
 // References would otherwise recompute for every interface.
 func (m *Module) indexFacts() {
+	spans := m.typeSpans()
 	m.refs = map[string]map[string]string{}
 	for _, pkg := range m.Pkgs {
 		for id, obj := range pkg.TypesInfo.Uses {
@@ -29,12 +31,17 @@ func (m *Module) indexFacts() {
 			if !ok {
 				continue
 			}
-			decl := m.Key(tn.Pos())
+			decl, site := m.Key(tn.Pos()), m.Fset.PositionFor(id.Pos(), false)
+			// A type that names itself in its own declaration is not referenced
+			// by that (D241: an interface no code references is unused).
+			if s, ok := spans[decl]; ok && s.contains(site) {
+				continue
+			}
 			if m.refs[decl] == nil {
 				m.refs[decl] = map[string]string{}
 			}
 			// One site is one position, however many variants type-check it.
-			m.refs[decl][m.Key(id.Pos())] = pkg.PkgPath
+			m.refs[decl][site.String()] = pkg.PkgPath
 		}
 	}
 	for pkg, obj := range m.Defs() {
@@ -51,6 +58,48 @@ func (m *Module) indexFacts() {
 		}
 		m.cands = append(m.cands, candidate{pkg, tn, named, scope.IsTestFilename(m.filename(tn.Pos()))})
 	}
+}
+
+// span is a range of one file, by unadjusted byte offset.
+type span struct {
+	file       string
+	start, end int
+}
+
+func (s span) contains(pos token.Position) bool {
+	return pos.Filename == s.file && pos.Offset >= s.start && pos.Offset < s.end
+}
+
+// typeSpans returns, by declaration key, the range of each package-level type
+// declaration (its whole TypeSpec).
+func (m *Module) typeSpans() map[string]span {
+	spans := map[string]span{}
+	for _, pkg := range m.Pkgs {
+		for _, f := range pkg.Syntax {
+			for _, d := range f.Decls {
+				gd, ok := d.(*ast.GenDecl)
+				if !ok || gd.Tok != token.TYPE {
+					continue
+				}
+				for _, s := range gd.Specs {
+					ts, ok := s.(*ast.TypeSpec)
+					if !ok {
+						continue
+					}
+					start, end := m.Fset.PositionFor(ts.Pos(), false), m.Fset.PositionFor(ts.End(), false)
+					spans[m.Key(ts.Name.Pos())] = span{start.Filename, start.Offset, end.Offset}
+				}
+			}
+		}
+	}
+	return spans
+}
+
+// packageLevel reports whether tn is declared at package level. The interface
+// facts are judged for those only: a function-local interface shares its name
+// with, and must not resolve to, a package-level one.
+func packageLevel(tn *types.TypeName) bool {
+	return tn.Pkg() != nil && tn.Parent() == tn.Pkg().Scope()
 }
 
 // filename returns the file pos is in, as written on disk: //line directives
@@ -70,9 +119,14 @@ func (m *Module) filename(pos token.Pos) string {
 // import closure, because a package and its test variant type-check the same
 // source twice and share no types.Object.
 //
-// iface should come from Defs. It returns nil for a type that is not an
-// interface.
+// iface must be a package-level declaration, as the rules filter for (a
+// function-local interface is looked up by name in its package's scope, which
+// would find a package-level one instead); it should come from Defs. It
+// returns nil for anything else, a type that is not an interface included.
 func (m *Module) Implementations(iface *types.TypeName) []*types.TypeName {
+	if !packageLevel(iface) {
+		return nil
+	}
 	it, ok := iface.Type().Underlying().(*types.Interface)
 	if !ok {
 		return nil
@@ -94,9 +148,6 @@ func (m *Module) Implementations(iface *types.TypeName) []*types.TypeName {
 // same path and name in pkg's import closure, or def when the closure lacks
 // it.
 func (m *Module) seenFrom(pkg *types.Package, iface *types.TypeName, def *types.Interface) *types.Interface {
-	if iface.Pkg() == nil {
-		return def
-	}
 	tp, ok := m.closure(pkg)[iface.Pkg().Path()]
 	if !ok {
 		return def
@@ -136,8 +187,13 @@ func (m *Module) closure(pkg *types.Package) map[string]*types.Package {
 // References returns how many times iface is used, by the path of the
 // package that uses it (an external test package has its own path, p_test).
 // The declaration is not a use. A use is one source position, so the same
-// code seen in a package and in its test variant counts once.
+// code seen in a package and in its test variant counts once. A use inside the
+// interface's own type declaration (a method returning the interface itself)
+// is not a reference. iface must be package-level; otherwise it returns nil.
 func (m *Module) References(iface *types.TypeName) map[string]int {
+	if !packageLevel(iface) {
+		return nil
+	}
 	counts := map[string]int{}
 	for _, path := range m.refs[m.Key(iface.Pos())] {
 		counts[path]++
@@ -159,7 +215,8 @@ func (m *Module) TestLike(obj types.Object) bool {
 // not declared in another package that imports iface's package, directly or
 // transitively, over the plain packages' imports (the interface breaks an
 // import cycle). An implementation in iface's own package is never skipped by
-// the cycle clause. Otherwise it returns nil, false.
+// the cycle clause. Otherwise, and for an iface that is not package-level, it
+// returns nil, false.
 func (m *Module) SingleImpl(iface *types.TypeName) (*types.TypeName, bool) {
 	impls := m.Implementations(iface)
 	if len(impls) != 1 {

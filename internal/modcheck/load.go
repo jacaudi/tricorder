@@ -37,6 +37,7 @@ type Module struct {
 
 	plain     map[string]*packages.Package // by package path
 	generated map[string]bool              // file name -> generated, over every variant
+	genLines  map[string]bool              // adjusted file:line of every line of a generated file
 	defs      []definition
 	cands     []candidate                  // implementation candidates, in Defs order
 	refs      map[string]map[string]string // declaration key -> use-site key -> package path
@@ -148,6 +149,7 @@ func (m *Module) index() {
 	m.generated = map[string]bool{}
 	m.closures = map[*types.Package]map[string]*types.Package{}
 	m.src = map[string][]byte{}
+	m.genLines = map[string]bool{}
 	for _, p := range m.Pkgs {
 		if !variant(p) {
 			m.plain[p.PkgPath] = p
@@ -156,6 +158,9 @@ func (m *Module) index() {
 			name := m.Fset.File(f.FileStart).Name()
 			if _, ok := m.generated[name]; !ok {
 				m.generated[name] = ast.IsGenerated(f)
+				if m.generated[name] {
+					m.indexGeneratedLines(f)
+				}
 			}
 		}
 	}

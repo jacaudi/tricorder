@@ -16,10 +16,14 @@ type Rule struct {
 	Run func(m *Module) []Finding
 }
 
-// Title returns the first paragraph of the rule's Doc, which is its one
-// sentence description (the go/analysis convention).
-func (r Rule) Title() string {
-	t, _, _ := strings.Cut(r.Doc, "\n\n")
+// Title returns the rule's Doc title; see Title.
+func (r Rule) Title() string { return Title(r.Doc) }
+
+// Title returns the title of a Doc: the part before the first blank line, which
+// is one sentence (the go/analysis convention); the rest is detail. It is the
+// one definition, shared by the SARIF output and the RULES.md tests.
+func Title(doc string) string {
+	t, _, _ := strings.Cut(doc, "\n\n")
 	return strings.TrimSpace(t)
 }
 

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"golang.org/x/tools/go/analysis"
+
+	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
 var update = flag.Bool("update", false, "rewrite the generated analyzer table in RULES.md")
@@ -47,7 +49,7 @@ func TestRulesTableIsCurrent(t *testing.T) {
 // what the RULES.md table shows.
 func TestDocTitlesAreOneSentence(t *testing.T) {
 	for _, a := range All() {
-		if problem := titleProblem(title(a)); problem != "" {
+		if problem := titleProblem(modcheck.Title(a.Doc)); problem != "" {
 			t.Errorf("rule %s: the Doc title %s; keep it to one sentence on one line and put the rest after a blank line", a.Name, problem)
 		}
 	}
@@ -165,13 +167,6 @@ func rewriteSection(doc, name string, render func(current string) (string, error
 	return before + begin + "\n" + body + "\n\n" + end + after, nil
 }
 
-// title is the one-sentence description of a rule: the part of its Doc before
-// the first blank line (the go/analysis convention); the rest is detail.
-func title(a *analysis.Analyzer) string {
-	t, _, _ := strings.Cut(a.Doc, "\n\n")
-	return strings.TrimSpace(t)
-}
-
 // trHeader opens the RULES.md analyzer table; the columns are the six every
 // RULES.md table has.
 const trHeader = "| ID | Rule | Source(s) | Enforced by | Status | Phase |\n|---|---|---|---|---|---|\n"
@@ -205,7 +200,7 @@ func trTable(all []*analysis.Analyzer, current string) (string, error) {
 		}
 		rows = append(rows, "| "+strings.Join([]string{
 			`<a id="tr-` + a.Name + `"></a>TR-` + a.Name,
-			title(a),
+			modcheck.Title(a.Doc),
 			cells[2],
 			"tricorder `" + a.Name + "`",
 			cells[4],

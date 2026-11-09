@@ -262,8 +262,52 @@ func TestRuleTitle(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := (modcheck.Rule{Doc: tt.doc}).Title(); got != tt.want {
-				t.Errorf("Title() = %q, want %q", got, tt.want)
+				t.Errorf("Rule.Title() = %q, want %q", got, tt.want)
+			}
+			if got := modcheck.Title(tt.doc); got != tt.want {
+				t.Errorf("Title(%q) = %q, want %q", tt.doc, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestReportDropsFindingsInGeneratedFilesWhateverLineDirectivesSay(t *testing.T) {
+	// y.go is goyacc-style (//line yaccpar:1, no column), expr.go maps one
+	// declaration to expr.y:3 and one to c.go:7:6 (what cgo emits for a C
+	// import: a generated file that points back at its source). The adjusted
+	// position names a file that is not itself generated, but the finding sits
+	// in generated code all the same (§4.1). real.go is the control.
+	m := load(t, "genlines")
+	got, err := modcheck.Report(m, []modcheck.Rule{funcRule("flags", "Flag", nil)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkFindings(t, m, got, []want{{"y/real.go:3:6", "flags", `^flag FlagReal$`}})
+}
+
+func TestReportKeepsTheFirstOfIdenticalFindingsDeterministically(t *testing.T) {
+	m := load(t, "output")
+	at := func(line int) token.Position {
+		return token.Position{Filename: filepath.Join(m.Root, "u.go"), Line: line, Column: 1}
+	}
+	var findings []modcheck.Finding
+	for i := range 60 {
+		// Identical in position, rule and message, different in Related, among
+		// findings that sort before and after them.
+		findings = append(findings,
+			modcheck.Finding{Pos: at(5), Message: "same", Related: []modcheck.Related{{Pos: at(1), Message: fmt.Sprintf("r%d", i)}}},
+			modcheck.Finding{Pos: at(1 + i%2*9), Message: fmt.Sprintf("other %02d", i)},
+		)
+	}
+	got, err := modcheck.Report(m, []modcheck.Rule{fixedRule("demo", findings...)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range got {
+		if f.Message == "same" {
+			if len(f.Related) != 1 || f.Related[0].Message != "r0" {
+				t.Errorf("kept %+v, want the first of the identical findings (r0)", f.Related)
+			}
+		}
 	}
 }

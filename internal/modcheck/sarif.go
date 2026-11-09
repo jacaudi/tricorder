@@ -28,7 +28,7 @@ type sarifPhysical struct {
 	} `json:"artifactLocation"`
 	Region struct {
 		StartLine   int `json:"startLine"`
-		StartColumn int `json:"startColumn"`
+		StartColumn int `json:"startColumn,omitzero"`
 	} `json:"region"`
 }
 
@@ -90,11 +90,7 @@ func writeSARIF(w io.Writer, m *Module, findings []Finding, version string) erro
 	}
 	run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, sarifRule{ID: ruleIgnore, ShortDescription: sarifText{ignoreTitle}})
 	for _, f := range findings {
-		res, err := m.sarifResult(f)
-		if err != nil {
-			return err
-		}
-		run.Results = append(run.Results, res)
+		run.Results = append(run.Results, m.sarifResult(f))
 	}
 	return encode(w, sarifLog{Schema: sarifSchema, Version: "2.1.0", Runs: []sarifRun{run}})
 }
@@ -102,61 +98,57 @@ func writeSARIF(w io.Writer, m *Module, findings []Finding, version string) erro
 // sarifResult converts a finding. GitHub code scanning and the VS Code SARIF
 // viewer do not show relatedLocations, so each related location is also linked
 // from the message, on its own line (SARIF 2.1.0 §3.11.6, as staticcheck does).
-func (m *Module) sarifResult(f Finding) (sarifResult, error) {
-	loc, err := m.sarifLocation(f.Pos)
-	if err != nil {
-		return sarifResult{}, err
-	}
-	res := sarifResult{RuleID: f.Rule, Level: "warning", Locations: []sarifLocation{loc}}
+func (m *Module) sarifResult(f Finding) sarifResult {
+	res := sarifResult{RuleID: f.Rule, Level: "warning", Locations: []sarifLocation{m.sarifLocation(f.Pos)}}
 	var text strings.Builder
 	text.WriteString(f.Message)
 	escape := strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`)
 	for i, r := range f.Related {
-		rl, err := m.sarifLocation(r.Pos)
-		if err != nil {
-			return sarifResult{}, err
-		}
+		rl := m.sarifLocation(r.Pos)
 		rl.ID = i + 1 // ids start at 1: 0 would be dropped as a zero value
 		rl.Message = sarifText{r.Message}
 		res.RelatedLocations = append(res.RelatedLocations, rl)
 		fmt.Fprintf(&text, "\n\t[%s](%d)", escape.Replace(r.Message), rl.ID)
 	}
 	res.Message = sarifText{text.String()}
-	return res, nil
+	return res
 }
 
 // sarifLocation converts pos: the file relative to the module root, the
 // column from Go's byte column to UTF-16 code units, the unit columnKind
-// names.
-func (m *Module) sarifLocation(pos token.Position) (sarifLocation, error) {
-	col, err := m.utf16Column(pos)
-	if err != nil {
-		return sarifLocation{}, err
-	}
+// names. It never fails: a position is only a hint, and the output must not
+// depend on the file it names being readable.
+func (m *Module) sarifLocation(pos token.Position) sarifLocation {
 	var loc sarifLocation
 	loc.PhysicalLocation.ArtifactLocation.URI = (&url.URL{Path: m.relTo(m.Root, pos.Filename)}).String()
 	loc.PhysicalLocation.ArtifactLocation.URIBaseID = "%SRCROOT%"
 	loc.PhysicalLocation.Region.StartLine = pos.Line
-	loc.PhysicalLocation.Region.StartColumn = col
-	return loc, nil
+	loc.PhysicalLocation.Region.StartColumn = m.utf16Column(pos)
+	return loc
 }
 
 // utf16Column converts pos.Column, a 1-based byte column, to a 1-based count
-// of UTF-16 code units, reading the source line from the file on disk.
-func (m *Module) utf16Column(pos token.Position) (int, error) {
+// of UTF-16 code units, reading the source line from the file on disk. A
+// column below 1 (a //line directive without one) is 0, which the output
+// omits, since SARIF columns start at 1. When the line cannot be read (the
+// file is missing, or shorter than the line) the byte column stands in.
+func (m *Module) utf16Column(pos token.Position) int {
+	if pos.Column < 1 {
+		return 0
+	}
 	src, err := m.source(pos.Filename)
 	if err != nil {
-		return 0, err
+		return pos.Column
 	}
 	line := src
 	for n := pos.Line; n > 1; n-- {
 		_, rest, ok := bytes.Cut(line, []byte("\n"))
 		if !ok {
-			return 0, fmt.Errorf("%s has no line %d", pos.Filename, pos.Line)
+			return pos.Column
 		}
 		line = rest
 	}
 	line, _, _ = bytes.Cut(line, []byte("\n"))
 	prefix := line[:min(pos.Column-1, len(line))]
-	return 1 + len(utf16.Encode([]rune(string(prefix)))), nil
+	return 1 + len(utf16.Encode([]rune(string(prefix))))
 }

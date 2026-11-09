@@ -63,7 +63,7 @@ func Report(m *Module, rules []Rule, disabled []string) ([]Finding, error) {
 		}
 	}
 	// Findings are never placed in a generated file (§4.1).
-	findings = slices.DeleteFunc(findings, func(f Finding) bool { return m.generated[f.Pos.Filename] })
+	findings = slices.DeleteFunc(findings, func(f Finding) bool { return m.inGenerated(f.Pos) })
 
 	dirs, problems, err := m.directives(ruleNames(rules))
 	if err != nil {
@@ -74,7 +74,9 @@ func Report(m *Module, rules []Rule, disabled []string) ([]Finding, error) {
 	})
 	findings = append(findings, problems...)
 
-	slices.SortFunc(findings, func(a, b Finding) int {
+	// Stable, so identical findings that differ only in Related keep the order
+	// the rules reported them in, and the one Report keeps is the first.
+	slices.SortStableFunc(findings, func(a, b Finding) int {
 		return cmp.Or(
 			cmp.Compare(m.relTo(m.WorkDir, a.Pos.Filename), m.relTo(m.WorkDir, b.Pos.Filename)),
 			cmp.Compare(a.Pos.Line, b.Pos.Line),
