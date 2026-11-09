@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/docident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/testident"
 )
 
 // Analyzer reports an exported test double in a production package.
@@ -49,7 +50,7 @@ var (
 
 func run(pass *analysis.Pass) (any, error) {
 	pkg := pass.Pkg.Name()
-	if strings.HasSuffix(pkg, "test") {
+	if testident.IsDoublePackage(pkg) {
 		return nil, nil
 	}
 	for _, f := range scope.Files(pass, false) {

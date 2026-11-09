@@ -30,7 +30,12 @@ func TestFiles(pass *analysis.Pass) []*ast.File {
 	return slices.DeleteFunc(Files(pass, true), func(f *ast.File) bool { return !isTestFile(pass, f) })
 }
 
+// IsTestFilename reports whether name, a file name or path, ends in _test.go.
+func IsTestFilename(name string) bool {
+	return strings.HasSuffix(name, "_test.go")
+}
+
 // isTestFile reports whether f is a _test.go file.
 func isTestFile(pass *analysis.Pass, f *ast.File) bool {
-	return strings.HasSuffix(pass.Fset.Position(f.Package).Filename, "_test.go")
+	return IsTestFilename(pass.Fset.Position(f.Package).Filename)
 }

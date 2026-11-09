@@ -232,3 +232,26 @@ func probe() int { return 0 }
 		})
 	}
 }
+
+func TestIsDoublePackage(t *testing.T) {
+	tests := []struct {
+		name string
+		pkg  string
+		want bool
+	}{
+		{"suffix-test", "footest", true},
+		{"exactly-test", "test", true},
+		{"latest-known-miss", "latest", true},
+		{"plain-name", "foo", false},
+		{"testing-not-suffix", "testing", false},
+		{"tests-not-suffix", "tests", false},
+		{"empty", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsDoublePackage(tt.pkg); got != tt.want {
+				t.Errorf("IsDoublePackage(%q) = %v, want %v", tt.pkg, got, tt.want)
+			}
+		})
+	}
+}

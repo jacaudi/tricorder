@@ -24,3 +24,26 @@ var reportTestFiles = &analysis.Analyzer{
 func TestTestFiles(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportTestFiles, "./...")
 }
+
+func TestIsTestFilename(t *testing.T) {
+	tests := []struct {
+		name string
+		file string
+		want bool
+	}{
+		{"test-file", "x_test.go", true},
+		{"full-path", "/a/b/pkg/x_test.go", true},
+		{"bare-suffix", "_test.go", true},
+		{"production-file", "x.go", false},
+		{"trailing-extension", "_test.go.orig", false},
+		{"no-underscore", "test.go", false},
+		{"empty", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsTestFilename(tt.file); got != tt.want {
+				t.Errorf("IsTestFilename(%q) = %v, want %v", tt.file, got, tt.want)
+			}
+		})
+	}
+}
