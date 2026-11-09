@@ -182,6 +182,7 @@ add its row with those three cells filled in.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
+| <a id="tm-localiface"></a>TM-localiface | reports an exported interface that only its own package uses | GD#interfaces, GB#interface-ownership-and-visibility; D241, D242; Phase 6 design §5.2 | tricorder-module `localiface` | ENFORCED | P6 |
 | <a id="tm-singleimpl"></a>TM-singleimpl | reports an exported interface that has exactly one implementation in the module | personal Go standards §12; D240, D242; Phase 6 design §5.1 | tricorder-module `singleimpl` | ENFORCED | P6 |
 
 <!-- END GENERATED: tm-table -->
@@ -539,7 +540,7 @@ was mapped.
 | UP-71 | Almost never a pointer to an interface; don't pass `*string` just to save bytes | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values | gocritic `ptrToRefParam`; tricorder `ptrparam` | ENFORCED | P5 |
 | UP-72 | Interface assertion `var _ I = (*T)(nil)` uses a zero-value RHS | U#verify-interface-compliance | tricorder `blankvar` | ENFORCED | P5 |
 | UP-73 | Accept interfaces, return concrete types; no producer-side interfaces "for mocking"; no test doubles exported from production packages (shared ones go in `<pkg>test`) | CRC#interfaces, GD#interfaces, GB#avoid-unnecessary-interfaces, GB#designing-effective-interfaces | ireturn; iface; tricorder `testdouble` | ENFORCED | P5 |
-| UP-74 | Keep interfaces small, and unexported if only used internally | GD#interfaces, GB#interface-ownership-and-visibility | interfacebloat — missing: exported interface used only internally (P6) | PARTIAL | P6 |
+| UP-74 | Keep interfaces small, and unexported if only used internally | GD#interfaces, GB#interface-ownership-and-visibility | interfacebloat; tricorder-module `localiface` | ENFORCED | P6 |
 | UP-75 | Don't embed types in exported structs | U#avoid-embedding-types-in-public-structs | — (D39) | DECLINED | — |
 | UP-76 | Embedded fields first, followed by a blank line | U#embedding-in-structs | embeddedstructfieldcheck | ENFORCED | P2 |
 | UP-77 | Enums start at `iota + 1` unless zero is the meaningful default | U#start-enums-at-one | — (design §5, D15) | DECLINED | — |

@@ -102,6 +102,24 @@ func packageLevel(tn *types.TypeName) bool {
 	return tn.Pkg() != nil && tn.Parent() == tn.Pkg().Scope()
 }
 
+// ExportedInterface reports whether tn is one of the interfaces D240 and D241
+// judge: a package-level, exported, non-alias, non-generic named type whose
+// underlying type is an interface with methods and no type terms, declared in
+// a non-test file. singleimpl and localiface both filter by it.
+func (m *Module) ExportedInterface(tn *types.TypeName) bool {
+	if !tn.Exported() || !packageLevel(tn) || scope.IsTestFilename(m.filename(tn.Pos())) {
+		return false
+	}
+	// An alias is a *types.Alias and a type parameter a *types.TypeParam:
+	// neither is a *types.Named, so both stop here.
+	named, ok := tn.Type().(*types.Named)
+	if !ok || named.TypeParams().Len() > 0 {
+		return false
+	}
+	it, ok := named.Underlying().(*types.Interface)
+	return ok && it.IsMethodSet() && it.NumMethods() > 0
+}
+
 // filename returns the file pos is in, as written on disk: //line directives
 // are ignored.
 func (m *Module) filename(pos token.Pos) string {

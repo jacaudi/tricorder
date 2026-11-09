@@ -5,7 +5,6 @@ import (
 	"go/types"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
-	"github.com/jacaudi/tricorder/internal/scope"
 )
 
 // New returns the singleimpl rule.
@@ -71,7 +70,7 @@ func run(m *modcheck.Module) []modcheck.Finding {
 	var findings []modcheck.Finding
 	for _, obj := range m.Defs() {
 		iface, ok := obj.(*types.TypeName)
-		if !ok || !reportable(m, iface) {
+		if !ok || !m.ExportedInterface(iface) {
 			continue
 		}
 		// SingleImpl is D240's whole condition; it is false for a type that is
@@ -96,21 +95,4 @@ func run(m *modcheck.Module) []modcheck.Finding {
 		})
 	}
 	return findings
-}
-
-// reportable reports whether tn is one of D240's interfaces: an exported,
-// non-alias, non-generic named type whose underlying type is an interface
-// with methods and no type terms, declared in a non-test file.
-func reportable(m *modcheck.Module, tn *types.TypeName) bool {
-	if !tn.Exported() || scope.IsTestFilename(m.Fset.PositionFor(tn.Pos(), false).Filename) {
-		return false
-	}
-	// An alias is a *types.Alias and a type parameter a *types.TypeParam:
-	// neither is a *types.Named, so both stop here.
-	named, ok := tn.Type().(*types.Named)
-	if !ok || named.TypeParams().Len() > 0 {
-		return false
-	}
-	it, ok := named.Underlying().(*types.Interface)
-	return ok && it.IsMethodSet() && it.NumMethods() > 0
 }

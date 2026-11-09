@@ -219,3 +219,34 @@ func TestInterfacesThatAreNotPackageLevelAreNotJudged(t *testing.T) {
 		t.Errorf("SingleImpl(package-level Port) = %v, %v, want localiface.Adapter", impl, ok)
 	}
 }
+
+func TestExportedInterface(t *testing.T) {
+	tests := []struct {
+		name string // the declaration's name
+		why  string
+		want bool
+	}{
+		{name: "Method", why: "an exported interface with a method", want: true},
+		{name: "Embeds", why: "a method set through an embedded interface", want: true},
+		{name: "secret", why: "unexported"},
+		{name: "Alias", why: "an alias is not a named type"},
+		{name: "Gen", why: "generic"},
+		{name: "Constraint", why: "a type term makes it a constraint"},
+		{name: "Union", why: "type terms and no method"},
+		{name: "Empty", why: "no method"},
+		{name: "Struct", why: "not an interface"},
+		{name: "Func", why: "not an interface"},
+		{name: "TestMethod", why: "declared in a _test.go file"},
+		{name: "Local", why: "declared in a function"},
+		{name: "Q", why: "a type parameter whose constraint has a method"},
+	}
+	m := load(t, "kinds")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tn := typeNamed(t, m, "fixture/kinds", tt.name)
+			if got := m.ExportedInterface(tn); got != tt.want {
+				t.Errorf("ExportedInterface(%s) = %v, want %v (%s)", tt.name, got, tt.want, tt.why)
+			}
+		})
+	}
+}
