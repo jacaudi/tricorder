@@ -41,3 +41,18 @@ func use() {
 	_ = b.Outer(1)
 	_ = Pair[int, string]{}.With(true)
 }
+
+// S is a plain type with generic methods declared through an alias of it.
+type S struct{}
+
+// A is an alias of S: a method on A or *A is a method of S.
+type A = S
+
+func (A) AM[U any](u U) U { return u }
+
+func (*A) PM[U any](u U) U { return u }
+
+func useAlias() {
+	_ = S{}.AM(1)
+	_ = (&S{}).PM("s")
+}

@@ -29,15 +29,18 @@ an unexported type is reachable from other modules through an exported
 constructor or embedding. The instantiations are every one in the module,
 inferred ones, test files and generated files included, compared as type
 strings with full package paths; a list of several type arguments counts once.
-An instantiation that names the declaration's own type parameters (a recursive
-call, the receiver Box[T] of a method) is not counted.
+The identity instantiation, every argument being the declaration's own type
+parameter at its own position (a recursive call f[T], the receiver Box[T] of a
+method), is not counted.
 
 Not reported: exported generics in importable packages (exported generic
 methods there included, whatever their receiver type); generics declared in
-test files; a generic with no instantiation; and a generic instantiated through
-another generic's type parameter, or with a type built from one (a type
-declared in a generic function's body), because the instantiations then depend
-on that generic's callers.
+test files; a generic with no instantiation; and a generic with an
+instantiation that mentions a type parameter other than as the identity: its
+own in another order or shape (Pair[V, K] or Pair[K, K] inside Pair's methods,
+f[B, A] inside f), another generic's, or a type built from one (a type declared
+in a generic function's body). The instantiations then depend on the callers,
+and writing the generic for one list would not compile.
 
 Known false positives: two function-local types with the same name in one
 package print alike, so two instantiations can read as one. Suppress with
@@ -162,32 +165,32 @@ func receiverBase(sig *types.Signature) *types.Named {
 	if recv == nil {
 		return nil
 	}
-	t := recv.Type()
+	t := recv.Type() // T or *T, where T may be an alias of the named type
 	if p, ok := t.(*types.Pointer); ok {
 		t = p.Elem()
 	}
-	named, _ := t.(*types.Named)
+	named, _ := types.Unalias(t).(*types.Named)
 	return named
 }
 
-// record adds one instantiation of g, with the type arguments args. An
-// instantiation naming only g's own type parameters (own) is the declaration
-// instantiating itself and does not count. One naming any other type
-// parameter is made inside another generic: g's callers decide its
-// instantiations, so g is not judged. A list is counted once however often,
-// wherever and in whichever package variant it is written.
+// record adds one instantiation of g, with the type arguments args. The
+// identity instantiation, every argument being g's own type parameter at its
+// own position (own holds their keys), is the declaration naming itself
+// (Box[T] in a method of Box, f[T] in f) and does not count. Any other
+// instantiation that mentions a type parameter, g's own in another order or
+// shape (Pair[V, K]) or another generic's, instantiates g with types the module
+// does not fix, so g is not judged: advice to write it for one list would not
+// compile. A list is counted once however often, wherever and in whichever
+// package variant it is written.
 func (g *generic) record(m *modcheck.Module, own map[string]bool, args []types.Type) {
-	tps := make([]*types.TypeParam, 0, len(args))
-	for _, arg := range args {
-		tps = append(tps, typeParamsIn(arg, map[*types.Named]bool{})...)
-	}
-	for _, tp := range tps {
-		if !own[m.Key(tp.Obj().Pos())] {
-			g.open = true
-		}
-	}
-	if len(tps) > 0 {
+	if isIdentity(m, own, args) {
 		return
+	}
+	for _, arg := range args {
+		if len(typeParamsIn(arg, map[*types.Named]bool{})) > 0 {
+			g.open = true
+			return
+		}
 	}
 	g.lists[typeList(args, nil)] = typeList(args, func(p *types.Package) string {
 		if p.Path() == g.obj.Pkg().Path() {
@@ -195,6 +198,18 @@ func (g *generic) record(m *modcheck.Module, own map[string]bool, args []types.T
 		}
 		return p.Name()
 	})
+}
+
+// isIdentity reports whether argument i of args is, for every i, the i-th type
+// parameter of the declaration (own holds the keys of those it declares).
+func isIdentity(m *modcheck.Module, own map[string]bool, args []types.Type) bool {
+	for i, arg := range args {
+		tp, ok := arg.(*types.TypeParam)
+		if !ok || tp.Index() != i || !own[m.Key(tp.Obj().Pos())] {
+			return false
+		}
+	}
+	return true
 }
 
 // typeParamsIn returns the type parameters mentioned inside t. It enters a

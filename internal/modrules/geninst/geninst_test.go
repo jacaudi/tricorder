@@ -89,9 +89,11 @@ func check(t *testing.T, fixture string, tests []want) {
 // through another generic's type parameter, in each type shape); holder, zero
 // (no instantiation); viaTest (a test file adds a second list); viaGen (so does
 // a generated file); SameName (two types named alike in packages named alike
-// are two lists); viaRec and holderRec (a recursive local type holding
-// holderRec's type parameter); inTest and inXTest (declared in test files); and
-// lib's exported Exported and Set (importable package).
+// are two lists); duo and swapFn (own type parameters in another order or
+// shape are instantiations with other types); viaRec and holderRec (a
+// recursive local type holding holderRec's type parameter); inTest and inXTest
+// (declared in test files); and lib's exported Exported and Set (importable
+// package).
 func TestReportsAGenericWithOneInstantiation(t *testing.T) {
 	const one = "internal/one/one.go"
 	check(t, "module", []want{
@@ -102,6 +104,9 @@ func TestReportsAGenericWithOneInstantiation(t *testing.T) {
 		{"instantiated_from_a_generic_but_instantiated_once_itself", one + ":56:6", message("func outer", "int")},
 		{"instantiated_through_an_alias", one + ":95:6", message("type cell", "int")},
 		{"a_recursive_generic_type", one + ":130:6", message("type node", "int")},
+		{"own_type_parameters_in_order_are_the_identity", one + ":183:6", message("type idPair", "[int, string]")},
+		{"a_recursive_call_in_order_is_the_identity", one + ":193:6", message("func idFn", "[int, string]")},
+		{"a_line_directive_moves_the_printed_position", "internal/linedir/moved.go:100:6", message("func moved", "int")},
 		{"a_predeclared_type_argument", one + ":135:6", message("func viaErr", "error")},
 		{"the_same_list_from_two_packages_and_a_test_file", one + ":100:6", message("func Shared", "int")},
 		{"an_argument_of_the_declaring_package_is_unqualified", one + ":108:6", message("func ownArg", "Thing")},
@@ -128,6 +133,8 @@ func TestReportsAGenericMethod(t *testing.T) {
 		{"a_recursive_method", gm + ":13:17", message("method Box.Rec", "int")},
 		{"instantiated_from_a_method_but_instantiated_once_itself", gm + ":20:17", message("method Box.Outer", "int")},
 		{"a_method_whose_result_names_the_receivers_generic_type", gm + ":32:21", message("method Pair.With", "bool")},
+		{"a_method_declared_through_an_alias", gm + ":51:10", message("method S.AM", "int")},
+		{"a_pointer_receiver_declared_through_an_alias", gm + ":53:11", message("method S.PM", "string")},
 		{"an_unexported_method_of_an_exported_type", "lib/lib.go:16:13", message("method Open.mapOne", "int")},
 	})
 }

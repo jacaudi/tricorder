@@ -233,8 +233,7 @@ func (m *Module) References(iface *types.TypeName) map[string]int {
 // in a _test.go file, in a generated file, or in a package whose name ends in
 // test.
 func (m *Module) TestLike(obj types.Object) bool {
-	file := m.filename(obj.Pos())
-	return scope.IsTestFilename(file) || m.generated[file] || testident.IsDoublePackage(obj.Pkg().Name())
+	return m.InTestFile(obj.Pos()) || m.generated[m.filename(obj.Pos())] || testident.IsDoublePackage(obj.Pkg().Name())
 }
 
 // SingleImpl returns iface's one implementation when D240 reports the

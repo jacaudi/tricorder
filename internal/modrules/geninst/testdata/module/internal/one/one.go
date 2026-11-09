@@ -150,3 +150,50 @@ func holderRec[T any]() {
 // SameName is instantiated, from package three, with two types named alike in
 // two packages named alike: their paths differ, so there are two lists.
 func SameName[T any]() {}
+
+// duo is instantiated with [int, string]; its methods name its own type
+// parameters in another order (swap) and shape (same), so duo[V, K] and
+// duo[K, K] are instantiations with other types.
+type duo[K, V any] struct {
+	k K
+	v V
+}
+
+func (d duo[K, V]) swap() duo[V, K] { return duo[V, K]{d.v, d.k} }
+
+func (d duo[K, V]) same() duo[K, K] { return duo[K, K]{d.k, d.k} }
+
+func useDuo() {
+	_ = duo[int, string]{}.swap()
+	_ = duo[int, string]{}.same()
+}
+
+// swapFn calls itself with its type parameters swapped: swapFn[B, A] is an
+// instantiation with other types.
+func swapFn[A, B any](a A, b B, n int) {
+	if n > 0 {
+		swapFn(b, a, n-1)
+	}
+}
+
+func callSwapFn() { swapFn(1, "a", 2) }
+
+// idPair has methods that name its own type parameters in order only
+// (idPair[K, V]), which is no other instantiation: reported.
+type idPair[K, V any] struct {
+	k K
+	v V
+}
+
+func (p idPair[K, V]) clone() idPair[K, V] { return p }
+
+func useIDPair() { _ = idPair[int, string]{}.clone() }
+
+// idFn calls itself with its type parameters in order: reported.
+func idFn[A, B any](a A, b B, n int) {
+	if n > 0 {
+		idFn(a, b, n-1)
+	}
+}
+
+func callIDFn() { idFn(1, "a", 2) }
