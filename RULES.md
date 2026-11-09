@@ -31,8 +31,9 @@ Maintenance).
 - **Rule:** what the rule asks for.
 - **Source(s):** where it comes from: a go-standards or modern-go-guidelines section, an upstream
   guide anchor, and the design decisions (`D<n>`) and sections that shaped it.
-- **Enforced by:** the linter, linter setting or tricorder analyzer that reports it. `—` means
-  nothing does; `missing:` names the clauses nothing reports yet, often with their phase.
+- **Enforced by:** the linter, linter setting, tricorder analyzer or `tricorder-module <rule>`
+  that reports it. `—` means nothing does; `missing:` names the clauses nothing reports yet,
+  often with their phase.
 - **Status:** one of the values below.
 - **Phase:** for an ENFORCED row, the phase that completed it (`P1 (baseline)` when an existing
   linter in the Phase 1 baseline config covers it); for a PARTIAL row, the phase planned for its
@@ -58,7 +59,7 @@ plugin settings.
 
 A `tricorder-module` finding is suppressed with `//tricorder:ignore <rule>[,<rule>] // <why>`,
 trailing on the reported line or alone on the line above; `//nolint` never reaches that command,
-and `--disable <rule>` switches a rule off. The command checks every directive. A directive with
+and `--disable <rule>` switches a rule off. The command checks every directive outside generated files. A directive with
 no reason, no rule name or an unknown rule is reported as rule `ignore`, and a directive with any
 problem suppresses nothing. `ignore` can be neither disabled nor suppressed. An unused directive
 is not reported, because a module-wide finding can depend on GOOS and build tags.

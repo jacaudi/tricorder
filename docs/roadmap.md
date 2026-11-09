@@ -7,7 +7,7 @@ package per rule, one line in `All()`, the §4.2 message contract, and version g
 has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
 slice runs in its own session and merges locally into `main`.
 
-**Where things stand (2026-11-08):** Phases 1–6 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
+**Where things stand (2026-11-09):** Phases 1–6 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
 5dg-a and 5dg-b; Phase 6 shipped the `tricorder-module` command, tagged `v0.5.0` after the final
 review). The repo-structure checker and fleet integration have not started. `RULES.md` lists every
 rule `All()` and `modrules.All()` hold.
@@ -151,7 +151,7 @@ Same addendum, §5.12–§5.26 and §9b (the run's amendments), built without a 
   goprintffuncname is off in favour of `printfname` (D214). `All()` holds 91 rules; the upstream
   golden has 314 lines. Phase 5 is done: no RULES.md row is GAP or PARTIAL `P5`.
 
-### Phase 6: module-wide analysis (done 2026-11-08)
+### Phase 6: module-wide analysis (done 2026-11-09)
 
 Design [`2026-11-08-go-tricorder-phase6-design.md`](designs/2026-11-08-go-tricorder-phase6-design.md)
 (D232–D252, with §12, the run's amendments), from the evidence pack

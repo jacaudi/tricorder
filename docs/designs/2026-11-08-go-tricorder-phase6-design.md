@@ -447,7 +447,7 @@ three times; `e2e/testdata/upstream/expected.txt` has 321 lines and contains eve
 | Loop check D233, D249: contrary to feature-workflow | jacaudi: lean process with the named review roles (D233); D231 signing fallback re-confirmed, local merge kept (D249) |
 | Loop check minors (citations, §4.1 printing, usage-error split, tag timing, M-split, SARIF ids/escaping, tags-dependent unused directive) | applied; Fable re-check PASS, its five text defects fixed |
 
-## 12. Amendments made during the run (2026-11-08)
+## 12. Amendments made during the run (2026-11-08 to 2026-11-09)
 
 The run's controller ruled these against the spec; each is in the run ledger with its reason. The
 code is authoritative where the text above differs. §1–§11 are unchanged.
@@ -455,14 +455,17 @@ code is authoritative where the text above differs. §1–§11 are unchanged.
 - **§4.1 `Write`:** it takes the tool version as a fifth parameter,
   `Write(w, m, findings, format, version)`. D237 puts the `versionvars` version in the SARIF
   `tool.driver`, and that variable lives in package `main`, which `modcheck` cannot import.
-- **§4.1 `Report` and `CheckDisabled`:** `Report` records the rules it ran on `Module`, which
-  SARIF's `rules[]` needs. The unknown-`--disable` check is one exported function,
+- **§4.1 `Report` and `CheckDisabled`:** `Report` records every rule it is given on `Module`,
+  disabled ones included, which SARIF's `rules[]` needs (D237: each registry rule's `id`; a run
+  with `--disable geninst --format sarif` still lists `geninst`). The unknown-`--disable` check is one exported function,
   `modcheck.CheckDisabled(rules, disabled) error`, used by `Report` and by the command's
   `PreRunE`, so the error and its list of valid rules have one definition (D239).
 - **D238 `ignore` messages:** the design names the findings but gives no text. They read
-  `directive has no reason`, `directive names no rule` and `directive names unknown rule "<name>";
-  use one of: …`, each followed by the advice and `(personal Go standards §8.5)`. A directive with
-  any problem suppresses nothing, as in staticcheck, where a malformed directive does not suppress.
+  `directive has no reason; write //tricorder:ignore <rule> // <why> (personal Go standards §8.5)`,
+  `directive names no rule; write //tricorder:ignore <rule> // <why> (personal Go standards §8.5)`
+  and `directive names unknown rule "<name>"; use one of: <rules> (personal Go standards §8.5)`.
+  A directive with any problem suppresses nothing, as in staticcheck, where a malformed directive
+  does not suppress.
 - **§4.1 generated files:** `Report` drops every finding in a generated file, including a finding
   whose `//line`-adjusted position falls in one and cgo files, which go/packages presents as
   generated. SARIF never fails on a position: it omits `startColumn` when the column is below 1 and
@@ -493,9 +496,31 @@ code is authoritative where the text above differs. §1–§11 are unchanged.
   `objident.Renamed`, extracted from `importalias` and called by it and by `modalias`. It touches
   plugin code, so the plugin is rebuilt in that commit.
 - **D243 invariant:** an error from `checker.Analyze`, or from an `importalias` action, after a
-  successful `Load` is a broken invariant (every package type-checked and `importalias` returns a
-  nil error). `modalias` panics, naming the error and D243, rather than dropping it;
-  `Rule.Run` keeps the signature `func(*Module) []Finding` (§4.1). No test reaches the panic.
+  successful `Load` is a broken invariant. `checker.Analyze` fails only when `analysis.Validate`
+  rejects the analyzers (x/tools v0.50.0 `checker.go:152-153`), and `importalias.Analyzer` is valid
+  (no `Requires`, no facts); an action fails only if the analyzer's `run` returns an error, which
+  `importalias`'s never does, and `Load` type-checked every package. `modalias` panics, naming the
+  error and D243, rather than dropping it; `Rule.Run` keeps the signature `func(*Module) []Finding`
+  (§4.1). No test reaches the panic.
+- **§5.1–§5.4 build configuration (known false positives and misses):** the command loads the
+  files the build configuration selects (`--tags`, GOOS/GOARCH). An implementation, a reference
+  or an instantiation in an excluded file is never seen, so each rule can report what the
+  excluded file would have satisfied (`singleimpl`, `localiface`, `geninst`) or miss what it
+  would have shown (`modalias`). The fix is to pass the repo's `run.build-tags`; README and the
+  RULES.md `tricorder-module` intro say so.
+- **§5.4 `geninst` Doc fill-ins:** a generic alias is not judged; two instantiations
+  whose type-argument lists differ only by an alias name count as two lists; an instantiation
+  with a function-local type declared in a generic function's body counts as open, so the
+  declaration is skipped. A method declared on an alias of a pointer type (`type P = *S`) is
+  named by its base type (`generic method S.PP`).
+- **§5.1 `singleimpl` naming:** the implementation is named as declared, so a function-local
+  type in another package reads `pkg.name`, which no code can refer to; the Doc says to move it to
+  package level before using the name.
+- **§5.3 `modalias` known miss:** the removal of the specs `importalias` reports is the union over
+  a package and its test variant (D243 "run on the analysed packages"). A rename that only the
+  plain package judges unneeded, because the one declaration that justifies it is in a `_test.go`
+  file, is removed too, though golangci-lint, which keeps only the test variant, does not report
+  it, so a disagreement with another package's alias can go unreported.
 - **D248 version:** the current release named by `config/custom-gcl.yml` and the README is
   `v0.5.0`, the tag the run puts on the merged result that contains those files; the template
   names an unpublished tag until jacaudi pushes it.

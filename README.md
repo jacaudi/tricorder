@@ -20,7 +20,8 @@ bin/custom-gcl run ./...
 ```
 
 `config/custom-gcl.yml` pins the current go-tricorder release, `v0.5.0`. To upgrade, change the
-plugin's `version:` line to a newer tag.
+plugin's `version:` line to a newer tag, and bump the `@vX` of your taskfile's `tricorder-module`
+line with it.
 
 Point your editor's golangci-lint integration at `bin/custom-gcl`. The stock `golangci-lint`
 binary fails with `plugin "tricorder" not found`.
@@ -60,7 +61,7 @@ GOOS/GOARCH), so an implementation, reference or instantiation in an excluded fi
 pass the repo's `run.build-tags`. Other flags are `--disable <rule>[,<rule>]`,
 `--format text|json|sarif` and `--json`. It exits 0 with no findings, 1 with findings or a
 failure, and 2 on a usage error. Suppress a finding with `//tricorder:ignore <rule> // <why>`,
-trailing or on the line above; the reason is required.
+trailing, or alone on the line above; the reason is required.
 
 ## Development
 
