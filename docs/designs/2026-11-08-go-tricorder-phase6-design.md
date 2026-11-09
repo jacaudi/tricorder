@@ -516,6 +516,16 @@ code is authoritative where the text above differs. §1–§11 are unchanged.
 - **§5.1 `singleimpl` naming:** the implementation is named as declared, so a function-local
   type in another package reads `pkg.name`, which no code can refer to; the Doc says to move it to
   package level before using the name.
+- **D240 visibility skip (amends §5.1):** `SingleImpl` also skips a sole implementation in a
+  package the interface's package cannot import: `package main`, or an internal package whose
+  parent the interface's package is not under (cmd/go's `findInternal` takes the final `internal`
+  element: an import of a path with parent P is allowed only from P or a path under `P/`). The
+  advice to use the concrete type could not be followed there, so D135 (advice never changes
+  behaviour) rules, as it does for the cycle skip. The probe: `internal/core.Port`, implemented
+  only by `cmd/tool/internal/adapter.Impl` and wired by `cmd/tool`. The adapter does not import
+  core, so the cycle skip does not fire. An implementation in the interface's own package is never
+  skipped, `package main` included. One helper, `Module.CanImport(from, to)`, holds the rule, and
+  `Importable` shares its `internalParent` helper.
 - **§5.3 `modalias` known miss:** the removal of the specs `importalias` reports is the union over
   a package and its test variant (D243 "run on the analysed packages"). A rename that only the
   plain package judges unneeded, because the one declaration that justifies it is in a `_test.go`

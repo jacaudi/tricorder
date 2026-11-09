@@ -241,16 +241,18 @@ func (m *Module) TestLike(obj types.Object) bool {
 // takes a type from outside the module, which the interface abstracts), and
 // not declared in another package that imports iface's package, directly or
 // transitively, over the plain packages' imports (the interface breaks an
-// import cycle). An implementation in iface's own package is never skipped by
-// the cycle clause. Otherwise, and for an iface that is not package-level, it
-// returns nil, false.
+// import cycle), and not in a package iface's package cannot import: package
+// main, or one Go's internal rule closes to it (the advice to use the concrete
+// type would be impossible to follow). An implementation in iface's own
+// package is never skipped by the cycle or visibility clauses. Otherwise, and
+// for an iface that is not package-level, it returns nil, false.
 func (m *Module) SingleImpl(iface *types.TypeName) (*types.TypeName, bool) {
 	impls := m.Implementations(iface)
 	if len(impls) != 1 {
 		return nil, false
 	}
 	impl := impls[0]
-	if m.TestLike(impl) || m.imports(impl.Pkg().Path(), iface.Pkg().Path()) {
+	if m.TestLike(impl) || m.imports(impl.Pkg().Path(), iface.Pkg().Path()) || !m.CanImport(iface.Pkg(), impl.Pkg()) {
 		return nil, false
 	}
 	return impl, true

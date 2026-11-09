@@ -62,7 +62,10 @@ func TestReportsOneImplementation(t *testing.T) {
 	// implementation imports the interface's package), generic, constraint,
 	// testport (the interface is in a _test.go file), zero, two, unexported,
 	// local (an interface declared in a function), genport (the interface is
-	// in a generated file) and ignored (a //tricorder:ignore directive).
+	// in a generated file), ignored (a //tricorder:ignore directive),
+	// deepport (the implementation is in an internal package the interface's
+	// package cannot import) and mainport (the implementation is in package
+	// main).
 	tests := []want{
 		{
 			name: "alias",
@@ -88,6 +91,11 @@ func TestReportsOneImplementation(t *testing.T) {
 			name: "the_message_follows_the_interfaces_package_not_the_implementations",
 			pos:  "mixed/mixed.go:6:6", message: fmt.Sprintf(messageLib, `impl\.Adapter`),
 			relPos: "mixed/internal/impl/impl.go:5:6", relMessage: `^implementation impl\.Adapter$`,
+		},
+		{
+			name: "an_internal_package_under_a_parent_the_interface_sits_below_can_be_imported",
+			pos:  "nested/port/port.go:6:6", message: fmt.Sprintf(messageLib, `impl\.Adapter`),
+			relPos: "nested/internal/impl/impl.go:5:6", relMessage: `^implementation impl\.Adapter$`,
 		},
 		{
 			name: "an_importable_package_names_the_breaking_change",

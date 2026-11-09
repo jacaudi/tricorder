@@ -27,15 +27,17 @@ adds that unexporting breaks modules that name it.
 The exported API is computed on types, conservatively: the signatures of
 exported package-level functions; the types of exported variables; and, for
 every package-level named or alias type, exported or not (an exported alias of
-an unnamed struct included), the type of each of its exported fields, the
-signature of every exported method in the method sets of the type and its
-pointer (promoted methods included), the embedded types of an exported
-interface, and the type-parameter constraints of exported generics. An
-unexported type counts because a client reaches its exported fields and
-methods through an exported constructor, variable or embedding. The interface
-is in the API when it occurs anywhere inside one of those types: as a
-parameter, result, field, element, key, type argument, embedded interface or
-constraint.
+an unnamed struct included), the type of each of its exported fields and of
+every embedded field, exported or not (so the type arguments of an unexported
+generic embedded type are walked), the underlying type of a named type that is
+neither a struct nor an interface (type Walkers []W), the signature of every
+exported method in the method sets of the type and its pointer (promoted
+methods included), the embedded types of an exported interface, and the
+type-parameter constraints of exported generics. An unexported type counts
+because a client reaches its exported fields and methods through an exported
+constructor, variable or embedding. The interface is in the API when it occurs
+anywhere inside one of those types: as a parameter, result, field, element,
+key, type argument, embedded interface or constraint.
 
 Not reported: generic interfaces, constraints (interfaces with type terms),
 empty interfaces, interfaces declared in a _test.go file or a function body,
@@ -49,8 +51,9 @@ Known false positives: an exported interface that other modules name; a
 package's "used only internally" cannot see them. Suppress with
 //tricorder:ignore localiface // <why>.
 
-Known miss: an interface that appears only in an exported method of an
-unexported type that no exported API ever reaches is not reported.`,
+Known miss: an interface that appears only in an unexported type (its exported
+method, its underlying type, or a type argument of an embedded field) that no
+exported API reaches is not reported.`,
 		Run: run,
 	}
 }

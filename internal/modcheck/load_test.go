@@ -287,3 +287,35 @@ func TestDefsYieldsEachDeclarationOnceFromTheFirstVariant(t *testing.T) {
 		}
 	}
 }
+
+func TestCanImport(t *testing.T) {
+	tests := []struct {
+		name     string
+		from, to string
+		toPkg    string
+		want     bool
+	}{
+		{name: "plain_package", from: "m/a", to: "m/b", toPkg: "b", want: true},
+		{name: "package_main_cannot_be_imported", from: "m/a", to: "m/cmd/tool", toPkg: "main", want: false},
+		{name: "a_package_uses_itself", from: "m/cmd/tool", to: "m/cmd/tool", toPkg: "main", want: true},
+		{name: "internal_of_the_importers_own_parent", from: "m/a", to: "m/internal/b", toPkg: "b", want: true},
+		{name: "internal_below_the_importers_package", from: "m/a", to: "m/a/internal/b", toPkg: "b", want: true},
+		{name: "internal_below_a_package_the_importer_is_under", from: "m/a/x", to: "m/a/internal/b", toPkg: "b", want: true},
+		{name: "internal_of_a_sibling_branch", from: "m/internal/core", to: "m/cmd/tool/internal/adapter", toPkg: "adapter", want: false},
+		{name: "internal_of_a_prefix_that_is_not_an_element", from: "m/ab", to: "m/a/internal/b", toPkg: "b", want: false},
+		{name: "the_last_internal_element_decides", from: "m/a/internal/x", to: "m/a/internal/y/internal/b", toPkg: "b", want: false},
+		{name: "internal_as_the_last_element", from: "m/a", to: "m/a/internal", toPkg: "internal", want: true},
+		{name: "internal_as_the_last_element_of_a_sibling", from: "m/b", to: "m/a/internal", toPkg: "internal", want: false},
+		{name: "internal_as_the_first_element", from: "m/a", to: "internal/b", toPkg: "b", want: true},
+		{name: "internal_is_a_substring_only", from: "m/a", to: "m/internalx/b", toPkg: "b", want: true},
+	}
+	m := load(t, "variants")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			from, to := types.NewPackage(tt.from, "from"), types.NewPackage(tt.to, tt.toPkg)
+			if got := m.CanImport(from, to); got != tt.want {
+				t.Errorf("CanImport(%s, %s) = %v, want %v", tt.from, tt.to, got, tt.want)
+			}
+		})
+	}
+}

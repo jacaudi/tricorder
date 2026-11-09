@@ -36,8 +36,11 @@ implementation, two or more implementations, a sole implementation that is
 test-like (production code then takes a type from outside the module, which
 the interface abstracts), or a sole implementation in another package that
 imports the interface's package, directly or transitively (the interface
-breaks an import cycle). An implementation in the interface's own package is
-never skipped by that last clause.
+breaks an import cycle), or a sole implementation in a package the interface's
+package cannot import: package main, or an internal package whose parent the
+interface's package is not under (the concrete type cannot be named from the
+interface's package). An implementation in the interface's own package is
+never skipped by those last two clauses.
 
 Not enforced: Google's "do not wrap RPC clients in new manual interfaces just
 for the sake of abstraction or testing". A test-like sole implementation is

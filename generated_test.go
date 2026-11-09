@@ -1,10 +1,13 @@
 package tricorder
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -71,6 +74,57 @@ func TestRulesTableIsCurrent(t *testing.T) {
 	}
 	if err := os.WriteFile(rulesPath, []byte(got), 0o600); err != nil { //nolint:tricorder // testrelpath: -update rewrites the checked-in RULES.md, which is the golden file
 		t.Fatalf("write %s: %v", rulesPath, err)
+	}
+}
+
+// TestSARIFHelpURIsAreRulesAnchors ties two places that write one contract:
+// the fragment of each rule's SARIF helpUri (sarif.go) and the anchor the
+// RULES.md tm-table renders for it. A helpUri that names no anchor is a dead
+// link in GitHub code scanning.
+func TestSARIFHelpURIsAreRulesAnchors(t *testing.T) {
+	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", "sarif"), nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if _, err := modcheck.Report(m, modrules.All(), nil); err != nil {
+		t.Fatalf("Report: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := modcheck.Write(&buf, m, nil, modcheck.FormatSARIF, "test"); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	var log struct {
+		Runs []struct {
+			Tool struct {
+				Driver struct {
+					Rules []struct {
+						ID      string `json:"id"`
+						HelpURI string `json:"helpUri"`
+					} `json:"rules"`
+				} `json:"driver"`
+			} `json:"tool"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &log); err != nil {
+		t.Fatalf("SARIF is not JSON: %v", err)
+	}
+	if len(log.Runs) != 1 {
+		t.Fatalf("SARIF has %d runs, want 1", len(log.Runs))
+	}
+	helpURI := map[string]string{}
+	for _, r := range log.Runs[0].Tool.Driver.Rules {
+		helpURI[r.ID] = r.HelpURI
+	}
+	doc := readFile(t, rulesPath)
+	for _, r := range modrules.All() {
+		_, fragment, ok := strings.Cut(helpURI[r.Name], "#")
+		if !ok {
+			t.Errorf("rule %s: helpUri %q has no fragment", r.Name, helpURI[r.Name])
+			continue
+		}
+		if !strings.Contains(doc, `id="`+fragment+`"`) {
+			t.Errorf("rule %s: helpUri fragment %q is not an id=%q anchor in %s", r.Name, fragment, fragment, rulesPath)
+		}
 	}
 }
 

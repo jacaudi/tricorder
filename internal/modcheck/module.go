@@ -71,7 +71,35 @@ func (m *Module) Key(pos token.Pos) string {
 // Importable reports whether other modules can import pkg: its path has no
 // internal element and it is not package main.
 func (*Module) Importable(pkg *types.Package) bool {
-	return pkg.Name() != "main" && !slices.Contains(strings.Split(pkg.Path(), "/"), "internal")
+	_, internal := internalParent(pkg.Path())
+	return pkg.Name() != "main" && !internal
+}
+
+// CanImport reports whether the package from may import the package to: it is
+// not package main, and Go's internal rule allows it. A package may use itself.
+func (*Module) CanImport(from, to *types.Package) bool {
+	if from.Path() == to.Path() {
+		return true
+	}
+	if to.Name() == "main" {
+		return false
+	}
+	parent, internal := internalParent(to.Path())
+	return !internal || parent == "" || from.Path() == parent || strings.HasPrefix(from.Path(), parent+"/")
+}
+
+// internalParent returns the path whose subtree may import path under Go's
+// internal rule: the parent of its last internal element, "" when that is the
+// first. ok is false when path has no internal element. cmd/go's findInternal
+// (cmd/go/internal/load/pkg.go) takes the last element as well.
+func internalParent(path string) (parent string, ok bool) {
+	elems := strings.Split(path, "/")
+	for i, e := range slices.Backward(elems) {
+		if e == "internal" {
+			return strings.Join(elems[:i], "/"), true
+		}
+	}
+	return "", false
 }
 
 // source returns the bytes of a file go/packages loaded, read once.
