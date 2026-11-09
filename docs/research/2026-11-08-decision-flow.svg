@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="720" viewBox="0 0 860 720" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Decision flow for design questions (jacaudi, 2026-11-08)</title>
+  <desc>Each objective or edit is checked first against industry standards and best practice, then against custom standards; if neither covers it, it is dropped and the industry standard or best practice is researched. The researched standard re-enters the flow at step 1 and is re-verified by a different model before it is applied. Every decision is recorded with the step that settled it.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+    <style>
+      .box { fill: #f7fafc; stroke: #4a5568; stroke-width: 1.5; }
+      .start { fill: #edf2f7; stroke: #2d3748; stroke-width: 2; }
+      .diamond { fill: #ebf4ff; stroke: #2b6cb0; stroke-width: 2; }
+      .apply { fill: #e6ffed; stroke: #2f855a; stroke-width: 2; }
+      .drop { fill: #fff5f5; stroke: #c53030; stroke-width: 2; }
+      .research { fill: #fffaf0; stroke: #b7791f; stroke-width: 2; }
+      .verify { fill: #faf5ff; stroke: #6b46c1; stroke-width: 2; }
+      .edge { stroke: #4a5568; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .dashed { stroke-dasharray: 5 4; }
+      .tb { font-size: 15px; fill: #1a202c; text-anchor: middle; font-weight: 600; }
+      .small { font-size: 12px; fill: #4a5568; text-anchor: middle; }
+      .label { font-size: 13px; font-weight: 700; }
+      .yes { fill: #2f855a; }
+      .no { fill: #c53030; }
+      .h { font-size: 20px; font-weight: 700; fill: #1a202c; }
+      .note { font-size: 12.5px; fill: #4a5568; }
+    </style>
+  </defs>
+
+  <text x="30" y="38" class="h">Decision flow for each design objective or edit</text>
+  <text x="30" y="60" class="note">jacaudi, 2026-11-08. Community trend ("community rally") shows direction only; it is never the answer by itself.</text>
+
+  <!-- Start -->
+  <rect x="260" y="85" width="300" height="50" rx="25" class="start"/>
+  <text x="410" y="115" class="tb">An objective or edit to decide</text>
+  <line x1="410" y1="135" x2="410" y2="168" class="edge"/>
+
+  <!-- Step 1 -->
+  <polygon points="410,170 660,250 410,330 160,250" class="diamond"/>
+  <text x="410" y="240" class="tb">1. Industry standard or</text>
+  <text x="410" y="260" class="tb">best practice?</text>
+  <text x="410" y="283" class="small">Go team, Google, Uber, CRC, EG, specs</text>
+
+  <line x1="660" y1="250" x2="688" y2="250" class="edge"/>
+  <text x="674" y="240" class="label yes" text-anchor="middle">Yes</text>
+  <rect x="690" y="220" width="140" height="60" rx="10" class="apply"/>
+  <text x="760" y="247" class="tb">Apply it</text>
+  <text x="760" y="266" class="small">cite the source</text>
+
+  <line x1="410" y1="330" x2="410" y2="373" class="edge"/>
+  <text x="424" y="357" class="label no" text-anchor="start">No</text>
+
+  <!-- Step 2 -->
+  <polygon points="410,375 660,455 410,535 160,455" class="diamond"/>
+  <text x="410" y="445" class="tb">2. Specified as a</text>
+  <text x="410" y="465" class="tb">custom standard?</text>
+  <text x="410" y="488" class="small">personal Go standards, principles</text>
+
+  <line x1="660" y1="455" x2="688" y2="455" class="edge"/>
+  <text x="674" y="445" class="label yes" text-anchor="middle">Yes</text>
+  <rect x="690" y="425" width="140" height="60" rx="10" class="apply"/>
+  <text x="760" y="452" class="tb">Apply it</text>
+  <text x="760" y="471" class="small">cite the section</text>
+
+  <line x1="410" y1="535" x2="410" y2="568" class="edge"/>
+  <text x="424" y="556" class="label no" text-anchor="start">No</text>
+
+  <!-- Step 3 -->
+  <rect x="320" y="570" width="180" height="50" rx="10" class="drop"/>
+  <text x="410" y="600" class="tb">3. Drop it</text>
+
+  <line x1="320" y1="595" x2="252" y2="595" class="edge"/>
+  <rect x="30" y="545" width="220" height="140" rx="10" class="research"/>
+  <text x="140" y="575" class="tb">Research and verify</text>
+  <text x="140" y="595" class="tb">the industry standard</text>
+  <text x="140" y="615" class="tb">and best practice</text>
+  <text x="140" y="640" class="small">primary sources, quoted;</text>
+  <text x="140" y="657" class="small">trend for direction only</text>
+
+  <line x1="140" y1="545" x2="140" y2="432" class="edge"/>
+  <rect x="30" y="350" width="220" height="80" rx="10" class="verify"/>
+  <text x="140" y="374" class="tb">Re-verify from step 1</text>
+  <text x="140" y="393" class="tb">with a different model</text>
+  <text x="140" y="414" class="small">independent subagent, briefed cold</text>
+  <path d="M140,350 L140,152 L404,152" class="edge"/>
+  <text x="272" y="145" class="small">researched standard re-enters at step 1</text>
+
+  <!-- Record -->
+  <path d="M830,250 L848,250 L848,622 L842,622" class="edge"/>
+  <line x1="760" y1="485" x2="760" y2="558" class="edge"/>
+  <rect x="610" y="555" width="230" height="135" rx="10" class="box"/>
+  <text x="725" y="582" class="tb">Record every decision</text>
+  <text x="725" y="608" class="small">the step that settled it (1, 2 or 3),</text>
+  <text x="725" y="624" class="small">the verifier model and its evidence;</text>
+  <text x="725" y="640" class="small">ask jacaudi only when the flow</text>
+  <text x="725" y="656" class="small">cannot settle it or the</text>
+  <text x="725" y="672" class="small">different-model check disagrees</text>
+</svg>

@@ -191,7 +191,13 @@ Kept off the list because existing linters cover them: test helpers calling `t.H
 
 ### Phase 6: Module-wide analysis
 
-These need analysis facts across packages.
+**Designed 2026-11-08:** [`docs/designs/2026-11-08-go-tricorder-phase6-design.md`](designs/2026-11-08-go-tricorder-phase6-design.md)
+(D232–D252; approved 2026-11-08; evidence [`docs/research/2026-11-08-phase6-evidence.md`](research/2026-11-08-phase6-evidence.md)).
+A golangci-lint plugin cannot see a whole module, so these rows ship in a separate command,
+`tricorder-module` (D232): `singleimpl` (GS-43), `localiface` (UP-74), `modalias` (UP-21's
+module-wide clause) and `geninst` (UP-82). One lean slice, tagged `v0.5.0`.
+
+These need a view across packages.
 - An exported interface with only one implementation in the module (RULES.md GS-43; go-standards
   §12). The `iface` linter sees one package only.
 - An exported interface used only inside its own package (UP-74's missing clause).
@@ -269,6 +275,15 @@ settled (D21–D24). Every conflict found in the same audit is now settled too:
 
 Each was checked against the code on 2026-10-17, the slice-5c items on 2026-11-05, the slice-5dg-a
 items on 2026-11-07, the slice-5dg-b items on 2026-11-08, and still applies.
+
+**Module-wide analysis (Phase 6 design, 2026-11-08):**
+- `tricorder-module` per-repo tuning: if disabling rules becomes common across the fleet, read
+  tricorder's settings block and `run.build-tags` from the repo's existing `.golangci.yml`
+  instead of `--disable`/`--tags` flags (D239).
+- Enable iface `unexported` (an unexported interface in an exported signature) in the baseline,
+  after measuring its churn on the D58 corpora (D241).
+- A configured canonical alias map for UP-21 (importas or Kubernetes `hack/.import-aliases`
+  style), when a fleet module imports versioned paths that need one (D243).
 
 **Naming, imports and docs (slice 5dg-b):**
 - A data-driven `pkgname` that reports a package whose name its importers shadow (D206); UP-17
