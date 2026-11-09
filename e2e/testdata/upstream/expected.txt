@@ -209,6 +209,9 @@ staticcheck/ST1017 up097/up097.go:9
 staticcheck/ST1020 up027/up027.go:13
 staticcheck/ST1020 up027/up027.go:4
 thelper up118/up118_test.go:7
+tricorder-module/singleimpl up007/up007.go:5
+tricorder-module/singleimpl up053/up053.go:7
+tricorder-module/singleimpl up073/up073.go:18
 tricorder/blankimport up024/up024.go:10
 tricorder/blankvar up072/up072.go:14
 tricorder/boundarycopy up084/snapshot.go:15

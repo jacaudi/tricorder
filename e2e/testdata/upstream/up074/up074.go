@@ -37,3 +37,16 @@ func Visited(nodes []string) []string {
 
 // Count returns the number of keys in r.
 func Count(r Repo) int { return r.Len() }
+
+type printer struct {
+	out []string
+}
+
+func (p *printer) Walk(node string) { p.out = append(p.out, "visit "+node) }
+
+// Printed returns nodes in visit order, prefixed for display.
+func Printed(nodes []string) []string {
+	p := &printer{}
+	visit(p, nodes)
+	return p.out
+}

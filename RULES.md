@@ -166,6 +166,26 @@ overwrites them.
 
 <!-- END GENERATED: tr-table -->
 
+## tricorder-module rules
+
+`tricorder-module` is a second command in this repository. It loads the whole Go module, test
+variants included, and runs the rules that need the module as a whole, which a one-package
+analyzer cannot judge. One row per rule in `modrules.All()` (`internal/modrules/modrules.go`).
+
+This table is generated from `modrules.All()`, as the analyzer table is from `All()`. The ID,
+Rule and Enforced by cells come from the rule: Rule is the title of its `Doc`. Source(s), Status
+and Phase are written by hand in the row. After you add a rule or change a `Doc`, run
+`go test -run TestRulesTableIsCurrent -update .` and commit the result; for a new rule, first
+add its row with those three cells filled in.
+
+<!-- BEGIN GENERATED: tm-table -->
+
+| ID | Rule | Source(s) | Enforced by | Status | Phase |
+|---|---|---|---|---|---|
+| <a id="tm-singleimpl"></a>TM-singleimpl | reports an exported interface that has exactly one implementation in the module | personal Go standards §12; D240, D242; Phase 6 design §5.1 | tricorder-module `singleimpl` | ENFORCED | P6 |
+
+<!-- END GENERATED: tm-table -->
+
 ## go-standards and modern-Go rules
 
 Rules from go-standards and from modern-go-guidelines, mapped to existing linters in
@@ -216,7 +236,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-40 | Interfaces defined where they're used | go-standards §12 | iface `unused`/`opaque` | PARTIAL | unscheduled |
 | GS-41 | ≤ 5 methods per interface | go-standards §12 | interfacebloat `max:5` | ENFORCED | P1 (baseline) |
 | GS-42 | Accept interfaces, return structs | go-standards §12 | ireturn | ENFORCED | P1 (baseline) |
-| GS-43 | No exported interface with a single implementation in the module | go-standards §12 | iface `opaque` (one package only) | PARTIAL | P6 |
+| GS-43 | No exported interface with a single implementation in the module | go-standards §12 | tricorder-module `singleimpl` | ENFORCED | P6 |
 | GS-44 | ctx is the first parameter | go-standards §13 | revive `context-as-argument` | ENFORCED | P1 (baseline) |
 | GS-45 | ctx parameter is named `ctx` | go-standards §13 | tricorder `ctxname` | ENFORCED | P1 |
 | GS-46 | No context stored in a struct | go-standards §13 | containedctx | ENFORCED | P1 (baseline) |

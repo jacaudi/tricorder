@@ -278,9 +278,46 @@ func TestMusttagCoversViperMethods(t *testing.T) {
 	t.Errorf("no musttag finding on (*viper.Viper).Unmarshal of an untagged struct; stderr:\n%s", out.stderr)
 }
 
+// moduleLines builds tricorder-module and runs it with --json in dir, a copy of
+// the upstream fixture module, and returns one "tricorder-module/<rule>
+// <path>:<line>" golden line per finding (D245). The command must exit 1.
+func moduleLines(t *testing.T, dir string) []string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "tricorder-module")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "./cmd/tricorder-module")
+	build.Dir = repoPath(t)
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build tricorder-module: %v\n%s", err, out)
+	}
+	cmd := exec.CommandContext(t.Context(), bin, "--json")
+	cmd.Dir = dir
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	exitErr, ok := errors.AsType[*exec.ExitError](cmd.Run())
+	if !ok || exitErr.ExitCode() != 1 {
+		t.Fatalf("tricorder-module: %v, want exit 1 (findings)\nstdout:\n%s\nstderr:\n%s", exitErr, stdout.String(), stderr.String())
+	}
+	var r struct {
+		Findings []struct {
+			Path string `json:"path"`
+			Line int    `json:"line"`
+			Rule string `json:"rule"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatalf("decode tricorder-module JSON: %v\nstdout:\n%s", err, stdout.String())
+	}
+	var lines []string
+	for _, f := range r.Findings {
+		lines = append(lines, fmt.Sprintf("tricorder-module/%s %s:%d", f.Rule, f.Path, f.Line))
+	}
+	return lines
+}
+
 // upstreamLines lints a copy of the upstream fixture module and its nested
-// up124 module with the baseline config, pkgdocfile disabled (D222), and
-// returns the golden lines.
+// up124 module with the baseline config, pkgdocfile disabled (D222), runs
+// tricorder-module in the copy (not in up124: its test imports its own package,
+// so the module-wide load fails, D245), and returns the golden lines.
 func upstreamLines(t *testing.T) []string {
 	t.Helper()
 	dir := copyModule(t, "upstream")
@@ -292,6 +329,7 @@ func upstreamLines(t *testing.T) []string {
 		t.Fatalf("exit = %d (upstream) and %d (%s), want 1 (findings) for both\nstderr:\n%s%s", outer.exit, nested.exit, nestedUpstream, outer.stderr, nested.stderr)
 	}
 	lines := append(ruleLines(outer.report, ""), ruleLines(nested.report, nestedUpstream+"/")...)
+	lines = append(lines, moduleLines(t, dir)...)
 	slices.Sort(lines)
 	return lines
 }

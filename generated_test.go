@@ -9,48 +9,87 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/tools/go/analysis"
-
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modrules"
 )
 
-var update = flag.Bool("update", false, "rewrite the generated analyzer table in RULES.md")
+var update = flag.Bool("update", false, "rewrite the generated tables (tr-table and tm-table) in RULES.md")
 
-const (
-	rulesPath = "RULES.md"
-	trSection = "tr-table"
+const rulesPath = "RULES.md"
+
+// table is one generated RULES.md table: the rules of one family, rendered by
+// ruleTable.
+type table struct {
+	section    string // the marker name: <!-- BEGIN GENERATED: <section> -->
+	prefix     string // the ID prefix: TR-<rule>, anchor tr-<rule>
+	enforcedBy string // the Enforced by cell, followed by the rule's name
+}
+
+// ruleDoc is what a table renders of a rule: its name and its Doc.
+type ruleDoc struct{ name, doc string }
+
+var (
+	trTable = table{section: "tr-table", prefix: "TR", enforcedBy: "tricorder"}
+	tmTable = table{section: "tm-table", prefix: "TM", enforcedBy: "tricorder-module"}
 )
 
-// TestRulesTableIsCurrent makes Analyzer.Doc the one place a rule's description
-// is written: the RULES.md analyzer table is rebuilt from All(). After a rule or
-// a Doc changes, run `go test -run TestRulesTableIsCurrent -update .` and review
+// analyzerDocs are the plugin's analyzers, in All() order.
+func analyzerDocs() []ruleDoc {
+	var docs []ruleDoc
+	for _, a := range All() {
+		docs = append(docs, ruleDoc{a.Name, a.Doc})
+	}
+	return docs
+}
+
+// moduleDocs are tricorder-module's rules, in modrules.All() order.
+func moduleDocs() []ruleDoc {
+	var docs []ruleDoc
+	for _, r := range modrules.All() {
+		docs = append(docs, ruleDoc{r.Name, r.Doc})
+	}
+	return docs
+}
+
+// TestRulesTableIsCurrent makes Analyzer.Doc and Rule.Doc the one place a
+// rule's description is written: the RULES.md analyzer table is rebuilt from
+// All() and the tricorder-module table from modrules.All(). After a rule or a
+// Doc changes, run `go test -run TestRulesTableIsCurrent -update .` and review
 // the diff.
 func TestRulesTableIsCurrent(t *testing.T) {
 	doc := readFile(t, rulesPath)
-	got, err := rewriteSection(doc, trSection, func(current string) (string, error) {
-		return trTable(All(), current)
-	})
-	if err != nil {
-		t.Fatalf("%s: %v", rulesPath, err)
+	got := doc
+	for _, tt := range []struct {
+		table table
+		rules []ruleDoc
+	}{{trTable, analyzerDocs()}, {tmTable, moduleDocs()}} {
+		var err error
+		got, err = rewriteSection(got, tt.table.section, func(current string) (string, error) {
+			return ruleTable(tt.table, tt.rules, current)
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", rulesPath, err)
+		}
 	}
 	if got == doc {
 		return
 	}
 	if !*update {
-		t.Fatalf("%s: the %q section is stale; run `go test -run TestRulesTableIsCurrent -update .`, review the diff and commit it", rulesPath, trSection)
+		t.Fatalf("%s: a generated section is stale; run `go test -run TestRulesTableIsCurrent -update .`, review the diff and commit it", rulesPath)
 	}
 	if err := os.WriteFile(rulesPath, []byte(got), 0o600); err != nil { //nolint:tricorder // testrelpath: -update rewrites the checked-in RULES.md, which is the golden file
 		t.Fatalf("write %s: %v", rulesPath, err)
 	}
 }
 
-// TestDocTitlesAreOneSentence holds every Doc to the go/analysis shape: a title
-// of one sentence on one line, then a blank line and any detail. The title is
-// what the RULES.md table shows.
+// TestDocTitlesAreOneSentence holds every Doc, the analyzers' and the
+// module-wide rules', to the go/analysis shape: a title of one sentence on one
+// line, then a blank line and any detail. The title is what the RULES.md table
+// shows.
 func TestDocTitlesAreOneSentence(t *testing.T) {
-	for _, a := range All() {
-		if problem := titleProblem(modcheck.Title(a.Doc)); problem != "" {
-			t.Errorf("rule %s: the Doc title %s; keep it to one sentence on one line and put the rest after a blank line", a.Name, problem)
+	for _, r := range append(analyzerDocs(), moduleDocs()...) {
+		if problem := titleProblem(modcheck.Title(r.doc)); problem != "" {
+			t.Errorf("rule %s: the Doc title %s; keep it to one sentence on one line and put the rest after a blank line", r.name, problem)
 		}
 	}
 }
@@ -167,22 +206,25 @@ func rewriteSection(doc, name string, render func(current string) (string, error
 	return before + begin + "\n" + body + "\n\n" + end + after, nil
 }
 
-// trHeader opens the RULES.md analyzer table; the columns are the six every
-// RULES.md table has.
-const trHeader = "| ID | Rule | Source(s) | Enforced by | Status | Phase |\n|---|---|---|---|---|---|\n"
+// tableHeader opens every generated RULES.md table; the columns are the six
+// every RULES.md table has.
+const tableHeader = "| ID | Rule | Source(s) | Enforced by | Status | Phase |\n|---|---|---|---|---|---|\n"
 
-// trRowID matches the first cell of an analyzer row and captures the rule ID.
-var trRowID = regexp.MustCompile(`^<a id="tr-([^"]+)"></a>`)
+// anchor returns the lower-case prefix of the table's row anchors: tr-<rule>
+// for the TR- table, tm-<rule> for the TM- table.
+func (tb table) anchor() string { return strings.ToLower(tb.prefix) + "-" }
 
-// trTable renders the RULES.md analyzer table from all, in All() order. The ID,
-// Rule (the Doc summary) and Enforced by cells come from the analyzer. Source(s),
-// Status and Phase are not derivable from code, so they carry over from the row
-// the section already holds for the rule; a rule with no row is an error.
-func trTable(all []*analysis.Analyzer, current string) (string, error) {
+// ruleTable renders a generated RULES.md table from rules, in their order. The
+// ID, Rule (the title of the Doc) and Enforced by cells come from the rule.
+// Source(s), Status and Phase are not derivable from code, so they carry over
+// from the row the section already holds for the rule; a rule with no row is
+// an error.
+func ruleTable(tb table, rules []ruleDoc, current string) (string, error) {
+	rowID := regexp.MustCompile(`^<a id="` + tb.anchor() + `([^"]+)"></a>`)
 	hand := map[string][]string{}
 	for line := range strings.Lines(current) {
 		cells := strings.Split(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(line), "| "), " |"), " | ")
-		m := trRowID.FindStringSubmatch(cells[0])
+		m := rowID.FindStringSubmatch(cells[0])
 		if m == nil {
 			continue
 		}
@@ -192,17 +234,17 @@ func trTable(all []*analysis.Analyzer, current string) (string, error) {
 		hand[m[1]] = cells
 	}
 	var rows, missing []string
-	for _, a := range all {
-		cells, ok := hand[a.Name]
+	for _, r := range rules {
+		cells, ok := hand[r.name]
 		if !ok {
-			missing = append(missing, a.Name)
+			missing = append(missing, r.name)
 			continue
 		}
 		rows = append(rows, "| "+strings.Join([]string{
-			`<a id="tr-` + a.Name + `"></a>TR-` + a.Name,
-			modcheck.Title(a.Doc),
+			`<a id="` + tb.anchor() + r.name + `"></a>` + tb.prefix + "-" + r.name,
+			modcheck.Title(r.doc),
 			cells[2],
-			"tricorder `" + a.Name + "`",
+			tb.enforcedBy + " `" + r.name + "`",
 			cells[4],
 			cells[5],
 		}, " | ")+" |")
@@ -210,71 +252,94 @@ func trTable(all []*analysis.Analyzer, current string) (string, error) {
 	if len(missing) > 0 {
 		return "", fmt.Errorf("no row for %s: add one to the table with its Source(s), Status and Phase cells; the other cells are generated", strings.Join(missing, ", "))
 	}
-	return trHeader + strings.Join(rows, "\n"), nil
+	return tableHeader + strings.Join(rows, "\n"), nil
 }
 
-func fakeAnalyzers(docs ...string) []*analysis.Analyzer {
-	var all []*analysis.Analyzer
+func fakeRules(docs ...string) []ruleDoc {
+	var all []ruleDoc
 	for i := 0; i < len(docs); i += 2 {
-		all = append(all, &analysis.Analyzer{Name: docs[i], Doc: docs[i+1]})
+		all = append(all, ruleDoc{docs[i], docs[i+1]})
 	}
 	return all
 }
 
-func TestTRTable(t *testing.T) {
-	current := trHeader +
+func TestRuleTable(t *testing.T) {
+	current := tableHeader +
 		"| <a id=\"tr-alpha\"></a>TR-alpha | stale text | go-standards §1 | tricorder `alpha` | ENFORCED | P1 |\n" +
 		"| <a id=\"tr-beta\"></a>TR-beta | stale text | go-standards §2 | tricorder `beta` | PARTIAL | P3 |\n" +
 		"| <a id=\"tr-gone\"></a>TR-gone | removed rule | — | tricorder `gone` | ENFORCED | P1 |"
+	currentTM := tableHeader +
+		"| <a id=\"tm-alpha\"></a>TM-alpha | stale text | go-standards §1 | tricorder-module `alpha` | ENFORCED | P6 |\n" +
+		"| <a id=\"tm-gone\"></a>TM-gone | removed rule | — | tricorder-module `gone` | ENFORCED | P6 |"
 	tests := []struct {
 		name    string
-		all     []*analysis.Analyzer
+		table   table
+		rules   []ruleDoc
 		current string
 		want    string
 		wantErr string
 	}{
 		{
-			name:    "description_from_Doc,_hand_cells_kept,_order_from_All",
-			all:     fakeAnalyzers("beta", "reports beta", "alpha", "reports alpha"),
+			name:    "description_from_Doc,_hand_cells_kept,_order_from_the_rules",
+			table:   trTable,
+			rules:   fakeRules("beta", "reports beta", "alpha", "reports alpha"),
 			current: current,
-			want: trHeader +
+			want: tableHeader +
 				"| <a id=\"tr-beta\"></a>TR-beta | reports beta | go-standards §2 | tricorder `beta` | PARTIAL | P3 |\n" +
 				"| <a id=\"tr-alpha\"></a>TR-alpha | reports alpha | go-standards §1 | tricorder `alpha` | ENFORCED | P1 |",
 		},
 		{
 			name:    "only_the_title_of_a_Doc_with_detail_after_a_blank_line",
-			all:     fakeAnalyzers("alpha", "reports alpha\n\nlonger text"),
+			table:   trTable,
+			rules:   fakeRules("alpha", "reports alpha\n\nlonger text"),
 			current: current,
-			want: trHeader +
+			want: tableHeader +
 				"| <a id=\"tr-alpha\"></a>TR-alpha | reports alpha | go-standards §1 | tricorder `alpha` | ENFORCED | P1 |",
 		},
 		{
 			name:    "a_rule_without_a_row",
-			all:     fakeAnalyzers("alpha", "reports alpha", "newrule", "reports new"),
+			table:   trTable,
+			rules:   fakeRules("alpha", "reports alpha", "newrule", "reports new"),
 			current: current,
 			wantErr: "newrule",
 		},
 		{
 			name:    "a_row_with_the_wrong_cell_count",
-			all:     fakeAnalyzers("alpha", "reports alpha"),
-			current: trHeader + `| <a id="tr-alpha"></a>TR-alpha | only | four | cells |`,
+			table:   trTable,
+			rules:   fakeRules("alpha", "reports alpha"),
+			current: tableHeader + `| <a id="tr-alpha"></a>TR-alpha | only | four | cells |`,
+			wantErr: "alpha",
+		},
+		{
+			name:    "the_module_table_has_its_own_prefix,_anchor_and_enforcing_command",
+			table:   tmTable,
+			rules:   fakeRules("alpha", "reports alpha\n\nlonger text"),
+			current: currentTM,
+			want: tableHeader +
+				"| <a id=\"tm-alpha\"></a>TM-alpha | reports alpha | go-standards §1 | tricorder-module `alpha` | ENFORCED | P6 |",
+		},
+		{
+			name:    "a_row_of_the_other_family_is_not_this_tables",
+			table:   tmTable,
+			rules:   fakeRules("alpha", "reports alpha"),
+			current: current,
 			wantErr: "alpha",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := trTable(tt.all, tt.current)
+			got, err := ruleTable(tt.table, tt.rules, tt.current)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message must name the rule
-					t.Fatalf("trTable error = %v, want one naming %q", err, tt.wantErr)
+					t.Fatalf("ruleTable error = %v, want one naming %q", err, tt.wantErr)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("trTable error = %v, want nil", err)
+				t.Fatalf("ruleTable error = %v, want nil", err)
 			}
 			if got != tt.want {
-				t.Errorf("trTable =\n%s\nwant\n%s", got, tt.want)
+				t.Errorf("ruleTable =\n%s\nwant\n%s", got, tt.want)
 			}
 		})
 	}

@@ -347,3 +347,20 @@ func TestJSONFailureLeavesAngleBracketsAsWritten(t *testing.T) {
 		t.Errorf("stdout = %q, want <, > and & as written, not escaped", res.stdout)
 	}
 }
+
+// TestDisableRemovesThatRulesFindings is the check an empty registry could not
+// make: --disable reaches Report, so a disabled rule's findings are gone.
+func TestDisableRemovesThatRulesFindings(t *testing.T) {
+	// a.go:3 is an exported interface with one implementation.
+	const finding = `^a\.go:3:6: singleimpl: exported interface Port has one implementation in the module, Adapter; use the concrete type and add the interface when a second implementation appears, unless other modules use it: removing it is a breaking change for modules that name it \(personal Go standards §12\) \(tricorder-module\)\n\ta\.go:5:6: implementation Adapter\n$`
+	res := run(t, fixture("singleimpl"))
+	matches(t, "stdout", res.stdout, finding)
+	if res.stderr != "" || res.code != 1 {
+		t.Errorf("stderr = %q, exit code = %d, want nothing and 1", res.stderr, res.code)
+	}
+
+	res = run(t, fixture("singleimpl"), "--disable", "singleimpl")
+	if res.stdout != "" || res.stderr != "" || res.code != 0 {
+		t.Errorf("--disable singleimpl: stdout = %q, stderr = %q, exit code = %d, want nothing and 0", res.stdout, res.stderr, res.code)
+	}
+}
