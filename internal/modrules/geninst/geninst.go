@@ -165,7 +165,7 @@ func receiverBase(sig *types.Signature) *types.Named {
 	if recv == nil {
 		return nil
 	}
-	t := recv.Type() // T or *T, where T may be an alias of the named type
+	t := types.Unalias(recv.Type()) // T, *T or an alias of either (type P = *T)
 	if p, ok := t.(*types.Pointer); ok {
 		t = p.Elem()
 	}

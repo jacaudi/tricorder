@@ -135,6 +135,7 @@ func TestReportsAGenericMethod(t *testing.T) {
 		{"a_method_whose_result_names_the_receivers_generic_type", gm + ":32:21", message("method Pair.With", "bool")},
 		{"a_method_declared_through_an_alias", gm + ":51:10", message("method S.AM", "int")},
 		{"a_pointer_receiver_declared_through_an_alias", gm + ":53:11", message("method S.PM", "string")},
+		{"a_method_declared_through_an_alias_of_a_pointer_type", gm + ":63:10", message("method S.PP", "bool")},
 		{"an_unexported_method_of_an_exported_type", "lib/lib.go:16:13", message("method Open.mapOne", "int")},
 	})
 }

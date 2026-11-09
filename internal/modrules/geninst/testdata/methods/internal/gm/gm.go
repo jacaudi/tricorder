@@ -56,3 +56,10 @@ func useAlias() {
 	_ = S{}.AM(1)
 	_ = (&S{}).PM("s")
 }
+
+// P is an alias of a pointer to S: a method on P is a method of S.
+type P = *S
+
+func (P) PP[U any](u U) U { return u }
+
+func usePtrAlias() { _ = (&S{}).PP(true) }
