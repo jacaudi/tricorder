@@ -1,6 +1,7 @@
 # Go module — checks fail on drift, never fix it. From the github-actions-align template with one
 # deliberate deviation (design D25): lint and fmt run through bin/custom-gcl, the golangci-lint
-# binary built with the tricorder plugin, because the stock binary cannot load it.
+# binary built with the tricorder plugin, because the stock binary cannot load it; lint also runs
+# tricorder-module, the module-wide command (D247).
 version: '3'
 
 vars:
@@ -30,6 +31,10 @@ tasks:
       - exclude: '**/testdata/**'
       - exclude: 'e2e/**'
       - exclude: 'docs/**'
+      # The plugin imports none of these: an edit to them must not rebuild custom-gcl (D247).
+      - exclude: 'cmd/tricorder-module/**'
+      - exclude: 'internal/modcheck/**'
+      - exclude: 'internal/modrules/**'
     generates:
       - bin/custom-gcl
     status:
@@ -46,6 +51,8 @@ tasks:
     deps: [gcl:build]
     cmds:
       - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run
+      # Same tags as config/golangci.yml run.build-tags; taskfile_test.go keeps them equal.
+      - go run ./cmd/tricorder-module --tags integration,e2e
 
   fmt:
     desc: Format Go sources

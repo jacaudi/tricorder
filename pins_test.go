@@ -8,12 +8,14 @@ import (
 	"testing"
 )
 
-// These pins move together (design §4.4): golangci-lint v2.14.0 is built on
-// x/tools v0.50.0, and the plugin must never require a newer x/tools than
-// the host binary, or it silently overrides the host's version.
+// These pins move together (design §4.4, amended by Phase 6 D250): golangci-lint
+// v2.14.0 is built on x/tools v0.50.0 and requires cobra v1.10.2, and the plugin
+// must never require a newer x/tools than the host binary, or it silently
+// overrides the host's version. A golangci-lint bump updates them together.
 const (
 	golangciVersion = "v2.14.0"
 	xtoolsVersion   = "v0.50.0"
+	cobraVersion    = "v1.10.2"
 	pluginImport    = "github.com/jacaudi/tricorder/plugin"
 )
 
@@ -69,9 +71,13 @@ func TestDirectRequiresParsesBothForms(t *testing.T) {
 
 func TestGoModPins(t *testing.T) {
 	direct := directRequires(readFile(t, "go.mod"))
-	want := []string{"github.com/golangci/plugin-module-register v0.1.2", "golang.org/x/tools " + xtoolsVersion}
+	want := []string{
+		"github.com/golangci/plugin-module-register v0.1.2",
+		"github.com/spf13/cobra " + cobraVersion,
+		"golang.org/x/tools " + xtoolsVersion,
+	}
 	slices.Sort(direct)
 	if !slices.Equal(direct, want) {
-		t.Errorf("go.mod direct requires = %q, want exactly %q (design §4.4)", direct, want)
+		t.Errorf("go.mod direct requires = %q, want exactly %q (design §4.4, amended by Phase 6 D250)", direct, want)
 	}
 }

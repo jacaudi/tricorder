@@ -1,0 +1,76 @@
+package main
+
+import (
+	"fmt"
+	"runtime/debug"
+
+	"github.com/spf13/cobra"
+)
+
+// versionInfo is what the version command prints and SARIF names as the tool
+// version.
+type versionInfo struct {
+	Version, Commit, Date string
+}
+
+// versionJSON is the version command's --json shape.
+type versionJSON struct {
+	Message string `json:"message"`
+	Version string `json:"version"`
+	Commit  string `json:"commit"`
+	Date    string `json:"date"`
+}
+
+// withBuildInfo fills each field still at its default from the build info, as
+// a binary built without -ldflags (go install module@vX, or a plain go build)
+// carries it (personal Go standards §9.2). A nil info changes nothing.
+func (v versionInfo) withBuildInfo(info *debug.BuildInfo) versionInfo {
+	if info == nil {
+		return v
+	}
+	if v.Version == devVersion && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		v.Version = info.Main.Version
+	}
+	for _, s := range info.Settings {
+		switch {
+		case s.Key == "vcs.revision" && v.Commit == unknown:
+			v.Commit = s.Value
+		case s.Key == "vcs.time" && v.Date == unknown:
+			v.Date = s.Value
+		}
+	}
+	return v
+}
+
+// currentVersion returns the -ldflags values, or the build info's.
+func currentVersion() versionInfo {
+	info, _ := debug.ReadBuildInfo() // nil when the binary carries none
+	return versionInfo{version, commit, date}.withBuildInfo(info)
+}
+
+func newVersionCmd() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "version",
+		Short: "Print the tricorder-module version",
+		Long: `Print the version, commit and build date of tricorder-module: one line of text,
+or with --json an object holding a message, the version, the commit and the
+date.
+
+  tricorder-module version
+  tricorder-module version --json`,
+		Example: `  tricorder-module version
+  tricorder-module version --json`,
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			v := currentVersion()
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), versionJSON{"tricorder-module " + v.Version, v.Version, v.Commit, v.Date})
+			}
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "tricorder-module %s (commit %s, built %s)\n", v.Version, v.Commit, v.Date)
+			return err
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the version as JSON")
+	return cmd
+}
