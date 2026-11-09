@@ -75,7 +75,7 @@ func reportError(ran *cobra.Command, err error) error {
 			Message string `json:"message"`
 		}{err.Error()})
 	}
-	_, werr := fmt.Fprintf(ran.ErrOrStderr(), "tricorder-module: %v\n", err)
+	_, werr := fmt.Fprintf(ran.ErrOrStderr(), "%s: %v\n", modcheck.ToolName, err)
 	return werr
 }
 
@@ -111,7 +111,7 @@ func newRootCmd() *cobra.Command {
 		asJSON   bool
 	)
 	cmd := &cobra.Command{
-		Use:   "tricorder-module",
+		Use:   modcheck.ToolName,
 		Short: "Check a Go module against go-tricorder's module-wide rules",
 		Long: `tricorder-module loads the whole Go module in the working directory, test files
 and test variants included, and runs the module-wide rules over it: the checks a

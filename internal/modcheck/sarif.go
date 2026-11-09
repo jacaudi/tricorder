@@ -78,7 +78,7 @@ type sarifLog struct {
 // ignore, then a result per finding (D237, D252).
 func writeSARIF(w io.Writer, m *Module, findings []Finding, version string) error {
 	run := sarifRun{ColumnKind: "utf16CodeUnits", Results: make([]sarifResult, 0, len(findings))}
-	run.Tool.Driver.Name = toolName
+	run.Tool.Driver.Name = ToolName
 	run.Tool.Driver.Version = version
 	run.Tool.Driver.InformationURI = repoURL
 	for _, r := range m.rules {

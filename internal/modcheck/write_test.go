@@ -467,4 +467,10 @@ func TestFormatsListsWhatWriteRenders(t *testing.T) {
 	if got := modcheck.Formats(); !slices.Equal(got, want) {
 		t.Errorf("Formats() = %q, want %q", got, want)
 	}
+	m := load(t, "output")
+	for _, format := range modcheck.Formats() {
+		if err := modcheck.Write(&bytes.Buffer{}, m, nil, format, ""); err != nil {
+			t.Errorf("Write(%s) = %v, but Formats() lists it", format, err)
+		}
+	}
 }

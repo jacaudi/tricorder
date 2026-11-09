@@ -28,6 +28,9 @@ a production type plus a fake is two implementations, and is not reported.
 Reported at the interface's name, with the implementation as a related
 location. In an importable package (no internal path element, not package
 main) the message adds that removing the interface breaks modules that name it.
+The implementation is named as declared: a function-local type in another
+package reads as pkg.name, which no code can refer to, so move it to package
+level before using the name.
 
 Not reported: generic interfaces, constraints (interfaces with type terms),
 empty interfaces, interfaces declared in a _test.go file or a function body,
@@ -64,9 +67,7 @@ not reported; an implementor-side interface whose only production type sits
 beside it, plus a generated mock (Go Code Review Comments' "DO NOT DO IT"
 case), is not reported because the mock counts; an interface kept in a
 standalone package of its own is judged by that package's imports, not its
-consumers', so the visible-cycle skip can miss it. The implementation is named as
-declared: a function-local type in another package reads as pkg.name, which no
-code can refer to, so move it to package level before using the name.`,
+consumers', so the visible-cycle skip can miss it.`,
 		Run: run,
 	}
 }
@@ -78,8 +79,8 @@ func run(m *modcheck.Module) []modcheck.Finding {
 		if !ok || !m.ExportedInterface(iface) {
 			continue
 		}
-		// SingleImpl is D240's whole condition; it is false for a type that is
-		// not package-level, so a function-local interface is never reported.
+		// SingleImpl is D240's whole condition on the implementations;
+		// ExportedInterface above has already dropped a function-local interface.
 		impl, ok := m.SingleImpl(iface)
 		if !ok {
 			continue

@@ -37,6 +37,7 @@ func TestIsTestFilename(t *testing.T) {
 		{"production-file", "x.go", false},
 		{"trailing-extension", "_test.go.orig", false},
 		{"no-underscore", "test.go", false},
+		{"upper-case-suffix", "x_TEST.go", false},
 		{"empty", "", false},
 	}
 	for _, tt := range tests {

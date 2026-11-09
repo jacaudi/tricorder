@@ -245,6 +245,7 @@ func TestIsDoublePackage(t *testing.T) {
 		{"plain-name", "foo", false},
 		{"testing-not-suffix", "testing", false},
 		{"tests-not-suffix", "tests", false},
+		{"case-sensitive", "fooTest", false},
 		{"empty", "", false},
 	}
 	for _, tt := range tests {

@@ -67,9 +67,9 @@ date.
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			v := currentVersion()
 			if asJSON {
-				return modcheck.EncodeJSON(cmd.OutOrStdout(), versionJSON{"tricorder-module " + v.Version, v.Version, v.Commit, v.Date})
+				return modcheck.EncodeJSON(cmd.OutOrStdout(), versionJSON{modcheck.ToolName + " " + v.Version, v.Version, v.Commit, v.Date})
 			}
-			_, err := fmt.Fprintf(cmd.OutOrStdout(), "tricorder-module %s (commit %s, built %s)\n", v.Version, v.Commit, v.Date)
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s %s (commit %s, built %s)\n", modcheck.ToolName, v.Version, v.Commit, v.Date)
 			return err
 		},
 	}

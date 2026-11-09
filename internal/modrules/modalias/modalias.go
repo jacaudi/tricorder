@@ -46,13 +46,13 @@ Known false positives: a file where the other alias is already taken, by
 another import or a declaration, so "use one name" cannot be followed there.
 Suppress with //tricorder:ignore modalias // <why>.
 
-Known misses: specs importalias reports are removed from its raw output, so in a
-repo that disables importalias in the plugin, or suppresses it on a line, those
-specs are reported by neither rule. The removal is the union over a package and its
-test variant: a rename that only the plain package judges unneeded (the one
-declaration that justifies it is in a _test.go file) is removed too, though
-golangci-lint, which keeps only the test variant, does not report it, so a
-disagreement with another package's alias can go unreported.`,
+Known misses: specs importalias reports are removed from its raw output, so in
+a repo that disables importalias in the plugin, or suppresses it on a line,
+those specs are reported by neither rule. The removal is the union over a
+package and its test variant: a rename that only the plain package judges
+unneeded (the one declaration that justifies it is in a _test.go file) is
+removed too, though golangci-lint, which keeps only the test variant, does not
+report it, so a disagreement with another package's alias can go unreported.`,
 		Run: run,
 	}
 }

@@ -172,8 +172,8 @@ func testifyStops(fn *types.Func) bool {
 
 // IsDoublePackage reports whether a package named name is where test doubles
 // live: its name ends in test (footest, httptest). It is the one definition
-// shared by testdouble and the module-wide rules. A name that merely ends in
-// the letters (latest) matches too.
+// shared by testdouble and modcheck (D251). A name that merely ends in those
+// letters, such as latest, matches too.
 func IsDoublePackage(name string) bool {
 	return strings.HasSuffix(name, "test")
 }

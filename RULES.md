@@ -59,10 +59,11 @@ plugin settings.
 
 A `tricorder-module` finding is suppressed with `//tricorder:ignore <rule>[,<rule>] // <why>`,
 trailing on the reported line or alone on the line above; `//nolint` never reaches that command,
-and `--disable <rule>` switches a rule off. The command checks every directive outside generated files. A directive with
-no reason, no rule name or an unknown rule is reported as rule `ignore`, and a directive with any
-problem suppresses nothing. `ignore` can be neither disabled nor suppressed. An unused directive
-is not reported, because a module-wide finding can depend on GOOS and build tags.
+and `--disable <rule>` switches a rule off. The command checks every directive outside generated
+files. A directive with no reason, no rule name or an unknown rule is reported as rule `ignore`,
+and a directive with any problem suppresses nothing. `ignore` can be neither disabled nor
+suppressed. An unused directive is not reported, because a module-wide finding can depend on GOOS
+and build tags.
 
 ## go-tricorder analyzers
 

@@ -18,8 +18,10 @@ const (
 // Formats returns the output formats Write renders, in the order help lists them.
 func Formats() []string { return []string{FormatText, FormatJSON, FormatSARIF} }
 
-// toolName is the command's name in the text and SARIF output.
-const toolName = "tricorder-module"
+// ToolName is the command's name, which is the name of its binary,
+// cmd/tricorder-module: the suffix of a text finding, SARIF's tool.driver.name,
+// the prefix of an error, the command's Use and its version line.
+const ToolName = "tricorder-module"
 
 // Write renders findings, as Report returned them, to w in the given format:
 // text, JSON or SARIF 2.1.0 (D237, D252). version is the tool version SARIF
@@ -48,7 +50,7 @@ func (m *Module) where(pos token.Position) string {
 func writeText(w io.Writer, m *Module, findings []Finding) error {
 	var b strings.Builder
 	for _, f := range findings {
-		fmt.Fprintf(&b, "%s: %s: %s (%s)\n", m.where(f.Pos), f.Rule, f.Message, toolName)
+		fmt.Fprintf(&b, "%s: %s: %s (%s)\n", m.where(f.Pos), f.Rule, f.Message, ToolName)
 		for _, r := range f.Related {
 			fmt.Fprintf(&b, "\t%s: %s\n", m.where(r.Pos), r.Message)
 		}

@@ -319,3 +319,12 @@ func TestCanImport(t *testing.T) {
 		})
 	}
 }
+
+// A module with no package at all is a failure, not an empty module that every
+// rule reports clean and the command exits 0 on.
+func TestLoadFailsWhenTheModuleHasNoPackage(t *testing.T) {
+	want := regexp.MustCompile(`^no packages of module .*/nopkgs/go\.mod matched; run it in a module that has Go packages$`)
+	if _, err := modcheck.Load(t.Context(), filepath.Join("testdata", "nopkgs"), nil); err == nil || !want.MatchString(err.Error()) {
+		t.Errorf("Load = %v, want a no-packages-matched error naming the module's go.mod", err)
+	}
+}

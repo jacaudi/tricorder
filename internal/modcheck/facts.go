@@ -148,9 +148,9 @@ func (m *Module) filename(pos token.Pos) string {
 // iface should come from Defs. A function-local interface is looked up by name
 // in its package's scope, which would find a package-level one instead, so
 // Implementations, SingleImpl and References return nil (false for SingleImpl)
-// for an iface that is not package-level, and the rules rely on that rather
-// than filtering for it. They also return nil for a type that is not an
-// interface.
+// for an iface that is not package-level. Both rules also filter through
+// ExportedInterface, which drops such an interface first. They also return nil
+// for a type that is not an interface.
 func (m *Module) Implementations(iface *types.TypeName) []*types.TypeName {
 	if !packageLevel(iface) {
 		return nil

@@ -92,6 +92,10 @@ func Load(ctx context.Context, dir string, tags []string) (*Module, error) {
 		m.Path = p.Module.Path
 		m.Pkgs = append(m.Pkgs, p)
 	}
+	// A module with no package to check would pass every rule and exit 0.
+	if len(m.Pkgs) == 0 {
+		return nil, fmt.Errorf("no packages of module %s matched; run it in a module that has Go packages", gomod)
+	}
 	slices.SortFunc(m.Pkgs, func(a, b *packages.Package) int { return strings.Compare(a.ID, b.ID) })
 	m.index()
 	return m, nil

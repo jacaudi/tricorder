@@ -457,9 +457,10 @@ code is authoritative where the text above differs. §1–§11 are unchanged.
   `tool.driver`, and that variable lives in package `main`, which `modcheck` cannot import.
 - **§4.1 `Report` and `CheckDisabled`:** `Report` records every rule it is given on `Module`,
   disabled ones included, which SARIF's `rules[]` needs (D237: each registry rule's `id`; a run
-  with `--disable geninst --format sarif` still lists `geninst`). The unknown-`--disable` check is one exported function,
-  `modcheck.CheckDisabled(rules, disabled) error`, used by `Report` and by the command's
-  `PreRunE`, so the error and its list of valid rules have one definition (D239).
+  with `--disable geninst --format sarif` still lists `geninst`). The unknown-`--disable` check
+  is one exported function, `modcheck.CheckDisabled(rules, disabled) error`, used by `Report` and
+  by the command's `PreRunE`, so the error and its list of valid rules have one definition
+  (D239).
 - **D238 `ignore` messages:** the design names the findings but gives no text. They read
   `directive has no reason; write //tricorder:ignore <rule> // <why> (personal Go standards §8.5)`,
   `directive names no rule; write //tricorder:ignore <rule> // <why> (personal Go standards §8.5)`
