@@ -446,3 +446,56 @@ three times; `e2e/testdata/upstream/expected.txt` has 321 lines and contains eve
 | Loop check D245: nested `up124` cannot load | not run (D245); Fable re-check PASS |
 | Loop check D233, D249: contrary to feature-workflow | jacaudi: lean process with the named review roles (D233); D231 signing fallback re-confirmed, local merge kept (D249) |
 | Loop check minors (citations, §4.1 printing, usage-error split, tag timing, M-split, SARIF ids/escaping, tags-dependent unused directive) | applied; Fable re-check PASS, its five text defects fixed |
+
+## 12. Amendments made during the run (2026-11-08)
+
+The run's controller ruled these against the spec; each is in the run ledger with its reason. The
+code is authoritative where the text above differs. §1–§11 are unchanged.
+
+- **§4.1 `Write`:** it takes the tool version as a fifth parameter,
+  `Write(w, m, findings, format, version)`. D237 puts the `versionvars` version in the SARIF
+  `tool.driver`, and that variable lives in package `main`, which `modcheck` cannot import.
+- **§4.1 `Report` and `CheckDisabled`:** `Report` records the rules it ran on `Module`, which
+  SARIF's `rules[]` needs. The unknown-`--disable` check is one exported function,
+  `modcheck.CheckDisabled(rules, disabled) error`, used by `Report` and by the command's
+  `PreRunE`, so the error and its list of valid rules have one definition (D239).
+- **D238 `ignore` messages:** the design names the findings but gives no text. They read
+  `directive has no reason`, `directive names no rule` and `directive names unknown rule "<name>";
+  use one of: …`, each followed by the advice and `(personal Go standards §8.5)`. A directive with
+  any problem suppresses nothing, as in staticcheck, where a malformed directive does not suppress.
+- **§4.1 generated files:** `Report` drops every finding in a generated file, including a finding
+  whose `//line`-adjusted position falls in one and cgo files, which go/packages presents as
+  generated. SARIF never fails on a position: it omits `startColumn` when the column is below 1 and
+  falls back to the byte column when the source line cannot be read.
+- **D241 `References`:** a use inside the interface's own type declaration is not a reference
+  ("An interface no code references is unused").
+- **D241 API walk:** for a named type that is neither a struct nor an interface the walk includes
+  its underlying type (`type Middleware func(W) W`, `type Walkers []W`), and it includes the type
+  of every embedded field, exported or not, so type arguments of an unexported generic embedded
+  type are walked. The target interface's own declaration does not put it in the API (`type Self
+  interface{ Next() Self }` would otherwise never be reported); any real exposure is found by the
+  other paths. Both additions are D241's own text ("anywhere inside one of those types", "fields
+  promoted through embedded fields included").
+- **D244 own type parameters:** an instance is ignored only when it is the identity instance:
+  every argument `i` is the declaration's own type parameter with `Index() == i` (`Box[T]` in
+  `Box`'s methods, `f[T]` in an in-order recursion). Any other instance that mentions a type
+  parameter (an own one in another order, as `Pair[V, K]` inside `Pair`'s `Swap`, a mix of own and
+  other, or another generic's) makes the declaration skipped. Otherwise `geninst` would report one
+  list whose advice does not compile, against D135. The cost: a generic used only as `Pair[V, K]`
+  inside itself plus one outside list is not reported.
+- **Shared helpers (DRY tier A, D242):** `modcheck.Title` (the `Doc` title algorithm, used by
+  `Rule` and the root `generated_test.go`), `modcheck.EncodeJSON` (one JSON encoder for `Write`, the
+  command's error output and `version --json`), `modcheck.Formats` (the format list `PreRunE`
+  validates against), `Module.ExportedInterface` (D240's interface kinds, used by `singleimpl` and
+  `localiface`), `Module.InTestFile`, and `Children` and `Constraints` in `modcheck/typewalk.go`
+  (the type walk, from `localiface`, which `geninst` also needs).
+- **D243 rename test:** the D207 "is a rename" test is one helper, `objident.ImportName` and
+  `objident.Renamed`, extracted from `importalias` and called by it and by `modalias`. It touches
+  plugin code, so the plugin is rebuilt in that commit.
+- **D243 invariant:** an error from `checker.Analyze`, or from an `importalias` action, after a
+  successful `Load` is a broken invariant (every package type-checked and `importalias` returns a
+  nil error). `modalias` panics, naming the error and D243, rather than dropping it;
+  `Rule.Run` keeps the signature `func(*Module) []Finding` (§4.1). No test reaches the panic.
+- **D248 version:** the current release named by `config/custom-gcl.yml` and the README is
+  `v0.5.0`, the tag the run puts on the merged result that contains those files; the template
+  names an unpublished tag until jacaudi pushes it.

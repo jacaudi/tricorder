@@ -19,8 +19,8 @@ golangci-lint custom                                   # builds bin/custom-gcl
 bin/custom-gcl run ./...
 ```
 
-`config/custom-gcl.yml` fetches go-tricorder `v0.1.0`. No release is tagged yet, so replace the
-plugin's `version: v0.1.0` line with `path: <absolute path to your go-tricorder checkout>`.
+`config/custom-gcl.yml` pins the current go-tricorder release, `v0.5.0`. To upgrade, change the
+plugin's `version:` line to a newer tag.
 
 Point your editor's golangci-lint integration at `bin/custom-gcl`. The stock `golangci-lint`
 binary fails with `plugin "tricorder" not found`.
@@ -42,6 +42,26 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 - **One rule for a repo:** `disable: [<rule>]` under `linters.settings.custom.tricorder.settings`.
   An unknown name fails the run with exit code 3 and lists the valid rules.
 
+## tricorder-module
+
+A golangci-lint plugin sees one package at a time, so it cannot count an interface's
+implementations. `tricorder-module` is a second command that loads the whole module and runs the
+rules that need that view: [`singleimpl`](RULES.md#tm-singleimpl),
+[`localiface`](RULES.md#tm-localiface), [`modalias`](RULES.md#tm-modalias) and
+[`geninst`](RULES.md#tm-geninst). Run it from the module root, with the version pinned in your
+taskfile:
+
+```bash
+go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0 --tags <the repo's run.build-tags>
+```
+
+It takes no arguments and sees only the files the build configuration selects (`--tags`,
+GOOS/GOARCH), so an implementation, reference or instantiation in an excluded file is invisible:
+pass the repo's `run.build-tags`. Other flags are `--disable <rule>[,<rule>]`,
+`--format text|json|sarif` and `--json`. It exits 0 with no findings, 1 with findings or a
+failure, and 2 on a usage error. Suppress a finding with `//tricorder:ignore <rule> // <why>`,
+trailing or on the line above; the reason is required.
+
 ## Development
 
 `task ci` runs everything CI runs: format, tidy, lint through `bin/custom-gcl`, govulncheck,
@@ -49,8 +69,9 @@ race-enabled tests and the end-to-end suite. It needs [Task](https://taskfile.de
 govulncheck and yamllint.
 
 A new rule is an `analyzers/<rule>/` package, one line in `All()` in `tricorder.go`, and its row
-in `RULES.md`, all in one commit. The analyzer's `Doc` is its description: one sentence, a blank
-line, then the detail. The `RULES.md` analyzer table is generated from the `Doc` titles, so run
+in `RULES.md`, all in one commit. A module-wide rule is an `internal/modrules/<rule>/` package and
+one line in `modrules.All()` instead. The rule's `Doc` is its description: one sentence, a blank
+line, then the detail. Both `RULES.md` generated tables come from the `Doc` titles, so run
 `go test -run TestRulesTableIsCurrent -update .` after changing one.
 
 The design is in

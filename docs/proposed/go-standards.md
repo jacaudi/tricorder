@@ -409,6 +409,15 @@ Integration tests (tagged `//go:build integration`) hit real services. Unit test
 - `task lint` builds the binary when its inputs change and runs `bin/custom-gcl run`. CI fails on lint violations.
 - Disable linters intentionally, with a comment, not by omitting them. A tricorder rule can be switched off per repo with `disable: [<rule>]` in its settings.
 - No `//nolint` without a specific linter and a justifying comment (nolintlint). Tricorder rules are suppressed only as `//nolint:tricorder // <rule>: <why>`; `//nolint:<rule>` does not work.
+- **`tricorder-module`** is go-tricorder's second command, for rules that need the whole module (an exported interface with one implementation, an interface only its own package uses, an import path renamed differently across packages, a generic instantiated once). A golangci-lint plugin sees one package at a time, so these cannot run in `bin/custom-gcl`. Run it from the module root with the same tags as `run.build-tags`; it exits 0 with no findings, 1 with findings or a failure, and 2 on a usage error. go-tricorder's own `lint` task runs it after `bin/custom-gcl run`; wiring it into the fleet's taskfile is fleet integration's work.
+- Suppress a `tricorder-module` finding only as `//tricorder:ignore <rule> // <why>`, trailing on the reported line or alone on the line above it; the reason is required, and `//nolint` does not reach this command. gofmt moves a directive that follows doc text onto its own paragraph, with a `//` line between, so write it that way:
+
+```go
+// Reader reads rows.
+//
+//tricorder:ignore singleimpl // the other implementation lives in another module
+type Reader interface{ Read() Row }
+```
 
 ---
 
@@ -978,6 +987,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
 | 2026-10-18 | go-tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder Phase 5c addendum D197 |
 | 2026-11-06 | go-tricorder Phase 5dg: Appendix F subtest names without spaces (Appendix F) | go-tricorder Phase 5dg addendum D228 |
+| 2026-11-08 | go-tricorder Phase 6: the `tricorder-module` command and its `//tricorder:ignore` directive (§8.5) | go-tricorder Phase 6 design D232, D238 |
 
 ---
 ---

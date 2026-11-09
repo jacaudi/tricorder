@@ -1,8 +1,9 @@
 # go-tricorder rules
 
 Every rule go-tricorder's lint setup knows about: where it comes from, what enforces it, and how
-far. Enforcement comes from a linter in the baseline config (`config/golangci.yml`) or from a
-tricorder analyzer. "go-standards" in the tables is the personal Go standards document; its
+far. Enforcement comes from a linter in the baseline config (`config/golangci.yml`), from a
+tricorder analyzer, or from a rule of `tricorder-module`, the second command that checks the whole
+module. "go-standards" in the tables is the personal Go standards document; its
 proposed corrections are in [`docs/proposed/go-standards.md`](docs/proposed/go-standards.md).
 
 The rows come from the research in [`docs/research/`](docs/research/) and from the decisions in
@@ -14,13 +15,15 @@ the design documents:
 [Phase 5](docs/designs/2026-10-16-go-tricorder-phase5-design.md) with its
 [slice 5a.1](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) and
 [slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) and
-[slices 5d–5g](docs/designs/2026-11-06-go-tricorder-phase5dg-addendum.md) addenda (D152–D231).
+[slices 5d–5g](docs/designs/2026-11-06-go-tricorder-phase5dg-addendum.md) addenda (D152–D231), and
+[Phase 6](docs/designs/2026-11-08-go-tricorder-phase6-design.md) (D232–D252).
 A row changes in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
 **Columns.** Every rule table has the same six columns.
 - **ID:** the row's prefix names its section. `TR-` go-tricorder analyzers, one per rule, with a
-  `tr-<rule>` anchor that the analyzer's URL points at · `GS-` go-standards and modern-Go rules,
+  `tr-<rule>` anchor that the analyzer's URL points at · `TM-` `tricorder-module` rules, one per
+  rule, with a `tm-<rule>` anchor · `GS-` go-standards and modern-Go rules,
   in `coverage.md` order · `SR-` samber-review additions (`samber-review.md` §3 `#`) · `EG-`
   Effective Go practices (`effective-go-audit.md` §5 IDs) · `UP-` upstream style-guide rules, in
   `upstream-rules.md` order. The last table uses `C01`–`C17` for conflicts between upstream
@@ -36,16 +39,15 @@ Maintenance).
   missing clause; for a GAP row, its planned phase. `—` means nothing is planned: the missing
   clause is declined or not statically decidable, or the row is DECLINED or NOT-STATIC.
   `unscheduled` means a clause is wanted but no phase holds it yet. A few NOT-STATIC rows name
-  where the check lives instead (`repo checker`, `go-standards text`, the taskfile), and UP-82
-  names the phase that revisits it (`P6`).
+  where the check lives instead (`repo checker`, `go-standards text`, the taskfile).
 
 **Status values.**
 - `ENFORCED`: every statically checkable clause is reported. A clause no static check can judge
   is noted, not counted.
 - `PARTIAL`: some clauses are reported; the Enforced by cell names what is missing.
 - `GAP`: nothing reports it yet; the Phase cell says which phase will, or `unscheduled`.
-- `NOT-STATIC`: go/analysis cannot check it. Standards text, CI or the repo-structure checker
-  carries it.
+- `NOT-STATIC`: no go/analysis pass or `tricorder-module` rule can check it. Standards text, CI
+  or the repo-structure checker carries it.
 - `DECLINED`: deliberately not enforced; the cell cites the decision.
 
 Phase 2 retired `UNMAPPED`; `TestUpstreamStatusMatchesEvidence` rejects it.
@@ -53,6 +55,13 @@ Phase 2 retired `UNMAPPED`; `TestUpstreamStatusMatchesEvidence` rejects it.
 **Suppression.** Suppress a tricorder finding only with `//nolint:tricorder // <rule>: <why>`;
 `//nolint:<rule>` does not work. A repo can switch a rule off with `disable: [<rule>]` in the
 plugin settings.
+
+A `tricorder-module` finding is suppressed with `//tricorder:ignore <rule>[,<rule>] // <why>`,
+trailing on the reported line or alone on the line above; `//nolint` never reaches that command,
+and `--disable <rule>` switches a rule off. The command checks every directive. A directive with
+no reason, no rule name or an unknown rule is reported as rule `ignore`, and a directive with any
+problem suppresses nothing. `ignore` can be neither disabled nor suppressed. An unused directive
+is not reported, because a module-wide finding can depend on GOOS and build tags.
 
 ## go-tricorder analyzers
 
@@ -168,15 +177,11 @@ overwrites them.
 
 ## tricorder-module rules
 
-`tricorder-module` is a second command in this repository. It loads the whole Go module, test
-variants included, and runs the rules that need the module as a whole, which a one-package
-analyzer cannot judge. One row per rule in `modrules.All()` (`internal/modrules/modrules.go`).
-
-This table is generated from `modrules.All()`, as the analyzer table is from `All()`. The ID,
-Rule and Enforced by cells come from the rule: Rule is the title of its `Doc`. Source(s), Status
-and Phase are written by hand in the row. After you add a rule or change a `Doc`, run
-`go test -run TestRulesTableIsCurrent -update .` and commit the result; for a new rule, first
-add its row with those three cells filled in.
+`tricorder-module` loads the whole Go module, test variants included, and runs the rules a
+one-package analyzer cannot judge. It sees only the files the build configuration selects
+(`--tags`, GOOS/GOARCH), so a use in an excluded file is invisible: pass the repo's
+`run.build-tags`. This table is generated from `modrules.All()` like the analyzer one, so
+`go test -run TestRulesTableIsCurrent -update .` refreshes it.
 
 <!-- BEGIN GENERATED: tm-table -->
 

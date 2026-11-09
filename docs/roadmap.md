@@ -7,9 +7,10 @@ package per rule, one line in `All()`, the §4.2 message contract, and version g
 has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
 slice runs in its own session and merges locally into `main`.
 
-**Where things stand (2026-11-08):** Phases 1–5 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
-5dg-a and 5dg-b). Phase 6, the repo-structure checker and fleet integration have not
-started. `RULES.md` lists every rule `All()` holds.
+**Where things stand (2026-11-08):** Phases 1–6 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
+5dg-a and 5dg-b; Phase 6 shipped the `tricorder-module` command, tagged `v0.5.0` after the final
+review). The repo-structure checker and fleet integration have not started. `RULES.md` lists every
+rule `All()` and `modrules.All()` hold.
 
 **How to pick up a phase or slice:**
 1. Read this file and the phase's design.
@@ -150,6 +151,22 @@ Same addendum, §5.12–§5.26 and §9b (the run's amendments), built without a 
   goprintffuncname is off in favour of `printfname` (D214). `All()` holds 91 rules; the upstream
   golden has 314 lines. Phase 5 is done: no RULES.md row is GAP or PARTIAL `P5`.
 
+### Phase 6: module-wide analysis (done 2026-11-08)
+
+Design [`2026-11-08-go-tricorder-phase6-design.md`](designs/2026-11-08-go-tricorder-phase6-design.md)
+(D232–D252, with §12, the run's amendments), from the evidence pack
+[`research/2026-11-08-phase6-evidence.md`](research/2026-11-08-phase6-evidence.md), built without a
+transcribed plan (D204) and tagged `v0.5.0`.
+- **`tricorder-module`:** a second command that loads the whole module, because a golangci-lint
+  plugin sees one package at a time (D232). `internal/modcheck` (load, the `Module` facts, `Report`
+  with the `//tricorder:ignore` directive, `Write` for text, JSON and SARIF) and one package per
+  rule under `internal/modrules/`, listed by `modrules.All()`: `singleimpl` (GS-43), `localiface`
+  (UP-74), `modalias` (UP-21, the module-wide clause) and `geninst` (UP-82). cobra is a direct
+  dependency (D250). go-tricorder's own `lint` task runs the command (D247). The upstream golden
+  has 321 lines; RULES.md has a `TM-` table and no row is GAP, PARTIAL or NOT-STATIC `P6`.
+- The consumer install path is `go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0`
+  from the module root; `config/custom-gcl.yml` now pins the current release.
+
 ---
 
 ## Remaining work
@@ -189,22 +206,6 @@ Kept off the list because existing linters cover them: test helpers calling `t.H
 (`thelper`), exiting with pending defers (gocritic `exitAfterDefer`), goroutines in `init()`
 (`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`).
 
-### Phase 6: Module-wide analysis
-
-**Designed 2026-11-08:** [`docs/designs/2026-11-08-go-tricorder-phase6-design.md`](designs/2026-11-08-go-tricorder-phase6-design.md)
-(D232–D252; approved 2026-11-08; evidence [`docs/research/2026-11-08-phase6-evidence.md`](research/2026-11-08-phase6-evidence.md)).
-A golangci-lint plugin cannot see a whole module, so these rows ship in a separate command,
-`tricorder-module` (D232): `singleimpl` (GS-43), `localiface` (UP-74), `modalias` (UP-21's
-module-wide clause) and `geninst` (UP-82). One lean slice, tagged `v0.5.0`.
-
-These need a view across packages.
-- An exported interface with only one implementation in the module (RULES.md GS-43; go-standards
-  §12). The `iface` linter sees one package only.
-- An exported interface used only inside its own package (UP-74's missing clause).
-- Import-alias consistency across a module (UP-21's module-wide clause, D168).
-- Any other rule that needs a whole-program view, such as generics with a single instantiation
-  (UP-82). Low priority.
-
 ### Separate sub-project: repo-structure checker
 
 These rules are not go/analysis rules, so they need a separate command or CI step. Not yet
@@ -229,10 +230,9 @@ Make tricorder the lint gate that `github-actions-align` rolls out. Its template
 `~/.claude/skills/github-actions-align/templates/`, which is not a git repo, so these changes are
 tracked here rather than as issues.
 
-- **First, release go-tricorder.** The repo has its GitHub remote,
-  `github.com/jacaudi/tricorder`, but no tag, so `config/custom-gcl.yml`'s `version: v0.1.0`
-  does not resolve. Tag `v0.1.0`, then run the live consumer test of `config/custom-gcl.yml`
-  that Phase 1 could only check statically (design §2).
+- **First, publish the release.** Tags `v0.1.0`–`v0.4.0` exist; `v0.5.0` follows the Phase 6
+  merge, and pushing `main` and the tag waits for jacaudi. Then run the live consumer test of
+  `config/custom-gcl.yml` that Phase 1 could only check statically (design §2).
 - **Consumer lint cache:** a consumer that pins tricorder by `version:` without `path:` gets no
   plugin hash in golangci-lint's cache salt at all (from reading the source, not tested), so its
   lint cache must be cleared on every tricorder upgrade (D171).
@@ -284,6 +284,12 @@ items on 2026-11-07, the slice-5dg-b items on 2026-11-08, and still applies.
   after measuring its churn on the D58 corpora (D241).
 - A configured canonical alias map for UP-21 (importas or Kubernetes `hack/.import-aliases`
   style), when a fleet module imports versioned paths that need one (D243).
+- Baseline config `errcheck.exclude-functions: [errors.AsType]`, which removes the one
+  `//nolint:errcheck` in `cmd/tricorder-module/main.go` (a config change, fleet-wide).
+- `TestGoModPins` asserts the three direct requires but not the indirect `pflag` and `mousetrap`
+  pins (D250), so a `pflag` bump beyond golangci-lint's would pass.
+- Fleet integration of `tricorder-module`: its `go run …@vX` line in the fleet taskfile template
+  (D247), and whether Renovate bumps a version in that line.
 
 **Naming, imports and docs (slice 5dg-b):**
 - A data-driven `pkgname` that reports a package whose name its importers shadow (D206); UP-17
