@@ -39,3 +39,9 @@ func Do[Q interface{ M() }]() {
 	type Local interface{ M() }
 	var _ Local
 }
+
+// Adjusted is declared in a non-test file that a //line directive prints as a
+// test file.
+//
+//line adjusted_test.go:1
+type Adjusted interface{ M() }

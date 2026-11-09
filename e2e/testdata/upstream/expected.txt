@@ -209,6 +209,7 @@ staticcheck/ST1017 up097/up097.go:9
 staticcheck/ST1020 up027/up027.go:13
 staticcheck/ST1020 up027/up027.go:4
 thelper up118/up118_test.go:7
+tricorder-module/geninst up082/up082.go:4
 tricorder-module/localiface up074/up074.go:15
 tricorder-module/singleimpl up007/up007.go:5
 tricorder-module/singleimpl up053/up053.go:7

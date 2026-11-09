@@ -2,6 +2,7 @@ package modrules
 
 import (
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modrules/geninst"
 	"github.com/jacaudi/tricorder/internal/modrules/localiface"
 	"github.com/jacaudi/tricorder/internal/modrules/singleimpl"
 )
@@ -10,6 +11,7 @@ import (
 // them, and RULES.md's tm-table is rendered from them.
 func All() []modcheck.Rule {
 	return []modcheck.Rule{
+		geninst.New(),
 		localiface.New(),
 		singleimpl.New(),
 	}

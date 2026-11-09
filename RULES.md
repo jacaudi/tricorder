@@ -182,6 +182,7 @@ add its row with those three cells filled in.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
+| <a id="tm-geninst"></a>TM-geninst | reports a generic declaration that the module instantiates with one type list only | GD#generics; D244; Phase 6 design §5.4 | tricorder-module `geninst` | ENFORCED | P6 |
 | <a id="tm-localiface"></a>TM-localiface | reports an exported interface that only its own package uses | GD#interfaces, GB#interface-ownership-and-visibility; D241, D242; Phase 6 design §5.2 | tricorder-module `localiface` | ENFORCED | P6 |
 | <a id="tm-singleimpl"></a>TM-singleimpl | reports an exported interface that has exactly one implementation in the module | personal Go standards §12; D240, D242; Phase 6 design §5.1 | tricorder-module `singleimpl` | ENFORCED | P6 |
 
@@ -548,7 +549,7 @@ was mapped.
 | UP-79 | Tag fields of marshaled structs | U#use-field-tags-in-marshaled-structs | musttag (with `sigs.k8s.io/yaml` entries) | ENFORCED | P2 |
 | UP-80 | Use `any`, not `interface{}` | GD#use-any | revive `use-any`; modernize `any` | ENFORCED | P2 |
 | UP-81 | Type aliases are rare: mainly for migration, not where a defined type is needed | GD#type-aliases | tricorder `typealias` (cross-package aliases are the migration case) | ENFORCED | P5 |
-| UP-82 | Don't write generics with only one instantiation | GD#generics | — (single instantiation needs a whole-program view) | NOT-STATIC | P6 |
+| UP-82 | Don't write generics with only one instantiation | GD#generics | tricorder-module `geninst` — exported generics in importable packages are not static (other modules may instantiate them) | ENFORCED | P6 |
 | UP-83 | Many params → option struct or functional options (Uber: ≥3 args); options take a value (`FailFast(bool)`) | U#functional-options, GB#function-argument-lists, GB#variadic-options | revive `argument-limit` (6+ parameters outside tests, D61, D82); tricorder `optionstyle` — missing: Uber's heuristic of reaching for options at 3+ arguments (not adopted, D61) | PARTIAL | — |
 | UP-84 | Copy slices/maps at API boundaries | U#copy-slices-and-maps-at-boundaries | tricorder `boundarycopy` (locked returns, setters; "be wary" of unlocked returns and constructors is judgement) | ENFORCED | P5 |
 | UP-85 | `:=` for explicit non-zero initialization in funcs (grouped `var ( … )` blocks excepted) | U#local-variable-declarations, GB#initialization | tricorder `initstyle` | ENFORCED | P5 |

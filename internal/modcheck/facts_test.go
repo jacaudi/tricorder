@@ -237,6 +237,7 @@ func TestExportedInterface(t *testing.T) {
 		{name: "Struct", why: "not an interface"},
 		{name: "Func", why: "not an interface"},
 		{name: "TestMethod", why: "declared in a _test.go file"},
+		{name: "Adjusted", why: "a //line directive naming a _test.go file does not make it a test file", want: true},
 		{name: "Local", why: "declared in a function"},
 		{name: "Q", why: "a type parameter whose constraint has a method"},
 	}
@@ -246,6 +247,28 @@ func TestExportedInterface(t *testing.T) {
 			tn := typeNamed(t, m, "fixture/kinds", tt.name)
 			if got := m.ExportedInterface(tn); got != tt.want {
 				t.Errorf("ExportedInterface(%s) = %v, want %v (%s)", tt.name, got, tt.want, tt.why)
+			}
+		})
+	}
+}
+
+// InTestFile is judged on the file as written on disk: a //line directive that
+// prints a non-test file as a test file (or the reverse) does not change it.
+func TestInTestFile(t *testing.T) {
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{name: "Method", want: false},
+		{name: "TestMethod", want: true},
+		{name: "Adjusted", want: false},
+	}
+	m := load(t, "kinds")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tn := typeNamed(t, m, "fixture/kinds", tt.name)
+			if got := m.InTestFile(tn.Pos()); got != tt.want {
+				t.Errorf("InTestFile(%s) = %v, want %v", tt.name, got, tt.want)
 			}
 		})
 	}

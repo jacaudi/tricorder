@@ -56,7 +56,7 @@ func (m *Module) indexFacts() {
 		if _, isIface := named.Underlying().(*types.Interface); isIface {
 			continue
 		}
-		m.cands = append(m.cands, candidate{pkg, tn, named, scope.IsTestFilename(m.filename(tn.Pos()))})
+		m.cands = append(m.cands, candidate{pkg, tn, named, m.InTestFile(tn.Pos())})
 	}
 }
 
@@ -107,7 +107,7 @@ func packageLevel(tn *types.TypeName) bool {
 // underlying type is an interface with methods and no type terms, declared in
 // a non-test file. singleimpl and localiface both filter by it.
 func (m *Module) ExportedInterface(tn *types.TypeName) bool {
-	if tn.IsAlias() || !tn.Exported() || !packageLevel(tn) || scope.IsTestFilename(m.filename(tn.Pos())) {
+	if tn.IsAlias() || !tn.Exported() || !packageLevel(tn) || m.InTestFile(tn.Pos()) {
 		return false
 	}
 	// A type parameter is a *types.TypeParam, not a *types.Named. So is an
@@ -119,6 +119,13 @@ func (m *Module) ExportedInterface(tn *types.TypeName) bool {
 	}
 	it, ok := named.Underlying().(*types.Interface)
 	return ok && it.IsMethodSet() && it.NumMethods() > 0
+}
+
+// InTestFile reports whether the declaration at pos is in a _test.go file, by
+// the name on disk: //line directives are ignored (D236). singleimpl, localiface
+// and geninst judge only declarations in non-test files.
+func (m *Module) InTestFile(pos token.Pos) bool {
+	return scope.IsTestFilename(m.filename(pos))
 }
 
 // filename returns the file pos is in, as written on disk: //line directives

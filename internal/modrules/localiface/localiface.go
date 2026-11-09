@@ -3,7 +3,6 @@ package localiface
 import (
 	"fmt"
 	"go/types"
-	"iter"
 	"slices"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
@@ -124,7 +123,7 @@ func reachable(tn *types.TypeName) []types.Type {
 	t := tn.Type()
 	var out []types.Type
 	if tn.Exported() {
-		out = constraints(typeParams(t))
+		out = modcheck.Constraints(typeParams(t))
 		if it, ok := t.Underlying().(*types.Interface); ok {
 			out = slices.AppendSeq(out, it.EmbeddedTypes())
 		}
@@ -172,54 +171,5 @@ func (f finder) in(t types.Type) bool {
 	if n, ok := t.(*types.Named); ok && n.Obj() == f.target {
 		return true
 	}
-	return slices.ContainsFunc(children(t), f.in)
-}
-
-// children returns the types that occur directly inside t.
-func children(t types.Type) []types.Type {
-	switch t := t.(type) {
-	case *types.Alias:
-		return []types.Type{types.Unalias(t)}
-	case *types.Named:
-		return slices.Collect(t.TypeArgs().Types())
-	case *types.Map:
-		return []types.Type{t.Key(), t.Elem()}
-	case interface{ Elem() types.Type }: // pointer, slice, array and channel
-		return []types.Type{t.Elem()}
-	case *types.Signature:
-		return slices.Concat(constraints(t.TypeParams()), vars(t.Params().Variables()), vars(t.Results().Variables()))
-	case *types.Struct:
-		return vars(t.Fields())
-	case *types.Interface:
-		out := slices.Collect(t.EmbeddedTypes())
-		for m := range t.ExplicitMethods() {
-			out = append(out, m.Type())
-		}
-		return out
-	case *types.Union:
-		var out []types.Type
-		for term := range t.Terms() {
-			out = append(out, term.Type())
-		}
-		return out
-	}
-	return nil
-}
-
-// constraints returns the constraint of each type parameter.
-func constraints(tps *types.TypeParamList) []types.Type {
-	var out []types.Type
-	for tp := range tps.TypeParams() {
-		out = append(out, tp.Constraint())
-	}
-	return out
-}
-
-// vars returns the type of each variable.
-func vars(vs iter.Seq[*types.Var]) []types.Type {
-	var out []types.Type
-	for v := range vs {
-		out = append(out, v.Type())
-	}
-	return out
+	return slices.ContainsFunc(modcheck.Children(t), f.in)
 }
