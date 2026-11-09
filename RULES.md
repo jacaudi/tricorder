@@ -184,6 +184,7 @@ add its row with those three cells filled in.
 |---|---|---|---|---|---|
 | <a id="tm-geninst"></a>TM-geninst | reports a generic declaration that the module instantiates with one type list only | GD#generics; D244; Phase 6 design §5.4 | tricorder-module `geninst` | ENFORCED | P6 |
 | <a id="tm-localiface"></a>TM-localiface | reports an exported interface that only its own package uses | GD#interfaces, GB#interface-ownership-and-visibility; D241, D242; Phase 6 design §5.2 | tricorder-module `localiface` | ENFORCED | P6 |
+| <a id="tm-modalias"></a>TM-modalias | reports an import path that different packages of the module rename differently | GD#import-renaming, GD#package-names; D243, D252; Phase 6 design §5.3 | tricorder-module `modalias` | ENFORCED | P6 |
 | <a id="tm-singleimpl"></a>TM-singleimpl | reports an exported interface that has exactly one implementation in the module | personal Go standards §12; D240, D242; Phase 6 design §5.1 | tricorder-module `singleimpl` | ENFORCED | P6 |
 
 <!-- END GENERATED: tm-table -->
@@ -488,7 +489,7 @@ was mapped.
 | UP-18 | Error variables prefixed `Err`/`err`; error types end in `Error` | U#error-naming | errname; revive `error-naming`; staticcheck `ST1012` | ENFORCED | P2 |
 | UP-19 | Functions that stop the program on error are named `Must*`, and are called only at package init or in tests | GD#must-functions | tricorder `libpanic` (a panicking function is named `Must*`), `mustcall` (`Must*` called only at package init, in `main`, or in tests) | ENFORCED | P5 |
 | UP-20 | Printf-style wrappers have names ending in `f` | U#naming-printf-style-functions | tricorder `printfname` | ENFORCED | P5 |
-| UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | revive `import-alias-naming`; importas (`pb` alias); tricorder `importalias` — missing: consistency across packages (module-wide, P6) | PARTIAL | P6 |
+| UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | revive `import-alias-naming`; importas (`pb` alias); tricorder `importalias`; tricorder-module `modalias` | ENFORCED | P6 |
 | UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | revive `redundant-import-alias`; tricorder `importalias` | ENFORCED | P5 |
 | UP-23 | Import groups separated by blank lines, stdlib first (Uber: 2 groups; Google: std / other / proto / side-effect) | CRC#imports, U#import-group-ordering, GD#import-grouping | goimports — missing: stdlib first when groups are already separated (declined: `gci`, C03, D50) | PARTIAL | — |
 | UP-24 | Blank imports only in `package main` or tests (exception: `embed` with `//go:embed`) | CRC#import-blank, GD#import-blank-import-_, EG#blank_import | revive `blank-imports`; tricorder `blankimport` | ENFORCED | P5 |

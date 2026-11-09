@@ -4,6 +4,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/modcheck"
 	"github.com/jacaudi/tricorder/internal/modrules/geninst"
 	"github.com/jacaudi/tricorder/internal/modrules/localiface"
+	"github.com/jacaudi/tricorder/internal/modrules/modalias"
 	"github.com/jacaudi/tricorder/internal/modrules/singleimpl"
 )
 
@@ -13,6 +14,7 @@ func All() []modcheck.Rule {
 	return []modcheck.Rule{
 		geninst.New(),
 		localiface.New(),
+		modalias.New(),
 		singleimpl.New(),
 	}
 }

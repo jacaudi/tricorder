@@ -96,18 +96,19 @@ func fileRenames(pass *analysis.Pass, f *ast.File) []*renamed {
 		spec        *ast.ImportSpec
 		path        string
 		local, name string // the file-scope name and the package's own name
+		renamed     bool   // D207, objident.Renamed
 	}
 	var bindings []binding
 	for _, s := range f.Imports {
 		// A blank or dot import binds no name, so it collides with nothing.
-		if pn := pkgName(pass.TypesInfo, s); pn != nil && pn.Name() != "_" && pn.Name() != "." {
-			bindings = append(bindings, binding{s, pn.Imported().Path(), pn.Name(), pn.Imported().Name()})
+		if pn := objident.ImportName(pass.TypesInfo, s); pn != nil {
+			bindings = append(bindings, binding{s, pn.Imported().Path(), pn.Name(), pn.Imported().Name(), objident.Renamed(pn)})
 		}
 	}
 	declared := declaredNames(pass.TypesInfo, f)
 	var out []*renamed
 	for _, b := range bindings {
-		if b.local == b.name { // the default name, or an alias equal to it
+		if !b.renamed { // the default name, or an alias equal to it
 			continue
 		}
 		collides := pass.Pkg.Scope().Lookup(b.name) != nil ||
@@ -139,18 +140,6 @@ func usesPredeclared(info *types.Info, f *ast.File, name string) bool {
 		return !found
 	})
 	return found
-}
-
-// pkgName returns the package name s binds, or nil when it binds none.
-func pkgName(info *types.Info, s *ast.ImportSpec) *types.PkgName {
-	var obj types.Object
-	if s.Name != nil {
-		obj = info.Defs[s.Name]
-	} else {
-		obj = info.Implicits[s]
-	}
-	pn, _ := obj.(*types.PkgName)
-	return pn
 }
 
 // declaredNames returns the names f declares as variables, constants, types
