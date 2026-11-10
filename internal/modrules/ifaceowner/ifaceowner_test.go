@@ -1,4 +1,4 @@
-package ifaceowner_test
+package ifaceowner
 
 import (
 	"fmt"
@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
-	"github.com/jacaudi/tricorder/internal/modrules/ifaceowner"
 )
 
 // report runs ifaceowner over the fixture module under testdata, with
@@ -22,7 +21,7 @@ func report(t *testing.T, fixture string, disableSingleimpl bool) (*modcheck.Mod
 		t.Fatalf("Load(%s): %v", fixture, err)
 	}
 	rules := []modcheck.Rule{
-		ifaceowner.New(),
+		New(),
 		{Name: "singleimpl", Run: func(*modcheck.Module) []modcheck.Finding { return nil }},
 	}
 	var disabled []string

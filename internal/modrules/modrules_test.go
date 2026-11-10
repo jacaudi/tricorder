@@ -89,7 +89,7 @@ func TestIfaceownerDefersToTheRegisteredSingleimpl(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			findings, err := modcheck.Report(m, modrules.All(), tt.disabled)
+			findings, err := modcheck.Report(m, All(), tt.disabled)
 			if err != nil {
 				t.Fatalf("Report: %v", err)
 			}
