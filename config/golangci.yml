@@ -464,12 +464,13 @@ linters:
         linters:
           - forbidigo
         text: must not log at Info
-      # deviation: G101 without its entropy gate (GS-54, go-standards §15) reports `token == ""` and
-      # `password != ""`; an empty string is the absence of a secret. Matched on the line's source.
+      # deviation: G101 without its entropy gate (GS-54, go-standards §15) reports `token == ""`,
+      # `token := ""`, `Password: ""` and `var Token = ""`; an empty string is the absence of a secret.
+      # Matched on the line's source: an empty literal after a comparison, assignment or key colon.
       - linters:
           - gosec
         text: "^G101: "
-        source: (==|!=) ""
+        source: '(==|!=|=|:)\s*""'
       # deviation: tests may use package-level fixtures and banned helpers.
       - path: _test\.go
         linters:

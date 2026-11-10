@@ -264,9 +264,9 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-49 | Every goroutine can be shut down | go-standards §13 | tricorder `golife`, `nogoinctor`; runtime goleak (§8.6) | ENFORCED | P5 |
 | GS-50 | Channel direction in signatures | go-standards §13 | tricorder `chandir` | ENFORCED | P1 |
 | GS-51 | No goroutines in `New*` constructors | go-standards §13 | tricorder `nogoinctor` | ENFORCED | P1 |
-| GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; tricorder `srvtimeout` (the graceful-shutdown sequence is not statically checkable: noted, not counted) | ENFORCED | P3 |
+| GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; tricorder `srvtimeout` — missing: the graceful-shutdown sequence is not statically checkable (noted, not counted) | PARTIAL | — |
 | GS-53 | `slog.*Context` wherever ctx is in scope | go-standards §14.2 | sloglint `context: scope` | ENFORCED | P1 (baseline) |
-| GS-54 | No hard-coded secrets | go-standards §15 | gosec G101 with `ignore_entropy` and a name `pattern` that ends in a secret word, so `var Password = "..."` reports; an exclusion drops `== ""` comparisons — missing: secrets in non-Go config files (not static in a Go linter), and names that do not end in a secret word (`Pass`, `Pw`) | PARTIAL | — |
+| GS-54 | No hard-coded secrets | go-standards §15 | gosec G101 with `ignore_entropy` and a name `pattern` that ends in a secret word, so `var Password = "..."` reports; an exclusion drops an empty-string literal (`== ""`, `:= ""`, `Password: ""`) — missing: secrets in non-Go config files (not static in a Go linter), and names that do not end in a secret word (`Pass`, `Pw`) | PARTIAL | — |
 | GS-55 | TLS for all network traffic | go-standards §15 | gosec G402, revive `unsecure-url-scheme`, forbidigo `http.ListenAndServe`, `http.Server.ListenAndServe`, `grpc.WithInsecure`, `insecure.NewCredentials` (an opt-out is `//nolint:forbidigo` with a reason) — missing: raw `net.Listen` (whether TLS wraps it is not static) and `ListenAndServe` promoted through an embedded `*http.Server` (forbidigo names the outer type) | PARTIAL | — |
 | GS-56 | TLS 1.3 minimum | go-standards §15.1 | tricorder `tlsfloor` | ENFORCED | P1 |
 | GS-57 | Never use `http.DefaultClient` / `http.Get` | go-standards §15.1 | forbidigo, noctx | ENFORCED | P1 (baseline) |
@@ -280,7 +280,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-65 | `slices.Clone` / `bytes.Clone` | modern-go-guidelines Go 1.20/1.21 | tricorder `appendclone` (`append(s[:0:0], s...)`, `append([]T(nil), s...)`) — missing: `append([]T{}, s...)` and `append(make([]T, 0, len(s)), s...)` (declined, D137: not nil-preserving) | PARTIAL | — |
 | GS-66 | `CutPrefix` | modern-go-guidelines Go 1.20 | stringscutprefix | ENFORCED | P1 (baseline) |
 | GS-67 | `min` / `max` | modern-go-guidelines Go 1.21 | minmax | ENFORCED | P1 (baseline) |
-| GS-68 | `clear` | modern-go-guidelines Go 1.21 | tricorder `clearloop` (maps, slices, and arrays and pointers to arrays as `clear(a[:])`); maps with NaN-capable keys are not reported: `clear` also removes NaN keys (declined, D144) | ENFORCED | P7 |
+| GS-68 | `clear` | modern-go-guidelines Go 1.21 | tricorder `clearloop` (maps, slices, and arrays and pointers to arrays as `clear(a[:])`) — missing: maps with NaN-capable keys: `clear` also removes NaN keys (declined, D144) | PARTIAL | — |
 | GS-69 | `slices.Contains` | modern-go-guidelines Go 1.21 | slicescontains | ENFORCED | P1 (baseline) |
 | GS-70 | `slices.Index` / `IndexFunc` | modern-go-guidelines Go 1.21 | tricorder `sliceindex` | ENFORCED | P4 |
 | GS-71 | `slices.Sort` / `SortFunc` | modern-go-guidelines Go 1.21 | slicessort (basic types), revive `use-slices-sort` (custom sorts) | ENFORCED | P1 (baseline) |
@@ -557,7 +557,7 @@ was mapped.
 | UP-70 | Unexported globals prefixed `_` (conflicts with GD#underscores) | U#prefix-unexported-globals-with-_ | — (C01) | DECLINED | — |
 | UP-71 | Almost never a pointer to an interface; don't pass `*string` just to save bytes | U#pointers-to-interfaces, CRC#pass-values, GD#pass-values | gocritic `ptrToRefParam`; tricorder `ptrparam` | ENFORCED | P5 |
 | UP-72 | Interface assertion `var _ I = (*T)(nil)` uses a zero-value RHS | U#verify-interface-compliance | tricorder `blankvar` | ENFORCED | P5 |
-| UP-73 | Accept interfaces, return concrete types; no producer-side interfaces "for mocking"; no test doubles exported from production packages (shared ones go in `<pkg>test`) | CRC#interfaces, GD#interfaces, GB#avoid-unnecessary-interfaces, GB#designing-effective-interfaces | ireturn; iface; tricorder `testdouble` | ENFORCED | P5 |
+| UP-73 | Accept interfaces, return concrete types; no producer-side interfaces "for mocking"; no test doubles exported from production packages (shared ones go in `<pkg>test`) | CRC#interfaces, GD#interfaces, GB#avoid-unnecessary-interfaces, GB#designing-effective-interfaces | ireturn; iface; tricorder `testdouble`; tricorder-module `ifaceowner` | ENFORCED | P5 |
 | UP-74 | Keep interfaces small, and unexported if only used internally | GD#interfaces, GB#interface-ownership-and-visibility | interfacebloat; tricorder-module `localiface` | ENFORCED | P6 |
 | UP-75 | Don't embed types in exported structs | U#avoid-embedding-types-in-public-structs | — (D39) | DECLINED | — |
 | UP-76 | Embedded fields first, followed by a blank line | U#embedding-in-structs | embeddedstructfieldcheck | ENFORCED | P2 |

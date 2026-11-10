@@ -92,3 +92,17 @@ func Set(s string) bool { return s == "a" || s == "b" } // want `parameter s is 
 
 // A method that is not named Parse or Set is checked.
 func (m *Mode) Reset(s string) bool { return s == "a" || s == "b" } // want `parameter s is compared with fixed strings \("a", "b"\)`
+
+// The empty string is an emptiness test, not an enum value: with one other
+// string there is one fixed string.
+func Empty(s string) bool { return s == "" || s == "a" }
+
+func EmptySwitch(s string) bool {
+	switch s {
+	case "":
+		return false
+	case "?":
+		return true
+	}
+	return false
+}

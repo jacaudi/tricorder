@@ -3,7 +3,6 @@ package localiface
 import (
 	"fmt"
 	"go/types"
-	"slices"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
 )
@@ -45,7 +44,9 @@ aliases of an interface, unexported interfaces, an interface that nothing
 references (it is unused, not used only internally), an interface in the
 exported API, and an interface that singleimpl reports (one implementation in
 the module). The last exemption holds only while singleimpl is enabled, so a
-repository that disables it still gets this rule on every interface.
+repository that disables it still gets this rule on every interface. ifaceowner
+defers to this rule on the interfaces it reports, while this rule is enabled,
+so an exported interface only an unexported function returns is reported once.
 
 Known false positives: an exported interface that other modules name; a
 package's "used only internally" cannot see them. Suppress with
@@ -60,15 +61,9 @@ exported API reaches is not reported.`,
 
 func run(m *modcheck.Module) []modcheck.Finding {
 	var findings []modcheck.Finding
-	for pkg, obj := range m.Defs() {
+	for _, obj := range m.Defs() {
 		iface, ok := obj.(*types.TypeName)
-		if !ok || !m.ExportedInterface(iface) || !onlyOwnPackage(m, iface) || inAPI(pkg.Types, iface) {
-			continue
-		}
-		// D242: singleimpl's condition takes the interface, while singleimpl
-		// runs. The rule name is a literal because rule packages never import
-		// one another.
-		if _, single := m.SingleImpl(iface); single && m.Enabled("singleimpl") {
+		if !ok || !m.ExportedInterface(iface) || !m.LocalOnly(iface) {
 			continue
 		}
 		msg := fmt.Sprintf("exported interface %s is used only inside package %s; unexport it", iface.Name(), iface.Pkg().Name())
@@ -81,108 +76,4 @@ func run(m *modcheck.Module) []modcheck.Finding {
 		})
 	}
 	return findings
-}
-
-// onlyOwnPackage reports whether iface's own package references it and no
-// other package does. The package's in-package tests are its own package; its
-// external _test package is another. References lists only packages with at
-// least one reference.
-func onlyOwnPackage(m *modcheck.Module, iface *types.TypeName) bool {
-	refs := m.References(iface)
-	return len(refs) == 1 && refs[iface.Pkg().Path()] > 0
-}
-
-// inAPI reports whether iface occurs in the exported API of pkg, the plain
-// package that declares it (D241). Constants are not walked: a constant's type
-// cannot mention an interface. iface's own declaration is not walked: naming
-// itself in its own method does not expose it, as References ignores such a use.
-func inAPI(pkg *types.Package, iface *types.TypeName) bool {
-	f := finder{iface}
-	scope := pkg.Scope()
-	for _, name := range scope.Names() {
-		var exposed []types.Type
-		switch obj := scope.Lookup(name).(type) {
-		case *types.Func, *types.Var:
-			if obj.Exported() {
-				exposed = []types.Type{obj.Type()}
-			}
-		case *types.TypeName:
-			if obj != iface {
-				exposed = reachable(obj)
-			}
-		}
-		if slices.ContainsFunc(exposed, f.in) {
-			return true
-		}
-	}
-	return false
-}
-
-// reachable returns the types a client of the package reaches through the
-// package-level type tn: its exported fields and every embedded field (a
-// field promoted through an embedded generic type is reached through its type
-// arguments), its exported methods, an underlying type that is neither a struct
-// nor an interface (a defined func, slice, map, channel, array or pointer type
-// is entered here, because in does not enter a named type) and, for an exported
-// generic or interface, its constraints and embedded types. Promoted fields of
-// a type declared in this package need no walk of their own: it is itself a
-// package-level type walked here. The method set already holds promoted
-// methods.
-func reachable(tn *types.TypeName) []types.Type {
-	t := tn.Type()
-	var out []types.Type
-	if tn.Exported() {
-		out = modcheck.Constraints(typeParams(t))
-		if it, ok := t.Underlying().(*types.Interface); ok {
-			out = slices.AppendSeq(out, it.EmbeddedTypes())
-		}
-	}
-	switch u := t.Underlying().(type) {
-	case *types.Struct:
-		for fld := range u.Fields() {
-			if fld.Exported() || fld.Embedded() {
-				out = append(out, fld.Type())
-			}
-		}
-	case *types.Interface: // its embedded types are above, its methods below
-	default:
-		out = append(out, u)
-	}
-	// The method set of T lacks the pointer-receiver methods, and that of *T
-	// lacks an interface's methods.
-	for _, recv := range []types.Type{t, types.NewPointer(t)} {
-		for sel := range types.NewMethodSet(recv).Methods() {
-			if sel.Obj().Exported() {
-				out = append(out, sel.Obj().Type())
-			}
-		}
-	}
-	return out
-}
-
-// typeParams returns the type parameters of a generic named type or alias.
-func typeParams(t types.Type) *types.TypeParamList {
-	switch t := t.(type) {
-	case *types.Named:
-		return t.TypeParams()
-	case *types.Alias:
-		return t.TypeParams()
-	}
-	return nil
-}
-
-// finder looks for one interface inside types. The objects compared come from
-// one package's type universe, the plain package's, so identity is enough
-// (D236 keys exist for objects across test variants).
-type finder struct{ target *types.TypeName }
-
-// in reports whether the interface occurs anywhere inside t. A named type is
-// not entered, only its type arguments: reachable walks the underlying type of
-// each package-level type, and a type of another package cannot name this one.
-// That is also why the walk ends on a recursive type.
-func (f finder) in(t types.Type) bool {
-	if n, ok := t.(*types.Named); ok && n.Obj() == f.target {
-		return true
-	}
-	return slices.ContainsFunc(modcheck.Children(t), f.in)
 }

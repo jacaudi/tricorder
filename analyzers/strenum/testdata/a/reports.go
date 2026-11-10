@@ -87,3 +87,8 @@ func Lower(s string) bool { // want `parameter s is compared with fixed strings 
 	_ = strings.ToLower(s)
 	return s == "a" || s == "b"
 }
+
+// The empty string is not listed or counted: two others remain.
+func WithEmpty(s string) bool { // want `parameter s is compared with fixed strings \("a", "b"\)`
+	return s == "" || s == "a" || s == "b"
+}

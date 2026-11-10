@@ -25,7 +25,8 @@ var Analyzer = &analysis.Analyzer{
 A parameter of the predeclared type string (an alias of it counts; a named
 string type does not) of an exported function or method in a non-test,
 non-generated file, whose body compares it with == or !=, or switches on it,
-against two or more distinct string constants → one diagnostic per parameter,
+against two or more distinct non-empty string constants (the empty string is a
+test for emptiness, not an enum value) → one diagnostic per parameter,
 at its name, asking for a named string type with a constant for each value, so
 the compiler rejects a misspelled one. The message lists up to three of the
 values, sorted, then …. Functions named Parse… or Unmarshal… (UnmarshalText and
@@ -79,7 +80,8 @@ func check(pass *analysis.Pass, fd *ast.FuncDecl) {
 }
 
 // collect adds to fixed[v] each string constant that body compares the
-// parameter v with: by == or !=, or as a case of a switch on v.
+// parameter v with: by == or !=, or as a case of a switch on v. The empty string
+// is not one: a test for emptiness is not an enum value.
 func collect(info *types.Info, body *ast.BlockStmt, fixed map[*types.Var]map[string]bool) {
 	// compared records the constant e names, when other is a parameter.
 	compared := func(other, e ast.Expr) {
@@ -88,7 +90,7 @@ func collect(info *types.Info, body *ast.BlockStmt, fixed map[*types.Var]map[str
 			return
 		}
 		v, _ := info.Uses[id].(*types.Var)
-		if s, isConst := constident.String(info, e); isConst && fixed[v] != nil {
+		if s, isConst := constident.String(info, e); isConst && s != "" && fixed[v] != nil {
 			fixed[v][s] = true
 		}
 	}

@@ -10,11 +10,11 @@ import (
 	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
-// report runs ifaceowner over the fixture module under testdata, with
-// singleimpl disabled when disableSingleimpl is set. singleimpl is a stub that
-// reports nothing: Report only accepts a --disable name that is a registered
+// report runs ifaceowner over the fixture module under testdata, with the rules
+// named in disabled switched off. singleimpl and localiface are stubs that
+// report nothing: Report only accepts a --disable name that is a registered
 // rule, and the rule packages never import one another.
-func report(t *testing.T, fixture string, disableSingleimpl bool) (*modcheck.Module, []modcheck.Finding) {
+func report(t *testing.T, fixture string, disabled ...string) (*modcheck.Module, []modcheck.Finding) {
 	t.Helper()
 	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", fixture), nil)
 	if err != nil {
@@ -22,11 +22,8 @@ func report(t *testing.T, fixture string, disableSingleimpl bool) (*modcheck.Mod
 	}
 	rules := []modcheck.Rule{
 		New(),
+		{Name: "localiface", Run: func(*modcheck.Module) []modcheck.Finding { return nil }},
 		{Name: "singleimpl", Run: func(*modcheck.Module) []modcheck.Finding { return nil }},
-	}
-	var disabled []string
-	if disableSingleimpl {
-		disabled = []string{"singleimpl"}
 	}
 	findings, err := modcheck.Report(m, rules, disabled)
 	if err != nil {
@@ -79,7 +76,7 @@ func TestReportsAProducerSideInterface(t *testing.T) {
 		{"no_reference_at_all", "unused/unused.go:5:6", "Walker"},
 		{"a_production_type_and_a_fake_is_one_implementation", "withfake/withfake.go:5:6", "Store"},
 	}
-	m, findings := report(t, "module", false)
+	m, findings := report(t, "module")
 	for i := range max(len(tests), len(findings)) {
 		if i >= len(findings) {
 			t.Errorf("missing finding %d: %s", i, tests[i].pos)
@@ -111,22 +108,50 @@ func TestReportsAProducerSideInterface(t *testing.T) {
 // disabled.
 func TestDefersToSingleimpl(t *testing.T) {
 	tests := []struct {
-		name              string
-		disableSingleimpl bool
-		want              int
+		name     string
+		disabled []string
+		want     int
 	}{
-		{"singleimpl_enabled", false, 0},
-		{"singleimpl_disabled", true, 1},
+		{"singleimpl_enabled", nil, 0},
+		{"singleimpl_disabled", []string{"singleimpl"}, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, findings := report(t, "deferral", tt.disableSingleimpl)
+			m, findings := report(t, "deferral", tt.disabled...)
 			if len(findings) != tt.want {
 				t.Errorf("got %d findings, want %d", len(findings), tt.want)
 			}
 			for _, f := range findings {
 				if got := at(t, m, f.Pos); got != "deferral.go:5:6" {
 					t.Errorf("finding at %s, want deferral.go:5:6", got)
+				}
+			}
+		})
+	}
+}
+
+// D176: localiface's condition (an interface used inside its package only,
+// outside the exported API) takes an interface that only an unexported
+// function returns, while localiface runs; ifaceowner takes it when localiface
+// is disabled, so one interface is never reported twice.
+func TestDefersToLocaliface(t *testing.T) {
+	tests := []struct {
+		name     string
+		disabled []string
+		want     int
+	}{
+		{"localiface_enabled", nil, 0},
+		{"localiface_disabled", []string{"localiface"}, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, findings := report(t, "unexp", tt.disabled...)
+			if len(findings) != tt.want {
+				t.Errorf("got %d findings, want %d", len(findings), tt.want)
+			}
+			for _, f := range findings {
+				if got := at(t, m, f.Pos); got != "unexp.go:6:6" {
+					t.Errorf("finding at %s, want unexp.go:6:6", got)
 				}
 			}
 		})

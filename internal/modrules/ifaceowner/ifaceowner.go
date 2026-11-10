@@ -44,9 +44,12 @@ Not reported: generic interfaces, constraints (interfaces with type terms),
 empty interfaces, interfaces declared in a _test.go file or a function body,
 aliases of an interface, unexported interfaces, an interface with no
 implementation that is not test-like, one implemented in another package of
-the module, and one that singleimpl reports (exactly one implementation in the
-module). The last exemption holds only while singleimpl is enabled, so a
-repository that disables it still gets this rule on those interfaces.
+the module, one that singleimpl reports (exactly one implementation in the
+module), and one that localiface reports (referenced inside its own package
+only, outside its exported API: an exported interface that only an unexported
+function returns is one). The last two exemptions hold only while singleimpl
+and localiface are enabled, so a repository that disables one still gets this
+rule on those interfaces and every interface gets one finding.
 
 Not enforced: Google style's own exceptions for a project interface as a
 result, which §12 marks with //nolint:ireturn: the command, chaining, factory
@@ -55,14 +58,14 @@ and strategy patterns, and encapsulation. Intent is not visible.
 Known false positives: an interface that is the product other modules consume
 (an io.Reader-style interface the package returns and its clients name); a
 returned interface that is the pattern §12 allows (command, factory, strategy);
-and a type that satisfies a small interface by coincidence of method names.
-Suppress with //tricorder:ignore ifaceowner // <why>.
+a producer that stores a factory of the interface (a func() I field or
+variable): the factory's result is only a result, so the interface counts as
+only returned; and a type that satisfies a small interface by coincidence of
+method names. Suppress with //tricorder:ignore ifaceowner // <why>.
 
 Known misses: a package that uses the interface only in one of its own test
 files and in no other way is judged by its production files alone, as
-intended; a use that the package makes of a type derived from the interface
-(a func() I field) counts as a use of it, so a producer that stores a factory
-of the interface is not reported.`,
+intended.`,
 		Run: run,
 	}
 }
@@ -78,6 +81,11 @@ func run(m *modcheck.Module) []modcheck.Finding {
 		// runs. The rule name is a literal because rule packages never import
 		// one another.
 		if _, single := m.SingleImpl(iface); single && m.Enabled("singleimpl") {
+			continue
+		}
+		// D176: so does localiface's, while localiface runs, one line per
+		// interface.
+		if m.Enabled("localiface") && m.LocalOnly(iface) {
 			continue
 		}
 		findings = append(findings, modcheck.Finding{
