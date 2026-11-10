@@ -108,6 +108,7 @@ overwrites them.
 | <a id="tr-deletefunc"></a>TR-deletefunc | reports a map loop that deletes only the matching entries; use maps.DeleteFunc | modern-go-guidelines Go 1.21; D132; Phase 4 design §5.5 | tricorder `deletefunc` | ENFORCED | P4 |
 | <a id="tr-docphrase"></a>TR-docphrase | reports a bool function's doc that avoids "reports whether", an inline deprecation notice and an ownerless note | DC#func, DC#deprecations, DC#notes; D166, D210, D217; Phase 5dg addendum §5.14 | tricorder `docphrase` | ENFORCED | P5 |
 | <a id="tr-emptyslice"></a>TR-emptyslice | reports a slice parameter or local compared with nil to test whether it is empty | U#nil-is-a-valid-slice, GD#nil-slices; D208; Phase 5dg addendum §5.6 | tricorder `emptyslice` | ENFORCED | P5 |
+| <a id="tr-enumgroup"></a>TR-enumgroup | reports an iota enum declared in more than one const block | go-standards §4.2 | tricorder `enumgroup` | ENFORCED | P7 |
 | <a id="tr-enumstringer"></a>TR-enumstringer | reports an iota enum type without a String method | go-standards §4.2; D21, D30; design §6.6 | tricorder `enumstringer` | ENFORCED | P1 |
 | <a id="tr-enumtext"></a>TR-enumtext | reports an exported iota enum without MarshalText and UnmarshalText | go-standards §4.2; D62, D78, D86; Phase 3 design §5.2 | tricorder `enumtext` | ENFORCED | P3 |
 | <a id="tr-errstrcmp"></a>TR-errstrcmp | reports an error compared by its Error() text; use errors.Is or errors.As | GB#error-structure, TC#test-error-semantics, GD#test-error-semantics; D153, D162, D184; Phase 5 design §6.4; D187; D189; Phase 5a.1 addendum §4.2 | tricorder `errstrcmp` | ENFORCED | P5 |
@@ -213,7 +214,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-4 | Named types instead of `string` params | go-standards §4.1 | tricorder `strenum` | ENFORCED | P7 |
 | GS-5 | iota enum implements Stringer | go-standards §4.2 | tricorder `enumstringer` | ENFORCED | P1 |
 | GS-6 | Exported iota enum implements `encoding.TextMarshaler`/`TextUnmarshaler` (its name in every encoding) | go-standards §4.2 | tricorder `enumtext` — missing: unexported enums (their serialization is not visible) | PARTIAL | — |
-| GS-7 | Grouped const block, type on first entry | go-standards §4.2/4.3 | iotamixing; staticcheck SA9004 | PARTIAL | unscheduled |
+| GS-7 | Grouped const block, type on first entry | go-standards §4.2/4.3 | iotamixing; staticcheck SA9004; tricorder `enumgroup` (iota blocks; which string constants are related is not static) | ENFORCED | P7 |
 | GS-8 | String enum: no custom `MarshalText`/`MarshalJSON`/`UnmarshalJSON`; `UnmarshalText` only to validate | go-standards §4.3 | tricorder `strenumcodec` | ENFORCED | P3 |
 | GS-9 | Enum switches are exhaustive (supports §1) | go-standards §4 | exhaustive | ENFORCED | P1 (baseline) |
 | GS-10 | Wrap errors with `%w` | go-standards §4.4 | errorlint `errorf` | ENFORCED | P1 (baseline) |

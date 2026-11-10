@@ -31,6 +31,7 @@ docphrase: docphrase.go:4
 docphrase: docphrase.go:6
 docphrase: yodaconst.go:8
 emptyslice: emptyslice.go:5
+enumgroup: enumgroup.go:10
 enumstringer: enum.go:4
 enumtext: enum.go:4
 enumtext: enumtext.go:4
