@@ -100,6 +100,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/typealias"
 	"github.com/jacaudi/tricorder/analyzers/typednilerr"
 	"github.com/jacaudi/tricorder/analyzers/versionvars"
+	"github.com/jacaudi/tricorder/analyzers/xtestfunc"
 	"github.com/jacaudi/tricorder/analyzers/yodaconst"
 )
 
@@ -200,6 +201,7 @@ func All() []*analysis.Analyzer {
 		typealias.Analyzer,
 		typednilerr.Analyzer,
 		versionvars.Analyzer,
+		xtestfunc.Analyzer,
 		yodaconst.Analyzer,
 	}
 }

@@ -176,6 +176,7 @@ overwrites them.
 | <a id="tr-typealias"></a>TR-typealias | reports a type alias of a predeclared type, a type literal other than a pointer, or a type of this package | GD#type-aliases; D194; Phase 5c addendum §5.9 | tricorder `typealias` | ENFORCED | P5 |
 | <a id="tr-typednilerr"></a>TR-typednilerr | reports a concrete error value that may be nil converted to error, and an exported function that returns a concrete error type | GD#returning-errors; samber/cc-skills-golang `safety SKILL.md:12; common-go-bugs.md:67`; D153, D154, D169; Phase 5 design §6.1 | tricorder `typednilerr` | ENFORCED | P5 |
 | <a id="tr-versionvars"></a>TR-versionvars | reports a main package that does not declare the version, commit and date variables | go-standards §9.2; D70, D76, D81, D123, D124; Phase 3 design §8.3 | tricorder `versionvars` | ENFORCED | P3 |
+| <a id="tr-xtestfunc"></a>TR-xtestfunc | reports a Test, Benchmark or Fuzz function in an external test package | go-standards §8.1 | tricorder `xtestfunc` | ENFORCED | P7 |
 | <a id="tr-yodaconst"></a>TR-yodaconst | reports a named constant on the left of an equality comparison with a non-constant | GD#conditionals-and-loops; D216; Phase 5dg addendum §5.9 | tricorder `yodaconst` | ENFORCED | P5 |
 
 <!-- END GENERATED: tr-table -->
@@ -238,7 +239,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-27 | Library code doesn't log at Info or above | go-standards §7 | forbidigo `^slog\.(Info\\|Warn\\|Error)(Context)?$` and `^slog\.Logger\.…`, with `cmd/` excluded; tricorder `libloglevel` (`Log`/`LogAttrs` at a constant level ≥ Info outside package `main`) | ENFORCED | P5 |
 | GS-28 | `*_integration_test.go` has `//go:build integration` | go-standards §8.1 | tricorder `integtag` | ENFORCED | P3 |
 | GS-29 | `t.TempDir`; never write to the repo from tests | go-standards §8.1 | usetesting (MkdirTemp, CreateTemp, Chdir); tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms), the `os` writers it does not list (`os.Link`, `os.Truncate`, `os.Chmod`, `os.Chtimes`), `ioutil.WriteFile`, and a write before `t.Chdir` in the same function | PARTIAL | — |
-| GS-30 | Test file next to code, same package | go-standards §8.1 | — | GAP | unscheduled |
+| GS-30 | Test file next to code, same package | go-standards §8.1 | tricorder `xtestfunc` | ENFORCED | P7 |
 | GS-31 | Don't mix testify and stdlib asserts in one file | go-standards §8.2 | tricorder `testifymix` | ENFORCED | P3 |
 | GS-32 | Fakes over mock libraries; one mock library | go-standards §8.4 | depguard (denies `github.com/golang/mock` and `go.uber.org/mock`); tricorder-module `onemock` (one mock library per module) — missing: whether a fake would do instead of a mock library is judgement (not static) | PARTIAL | — |
 | GS-33 | `//nolint` must name a linter and explain why | go-standards §8.5, 15 | nolintlint `require-explanation`/`require-specific` | ENFORCED | P1 (baseline) |
