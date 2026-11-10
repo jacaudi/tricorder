@@ -1,4 +1,4 @@
-package modcheck_test
+package modcheck
 
 import (
 	"go/ast"
@@ -7,8 +7,6 @@ import (
 	"go/types"
 	"slices"
 	"testing"
-
-	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
 // TestChildren lists, for each kind of type, the types that occur directly
@@ -78,7 +76,7 @@ func F[T interface{ ~int | ~string }](x T) {}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []string
-			for _, c := range modcheck.Children(tt.typ) {
+			for _, c := range Children(tt.typ) {
 				got = append(got, types.TypeString(c, qualifier))
 			}
 			if !slices.Equal(got, tt.want) {

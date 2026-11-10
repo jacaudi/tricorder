@@ -1,4 +1,4 @@
-package singleimpl_test
+package singleimpl
 
 import (
 	"fmt"
@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
-	"github.com/jacaudi/tricorder/internal/modrules/singleimpl"
 )
 
 // report runs singleimpl, alone, over the fixture module under testdata.
@@ -18,7 +17,7 @@ func report(t *testing.T, fixture string) (*modcheck.Module, []modcheck.Finding)
 	if err != nil {
 		t.Fatalf("Load(%s): %v", fixture, err)
 	}
-	findings, err := modcheck.Report(m, []modcheck.Rule{singleimpl.New()}, nil)
+	findings, err := modcheck.Report(m, []modcheck.Rule{New()}, nil)
 	if err != nil {
 		t.Fatalf("Report: %v", err)
 	}

@@ -1,14 +1,12 @@
-package chainlen_test
+package chainlen
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/chainlen"
 )
 
 func TestChainlen(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), chainlen.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

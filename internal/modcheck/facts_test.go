@@ -1,16 +1,14 @@
-package modcheck_test
+package modcheck
 
 import (
 	"go/types"
 	"maps"
 	"slices"
 	"testing"
-
-	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
 // typeNamed returns the type declared as name in the package at pkgPath.
-func typeNamed(t *testing.T, m *modcheck.Module, pkgPath, name string) *types.TypeName {
+func typeNamed(t *testing.T, m *Module, pkgPath, name string) *types.TypeName {
 	t.Helper()
 	for _, obj := range m.Defs() {
 		if tn, ok := obj.(*types.TypeName); ok && tn.Name() == name && tn.Pkg().Path() == pkgPath {

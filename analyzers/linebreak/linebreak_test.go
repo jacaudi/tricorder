@@ -1,14 +1,12 @@
-package linebreak_test
+package linebreak
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/linebreak"
 )
 
 func TestLinebreak(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), linebreak.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

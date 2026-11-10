@@ -1,14 +1,12 @@
-package rawstring_test
+package rawstring
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/rawstring"
 )
 
 func TestRawstring(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), rawstring.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

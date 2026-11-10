@@ -1,14 +1,12 @@
-package namecase_test
+package namecase
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/namecase"
 )
 
 func TestNamecase(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), namecase.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

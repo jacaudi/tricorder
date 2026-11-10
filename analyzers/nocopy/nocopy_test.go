@@ -1,14 +1,12 @@
-package nocopy_test
+package nocopy
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/nocopy"
 )
 
 func TestNocopy(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), nocopy.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

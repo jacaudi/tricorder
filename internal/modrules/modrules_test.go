@@ -1,4 +1,4 @@
-package modrules_test
+package modrules
 
 import (
 	"path/filepath"
@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
-	"github.com/jacaudi/tricorder/internal/modrules"
 )
 
 func TestAllIsInNameOrderWithoutDuplicates(t *testing.T) {
 	var names []string
-	for _, r := range modrules.All() {
+	for _, r := range All() {
 		names = append(names, r.Name)
 	}
 	if !slices.IsSorted(names) {
@@ -23,7 +22,7 @@ func TestAllIsInNameOrderWithoutDuplicates(t *testing.T) {
 }
 
 func TestAllRulesNameThemselvesAndAreRunnable(t *testing.T) {
-	for _, r := range modrules.All() {
+	for _, r := range All() {
 		if r.Name == "" || r.Name == "ignore" {
 			t.Errorf("rule name %q: want a non-empty name other than ignore (D238)", r.Name)
 		}
@@ -56,7 +55,7 @@ func TestLocalifaceDefersToTheRegisteredSingleimpl(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			findings, err := modcheck.Report(m, modrules.All(), tt.disabled)
+			findings, err := modcheck.Report(m, All(), tt.disabled)
 			if err != nil {
 				t.Fatalf("Report: %v", err)
 			}

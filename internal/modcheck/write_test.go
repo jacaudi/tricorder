@@ -1,4 +1,4 @@
-package modcheck_test
+package modcheck
 
 import (
 	"bytes"
@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files under testdata/golden")
@@ -47,17 +45,17 @@ const (
 // finding and one with three related locations: a message holding the three
 // characters SARIF escapes in a link, one in another file, and one on the
 // line with the wide characters.
-func outputFindings(m *modcheck.Module) []modcheck.Rule {
+func outputFindings(m *Module) []Rule {
 	at := func(file string, line, col int) token.Position {
 		return token.Position{Filename: filepath.Join(m.Root, file), Line: line, Column: col}
 	}
-	return []modcheck.Rule{
+	return []Rule{
 		fixedRule("demo",
-			modcheck.Finding{Pos: at("u.go", 1, 1), Message: "plain"},
-			modcheck.Finding{
+			Finding{Pos: at("u.go", 1, 1), Message: "plain"},
+			Finding{
 				Pos:     at("u.go", 3, xByteCol),
 				Message: `a "quoted" <tag> & more; fix it`,
-				Related: []modcheck.Related{
+				Related: []Related{
 					{Pos: at("u.go", 5, 5), Message: `other [one] \ here`},
 					{Pos: at("v.go", 3, 5), Message: "second"},
 					{Pos: at("u.go", 3, xByteCol), Message: "same line"},
@@ -72,16 +70,16 @@ func outputFindings(m *modcheck.Module) []modcheck.Rule {
 // them in format.
 func written(t *testing.T, dir, format string) string {
 	t.Helper()
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", dir), nil)
+	m, err := Load(t.Context(), filepath.Join("testdata", dir), nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	findings, err := modcheck.Report(m, outputFindings(m), []string{"quiet"})
+	findings, err := Report(m, outputFindings(m), []string{"quiet"})
 	if err != nil {
 		t.Fatalf("Report: %v", err)
 	}
 	var buf bytes.Buffer
-	if err := modcheck.Write(&buf, m, findings, format, "v1.2.3"); err != nil {
+	if err := Write(&buf, m, findings, format, "v1.2.3"); err != nil {
 		t.Fatalf("Write(%s): %v", format, err)
 	}
 	return buf.String()
@@ -94,7 +92,7 @@ u.go:3:16: demo: a "quoted" <tag> & more; fix it (tricorder-module)
 	v.go:3:5: second
 	u.go:3:16: same line
 `
-	if got := written(t, "output", modcheck.FormatText); got != want {
+	if got := written(t, "output", FormatText); got != want {
 		t.Errorf("text = %q, want %q", got, want)
 	}
 }
@@ -106,12 +104,12 @@ func TestWriteTextPathsAreRelativeToTheWorkingDirectory(t *testing.T) {
 	../v.go:3:5: second
 	../u.go:3:16: same line
 `
-	if got := written(t, filepath.Join("output", "sub"), modcheck.FormatText); got != want {
+	if got := written(t, filepath.Join("output", "sub"), FormatText); got != want {
 		t.Errorf("text from a subdirectory = %q, want %q", got, want)
 	}
 }
 
-type jsonReport struct {
+type decodedReport struct {
 	Message  string `json:"message"`
 	Findings []struct {
 		Path    string `json:"path"`
@@ -129,10 +127,10 @@ type jsonReport struct {
 }
 
 func TestWriteJSON(t *testing.T) {
-	out := written(t, "output", modcheck.FormatJSON)
+	out := written(t, "output", FormatJSON)
 	golden(t, "output.json", out)
 
-	var got jsonReport
+	var got decodedReport
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
@@ -159,7 +157,7 @@ func TestWriteJSON(t *testing.T) {
 
 func TestWriteEmpty(t *testing.T) {
 	m := load(t, "output")
-	findings, err := modcheck.Report(m, []modcheck.Rule{fixedRule("demo")}, nil)
+	findings, err := Report(m, []Rule{fixedRule("demo")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,14 +165,14 @@ func TestWriteEmpty(t *testing.T) {
 		format string
 		want   *regexp.Regexp
 	}{
-		{modcheck.FormatText, regexp.MustCompile(`^$`)},
-		{modcheck.FormatJSON, regexp.MustCompile(`^\{\n\s+"message": "0 findings",\n\s+"findings": \[\]\n\}\n$`)},
-		{modcheck.FormatSARIF, regexp.MustCompile(`"results": \[\]`)},
+		{FormatText, regexp.MustCompile(`^$`)},
+		{FormatJSON, regexp.MustCompile(`^\{\n\s+"message": "0 findings",\n\s+"findings": \[\]\n\}\n$`)},
+		{FormatSARIF, regexp.MustCompile(`"results": \[\]`)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.format, func(t *testing.T) {
 			var buf bytes.Buffer
-			if err := modcheck.Write(&buf, m, findings, tt.format, "v1.2.3"); err != nil {
+			if err := Write(&buf, m, findings, tt.format, "v1.2.3"); err != nil {
 				t.Fatal(err)
 			}
 			if !tt.want.MatchString(buf.String()) {
@@ -186,13 +184,13 @@ func TestWriteEmpty(t *testing.T) {
 
 func TestWriteJSONMessageCountsFindings(t *testing.T) {
 	m := load(t, "output")
-	one := modcheck.Finding{Pos: token.Position{Filename: filepath.Join(m.Root, "u.go"), Line: 1, Column: 1}, Message: "x"}
-	findings, err := modcheck.Report(m, []modcheck.Rule{fixedRule("demo", one)}, nil)
+	one := Finding{Pos: token.Position{Filename: filepath.Join(m.Root, "u.go"), Line: 1, Column: 1}, Message: "x"}
+	findings, err := Report(m, []Rule{fixedRule("demo", one)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err := modcheck.Write(&buf, m, findings, modcheck.FormatJSON, ""); err != nil {
+	if err := Write(&buf, m, findings, FormatJSON, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), `"message": "1 findings"`) {
@@ -202,7 +200,7 @@ func TestWriteJSONMessageCountsFindings(t *testing.T) {
 
 func TestWriteRejectsAnUnknownFormat(t *testing.T) {
 	m := load(t, "output")
-	if err := modcheck.Write(&bytes.Buffer{}, m, nil, "yaml", ""); err == nil || !regexp.MustCompile(`^unknown output format "yaml"; use one of: text, json, sarif$`).MatchString(err.Error()) {
+	if err := Write(&bytes.Buffer{}, m, nil, "yaml", ""); err == nil || !regexp.MustCompile(`^unknown output format "yaml"; use one of: text, json, sarif$`).MatchString(err.Error()) {
 		t.Errorf("Write(yaml) = %v, want unknown output format", err)
 	}
 }
@@ -212,7 +210,7 @@ type sarifRegion struct {
 	StartColumn int `json:"startColumn"`
 }
 
-type sarifPhysical struct {
+type decodedPhysical struct {
 	ArtifactLocation struct {
 		URI       string `json:"uri"`
 		URIBaseID string `json:"uriBaseId"`
@@ -220,7 +218,7 @@ type sarifPhysical struct {
 	Region sarifRegion `json:"region"`
 }
 
-type sarifLog struct {
+type decodedLog struct {
 	Schema  string `json:"$schema"`
 	Version string `json:"version"`
 	Runs    []struct {
@@ -247,11 +245,11 @@ type sarifLog struct {
 			} `json:"message"`
 			Suppressions json.RawMessage `json:"suppressions"`
 			Locations    []struct {
-				PhysicalLocation sarifPhysical `json:"physicalLocation"`
+				PhysicalLocation decodedPhysical `json:"physicalLocation"`
 			} `json:"locations"`
 			RelatedLocations []struct {
-				ID               int           `json:"id"`
-				PhysicalLocation sarifPhysical `json:"physicalLocation"`
+				ID               int             `json:"id"`
+				PhysicalLocation decodedPhysical `json:"physicalLocation"`
 				Message          struct {
 					Text string `json:"text"`
 				} `json:"message"`
@@ -261,10 +259,10 @@ type sarifLog struct {
 }
 
 func TestWriteSARIF(t *testing.T) {
-	out := written(t, "output", modcheck.FormatSARIF)
+	out := written(t, "output", FormatSARIF)
 	golden(t, "output.sarif", out)
 
-	var log sarifLog
+	var log decodedLog
 	if err := json.Unmarshal([]byte(out), &log); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
@@ -358,8 +356,8 @@ func TestWriteSARIF(t *testing.T) {
 }
 
 func TestWriteSARIFPathsAreRelativeToTheModuleRoot(t *testing.T) {
-	var log sarifLog
-	if err := json.Unmarshal([]byte(written(t, filepath.Join("output", "sub"), modcheck.FormatSARIF)), &log); err != nil {
+	var log decodedLog
+	if err := json.Unmarshal([]byte(written(t, filepath.Join("output", "sub"), FormatSARIF)), &log); err != nil {
 		t.Fatal(err)
 	}
 	if got := log.Runs[0].Results[0].Locations[0].PhysicalLocation.ArtifactLocation.URI; got != "u.go" {
@@ -368,8 +366,8 @@ func TestWriteSARIFPathsAreRelativeToTheModuleRoot(t *testing.T) {
 }
 
 func TestWriteJSONPathsAreRelativeToTheWorkingDirectory(t *testing.T) {
-	var got jsonReport
-	if err := json.Unmarshal([]byte(written(t, filepath.Join("output", "sub"), modcheck.FormatJSON)), &got); err != nil {
+	var got decodedReport
+	if err := json.Unmarshal([]byte(written(t, filepath.Join("output", "sub"), FormatJSON)), &got); err != nil {
 		t.Fatal(err)
 	}
 	f := got.Findings[1]
@@ -382,7 +380,7 @@ func TestWriteTextSortsByPrintedPath(t *testing.T) {
 	// Run from output/sub, v.go prints as ../v.go and sub/sub.go as sub.go:
 	// ../v.go sorts first, though the absolute path of sub/sub.go sorts before
 	// v.go.
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", "output", "sub"), nil)
+	m, err := Load(t.Context(), filepath.Join("testdata", "output", "sub"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,15 +388,15 @@ func TestWriteTextSortsByPrintedPath(t *testing.T) {
 		return token.Position{Filename: filepath.Join(m.Root, file), Line: 1, Column: 1}
 	}
 	rule := fixedRule("demo",
-		modcheck.Finding{Pos: at(filepath.Join("sub", "sub.go")), Message: "b"},
-		modcheck.Finding{Pos: at("v.go"), Message: "a"},
+		Finding{Pos: at(filepath.Join("sub", "sub.go")), Message: "b"},
+		Finding{Pos: at("v.go"), Message: "a"},
 	)
-	findings, err := modcheck.Report(m, []modcheck.Rule{rule}, nil)
+	findings, err := Report(m, []Rule{rule}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err := modcheck.Write(&buf, m, findings, modcheck.FormatText, ""); err != nil {
+	if err := Write(&buf, m, findings, FormatText, ""); err != nil {
 		t.Fatal(err)
 	}
 	const want = "../v.go:1:1: demo: a (tricorder-module)\nsub.go:1:1: demo: b (tricorder-module)\n"
@@ -415,20 +413,20 @@ func TestWriteSARIFNeverFailsOnAPosition(t *testing.T) {
 	// A //line directive can name a file that does not exist, give no column,
 	// or leave a position past the end of the file.
 	rule := fixedRule("demo",
-		modcheck.Finding{Pos: at("missing.y", 3, 0), Message: "no file, no column"},
-		modcheck.Finding{Pos: at("missing.y", 4, 5), Message: "no file", Related: []modcheck.Related{{Pos: at("u.go", 3, 0), Message: "no column"}}},
-		modcheck.Finding{Pos: at("u.go", 3, 0), Message: "no column"},
-		modcheck.Finding{Pos: at("u.go", 99, 7), Message: "no such line"},
+		Finding{Pos: at("missing.y", 3, 0), Message: "no file, no column"},
+		Finding{Pos: at("missing.y", 4, 5), Message: "no file", Related: []Related{{Pos: at("u.go", 3, 0), Message: "no column"}}},
+		Finding{Pos: at("u.go", 3, 0), Message: "no column"},
+		Finding{Pos: at("u.go", 99, 7), Message: "no such line"},
 	)
-	findings, err := modcheck.Report(m, []modcheck.Rule{rule}, nil)
+	findings, err := Report(m, []Rule{rule}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err := modcheck.Write(&buf, m, findings, modcheck.FormatSARIF, ""); err != nil {
+	if err := Write(&buf, m, findings, FormatSARIF, ""); err != nil {
 		t.Fatalf("Write(sarif) = %v, want no error", err)
 	}
-	var log sarifLog
+	var log decodedLog
 	if err := json.Unmarshal(buf.Bytes(), &log); err != nil {
 		t.Fatal(err)
 	}
@@ -454,7 +452,7 @@ func TestWriteSARIFNeverFailsOnAPosition(t *testing.T) {
 
 func TestEncodeJSON(t *testing.T) {
 	var buf bytes.Buffer
-	if err := modcheck.EncodeJSON(&buf, map[string]string{"message": "<a> & b"}); err != nil {
+	if err := EncodeJSON(&buf, map[string]string{"message": "<a> & b"}); err != nil {
 		t.Fatal(err)
 	}
 	if want := "{\n  \"message\": \"<a> & b\"\n}\n"; buf.String() != want {
@@ -463,13 +461,13 @@ func TestEncodeJSON(t *testing.T) {
 }
 
 func TestFormatsListsWhatWriteRenders(t *testing.T) {
-	want := []string{modcheck.FormatText, modcheck.FormatJSON, modcheck.FormatSARIF}
-	if got := modcheck.Formats(); !slices.Equal(got, want) {
+	want := []string{FormatText, FormatJSON, FormatSARIF}
+	if got := Formats(); !slices.Equal(got, want) {
 		t.Errorf("Formats() = %q, want %q", got, want)
 	}
 	m := load(t, "output")
-	for _, format := range modcheck.Formats() {
-		if err := modcheck.Write(&bytes.Buffer{}, m, nil, format, ""); err != nil {
+	for _, format := range Formats() {
+		if err := Write(&bytes.Buffer{}, m, nil, format, ""); err != nil {
 			t.Errorf("Write(%s) = %v, but Formats() lists it", format, err)
 		}
 	}

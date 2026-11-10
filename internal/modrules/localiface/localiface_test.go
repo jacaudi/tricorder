@@ -1,4 +1,4 @@
-package localiface_test
+package localiface
 
 import (
 	"fmt"
@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
-	"github.com/jacaudi/tricorder/internal/modrules/localiface"
 )
 
 // report runs localiface over the fixture module under testdata, with
@@ -22,7 +21,7 @@ func report(t *testing.T, fixture string, disableSingleimpl bool) (*modcheck.Mod
 		t.Fatalf("Load(%s): %v", fixture, err)
 	}
 	rules := []modcheck.Rule{
-		localiface.New(),
+		New(),
 		{Name: "singleimpl", Run: func(*modcheck.Module) []modcheck.Finding { return nil }},
 	}
 	var disabled []string

@@ -1,4 +1,4 @@
-package modcheck_test
+package modcheck
 
 import (
 	"fmt"
@@ -8,24 +8,22 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
 // funcRule is a rule that reports every function whose name starts with
 // prefix, at its name, in every file (generated ones too).
-func funcRule(name, prefix string, ran *int) modcheck.Rule {
-	return modcheck.Rule{
+func funcRule(name, prefix string, ran *int) Rule {
+	return Rule{
 		Name: name,
 		Doc:  "reports functions named " + prefix + "*.\n\nA test rule.",
-		Run: func(m *modcheck.Module) []modcheck.Finding {
+		Run: func(m *Module) []Finding {
 			if ran != nil {
 				*ran++
 			}
-			var out []modcheck.Finding
+			var out []Finding
 			for _, obj := range m.Defs() {
 				if fn, ok := obj.(*types.Func); ok && strings.HasPrefix(fn.Name(), prefix) {
-					out = append(out, modcheck.Finding{Pos: m.Fset.Position(fn.Pos()), Message: "flag " + fn.Name()})
+					out = append(out, Finding{Pos: m.Fset.Position(fn.Pos()), Message: "flag " + fn.Name()})
 				}
 			}
 			return out
@@ -34,13 +32,13 @@ func funcRule(name, prefix string, ran *int) modcheck.Rule {
 }
 
 // fixedRule is a rule that reports exactly the findings it is given.
-func fixedRule(name string, findings ...modcheck.Finding) modcheck.Rule {
-	return modcheck.Rule{Name: name, Doc: name + " reports fixed findings.", Run: func(*modcheck.Module) []modcheck.Finding { return findings }}
+func fixedRule(name string, findings ...Finding) Rule {
+	return Rule{Name: name, Doc: name + " reports fixed findings.", Run: func(*Module) []Finding { return findings }}
 }
 
 // rel returns the finding's position as path:line:col, the path relative to
 // the module's working directory.
-func rel(t *testing.T, m *modcheck.Module, pos token.Position) string {
+func rel(t *testing.T, m *Module, pos token.Position) string {
 	t.Helper()
 	path, err := filepath.Rel(m.WorkDir, pos.Filename)
 	if err != nil {
@@ -56,7 +54,7 @@ type want struct {
 	msg  string
 }
 
-func checkFindings(t *testing.T, m *modcheck.Module, got []modcheck.Finding, wants []want) {
+func checkFindings(t *testing.T, m *Module, got []Finding, wants []want) {
 	t.Helper()
 	for i, w := range wants {
 		if i >= len(got) {
@@ -74,11 +72,11 @@ func checkFindings(t *testing.T, m *modcheck.Module, got []modcheck.Finding, wan
 }
 
 const (
-	msgNoReason = `^directive has no reason; write //tricorder:ignore <rule> // <why> \(personal Go standards §8\.5\)$`
-	msgNoRule   = `^directive names no rule; write //tricorder:ignore <rule> // <why> \(personal Go standards §8\.5\)$`
+	reNoReason = `^directive has no reason; write //tricorder:ignore <rule> // <why> \(personal Go standards §8\.5\)$`
+	reNoRule   = `^directive names no rule; write //tricorder:ignore <rule> // <why> \(personal Go standards §8\.5\)$`
 )
 
-func msgUnknown(name string) string {
+func reUnknown(name string) string {
 	return `^directive names unknown rule "` + name + `"; use one of: flags, off \(personal Go standards §8\.5\)$`
 }
 
@@ -95,24 +93,24 @@ func TestReportAppliesDirectives(t *testing.T) {
 		{"d/d.go:4:6", "flags", `^flag FlagPlain$`},
 		{"d/d.go:7:6", "flags", `^flag FlagNext$`},
 		{"d/d.go:14:6", "flags", `^flag FlagNoReason$`},
-		{"d/d.go:14:24", "ignore", msgNoReason},
+		{"d/d.go:14:24", "ignore", reNoReason},
 		{"d/d.go:16:6", "flags", `^flag FlagEmptyReason$`},
-		{"d/d.go:16:27", "ignore", msgNoReason},
+		{"d/d.go:16:27", "ignore", reNoReason},
 		{"d/d.go:18:6", "flags", `^flag FlagNoRule$`},
-		{"d/d.go:18:22", "ignore", msgNoRule},
+		{"d/d.go:18:22", "ignore", reNoRule},
 		{"d/d.go:20:6", "flags", `^flag FlagUnknown$`},
-		{"d/d.go:20:23", "ignore", msgUnknown("nosuch")},
+		{"d/d.go:20:23", "ignore", reUnknown("nosuch")},
 		{"d/d.go:22:6", "flags", `^flag FlagIgnoreName$`},
-		{"d/d.go:22:26", "ignore", msgUnknown("ignore")},
+		{"d/d.go:22:26", "ignore", reUnknown("ignore")},
 		{"d/d.go:29:6", "flags", `^flag FlagGap$`},
 		{"d/d.go:32:6", "flags", `^flag FlagOtherRule$`},
 		{"d/d.go:34:6", "off", `^flag OffPlain$`},
 		{"d/d.go:38:6", "flags", `^flag FlagBare$`},
-		{"d/d.go:38:20", "ignore", msgNoReason},
-		{"d/d.go:38:20", "ignore", msgNoRule},
+		{"d/d.go:38:20", "ignore", reNoReason},
+		{"d/d.go:38:20", "ignore", reNoRule},
 		{"d/d.go:40:6", "flags", `^flag FlagBoth$`},
-		{"d/d.go:40:20", "ignore", msgNoReason},
-		{"d/d.go:40:20", "ignore", msgUnknown("nosuch")},
+		{"d/d.go:40:20", "ignore", reNoReason},
+		{"d/d.go:40:20", "ignore", reUnknown("nosuch")},
 		{"d/d.go:42:6", "flags", `^flag FlagForeignTool$`},
 		{"d/d.go:44:6", "flags", `^flag FlagOtherName$`},
 	}
@@ -133,8 +131,8 @@ func TestReportAppliesDirectives(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var offRan int
-			rules := []modcheck.Rule{funcRule("flags", "Flag", nil), funcRule("off", "Off", &offRan)}
-			got, err := modcheck.Report(m, rules, tt.disabled)
+			rules := []Rule{funcRule("flags", "Flag", nil), funcRule("off", "Off", &offRan)}
+			got, err := Report(m, rules, tt.disabled)
 			if err != nil {
 				t.Fatalf("Report: %v", err)
 			}
@@ -168,19 +166,19 @@ func TestReportRejectsAnUnknownDisabledRule(t *testing.T) {
 		{name: "ignore_is_never_disableable", disabled: []string{"ignore"}, want: `^unknown rule "ignore" in --disable; valid rules: flags, off$`},
 	}
 	m := load(t, "directives")
-	rules := []modcheck.Rule{funcRule("off", "Off", nil), funcRule("flags", "Flag", nil)}
+	rules := []Rule{funcRule("off", "Off", nil), funcRule("flags", "Flag", nil)}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := modcheck.CheckDisabled(rules, tt.disabled); err == nil || !regexp.MustCompile(tt.want).MatchString(err.Error()) {
+			if err := CheckDisabled(rules, tt.disabled); err == nil || !regexp.MustCompile(tt.want).MatchString(err.Error()) {
 				t.Errorf("CheckDisabled = %v, want an error matching %s", err, tt.want)
 			}
-			got, err := modcheck.Report(m, rules, tt.disabled)
+			got, err := Report(m, rules, tt.disabled)
 			if err == nil || got != nil {
 				t.Errorf("Report = %v, %v, want nil and the CheckDisabled error", got, err)
 			}
 		})
 	}
-	if err := modcheck.CheckDisabled(rules, []string{"off", "flags"}); err != nil {
+	if err := CheckDisabled(rules, []string{"off", "flags"}); err != nil {
 		t.Errorf("CheckDisabled(valid names) = %v, want nil", err)
 	}
 }
@@ -190,14 +188,14 @@ func TestEnabled(t *testing.T) {
 	if !m.Enabled("off") {
 		t.Error("before Report every rule is enabled")
 	}
-	rules := []modcheck.Rule{funcRule("flags", "Flag", nil), funcRule("off", "Off", nil)}
-	if _, err := modcheck.Report(m, rules, []string{"off"}); err != nil {
+	rules := []Rule{funcRule("flags", "Flag", nil), funcRule("off", "Off", nil)}
+	if _, err := Report(m, rules, []string{"off"}); err != nil {
 		t.Fatal(err)
 	}
 	if m.Enabled("off") || !m.Enabled("flags") {
 		t.Errorf("after disabling off: Enabled(off) = %v, Enabled(flags) = %v", m.Enabled("off"), m.Enabled("flags"))
 	}
-	if _, err := modcheck.Report(m, rules, nil); err != nil {
+	if _, err := Report(m, rules, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !m.Enabled("off") {
@@ -207,8 +205,8 @@ func TestEnabled(t *testing.T) {
 
 func TestReportSortsAndDeduplicates(t *testing.T) {
 	m := load(t, "output")
-	f := func(file string, line, col int, msg string) modcheck.Finding {
-		return modcheck.Finding{Pos: token.Position{Filename: filepath.Join(m.Root, file), Line: line, Column: col}, Message: msg}
+	f := func(file string, line, col int, msg string) Finding {
+		return Finding{Pos: token.Position{Filename: filepath.Join(m.Root, file), Line: line, Column: col}, Message: msg}
 	}
 	zeta := fixedRule("zeta",
 		f("v.go", 12, 1, "m"),
@@ -228,7 +226,7 @@ func TestReportSortsAndDeduplicates(t *testing.T) {
 		f("u.go", 10, 2, "m"),
 		f("v.go", 10, 2, "m"),
 	)
-	got, err := modcheck.Report(m, []modcheck.Rule{zeta, alpha}, nil)
+	got, err := Report(m, []Rule{zeta, alpha}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,10 +259,10 @@ func TestRuleTitle(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := (modcheck.Rule{Doc: tt.doc}).Title(); got != tt.want {
+			if got := (Rule{Doc: tt.doc}).Title(); got != tt.want {
 				t.Errorf("Rule.Title() = %q, want %q", got, tt.want)
 			}
-			if got := modcheck.Title(tt.doc); got != tt.want {
+			if got := Title(tt.doc); got != tt.want {
 				t.Errorf("Title(%q) = %q, want %q", tt.doc, got, tt.want)
 			}
 		})
@@ -278,7 +276,7 @@ func TestReportDropsFindingsInGeneratedFilesWhateverLineDirectivesSay(t *testing
 	// position names a file that is not itself generated, but the finding sits
 	// in generated code all the same (§4.1). real.go is the control.
 	m := load(t, "genlines")
-	got, err := modcheck.Report(m, []modcheck.Rule{funcRule("flags", "Flag", nil)}, nil)
+	got, err := Report(m, []Rule{funcRule("flags", "Flag", nil)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,16 +288,16 @@ func TestReportKeepsTheFirstOfIdenticalFindingsDeterministically(t *testing.T) {
 	at := func(line int) token.Position {
 		return token.Position{Filename: filepath.Join(m.Root, "u.go"), Line: line, Column: 1}
 	}
-	var findings []modcheck.Finding
+	var findings []Finding
 	for i := range 60 {
 		// Identical in position, rule and message, different in Related, among
 		// findings that sort before and after them.
 		findings = append(findings,
-			modcheck.Finding{Pos: at(5), Message: "same", Related: []modcheck.Related{{Pos: at(1), Message: fmt.Sprintf("r%d", i)}}},
-			modcheck.Finding{Pos: at(1 + i%2*9), Message: fmt.Sprintf("other %02d", i)},
+			Finding{Pos: at(5), Message: "same", Related: []Related{{Pos: at(1), Message: fmt.Sprintf("r%d", i)}}},
+			Finding{Pos: at(1 + i%2*9), Message: fmt.Sprintf("other %02d", i)},
 		)
 	}
-	got, err := modcheck.Report(m, []modcheck.Rule{fixedRule("demo", findings...)}, nil)
+	got, err := Report(m, []Rule{fixedRule("demo", findings...)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

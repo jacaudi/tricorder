@@ -1,14 +1,12 @@
-package buildererr_test
+package buildererr
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/buildererr"
 )
 
 func TestBuildererr(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), buildererr.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

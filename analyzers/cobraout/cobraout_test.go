@@ -1,13 +1,11 @@
-package cobraout_test
+package cobraout
 
 import (
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/cobraout"
 )
 
 func TestCobraout(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), cobraout.Analyzer, "writes", "silence")
+	analysistest.Run(t, analysistest.TestData(), Analyzer, "writes", "silence")
 }

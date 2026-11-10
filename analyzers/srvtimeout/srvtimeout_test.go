@@ -1,14 +1,12 @@
-package srvtimeout_test
+package srvtimeout
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
 )
 
 func TestSrvtimeout(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), srvtimeout.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

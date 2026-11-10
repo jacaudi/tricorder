@@ -1,4 +1,4 @@
-package modcheck_test
+package modcheck
 
 import (
 	"go/types"
@@ -9,14 +9,12 @@ import (
 	"testing"
 
 	"golang.org/x/tools/go/packages"
-
-	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
 // load loads the fixture module under testdata, failing the test on error.
-func load(t *testing.T, fixture string, tags ...string) *modcheck.Module {
+func load(t *testing.T, fixture string, tags ...string) *Module {
 	t.Helper()
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", fixture), tags)
+	m, err := Load(t.Context(), filepath.Join("testdata", fixture), tags)
 	if err != nil {
 		t.Fatalf("Load(%s): %v", fixture, err)
 	}
@@ -24,7 +22,7 @@ func load(t *testing.T, fixture string, tags ...string) *modcheck.Module {
 }
 
 // pkgIDs returns the IDs of the module's analysed packages.
-func pkgIDs(m *modcheck.Module) []string {
+func pkgIDs(m *Module) []string {
 	ids := make([]string, 0, len(m.Pkgs))
 	for _, p := range m.Pkgs {
 		ids = append(ids, p.ID)
@@ -86,7 +84,7 @@ func TestLoadAnalysesTheMainModuleWithTestVariants(t *testing.T) {
 
 func TestLoadFromASubdirectoryKeepsBothDirectories(t *testing.T) {
 	sub := filepath.Join("testdata", "directives", "d")
-	m, err := modcheck.Load(t.Context(), sub, nil)
+	m, err := Load(t.Context(), sub, nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -123,7 +121,7 @@ func TestLoadAppliesBuildTags(t *testing.T) {
 }
 
 // declared reports whether the module declares a type named name.
-func declared(m *modcheck.Module, name string) bool {
+func declared(m *Module, name string) bool {
 	for _, obj := range m.Defs() {
 		if _, ok := obj.(*types.TypeName); ok && obj.Name() == name {
 			return true
@@ -153,7 +151,7 @@ func TestLoadFailures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, err := modcheck.Load(t.Context(), tt.dir, nil)
+			m, err := Load(t.Context(), tt.dir, nil)
 			if err == nil {
 				t.Fatalf("Load = %v, nil; want an error", m)
 			}
@@ -165,7 +163,7 @@ func TestLoadFailures(t *testing.T) {
 }
 
 // packageNamed returns the loaded package with the given ID.
-func packageNamed(t *testing.T, m *modcheck.Module, id string) *packages.Package {
+func packageNamed(t *testing.T, m *Module, id string) *packages.Package {
 	t.Helper()
 	for _, p := range m.Pkgs {
 		if p.ID == id {
@@ -324,7 +322,7 @@ func TestCanImport(t *testing.T) {
 // rule reports clean and the command exits 0 on.
 func TestLoadFailsWhenTheModuleHasNoPackage(t *testing.T) {
 	want := regexp.MustCompile(`^no packages of module .*/nopkgs/go\.mod matched; run it in a module that has Go packages$`)
-	if _, err := modcheck.Load(t.Context(), filepath.Join("testdata", "nopkgs"), nil); err == nil || !want.MatchString(err.Error()) {
+	if _, err := Load(t.Context(), filepath.Join("testdata", "nopkgs"), nil); err == nil || !want.MatchString(err.Error()) {
 		t.Errorf("Load = %v, want a no-packages-matched error naming the module's go.mod", err)
 	}
 }

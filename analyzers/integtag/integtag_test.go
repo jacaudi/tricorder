@@ -1,23 +1,21 @@
-package integtag_test
+package integtag
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/integtag"
 )
 
 func TestIntegtag(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), integtag.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }
 
 // TestIntegtagWithTag loads the fixtures as the baseline config does, with
 // the integration tag set, so files that require the tag are in the pass.
 func TestIntegtagWithTag(t *testing.T) {
 	t.Setenv("GOFLAGS", "-tags=integration")
-	results := analysistest.Run(t, filepath.Join(analysistest.TestData(), "tagged"), integtag.Analyzer, "./...")
+	results := analysistest.Run(t, filepath.Join(analysistest.TestData(), "tagged"), Analyzer, "./...")
 	// Every fixture file needs the tag to load. Without it the pass is empty
 	// and the run passes with nothing checked, so count the one finding.
 	findings := 0

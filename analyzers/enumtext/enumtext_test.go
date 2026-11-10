@@ -1,14 +1,12 @@
-package enumtext_test
+package enumtext
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/enumtext"
 )
 
 func TestEnumtext(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), enumtext.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

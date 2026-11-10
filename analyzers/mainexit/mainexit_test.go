@@ -1,14 +1,12 @@
-package mainexit_test
+package mainexit
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/mainexit"
 )
 
 func TestMainexit(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), mainexit.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

@@ -1,14 +1,12 @@
-package typealias_test
+package typealias
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/typealias"
 )
 
 func TestTypealias(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), typealias.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

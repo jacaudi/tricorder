@@ -1,14 +1,12 @@
-package mustcall_test
+package mustcall
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/mustcall"
 )
 
 func TestMustcall(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), mustcall.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

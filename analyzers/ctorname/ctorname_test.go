@@ -1,14 +1,12 @@
-package ctorname_test
+package ctorname
 
 import (
 	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis/analysistest"
-
-	"github.com/jacaudi/tricorder/analyzers/ctorname"
 )
 
 func TestCtorname(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), ctorname.Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), Analyzer, "./...")
 }

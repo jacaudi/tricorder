@@ -1,4 +1,4 @@
-package modalias_test
+package modalias
 
 import (
 	"fmt"
@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
-	"github.com/jacaudi/tricorder/internal/modrules/modalias"
 )
 
 // report runs modalias over the fixture module under testdata.
@@ -19,7 +18,7 @@ func report(t *testing.T) (*modcheck.Module, []modcheck.Finding) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	findings, err := modcheck.Report(m, []modcheck.Rule{modalias.New()}, nil)
+	findings, err := modcheck.Report(m, []modcheck.Rule{New()}, nil)
 	if err != nil {
 		t.Fatalf("Report: %v", err)
 	}
