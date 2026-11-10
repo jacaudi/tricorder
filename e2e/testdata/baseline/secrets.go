@@ -34,3 +34,9 @@ func Accumulate(parts []string) string {
 	}
 	return token
 }
+
+// Mixed holds a real secret beside an empty one: reported.
+var Mixed = Settings{Password: "hunter2hunter2", Token: ""}
+
+// MixedKeys holds a real key beside an empty one: reported.
+var MixedKeys = map[string]string{"api_key": "AKIAIOSFODNN7EXAMPLE", "other_key": ""}

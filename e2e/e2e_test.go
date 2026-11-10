@@ -567,7 +567,9 @@ func TestBaselineFlagsConfigLibrariesPlaintextAndSecrets(t *testing.T) {
 		"forbidigo plaintext.go:18",
 		"forbidigo plaintext.go:35",
 		"forbidigo plaintext.go:35",
+		"gosec/G101 secrets.go:39",
 		"gosec/G101 secrets.go:4",
+		"gosec/G101 secrets.go:42",
 		"gosec/G114 plaintext.go:14",
 	}
 	if !slices.Equal(got, want) {

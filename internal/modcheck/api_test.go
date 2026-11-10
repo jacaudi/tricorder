@@ -27,8 +27,8 @@ func TestInExportedAPI(t *testing.T) {
 			continue
 		}
 		seen[tn.Pkg().Name()]++
-		if got := InExportedAPI(tn); got != want {
-			t.Errorf("InExportedAPI(%s.%s) = %v, want %v", tn.Pkg().Name(), tn.Name(), got, want)
+		if got := inExportedAPI(tn); got != want {
+			t.Errorf("inExportedAPI(%s.%s) = %v, want %v", tn.Pkg().Name(), tn.Name(), got, want)
 		}
 	}
 	// A guard against the fixtures loading empty.

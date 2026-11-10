@@ -8,7 +8,7 @@ import (
 // LocalOnly reports whether localiface's whole condition holds for iface, an
 // ExportedInterface: its own package references it at least once, no other
 // package of the module does, it is not in the package's exported API
-// (InExportedAPI), and singleimpl does not report it while singleimpl runs
+// (inExportedAPI), and singleimpl does not report it while singleimpl runs
 // (D242). localiface reports exactly these interfaces; ifaceowner defers to it
 // for them (D176), so neither rule copies the condition. The rule name is a
 // literal because rule packages never import one another.
@@ -17,14 +17,14 @@ func (m *Module) LocalOnly(iface *types.TypeName) bool {
 	// package is another. References lists only packages with at least one
 	// reference.
 	refs := m.References(iface)
-	if len(refs) != 1 || refs[iface.Pkg().Path()] == 0 || InExportedAPI(iface) {
+	if len(refs) != 1 || refs[iface.Pkg().Path()] == 0 || inExportedAPI(iface) {
 		return false
 	}
 	_, single := m.SingleImpl(iface)
 	return !single || !m.Enabled("singleimpl")
 }
 
-// InExportedAPI reports whether iface occurs in the exported API of its own
+// inExportedAPI reports whether iface occurs in the exported API of its own
 // package, the plain package that declares it (D241). Constants are not
 // walked: a constant's type cannot mention an interface. iface's own
 // declaration is not walked: naming itself in its own method does not expose
@@ -42,7 +42,7 @@ func (m *Module) LocalOnly(iface *types.TypeName) bool {
 // exported constructor, variable or embedding. The interface is in the API
 // when it occurs anywhere inside one of those types: as a parameter, result,
 // field, element, key, type argument, embedded interface or constraint.
-func InExportedAPI(iface *types.TypeName) bool {
+func inExportedAPI(iface *types.TypeName) bool {
 	scope := iface.Pkg().Scope()
 	for _, name := range scope.Names() {
 		var exposed []types.Type

@@ -466,11 +466,13 @@ linters:
         text: must not log at Info
       # deviation: G101 without its entropy gate (GS-54, go-standards §15) reports `token == ""`,
       # `token := ""`, `Password: ""` and `var Token = ""`; an empty string is the absence of a secret.
-      # Matched on the line's source: an empty literal after a comparison, assignment or key colon.
+      # Matched on the line's source: a line whose every string literal is empty, map keys aside, so a
+      # real secret beside an empty one stays reported. Residual: gosec reports a multi-line literal
+      # at its first line, so `Settings{Token: "",` with the secret on a later line is dropped.
       - linters:
           - gosec
         text: "^G101: "
-        source: '(==|!=|=|:)\s*""'
+        source: '^(?:[^"]|"[^"]*":)*""(?:[^"]|""|"[^"]*":)*$'
       # deviation: tests may use package-level fixtures and banned helpers.
       - path: _test\.go
         linters:
