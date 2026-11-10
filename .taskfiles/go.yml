@@ -33,8 +33,13 @@ tasks:
       - exclude: 'docs/**'
       # The plugin imports none of these: an edit to them must not rebuild custom-gcl (D247).
       - exclude: 'cmd/tricorder-module/**'
+      - exclude: 'cmd/tricorder-mcp/**'
       - exclude: 'internal/modcheck/**'
       - exclude: 'internal/modrules/**'
+      - exclude: 'internal/skillserver/**'
+      - exclude: 'internal/skills/**'
+      - exclude: 'internal/gen/**'
+      - exclude: 'internal/repo/**'
     generates:
       - bin/custom-gcl
     status:
@@ -51,7 +56,7 @@ tasks:
     deps: [gcl:build]
     cmds:
       - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run
-      # Same tags as config/golangci.yml run.build-tags; taskfile_test.go keeps them equal.
+      # Same tags as config/golangci.yml run.build-tags; internal/repo/taskfile_test.go keeps them equal.
       - go run ./cmd/tricorder-module --tags integration,e2e
 
   fmt:
@@ -87,5 +92,14 @@ tasks:
 
   build:
     desc: Build binaries into ./bin/
+    vars:
+      # Version injection (go-standards §9.2, Appendix G), scoped to this task so no other task needs
+      # git. Every main package with version, commit and date variables takes it: tricorder-module and
+      # tricorder-mcp; the others ignore the -X flags.
+      VERSION: {sh: git describe --tags --always --dirty}
+      COMMIT: {sh: git rev-parse --short HEAD}
+      DATE: {sh: date -u +%Y-%m-%dT%H:%M:%SZ}
+    env:
+      CGO_ENABLED: '0'
     cmds:
-      - go build -o bin/ ./...
+      - go build -trimpath -ldflags "-X main.version={{.VERSION}} -X main.commit={{.COMMIT}} -X main.date={{.DATE}}" -o bin/ ./...

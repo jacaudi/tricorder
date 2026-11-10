@@ -1,9 +1,0 @@
-{
-  "name": "go-tricorder",
-  "description": "Go lint guidance from go-tricorder: how to run the lint, read and fix its findings, and the personal Go standards behind its rules.",
-  "version": "0.8.0",
-  "author": {
-    "name": "jacaudi"
-  },
-  "skills": "./skills/"
-}
