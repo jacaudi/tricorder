@@ -162,7 +162,7 @@ func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, ad
 	errCh := make(chan error, 1)
 	go func() { errCh <- hs.Serve(ln) }() //nolint:forbidigo // loopback by default; TLS is terminated at an ingress when exposed (go-standards §15)
 	logger.InfoContext(ctx, "serving MCP over Streamable HTTP", "addr", ln.Addr().String(), "path", httpPath)
-	if ap, err := netip.ParseAddrPort(ln.Addr().String()); err != nil || !ap.Addr().IsLoopback() {
+	if beyondLoopback(ln.Addr().String()) {
 		logger.WarnContext(ctx, "listening beyond loopback: the endpoint is plaintext and has no authentication; terminate TLS and authenticate in front of it", "addr", ln.Addr().String())
 	}
 
@@ -183,4 +183,11 @@ func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, ad
 	}
 	logger.InfoContext(shutdownCtx, "server stopped")
 	return nil
+}
+
+// beyondLoopback reports whether a listener bound to addr, a host:port, is reachable
+// from anything but this machine. An address it cannot parse counts as beyond.
+func beyondLoopback(addr string) bool {
+	ap, err := netip.ParseAddrPort(addr)
+	return err != nil || !ap.Addr().IsLoopback()
 }

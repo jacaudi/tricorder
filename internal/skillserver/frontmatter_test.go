@@ -10,7 +10,7 @@ import (
 // with a UTF-8 byte order mark. Both are the same skill as the LF file without one.
 func TestParseFrontmatterLineEndingsAndBOM(t *testing.T) {
 	const lf = "---\nname: a\ndescription: Does a thing\nmetadata:\n  version: \"1\"\n---\nbody\n"
-	want, err := parseFrontmatter([]byte(lf))
+	want, _, err := parseFrontmatter([]byte(lf))
 	if err != nil {
 		t.Fatalf("parseFrontmatter(LF): %v", err)
 	}
@@ -25,7 +25,7 @@ func TestParseFrontmatterLineEndingsAndBOM(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := parseFrontmatter([]byte(tt.src))
+			got, _, err := parseFrontmatter([]byte(tt.src))
 			if err != nil {
 				t.Fatalf("parseFrontmatter: %v", err)
 			}
@@ -52,6 +52,7 @@ func FuzzParseFrontmatter(f *testing.F) {
 		"---\nname: a\ndescription: d\nmetadata:\n  a:\n    b: c\n---\n",
 		"---\nname: a\ndescription: d\n  continued\n---\n",
 		"---\nname: a\ndescription: [x]\n---\n",
+		"---\nname: a\ndescription: d\nbase: &b {license: yes}\n<<: *b\n---\n",
 		"---\nname: a\n",
 		"# a\n",
 		"",
@@ -59,7 +60,7 @@ func FuzzParseFrontmatter(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, src []byte) {
-		fm, err := parseFrontmatter(src)
+		fm, _, err := parseFrontmatter(src)
 		if err != nil {
 			return
 		}

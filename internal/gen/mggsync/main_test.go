@@ -93,7 +93,7 @@ func TestCopyNewestReplacesStaleFilesAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-// TestCopyNewestIsDeterministic is what lets go generate leave a committed copy of the
+// TestCopyNewestIsDeterministic is what lets `task skills:sync` leave a committed copy of the
 // same plugin version unchanged: a second run writes the same bytes.
 func TestCopyNewestIsDeterministic(t *testing.T) {
 	cache, skill := t.TempDir(), filepath.Join(t.TempDir(), "use-modern-go")

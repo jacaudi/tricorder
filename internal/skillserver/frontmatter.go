@@ -39,24 +39,26 @@ var yamlTyped = regexp.MustCompile(`(?i)^(?:|~|null|y|n|yes|no|true|false|on|off
 const quotedStyles = yaml.DoubleQuotedStyle | yaml.SingleQuotedStyle | yaml.LiteralStyle | yaml.FoldedStyle
 
 // parseFrontmatter returns the YAML frontmatter of a SKILL.md as the JSON-shaped
-// map skills/list publishes. What a skill author wrote is what a host sees: it
-// rejects a duplicate key, and a key or a string field that YAML would coerce.
+// map skills/list publishes, and the Markdown body after it. What a skill author wrote
+// is what a host sees: it rejects a duplicate key, a merge key, and a key or a string
+// field that YAML would coerce.
 //
 // A line ends in LF or CRLF, and a leading UTF-8 byte order mark is ignored: the
 // opening and the closing --- lines follow one rule.
-func parseFrontmatter(src []byte) (map[string]any, error) {
+func parseFrontmatter(src []byte) (fm map[string]any, body []byte, err error) {
 	first, rest, _ := bytes.Cut(bytes.TrimPrefix(src, []byte(utf8BOM)), []byte("\n"))
 	if !isDelim(first) {
-		return nil, errors.New("no frontmatter: SKILL.md must begin with a --- line")
+		return nil, nil, errors.New("no frontmatter: SKILL.md must begin with a --- line")
 	}
 	end := 0
 	for line := range bytes.Lines(rest) {
 		if isDelim(line) {
-			return unmarshalFrontmatter(rest[:end])
+			fm, err := unmarshalFrontmatter(rest[:end])
+			return fm, rest[end+len(line):], err
 		}
 		end += len(line)
 	}
-	return nil, errors.New("unterminated frontmatter: no closing --- line")
+	return nil, nil, errors.New("unterminated frontmatter: no closing --- line")
 }
 
 func unmarshalFrontmatter(block []byte) (map[string]any, error) {
@@ -88,6 +90,9 @@ func checkMapping(n *yaml.Node, path string, strValues bool) error {
 	for pair := range slices.Chunk(n.Content, 2) {
 		k, v := pair[0], pair[1]
 		name := path + k.Value
+		if k.Value == "<<" && k.Style&quotedStyles == 0 {
+			return fmt.Errorf("frontmatter %s is a YAML merge key; write the fields out", name)
+		}
 		if err := checkString(k, "key "+name); err != nil {
 			return err
 		}

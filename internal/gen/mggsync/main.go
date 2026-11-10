@@ -164,7 +164,8 @@ func provenance(pluginVersion, cliVersion string, copied []string) string {
 		"  `explain` output by running the skill's own `scripts/run-tool.sh` (`internal/gen/mgg`).\n" +
 		"- License: Apache-2.0, in `LICENSE`.\n" +
 		"- NOTICE: the plugin's skill directory ships no NOTICE file; `mggsync` fails if it does, so this\n" +
-		"  holds for the version above.\n" +
+		"  holds for the version above. `mggsync` sees only the plugin cache, not the upstream repository\n" +
+		"  root; check that for a NOTICE when taking a new version.\n" +
 		"- Refresh: `task skills:sync` (`internal/gen/mggsync`) re-copies the files above from the newest\n" +
 		"  installed plugin and rewrites this file; it needs the plugin in Claude Code's plugin cache and is\n" +
 		"  not part of `go generate`. Then run `go generate ./...` to regenerate `references/`.\n"

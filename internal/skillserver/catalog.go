@@ -35,15 +35,16 @@ var skillName = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 // angle brackets) or group 2 (bare).
 var (
 	// mdLink is an inline link or image: [text](target) or [text](target "title"), the
-	// title in double or single quotes.
-	mdLink = regexp.MustCompile(`\]\(\s*(?:<([^>\n]*)>|([^)\s]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`)
+	// title in double quotes, single quotes or parentheses.
+	mdLink = regexp.MustCompile(`\]\(\s*(?:<([^>\n]*)>|([^)\s]+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`)
 
-	// mdDefinition is a link reference definition, [label]: target. A label that
-	// starts with ^ is a footnote.
-	mdDefinition = regexp.MustCompile(`(?m)^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*(?:<([^>\n]*)>|(\S+))`)
+	// mdDefinition is a link reference definition, a whole line: [label]: target and an
+	// optional title. A label that starts with ^ is a footnote.
+	mdDefinition = regexp.MustCompile(`(?m)^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*(?:<([^>\n]*)>|(\S+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*\r?$`)
 
-	// mdFence opens or closes a fenced code block: three or more backticks or tildes.
-	mdFence = regexp.MustCompile("^[ \t]*(`{3,}|~{3,})")
+	// mdFence opens or closes a fenced code block: three or more backticks, with no
+	// backtick after them on the line (CommonMark), or three or more tildes.
+	mdFence = regexp.MustCompile("^[ \t]*(?:(`{3,})[^`]*$|(~{3,}))")
 
 	// mdCodeSpan is an inline code span on one line, delimited by one, two or three backticks.
 	mdCodeSpan = regexp.MustCompile("`{3}.+?`{3}|`{2}.+?`{2}|`[^`]+`")
@@ -134,7 +135,7 @@ func (c *catalog) addSkill(fsys fs.FS, dir string) (skillEntry, error) {
 	if err := checkLimits(dir, len(resources), total); err != nil {
 		return skillEntry{}, err
 	}
-	fm, err := parseFrontmatter(skillMD.data)
+	fm, body, err := parseFrontmatter(skillMD.data)
 	if err != nil {
 		return skillEntry{}, fmt.Errorf("%s/%s: %w", dir, skillFile, err)
 	}
@@ -148,7 +149,7 @@ func (c *catalog) addSkill(fsys fs.FS, dir string) (skillEntry, error) {
 	if strings.TrimSpace(desc) == "" || utf8.RuneCountInString(desc) > maxDescriptionLen {
 		return skillEntry{}, fmt.Errorf("%s/%s: frontmatter description must be 1 to %d characters", dir, skillFile, maxDescriptionLen)
 	}
-	if err := c.checkLinks(dir, skillMD.data); err != nil {
+	if err := c.checkLinks(dir, body); err != nil {
 		return skillEntry{}, fmt.Errorf("%s/%s: %w", dir, skillFile, err)
 	}
 	return skillEntry{URI: uri, Frontmatter: fm, Resources: resources}, nil
@@ -164,8 +165,11 @@ func (c *catalog) addSkill(fsys fs.FS, dir string) (skillEntry, error) {
 // ponytail: a regexp over the text, not a Markdown parser; it misses an indented code
 // block and a code span that spans lines, and reads Go such as m[k](arg) outside code
 // as a link. Replace it with a CommonMark parser if skill authors hit those.
-func (c *catalog) checkLinks(dir string, skillMD []byte) error {
-	text := stripCode(string(skillMD))
+func (c *catalog) checkLinks(dir string, body []byte) error {
+	text, err := stripCode(string(body))
+	if err != nil {
+		return err
+	}
 	for _, re := range []*regexp.Regexp{mdLink, mdDefinition} {
 		for _, m := range re.FindAllStringSubmatch(text, -1) {
 			if err := c.checkLink(dir, cmp.Or(m[1], m[2])); err != nil {
@@ -205,15 +209,16 @@ func (c *catalog) checkLink(dir, link string) error {
 }
 
 // stripCode removes the fenced code blocks and inline code spans of Markdown text:
-// what they hold is code, never a link. An unclosed fence runs to the end of the text.
-func stripCode(md string) string {
+// what they hold is code, never a link. A fence left open is an error: it would hide
+// every link after it.
+func stripCode(md string) (string, error) {
 	var out strings.Builder
 	var fence string // the opening fence while inside a block
 	for line := range strings.Lines(md) {
 		m := mdFence.FindStringSubmatch(line)
 		switch {
 		case fence == "" && m != nil:
-			fence = m[1]
+			fence = cmp.Or(m[1], m[2])
 		case fence != "":
 			if closesFence(line, fence) {
 				fence = ""
@@ -222,7 +227,10 @@ func stripCode(md string) string {
 			out.WriteString(mdCodeSpan.ReplaceAllString(line, ""))
 		}
 	}
-	return out.String()
+	if fence != "" {
+		return "", fmt.Errorf("unclosed code fence %s", fence)
+	}
+	return out.String(), nil
 }
 
 // closesFence reports whether line closes a code block that fence opened: a line of

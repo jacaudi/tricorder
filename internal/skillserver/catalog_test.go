@@ -143,6 +143,14 @@ func TestNewCatalogRejects(t *testing.T) {
 		// A code span or fence ends where its own delimiter does: a link after it is a link.
 		{"broken-link-after-a-code-span", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "Run `x`, see [ref](references/gone.md).\n")}}, "link references/gone.md does not resolve"},
 		{"broken-link-after-a-fenced-block", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "```\ncode\n```\nSee [ref](references/gone.md).\n")}}, "link references/gone.md does not resolve"},
+		// A backtick fence's info string holds no backtick (CommonMark): a line that opens
+		// with a one-line code span opens no block, so the link after it is still checked.
+		{"broken-link-after-a-one-line-triple-backtick-span", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "```go run .``` builds it.\nSee [ref](references/gone.md).\n")}}, "link references/gone.md does not resolve"},
+		// A fence left open would hide every link after it, so it is an error.
+		{"unclosed-fence", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "```\nSee [ref](references/gone.md).\n")}}, "unclosed code fence"},
+		{"broken-link-with-a-parenthesised-title", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref](references/gone.md (Title)).\n")}}, "link references/gone.md does not resolve"},
+		// A merge key would let a mapping set a string field to a value YAML coerced.
+		{"merge-key", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nbase: &b {license: yes}\n<<: *b\n---\n")}}, "merge key"},
 		{"file-name-with-a-percent", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/100%.md": {Data: []byte("x")}}, "a/100%.md"},
 		{"file-name-with-a-space", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/my file.md": {Data: []byte("x")}}, "a/my file.md"},
 		{"file-name-with-a-hash", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/a#b.md": {Data: []byte("x")}}, "a/a#b.md"},
@@ -186,6 +194,12 @@ func TestNewCatalogAccepts(t *testing.T) {
 		{"links-in-an-indented-fence", map[string]string{"a/SKILL.md": head + "- item\n  ```go\n  x := m[k](arg)\n  ```\n"}},
 		{"links-in-code-spans", map[string]string{"a/SKILL.md": head + "Use `errors.AsType[T](err)` or ``m[k](a`b)`` here.\n"}},
 		{"reference-definition-in-a-fence", map[string]string{"a/SKILL.md": head + "```\n[r]: references/gone.md\n```\n"}},
+		// A reference definition is a whole line: a label, a colon, one target and an
+		// optional title. Prose that opens with a bracketed label is no definition.
+		{"bracketed-label-in-prose", map[string]string{"a/SKILL.md": head + "[WARNING]: do not edit the generated block.\n\n[1]: See the Go specification, section 6.\n"}},
+		// The links checked are the body's: the frontmatter is YAML, not Markdown.
+		{"bracketed-label-in-the-frontmatter", map[string]string{"a/SKILL.md": "---\nname: a\ndescription: |\n  [scope]: Go code only\n---\nbody\n"}},
+		{"tilde-fence-info-with-backticks", map[string]string{"a/SKILL.md": head + "~~~ `x`\n[ref](references/gone.md)\n~~~\n"}},
 		// Plain YAML scalars may span lines; a hand-written parser of single-line pairs refused this.
 		{"multi-line-description", map[string]string{"a/SKILL.md": "---\nname: a\ndescription: d\n  continued\n---\n"}},
 		{"crlf-frontmatter", map[string]string{"a/SKILL.md": "---\r\nname: a\r\ndescription: d\r\n---\r\nbody\r\n"}},

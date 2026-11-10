@@ -46,6 +46,14 @@ Decided by jacaudi, 2026-11-10. It amends Phase 1 §4.4 and Phase 6 D250 (below)
 - **A file whose name does not make a plain `skill://` URI is an error from `New`**: a space, `#`, `?`,
   `%` or a non-ASCII character. The SDK panics on a URI it cannot parse; a client would read the others
   as a different path.
+- **`TestGoModPins` fails closed.** It derives its limits from golangci-lint's committed `go.mod`
+  instead of a hand table that skipped any module it did not list, and it checks the `go` directive.
+- **The link check reads only the body after the frontmatter**, takes a reference definition as a
+  whole line (so prose such as `[WARNING]: …` is no link), opens no backtick fence on a line that
+  has another backtick after the fence, and fails on a fence left open, which would hide every link
+  after it. A YAML merge key (`<<`) is refused: it could set a string field to a coerced value.
+- **Line endings.** `.gitattributes` keeps `internal/skills/**` byte-exact and checks every other text
+  file out with LF, so a copied reference and its source compare equal on any checkout.
 
 ## v1 omissions
 
@@ -71,9 +79,10 @@ x/tools v0.42.0 < v0.50.0; x/sync v0.20.0 < v0.23.0; x/sys v0.41.0 < v0.48.0; jw
 segmentio/encoding, uritemplate, oauth2 and x/time are absent from golangci-lint's. The resulting
 `go.mod`: 9 requires shared with golangci-lint (all at its version, except `go.yaml.in/yaml/v3` v3.0.4 <
 its v3.0.5) and 11 absent from it. `go version -m bin/custom-gcl` after `task go:gcl:build --force` shows
-the host's versions unchanged and no go-sdk package in the binary. The test encodes golangci-lint's
-versions of the shared modules as a table; a module missing from it is taken to be absent, so adding a
-dependency means looking it up in golangci-lint's `go.mod` (stated in the test).
+the host's versions unchanged and no go-sdk package in the binary. The test reads golangci-lint's own
+`go.mod`, committed as `internal/repo/testdata/golangci-lint-<golangciVersion>.go.mod`, and holds
+every require of ours that it shares at or below golangci-lint's version, and our `go` directive at or
+below its; a module golangci-lint does not require cannot be overridden in the host, so it is free.
 
 ## Follow-ups
 

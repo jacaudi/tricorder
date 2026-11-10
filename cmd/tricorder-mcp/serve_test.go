@@ -124,48 +124,48 @@ func TestSDKLoggerKeepsItsFilterThroughWithAndWithGroup(t *testing.T) {
 }
 
 // A plaintext listener with no authentication on anything but loopback is worth a
-// Warn event; one on loopback, the default, is not.
-func TestServeHTTPWarnsOnANonLoopbackListener(t *testing.T) {
-	_, port, err := net.SplitHostPort(freeAddr(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+// Warn event; one on loopback, the default, is not. The predicate is tested on
+// addresses, so no test opens a listener on every interface.
+func TestBeyondLoopback(t *testing.T) {
 	tests := []struct {
-		name     string
-		host     string
-		wantWarn bool
+		addr string
+		want bool
 	}{
-		{"loopback", "127.0.0.1", false},
-		{"every-interface", "0.0.0.0", true},
+		{"127.0.0.1:8787", false},
+		{"[::1]:8787", false},
+		{"0.0.0.0:8787", true},
+		{"[::]:8787", true},
+		{"192.0.2.10:8787", true},
+		{"not-an-address", true},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var buf bytes.Buffer
-			addr := net.JoinHostPort(tt.host, port)
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			served := make(chan error, 1)
-			go func() {
-				served <- serveHTTP(ctx, cancel, mcp.NewServer(&mcp.Implementation{Name: "warn", Version: "v0"}, nil), addr, slog.New(slog.NewJSONHandler(&buf, nil)))
-			}()
-			dialLocal := net.JoinHostPort("127.0.0.1", port)
-			for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-				if c, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", dialLocal); err == nil {
-					_ = c.Close()
-					break
-				}
-			}
-			cancel()
-			if err := waitDone(t, served); err != nil {
-				t.Fatalf("serveHTTP: %v", err)
-			}
-			hasWarn := strings.Contains(buf.String(), `"level":"WARN"`)
-			if hasWarn != tt.wantWarn {
-				t.Errorf("log = %q, want a Warn record: %t", buf.String(), tt.wantWarn)
-			}
-			if tt.wantWarn && !strings.Contains(buf.String(), "no authentication") {
-				t.Errorf("log = %q, want the Warn to say the listener has no authentication", buf.String())
-			}
-		})
+		if got := beyondLoopback(tt.addr); got != tt.want {
+			t.Errorf("beyondLoopback(%q) = %t, want %t", tt.addr, got, tt.want)
+		}
+	}
+}
+
+// serveHTTP on loopback, the default, logs no Warn.
+func TestServeHTTPOnLoopbackLogsNoWarn(t *testing.T) {
+	var buf bytes.Buffer
+	addr := freeAddr(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	served := make(chan error, 1)
+	go func() {
+		served <- serveHTTP(ctx, cancel, mcp.NewServer(&mcp.Implementation{Name: "warn", Version: "v0"}, nil), addr, slog.New(slog.NewJSONHandler(&buf, nil)))
+	}()
+	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if c, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", addr); err == nil {
+			_ = c.Close()
+			break
+		}
+	}
+	cancel()
+	if err := waitDone(t, served); err != nil {
+		t.Fatalf("serveHTTP: %v", err)
+	}
+	if strings.Contains(buf.String(), `"level":"WARN"`) {
+		t.Errorf("log = %q, want no Warn on loopback", buf.String())
 	}
 }

@@ -16,7 +16,8 @@ plugin, vendored so go-tricorder serves it beside its own skills (Apache-2.0 §4
   `explain` output by running the skill's own `scripts/run-tool.sh` (`internal/gen/mgg`).
 - License: Apache-2.0, in `LICENSE`.
 - NOTICE: the plugin's skill directory ships no NOTICE file; `mggsync` fails if it does, so this
-  holds for the version above.
+  holds for the version above. `mggsync` sees only the plugin cache, not the upstream repository
+  root; check that for a NOTICE when taking a new version.
 - Refresh: `task skills:sync` (`internal/gen/mggsync`) re-copies the files above from the newest
   installed plugin and rewrites this file; it needs the plugin in Claude Code's plugin cache and is
   not part of `go generate`. Then run `go generate ./...` to regenerate `references/`.
