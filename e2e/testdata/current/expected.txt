@@ -68,6 +68,8 @@ namecase: namecase.go:3
 namerepeat: namerepeat.go:11
 namerepeat: namerepeat.go:7
 newval: addrforms.go:14
+newval: addrforms.go:20
+newval: addrforms.go:28
 newval: addrforms.go:8
 newval: gated.go:20
 newval: gated.go:7

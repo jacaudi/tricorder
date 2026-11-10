@@ -336,8 +336,6 @@ func literalInit(n int) *issue {
 }
 
 // Declarations that new(e) would not reproduce.
-// (Unkeyed: condition 5 already rejects a keyed literal, whose field names do
-// not resolve through scope.)
 
 func pointerLiteralInit(n int) **issue {
 	x := &issue{n}

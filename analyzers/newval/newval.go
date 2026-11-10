@@ -256,11 +256,11 @@ func recordUses(pass *analysis.Pass, body *ast.BlockStmt, cands map[types.Object
 	return parents
 }
 
-// declBlock returns the index in anc of the block that lists decl, or -1.
+// declBlock returns the index in anc of the block or clause that lists decl, or -1.
 func declBlock(anc []ast.Node, decl ast.Stmt) int {
 	start := -1
 	for i, n := range anc {
-		if b, ok := n.(*ast.BlockStmt); ok && slices.Contains(b.List, decl) {
+		if list, ok := stmtident.Body(n); ok && slices.Contains(list, decl) {
 			start = i
 		}
 	}
@@ -292,13 +292,21 @@ func resolvesSame(pass *analysis.Pass, expr ast.Expr, pos token.Pos, usesNew boo
 		return false
 	}
 	ok := true
-	ast.Inspect(expr, func(n ast.Node) bool {
-		if sel, isSel := n.(*ast.SelectorExpr); isSel {
-			ast.Inspect(sel.X, func(m ast.Node) bool { return checkIdent(pass, sc, m, pos, &ok) })
+	var walk func(ast.Node) bool
+	walk = func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.SelectorExpr:
+			ast.Inspect(n.X, func(m ast.Node) bool { return checkIdent(pass, sc, m, pos, &ok) })
 			return false
+		case *ast.KeyValueExpr:
+			if fieldKey(pass.TypesInfo, n) { // the key names a field, not a variable in scope
+				ast.Inspect(n.Value, walk)
+				return false
+			}
 		}
 		return checkIdent(pass, sc, n, pos, &ok)
-	})
+	}
+	ast.Inspect(expr, walk)
 	return ok
 }
 
@@ -379,27 +387,39 @@ func lineRange(fset *token.FileSet, f *ast.File, stmt ast.Stmt) (start, end toke
 }
 
 // aloneOnLines reports whether stmt shares none of its lines with a sibling
-// statement or with its block's braces, so deleting those lines removes only stmt.
+// statement or with the brace or colon that opens its list, so deleting those
+// lines removes only stmt.
 func aloneOnLines(tf *token.File, f *ast.File, stmt ast.Stmt) bool {
-	var block *ast.BlockStmt
+	var holder ast.Node
+	var list []ast.Stmt
 	ast.Inspect(f, func(n ast.Node) bool {
-		if b, ok := n.(*ast.BlockStmt); ok && slices.Contains(b.List, stmt) {
-			block = b
+		if l, ok := stmtident.Body(n); ok && slices.Contains(l, stmt) {
+			holder, list = n, l
 		}
-		return block == nil
+		return holder == nil
 	})
-	if block == nil {
-		return false
-	}
 	first, last := tf.Line(stmt.Pos()), tf.Line(stmt.End())
-	if tf.Line(block.Lbrace) == first || tf.Line(block.Rbrace) == last {
+	switch h := holder.(type) {
+	case *ast.BlockStmt:
+		if tf.Line(h.Lbrace) == first || tf.Line(h.Rbrace) == last {
+			return false
+		}
+	case *ast.CaseClause: // a clause has no closing token: the &x after stmt keeps it from the clause's end
+		if tf.Line(h.Colon) == first {
+			return false
+		}
+	case *ast.CommClause:
+		if tf.Line(h.Colon) == first {
+			return false
+		}
+	default:
 		return false
 	}
-	i := slices.Index(block.List, stmt)
-	if i > 0 && tf.Line(block.List[i-1].End()) == first {
+	i := slices.Index(list, stmt)
+	if i > 0 && tf.Line(list[i-1].End()) == first {
 		return false
 	}
-	return i+1 == len(block.List) || tf.Line(block.List[i+1].Pos()) != last
+	return i+1 == len(list) || tf.Line(list[i+1].Pos()) != last
 }
 
 func nodeText(fset *token.FileSet, n ast.Node) string {
@@ -432,12 +452,12 @@ func nodeText(fset *token.FileSet, n ast.Node) string {
 // anc is the ancestor stack of the use of x, ending at the &x.
 func movable(info *types.Info, anc []ast.Node, c *candidate) bool {
 	start := declBlock(anc, c.stmt)
-	block, ok := anc[start].(*ast.BlockStmt) // sameIteration found it
+	list, ok := stmtident.Body(anc[start]) // sameIteration found it
 	if !ok {
 		return false
 	}
-	i := slices.Index(block.List, c.stmt)
-	if i+1 == len(block.List) || anc[start+1] != ast.Node(block.List[i+1]) {
+	i := slices.Index(list, c.stmt)
+	if i+1 == len(list) || anc[start+1] != ast.Node(list[i+1]) {
 		return false // (a): not the next statement
 	}
 	path := anc[start+1:]
