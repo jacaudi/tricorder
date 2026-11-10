@@ -493,7 +493,7 @@ linters:
           - revive
         text: "^argument-limit: "
       # deviation: var Analyzer is the go/analysis idiom; inert in consumer repos (D27).
-      - path: ^analyzers/
+      - path: ^internal/analyzers/
         linters:
           - gochecknoglobals
         text: ^Analyzer is a global variable

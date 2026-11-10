@@ -69,7 +69,7 @@ and build tags.
 
 ## go-tricorder analyzers
 
-One row per analyzer in `All()` (`tricorder.go`). golangci-lint reports each one as the linter
+One row per analyzer in `All()` (`internal/analyzers/analyzers.go`). golangci-lint reports each one as the linter
 `tricorder`, with the rule ID as the message prefix. The tables below name the analyzer as
 `tricorder <rule>` where one enforces their row.
 

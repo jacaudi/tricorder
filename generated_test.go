@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jacaudi/tricorder/internal/analyzers"
+
 	"github.com/jacaudi/tricorder/internal/modcheck"
 	"github.com/jacaudi/tricorder/internal/modrules"
 )
@@ -40,7 +42,7 @@ var (
 // analyzerDocs are the plugin's analyzers, in All() order.
 func analyzerDocs() []ruleDoc {
 	var docs []ruleDoc
-	for _, a := range All() {
+	for _, a := range analyzers.All() {
 		docs = append(docs, ruleDoc{a.Name, a.Doc})
 	}
 	return docs

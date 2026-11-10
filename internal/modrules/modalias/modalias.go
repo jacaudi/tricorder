@@ -12,7 +12,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/checker"
 
-	"github.com/jacaudi/tricorder/analyzers/importalias"
+	"github.com/jacaudi/tricorder/internal/analyzers/importalias"
 	"github.com/jacaudi/tricorder/internal/modcheck"
 	"github.com/jacaudi/tricorder/internal/objident"
 )

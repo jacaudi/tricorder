@@ -8,6 +8,6 @@ require (
 )
 
 replace (
-	github.com/stretchr/testify => ../../../../internal/testident/testdata/testify
+	github.com/stretchr/testify => ../../../../../internal/testident/testdata/testify
 	golang.org/x/sync => ./xsync
 )

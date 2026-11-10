@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacaudi/tricorder"
+	"github.com/jacaudi/tricorder/internal/analyzers"
 )
 
 type issue struct {
@@ -189,7 +189,7 @@ func TestCurrentFixtureMatchesExpected(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("tricorder findings differ from expected.txt\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	for _, a := range tricorder.All() {
+	for _, a := range analyzers.All() {
 		if count(got, a.Name) == 0 {
 			t.Errorf("rule %s never fired on the current fixture", a.Name)
 		}

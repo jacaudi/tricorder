@@ -6,7 +6,7 @@ import (
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
 
-	"github.com/jacaudi/tricorder"
+	"github.com/jacaudi/tricorder/internal/analyzers"
 )
 
 // Name is the linter name golangci-lint reports for every tricorder rule.
@@ -40,11 +40,11 @@ type linterPlugin struct {
 
 // BuildAnalyzers returns every tricorder analyzer except the disabled ones.
 func (p *linterPlugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
-	analyzers, err := tricorder.Select(p.settings.Disable)
+	selected, err := analyzers.Select(p.settings.Disable)
 	if err != nil {
 		return nil, fmt.Errorf("build analyzers: %w", err)
 	}
-	return analyzers, nil
+	return selected, nil
 }
 
 // GetLoadMode requests full type information; every rule needs it.

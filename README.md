@@ -71,9 +71,12 @@ trailing, or alone on the line above; the reason is required.
 race-enabled tests and the end-to-end suite. It needs [Task](https://taskfile.dev) 3.x, yq v4,
 govulncheck and yamllint.
 
-A new rule is an `analyzers/<rule>/` package, one line in `All()` in `tricorder.go`, and its row
+A new rule is an `internal/analyzers/<rule>/` package, one line in `All()` in
+`internal/analyzers/analyzers.go`, and its row
 in `RULES.md`, all in one commit. A module-wide rule is an `internal/modrules/<rule>/` package and
-one line in `modrules.All()` instead. The rule's `Doc` is its description: one sentence, a blank
+one line in `modrules.All()` instead. The only public package is `plugin` (what golangci-lint
+imports); everything else is `internal/` (go-standards §2). `docs/standards/snippets/` holds the
+standard's compiled reference code, kept beside the text it illustrates (a justified §2 variation). The rule's `Doc` is its description: one sentence, a blank
 line, then the detail. Both `RULES.md` generated tables come from the `Doc` titles, so run
 `go test -run TestRulesTableIsCurrent -update .` after changing one.
 
