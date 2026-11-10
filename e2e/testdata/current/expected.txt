@@ -67,6 +67,8 @@ mutexfield: mutexfield.go:7
 namecase: namecase.go:3
 namerepeat: namerepeat.go:11
 namerepeat: namerepeat.go:7
+newval: addrforms.go:14
+newval: addrforms.go:8
 newval: gated.go:20
 newval: gated.go:7
 nocopy: nocopy.go:7

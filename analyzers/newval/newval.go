@@ -25,46 +25,76 @@ const (
 	maxShown = 80 // the longest initializer a message quotes (Phase 4 design §7.3)
 )
 
-// Analyzer reports a variable declared only to take its address where
-// new(<value>) is equivalent: a constant initializer at any distance from the
-// &x, or a non-constant one whose &x is in the next statement.
+// Analyzer reports a variable declared only to take its address where a
+// pointer expression is equivalent: new(<value>) for a constant initializer at
+// any distance from the &x, or a non-constant one whose &x is in the next
+// statement; &T{...} for a composite literal under the same conditions; new(T)
+// for var x T.
 var Analyzer = &analysis.Analyzer{
 	Name: "newval",
-	Doc: `reports a variable declared only to take its address; use new(expr)
+	Doc: `reports a variable declared only to take its address; use new(expr), &T{...} or new(T)
 
 Suggest new(expr) for a variable declared only to take its address: x :=
 <constant> or var x = <constant> at any distance, or a non-constant
 initializer whose &x is in the next statement (Go 1.26; fix for basic literals
-in := only)
+in := only). Suggest &T{...} for x := T{...} under the same conditions, and
+new(T) for var x T at any distance, at any Go version (no fix).
 
-(Go 1.26)`,
+(Go 1.26 for new(expr))`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-newval",
 	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
-		if !gover.FileAtLeast(pass, f, gate) {
-			continue
-		}
+		modern := gover.FileAtLeast(pass, f, gate)
 		for _, decl := range f.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil && !stmtident.HasGoto(fn.Body) {
-				checkFunc(pass, f, fn.Body)
+				checkFunc(pass, f, fn.Body, modern)
 			}
 		}
 	}
 	return nil, nil
 }
 
-type candidate struct {
-	stmt  ast.Stmt // the *ast.AssignStmt or *ast.DeclStmt that declares obj
-	value ast.Expr
-	obj   types.Object
-	uses  []*ast.Ident
+// form is the rewrite a declaration gets. Only formNew needs Go 1.26: &T{...}
+// and new(T) have always compiled.
+type form int
+
+const (
+	formNew  form = iota // x := <expr> or var x = <expr>: new(<expr>)
+	formLit              // x := T{...}: &T{...} (Effective Go: composite literals)
+	formZero             // var x T: new(T) (Google style: declaring variables with zero values)
+)
+
+func (f form) String() string {
+	return [...]string{formNew: "new(expr)", formLit: "&T{...}", formZero: "new(T)"}[f]
 }
 
-func checkFunc(pass *analysis.Pass, f *ast.File, body *ast.BlockStmt) {
-	cands := candidates(pass, body)
+// advice is the rewrite of f, with shown standing for the initializer (or the
+// type, for formZero), and the source that recommends it.
+func (f form) advice(shown string) string {
+	switch f {
+	case formNew:
+		return "new(" + shown + ") (Go 1.26)"
+	case formLit:
+		return "&" + shown + " (Effective Go: composite literals)"
+	case formZero:
+		return "new(" + shown + ") (Google style: declaring variables with zero values)"
+	}
+	return shown // unreachable: the cases cover every form
+}
+
+type candidate struct {
+	stmt ast.Stmt // the *ast.AssignStmt or *ast.DeclStmt that declares obj
+	form form
+	expr ast.Expr // the initializer; for formZero, the type T
+	obj  types.Object
+	uses []*ast.Ident
+}
+
+func checkFunc(pass *analysis.Pass, f *ast.File, body *ast.BlockStmt, modern bool) {
+	cands := candidates(pass, body, modern)
 	if len(cands) == 0 {
 		return
 	}
@@ -78,19 +108,59 @@ func checkFunc(pass *analysis.Pass, f *ast.File, body *ast.BlockStmt) {
 		if !ok || addr.Op != token.AND {
 			continue
 		}
-		if !sameIteration(anc, c.stmt) || !resolvesSame(pass, c.value, addr.Pos()) {
+		// &T{...} does not use new, so condition 3 does not bar it.
+		if !sameIteration(anc, c.stmt) || !resolvesSame(pass, c.expr, addr.Pos(), c.form != formLit) {
 			continue
 		}
-		if pass.TypesInfo.Types[c.value].Value == nil && !movable(pass.TypesInfo, anc, c) {
-			continue // condition 6: new(<value>) would run at a different time
+		if c.moves(pass.TypesInfo) && !movable(pass.TypesInfo, anc, c) {
+			continue // condition 6: the rewrite would run at a different time
 		}
 		report(pass, f, c, addr)
 	}
 }
 
-// candidates returns the single-variable declarations x := e, var x = e and
-// var x T = e in body whose x new(e) could replace, keyed by x.
-func candidates(pass *analysis.Pass, body *ast.BlockStmt) map[types.Object]*candidate {
+// moves reports whether the rewrite evaluates the initializer at the &x rather
+// than at the declaration, in a way condition 6 must judge: a constant, a
+// literal of constants and a zero value have no evaluation order.
+func (c *candidate) moves(info *types.Info) bool {
+	switch c.form {
+	case formNew:
+		return info.Types[c.expr].Value == nil
+	case formLit:
+		return !fixed(info, c.expr)
+	case formZero:
+		return false
+	}
+	return false // unreachable: the cases cover every form
+}
+
+// fixed reports whether e is a constant, nil or a composite literal of fixed
+// elements, so evaluating it reads no variable and runs no call. A struct
+// field key reads nothing; a map or array key is an element.
+func fixed(info *types.Info, e ast.Expr) bool {
+	lit, ok := ast.Unparen(e).(*ast.CompositeLit)
+	if !ok {
+		tv := info.Types[e]
+		return tv.Value != nil || tv.IsNil()
+	}
+	for _, elt := range lit.Elts {
+		if kv, isKV := elt.(*ast.KeyValueExpr); isKV {
+			if !fieldKey(info, kv) && !fixed(info, kv.Key) {
+				return false
+			}
+			elt = kv.Value
+		}
+		if !fixed(info, elt) {
+			return false
+		}
+	}
+	return true
+}
+
+// candidates returns the single-variable declarations x := e, var x = e,
+// var x T = e and var x T in body that a pointer expression could replace,
+// keyed by x. formNew candidates are left out below Go 1.26 (modern false).
+func candidates(pass *analysis.Pass, body *ast.BlockStmt, modern bool) map[types.Object]*candidate {
 	cands := map[types.Object]*candidate{}
 	ast.Inspect(body, func(n ast.Node) bool {
 		stmt, id, value, typ := singleVar(n)
@@ -98,17 +168,26 @@ func candidates(pass *analysis.Pass, body *ast.BlockStmt) map[types.Object]*cand
 			return true
 		}
 		obj := pass.TypesInfo.Defs[id]
-		if obj == nil || !newable(pass.TypesInfo, obj, value, typ) {
-			return true // not a new variable, or new(value) is not a *T holding it
+		if obj == nil {
+			return true // not a new variable
 		}
-		cands[obj] = &candidate{stmt: stmt, value: value, obj: obj}
+		f, ok := classify(pass.TypesInfo, obj, value, typ)
+		if !ok || (f == formNew && !modern) {
+			return true // no pointer expression holds the same variable
+		}
+		expr := value
+		if f == formZero {
+			expr = typ
+		}
+		cands[obj] = &candidate{stmt: stmt, form: f, expr: expr, obj: obj}
 		return true
 	})
 	return cands
 }
 
-// singleVar matches x := e, var x = e and var x T = e, returning the
-// statement, x, e and T (nil when absent). def is nil for any other node.
+// singleVar matches x := e, var x = e, var x T = e and var x T, returning the
+// statement, x, e (nil for var x T) and T (nil when absent). def is nil for
+// any other node.
 func singleVar(n ast.Node) (def ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
 	switch n := n.(type) {
 	case *ast.AssignStmt:
@@ -119,33 +198,40 @@ func singleVar(n ast.Node) (def ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
 		}
 	case *ast.DeclStmt:
 		if gd, ok := n.Decl.(*ast.GenDecl); ok && gd.Tok == token.VAR && len(gd.Specs) == 1 {
-			if vs, ok := gd.Specs[0].(*ast.ValueSpec); ok && len(vs.Names) == 1 && len(vs.Values) == 1 {
-				return n, vs.Names[0], vs.Values[0], vs.Type
+			if vs, ok := gd.Specs[0].(*ast.ValueSpec); ok && len(vs.Names) == 1 && len(vs.Values) <= 1 {
+				if len(vs.Values) == 1 {
+					value = vs.Values[0]
+				}
+				return n, vs.Names[0], value, vs.Type
 			}
 		}
 	}
 	return nil, nil, nil, nil
 }
 
-// newable reports whether new(value) allocates a variable of obj's type
-// holding value. A composite literal is left to &T{...} (an unscheduled
-// follow-up, D143). With an explicit type T, only a value of type T that has
-// a type of its own (exprident.OwnType) qualifies: a constant (var x int64 =
-// 5), a comparison, a shift or a generic function (var f func(int) = g) would
-// give new a different type, or none.
-func newable(info *types.Info, obj types.Object, value, typ ast.Expr) bool {
+// classify returns the rewrite that allocates a variable of obj's type holding
+// value, and false when there is none. A value-less declaration is formZero.
+// A composite literal is formLit; x := &T{...} is already a pointer and gets
+// none. With an explicit type T, only a value of type T qualifies; for
+// formNew it must also have a type of its own (exprident.OwnType): a constant
+// (var x int64 = 5), a comparison, a shift or a generic function (var f
+// func(int) = g) would give new a different type, or none.
+func classify(info *types.Info, obj types.Object, value, typ ast.Expr) (form, bool) {
+	if value == nil {
+		return formZero, true
+	}
 	switch v := ast.Unparen(value).(type) {
 	case *ast.CompositeLit:
-		return false
+		return formLit, typ == nil || types.Identical(obj.Type(), info.TypeOf(value))
 	case *ast.UnaryExpr:
 		if _, lit := ast.Unparen(v.X).(*ast.CompositeLit); lit && v.Op == token.AND {
-			return false
+			return formNew, false
 		}
 	}
 	if typ == nil {
-		return true
+		return formNew, true
 	}
-	return types.Identical(obj.Type(), info.TypeOf(value)) && exprident.OwnType(info, value)
+	return formNew, types.Identical(obj.Type(), info.TypeOf(value)) && exprident.OwnType(info, value)
 }
 
 // recordUses appends each reference to a candidate to its uses and returns
@@ -197,12 +283,12 @@ func sameIteration(anc []ast.Node, decl ast.Stmt) bool {
 	return true
 }
 
-// resolvesSame implements conditions 3 and 5: new is the builtin at pos, and
-// every identifier in expr resolves to the same object there as at its
-// declaration.
-func resolvesSame(pass *analysis.Pass, expr ast.Expr, pos token.Pos) bool {
+// resolvesSame implements conditions 3 and 5: new is the builtin at pos (when
+// usesNew; &T{...} does not use it), and every identifier in expr resolves to
+// the same object there as at its declaration.
+func resolvesSame(pass *analysis.Pass, expr ast.Expr, pos token.Pos, usesNew bool) bool {
 	sc := pass.Pkg.Scope().Innermost(pos)
-	if !objident.PredeclaredAt(sc, pos, "new") {
+	if usesNew && !objident.PredeclaredAt(sc, pos, "new") {
 		return false
 	}
 	ok := true
@@ -232,7 +318,7 @@ func checkIdent(pass *analysis.Pass, sc *types.Scope, n ast.Node, pos token.Pos,
 }
 
 func report(pass *analysis.Pass, f *ast.File, c *candidate, addr *ast.UnaryExpr) {
-	src := nodeText(pass.Fset, c.value)
+	src := nodeText(pass.Fset, c.expr)
 	shown := src // the message elides a long initializer; a fix keeps it whole
 	if utf8.RuneCountInString(src) > maxShown || strings.Contains(src, "\n") {
 		shown = "..."
@@ -240,11 +326,11 @@ func report(pass *analysis.Pass, f *ast.File, c *candidate, addr *ast.UnaryExpr)
 	d := analysis.Diagnostic{
 		Pos:     addr.Pos(),
 		End:     addr.End(),
-		Message: c.obj.Name() + " is declared only to take its address; use new(" + shown + ") (Go 1.26)",
+		Message: c.obj.Name() + " is declared only to take its address; use " + c.form.advice(shown),
 	}
 	// Only x := <literal> is fixed: Phase 4 adds no fixes (D132), so a var
 	// declaration is reported without one.
-	if as, ok := c.stmt.(*ast.AssignStmt); ok && isLiteral(c.value) {
+	if as, ok := c.stmt.(*ast.AssignStmt); ok && isLiteral(c.expr) {
 		if start, end, ok := lineRange(pass.Fset, f, as); ok {
 			d.SuggestedFixes = []analysis.SuggestedFix{{
 				Message: "replace with new(" + src + ")",
@@ -355,7 +441,7 @@ func movable(info *types.Info, anc []ast.Node, c *candidate) bool {
 		return false // (a): not the next statement
 	}
 	path := anc[start+1:]
-	pure := exprident.CallFree(info, c.value)
+	pure := exprident.CallFree(info, c.expr)
 	onPath := map[ast.Node]bool{}
 	notRead := map[ast.Node]bool{} // assignment targets and struct field keys
 	for k := range len(path) - 1 {

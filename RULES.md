@@ -139,7 +139,7 @@ overwrites them.
 | <a id="tr-mutexfield"></a>TR-mutexfield | reports a named struct field of type *sync.Mutex or *sync.RWMutex; use a value mutex | U#zero-value-mutexes-are-valid; Phase 5 design §7.7 | tricorder `mutexfield` | ENFORCED | P5 |
 | <a id="tr-namecase"></a>TR-namecase | reports a k-prefixed constant name and a DDoS, gRPC or iOS initialism in the wrong case | CRC#mixed-caps, GG#mixedcaps, GD#constant-names, CRC#initialisms, GD#initialisms; D165; Phase 5dg addendum §5.16 | tricorder `namecase` | ENFORCED | P5 |
 | <a id="tr-namerepeat"></a>TR-namerepeat | reports a method name that repeats its receiver type and a variable name that repeats its basic type | GB#avoid-repetition, GD#repetitive-with-type; D164, D224; Phase 5dg addendum §5.18 | tricorder `namerepeat` | ENFORCED | P5 |
-| <a id="tr-newval"></a>TR-newval | reports a variable declared only to take its address; use new(expr) | modern-go-guidelines Go 1.26; D143; design §6.7; Phase 4 design §7.3 | tricorder `newval` | ENFORCED | P1 |
+| <a id="tr-newval"></a>TR-newval | reports a variable declared only to take its address; use new(expr), &T{...} or new(T) | modern-go-guidelines Go 1.26; D143; design §6.7; Phase 4 design §7.3; EG#allocation_new, GB#vardeclzero (follow-up D2, D3) | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nocopy"></a>TR-nocopy | reports a copy of a value, such as a bytes.Buffer or strings.Builder, whose methods use a pointer receiver | CRC#copying, GD#copying; D182; Phase 5 design §7.4 | tricorder `nocopy` | ENFORCED | P5 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | reports a goroutine started in a library constructor or Build method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
 | <a id="tr-oncefunc"></a>TR-oncefunc | reports a sync.Once that only guards one function; use sync.OnceFunc, OnceValue or OnceValues | modern-go-guidelines Go 1.21; D132, D139; Phase 4 design §6.2 | tricorder `oncefunc` | ENFORCED | P4 |
@@ -291,7 +291,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-83 | `b.Loop()` | modern-go-guidelines Go 1.24 | tricorder `benchloop` (the three `b.N` loop forms; `b.N` after the loop is allowed unless it bounds another loop) — missing: loops that call `StopTimer`/`StartTimer`/`ResetTimer` (declined, Phase 1 D7, golang/go#74967), and benchmarks that use `b.N` before the loop (declined, D142: setup sized by `b.N` changes meaning under `b.Loop`) | PARTIAL | — |
 | GS-84 | `SplitSeq` / `FieldsSeq` | modern-go-guidelines Go 1.24 | stringsseq | ENFORCED | P1 (baseline) |
 | GS-85 | `wg.Go` | modern-go-guidelines Go 1.25 | waitgroupgo, revive `use-waitgroup-go` | ENFORCED | P1 (baseline) |
-| GS-86 | `new(expr)` | modern-go-guidelines Go 1.26 | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) — missing: composite-literal initializers (`&T{…}`) and `var x T; &x` → `new(T)` (unscheduled) | PARTIAL | unscheduled |
+| GS-86 | `new(expr)` | modern-go-guidelines Go 1.26 | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143; composite-literal initializers as `&T{…}` and `var x T; &x` as `new(T)`, follow-up D2); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) | ENFORCED | P7 |
 | GS-87 | `errors.AsType` | modern-go-guidelines Go 1.26 | errorsastype | ENFORCED | P1 (baseline) |
 | GS-88 | `strings.CutLast` | modern-go-guidelines Go 1.27 | modernize `stringscut` (x/tools v0.50.0 via golangci-lint v2.14.0) | ENFORCED | P1 |
 
@@ -373,7 +373,7 @@ outdated (audit §4).
 | EG-FN7 | `defer un(trace())` idiom | Effective Go #defer | — | NOT-STATIC | — |
 | EG-FN8 | Manual read loop | Effective Go #defer | os.ReadFile | DECLINED | — |
 | EG-D1 | Make the zero value useful | Effective Go #allocation_new | go-standards §5.4 (proposed): make the zero value useful | NOT-STATIC | — |
-| EG-D2 | `new(expr)` | Effective Go #allocation_new | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) — missing: composite-literal initializers (`&T{…}`) and `var x T; &x` → `new(T)` (unscheduled) | PARTIAL | unscheduled |
+| EG-D2 | `new(expr)` | Effective Go #allocation_new | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143; composite-literal initializers as `&T{…}` and `var x T; &x` as `new(T)`, follow-up D2); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) | ENFORCED | P7 |
 | EG-D3 | Composite literal over `new` + assignments | Effective Go #composite_literals | tricorder `initstyle` (protobuf messages excepted) | ENFORCED | P5 |
 | EG-D4 | Returning the address of a local is fine | Effective Go #composite_literals | — | NOT-STATIC | — |
 | EG-D5 | Keyed fields when omitting | Effective Go #composite_literals | vet composites for imported types (D31); local positional allowed | ENFORCED | P1 (baseline) |

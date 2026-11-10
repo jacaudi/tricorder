@@ -329,13 +329,15 @@ func funcLitSibling() {
 	use(&x, func() {})
 }
 
+// A composite literal is reported as &T{...} (D2), not new.
+func literalInit(n int) *issue {
+	x := issue{n}
+	return &x // want `x is declared only to take its address; use &issue\{n\} \(Effective Go: composite literals\)`
+}
+
 // Declarations that new(e) would not reproduce.
 // (Unkeyed: condition 5 already rejects a keyed literal, whose field names do
 // not resolve through scope.)
-func literalInit(n int) *issue {
-	x := issue{n}
-	return &x
-}
 
 func pointerLiteralInit(n int) **issue {
 	x := &issue{n}
