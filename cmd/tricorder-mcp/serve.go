@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"syscall"
@@ -28,36 +29,6 @@ const (
 	shutdownGrace = 10 * time.Second
 )
 
-func newRootCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "tricorder-mcp",
-		Short: "Serve go-tricorder's Agent Skills over MCP",
-		Long: `tricorder-mcp serves go-tricorder's Agent Skills (tricorder-lint, go-standards and
-use-modern-go) to MCP clients, as the MCP Skills extension defines: skills/list,
-skills/get, and every skill file as a skill:// resource.
-
-It speaks MCP over stdio. Set TRICORDER_MCP_ADDR to serve Streamable HTTP at
-/mcp instead: a bare port or ":port" listens on 127.0.0.1, and host:port listens
-on that host. The listener is plaintext; terminate TLS in front of it when it is
-exposed. SIGINT or SIGTERM stops the server after in-flight requests finish.
-
-  tricorder-mcp
-  TRICORDER_MCP_ADDR=8080 tricorder-mcp`,
-		Example: `  tricorder-mcp
-  TRICORDER_MCP_ADDR=127.0.0.1:8080 tricorder-mcp
-  tricorder-mcp version`,
-		Args:              noArgs,
-		SilenceUsage:      true,
-		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return run(cmd)
-		},
-	}
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
-	cmd.AddCommand(newVersionCmd())
-	return cmd
-}
-
 // run reads the config, then serves until the client leaves (stdio) or a signal
 // arrives. Logs go to stdout as JSON, the event stream (go-standards §7), except
 // over stdio, where stdout carries the protocol and the logs go to stderr.
@@ -69,13 +40,38 @@ func run(cmd *cobra.Command) error {
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	transport, logOut := "stdio", cmd.ErrOrStderr()
+	transport, logOut := transportStdio, cmd.ErrOrStderr()
 	if addr != "" {
-		transport, logOut = "http", cmd.OutOrStdout()
+		transport, logOut = transportHTTP, cmd.OutOrStdout()
 	}
-	handler := slog.NewJSONHandler(logOut, nil).WithAttrs([]slog.Attr{slog.String("transport", transport)})
-	logger := slog.New(handler)
-	srv, err := skillserver.New(skills.FS, currentVersion().Version, slog.New(warnAndUp{handler}))
+	err = serve(ctx, stop, cmd, addr, slog.New(eventHandler(logOut, transport)))
+	if err != nil && addr != "" {
+		return httpError{err}
+	}
+	return err
+}
+
+const (
+	transportStdio = "stdio"
+	transportHTTP  = "http"
+)
+
+// eventHandler writes JSON records to w, each tagged with the transport.
+func eventHandler(w io.Writer, transport string) slog.Handler {
+	return slog.NewJSONHandler(w, nil).WithAttrs([]slog.Attr{slog.String("transport", transport)})
+}
+
+// httpError is a failure of the server over HTTP. Stdout is the event stream there
+// (twelve-factor XI), so execute reports it as an Error event and not as text on stderr.
+type httpError struct{ err error }
+
+func (e httpError) Error() string { return e.err.Error() }
+func (e httpError) Unwrap() error { return e.err }
+
+// serve builds the server and runs it on stdio, or over HTTP at addr when it is not
+// empty.
+func serve(ctx context.Context, stop context.CancelFunc, cmd *cobra.Command, addr string, logger *slog.Logger) error {
+	srv, err := skillserver.New(skills.FS, currentVersion().Version, slog.New(warnAndUp{logger.Handler()}))
 	if err != nil {
 		return err
 	}
@@ -137,12 +133,17 @@ func serveStdio(ctx context.Context, srv *mcp.Server, in io.Reader, out io.Write
 }
 
 // serveHTTP serves srv over Streamable HTTP on addr until ctx is cancelled, then
-// shuts down in the order of go-standards §13.1: stop the listener, drain in-flight
-// requests within shutdownGrace, and return. stop restores default signal handling
-// once the first signal arrived, so a second one ends a stuck drain.
+// shuts down by the steps of go-standards §13.1 that apply to this server: stop the
+// listener (step 3), drain in-flight requests within shutdownGrace (steps 4 and 6)
+// and exit (7). The others do not apply in v1: there is no readiness state to mark
+// NOT READY and no drain delay (steps 1 and 2), because the server is stateless and
+// exposes no health endpoint, and no background work to cancel (step 5). stop
+// restores default signal handling once the first signal arrived, so a second one
+// ends a stuck drain.
 //
 // The listener is plaintext on purpose: the default host is loopback, and an
-// operator who exposes the port terminates TLS in front of it.
+// operator who exposes the port terminates TLS in front of it. Off loopback it logs
+// a Warn, because the endpoint has no authentication either.
 func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, addr string, logger *slog.Logger) error {
 	ln, err := new(net.ListenConfig).Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -161,6 +162,9 @@ func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, ad
 	errCh := make(chan error, 1)
 	go func() { errCh <- hs.Serve(ln) }() //nolint:forbidigo // loopback by default; TLS is terminated at an ingress when exposed (go-standards §15)
 	logger.InfoContext(ctx, "serving MCP over Streamable HTTP", "addr", ln.Addr().String(), "path", httpPath)
+	if ap, err := netip.ParseAddrPort(ln.Addr().String()); err != nil || !ap.Addr().IsLoopback() {
+		logger.WarnContext(ctx, "listening beyond loopback: the endpoint is plaintext and has no authentication; terminate TLS and authenticate in front of it", "addr", ln.Addr().String())
+	}
 
 	select {
 	case err := <-errCh:

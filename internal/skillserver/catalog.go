@@ -1,11 +1,13 @@
 package skillserver
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"path"
 	"regexp"
 	"strings"
@@ -29,8 +31,23 @@ const (
 // URI segment: lowercase letters, digits and single hyphens, none leading or trailing.
 var skillName = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
-// mdLink finds the target of an inline Markdown link or image: [text](target).
-var mdLink = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+// The Markdown syntax checkLinks reads, each with its target in group 1 (written in
+// angle brackets) or group 2 (bare).
+var (
+	// mdLink is an inline link or image: [text](target) or [text](target "title"), the
+	// title in double or single quotes.
+	mdLink = regexp.MustCompile(`\]\(\s*(?:<([^>\n]*)>|([^)\s]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`)
+
+	// mdDefinition is a link reference definition, [label]: target. A label that
+	// starts with ^ is a footnote.
+	mdDefinition = regexp.MustCompile(`(?m)^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*(?:<([^>\n]*)>|(\S+))`)
+
+	// mdFence opens or closes a fenced code block: three or more backticks or tildes.
+	mdFence = regexp.MustCompile("^[ \t]*(`{3,}|~{3,})")
+
+	// mdCodeSpan is an inline code span on one line, delimited by one, two or three backticks.
+	mdCodeSpan = regexp.MustCompile("`{3}.+?`{3}|`{2}.+?`{2}|`[^`]+`")
+)
 
 // skillResource is one file of a skill with the digest and size of its bytes.
 type skillResource struct {
@@ -96,10 +113,13 @@ func (c *catalog) addSkill(fsys fs.FS, dir string) (skillEntry, error) {
 		if err != nil {
 			return err
 		}
+		if err := checkFileURI(p); err != nil {
+			return err
+		}
 		uri := skillScheme + p
 		sum := sha256.Sum256(data)
 		resources = append(resources, skillResource{uri, "sha256:" + hex.EncodeToString(sum[:]), int64(len(data))})
-		c.files[uri] = skillContent{data, mimeType(p)}
+		c.files[uri] = skillContent{data, mimeType(p, data)}
 		total += int64(len(data))
 		return nil
 	})
@@ -111,11 +131,8 @@ func (c *catalog) addSkill(fsys fs.FS, dir string) (skillEntry, error) {
 	if !ok {
 		return skillEntry{}, fmt.Errorf("%s: no %s", dir, skillFile)
 	}
-	if len(resources) > maxResources {
-		return skillEntry{}, fmt.Errorf("skill %s has %d resources; the limit is %d", dir, len(resources), maxResources)
-	}
-	if total > maxSkillBytes {
-		return skillEntry{}, fmt.Errorf("skill %s is %d bytes; the limit is %d", dir, total, maxSkillBytes)
+	if err := checkLimits(dir, len(resources), total); err != nil {
+		return skillEntry{}, err
 	}
 	fm, err := parseFrontmatter(skillMD.data)
 	if err != nil {
@@ -141,28 +158,99 @@ func (c *catalog) addSkill(fsys fs.FS, dir string) (skillEntry, error) {
 // that skill: a host follows it as a skill:// resource, and only the skill's own
 // files are served. A link with a scheme, a mailto: link and a bare #anchor are not
 // relative links; a #fragment on a relative one is dropped.
+//
+// It reads inline links and images (with an optional title) and link reference
+// definitions, outside code fences and code spans.
+// ponytail: a regexp over the text, not a Markdown parser; it misses an indented code
+// block and a code span that spans lines, and reads Go such as m[k](arg) outside code
+// as a link. Replace it with a CommonMark parser if skill authors hit those.
 func (c *catalog) checkLinks(dir string, skillMD []byte) error {
-	for _, m := range mdLink.FindAllSubmatch(skillMD, -1) {
-		link := string(m[1])
-		if strings.Contains(link, "://") || strings.HasPrefix(link, "#") || strings.HasPrefix(link, "mailto:") {
-			continue
-		}
-		target, _, _ := strings.Cut(link, "#")
-		clean := path.Clean(target)
-		if !fs.ValidPath(clean) {
-			return fmt.Errorf("link %s leaves the skill directory", link)
-		}
-		if _, ok := c.files[skillScheme+dir+"/"+clean]; !ok {
-			return fmt.Errorf("link %s does not resolve to a file of the skill", link)
+	text := stripCode(string(skillMD))
+	for _, re := range []*regexp.Regexp{mdLink, mdDefinition} {
+		for _, m := range re.FindAllStringSubmatch(text, -1) {
+			if err := c.checkLink(dir, cmp.Or(m[1], m[2])); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-// mimeType is the MIME type of the skill file p: text/markdown for Markdown,
-// text/x-shellscript for a shell script and text/plain for every other file
-// (PowerShell scripts, licenses and version files).
-func mimeType(p string) string {
+// checkLimits holds skill dir, with n files of total bytes, to the per-skill limits of
+// the extension.
+func checkLimits(dir string, n int, total int64) error {
+	if n > maxResources {
+		return fmt.Errorf("skill %s has %d resources; the limit is %d", dir, n, maxResources)
+	}
+	if total > maxSkillBytes {
+		return fmt.Errorf("skill %s is %d bytes; the limit is %d", dir, total, maxSkillBytes)
+	}
+	return nil
+}
+
+// checkLink checks one link target of dir's SKILL.md; see checkLinks.
+func (c *catalog) checkLink(dir, link string) error {
+	if strings.Contains(link, "://") || strings.HasPrefix(link, "#") || strings.HasPrefix(link, "mailto:") {
+		return nil
+	}
+	target, _, _ := strings.Cut(link, "#")
+	clean := path.Clean(target)
+	if !fs.ValidPath(clean) {
+		return fmt.Errorf("link %s leaves the skill directory", link)
+	}
+	if _, ok := c.files[skillScheme+dir+"/"+clean]; !ok {
+		return fmt.Errorf("link %s does not resolve to a file of the skill", link)
+	}
+	return nil
+}
+
+// stripCode removes the fenced code blocks and inline code spans of Markdown text:
+// what they hold is code, never a link. An unclosed fence runs to the end of the text.
+func stripCode(md string) string {
+	var out strings.Builder
+	var fence string // the opening fence while inside a block
+	for line := range strings.Lines(md) {
+		m := mdFence.FindStringSubmatch(line)
+		switch {
+		case fence == "" && m != nil:
+			fence = m[1]
+		case fence != "":
+			if closesFence(line, fence) {
+				fence = ""
+			}
+		default:
+			out.WriteString(mdCodeSpan.ReplaceAllString(line, ""))
+		}
+	}
+	return out.String()
+}
+
+// closesFence reports whether line closes a code block that fence opened: a line of
+// nothing but the fence's character, at least as many times.
+func closesFence(line, fence string) bool {
+	run := strings.TrimSpace(line)
+	return len(run) >= len(fence) && strings.Trim(run, fence[:1]) == ""
+}
+
+// checkFileURI requires the skill file p to make a plain skill:// URI. The SDK panics
+// on a resource URI it cannot parse, and a client would read a name with a space, #, ?
+// or % as a different path.
+func checkFileURI(p string) error {
+	uri := skillScheme + p
+	if u, err := url.Parse(uri); err != nil || u.String() != uri || u.Host+u.Path != p {
+		return fmt.Errorf("file %s does not make a plain skill:// URI; rename it without spaces, #, ?, %% or non-ASCII characters", p)
+	}
+	return nil
+}
+
+// mimeType is the MIME type of the skill file p with contents data: text/markdown for
+// Markdown, text/x-shellscript for a shell script, text/plain for every other text file
+// (PowerShell scripts, licenses and version files) and application/octet-stream for a
+// file that is not valid UTF-8, which read sends as a blob.
+func mimeType(p string, data []byte) string {
+	if !utf8.Valid(data) {
+		return "application/octet-stream"
+	}
 	switch path.Ext(p) {
 	case ".md":
 		return "text/markdown"

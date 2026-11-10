@@ -74,28 +74,3 @@ func TestModuleTagsMatchBuildTags(t *testing.T) {
 		t.Errorf(".taskfiles/go.yml lint passes --tags %q, config/golangci.yml run.build-tags is %q; keep them equal, same order (D247)", got, want)
 	}
 }
-
-// TestGenerateCheckSkipsTheOptInStep keeps CI off the one go:generate directive that
-// needs the modern-go-guidelines plugin installed (internal/skills/skills.go): the
-// directive's command name is what `go generate -skip` matches, and only that
-// directive carries it.
-func TestGenerateCheckSkipsTheOptInStep(t *testing.T) {
-	const skip = "mggsync"
-	var matching, others []string
-	for line := range strings.Lines(readFile(t, "internal/skills/skills.go")) {
-		if !strings.HasPrefix(line, "//go:generate ") {
-			continue
-		}
-		if strings.Contains(line, skip) {
-			matching = append(matching, line)
-		} else {
-			others = append(others, line)
-		}
-	}
-	if len(matching) != 1 || len(others) == 0 {
-		t.Fatalf("skills.go has %d go:generate directives matching %q and %d others, want exactly one opt-in step beside the generators CI runs", len(matching), skip, len(others))
-	}
-	if want := "go generate -skip " + skip + " ./..."; !strings.Contains(readFile(t, ".taskfiles/tricorder.yml"), "- "+want+"\n") {
-		t.Errorf(".taskfiles/tricorder.yml generate:check must run %q, so CI skips the step that needs the plugin", want)
-	}
-}

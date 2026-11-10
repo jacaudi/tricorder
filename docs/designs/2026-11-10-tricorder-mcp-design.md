@@ -6,7 +6,7 @@ Decided by jacaudi, 2026-11-10. It amends Phase 1 §4.4 and Phase 6 D250 (below)
 
 - **`internal/skills/`**: three Agent Skills, the source of truth for go-tricorder's guidance:
   `tricorder-lint` and `go-standards` (hand-written `SKILL.md`; `references/` are byte-for-byte copies of
-  `RULES.md` and `docs/standards/*.md`, kept current by `TestSkillReferencesAreCurrent -update`) and
+  `RULES.md` and `docs/standards/*.md`, kept current by `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`) and
   `use-modern-go` (JetBrains' skill, unmodified; `references/` generated, see below). Package `skills`
   embeds them as `skills.FS`.
 - **`cmd/tricorder-mcp`**, in the main module, over **`internal/skillserver`**: serves them as the MCP
@@ -24,8 +24,39 @@ Decided by jacaudi, 2026-11-10. It amends Phase 1 §4.4 and Phase 6 D250 (below)
 | `StreamableHTTPHandler` with `Stateless: true` and JSON responses | go-sdk #1506: never `Server.Connect` a streamable server transport directly. The skills are read-only, so no session is needed: a restart loses nothing and replicas need no affinity (12-factor VI, IX). |
 | Logs go to stdout as JSON over HTTP, to stderr over stdio | In stdio mode stdout is the protocol channel; a log line there corrupts it. |
 | Skills only via MCP; no `.claude-plugin/` | One server, one source, one way to consume it. A plugin would be a second distribution to keep in step with each release. |
-| `go generate` for the JetBrains content (`internal/gen/mgg`, `internal/gen/mggsync`) | The skill is JetBrains' own, byte for byte: `SKILL.md` and `scripts/` (`run-tool.sh`, `run-tool.ps1`, `VERSION`), so a host runs the same wrapper the plugin ships, with the user's approval. `mgg` runs that wrapper (`sh scripts/run-tool.sh list` and `explain <id>`) instead of a second pin: the CLI version is `scripts/VERSION` alone. It writes `references/guidelines.md`, one `<id>.md` per guideline and the block of `docs/standards/modern-go-guidelines.md` from one run; `task generate:check` fails CI on drift. The wrapper installs the CLI into `~/.cache/go-modern-guidelines` on its first run (network once). `mggsync` is a second, opt-in `go:generate` step that re-copies the verbatim files from the newest installed plugin; CI runs `go generate -skip mggsync ./...`. The server serves the scripts (`.sh` as `text/x-shellscript`) and never runs them. |
+| `go generate` for the JetBrains references (`internal/gen/mgg`); `task skills:sync` for the verbatim files (`internal/gen/mggsync`) | The skill is JetBrains' own, byte for byte: `SKILL.md` and `scripts/` (`run-tool.sh`, `run-tool.ps1`, `VERSION`), so a host runs the same wrapper the plugin ships, with the user's approval. `mgg` runs that wrapper (`sh scripts/run-tool.sh list` and `explain <id>`) instead of a second pin: the CLI version is `scripts/VERSION` alone. It writes `references/guidelines.md`, one `<id>.md` per guideline and the block of `docs/standards/modern-go-guidelines.md` from one run; `task generate:check` fails CI on drift. The wrapper installs the CLI into `~/.cache/go-modern-guidelines` on its first run (network once). `mggsync` is not a `go:generate` step (amended after review, below): `task skills:sync` re-copies the verbatim files from the newest installed plugin, and `task generate:check` runs plain `go generate ./...`. The server serves the scripts (`.sh` as `text/x-shellscript`) and never runs them. |
 | Skill and server in the main module, not a nested `mcp/` module | A nested module needed a `go.work`, a second taskfile, a second lint run and a release flow of its own, to keep the SDK out of `go.mod`. The invariant that mattered is below, and a test holds it. |
+| No Viper (a deviation from go-standards §10): `TRICORDER_MCP_ADDR` is read with `os.Getenv` in `cmd/tricorder-mcp/config.go` | The server has one setting, no config file and no default to merge; a Viper instance, a typed struct and a decode hook would be more code than the one `parseAddr` call and would validate nothing more. Move to the §10 pattern when a second setting or a config file appears. |
+| `skillserver.HTTPHandler` wraps the SDK handler in `http.CrossOriginProtection` | The base protocol's Streamable HTTP section requires a server to validate `Origin`. A request with a cross-origin `Origin` or `Sec-Fetch-Site` is answered 403; one with neither (a client that is not a browser) is served. The SDK's own `StreamableHTTPOptions.CrossOriginProtection` is deprecated in v1.8.0 in favour of wrapping the handler, and a safe method (GET) always passes. |
+| Fatal errors over HTTP are an Error event on stdout; a non-loopback listener logs a Warn | Over HTTP stdout is the event stream (12-factor XI), so a failure that stops the server is a JSON event there (exit status stays non-zero) and not text on stderr. The listener is plaintext with no authentication, so a host beyond loopback is worth a Warn at startup. |
+
+## Amendments from the review
+
+- **`mggsync` is no longer a `go:generate` step.** It is `task skills:sync`, which runs
+  `go run ./internal/gen/mggsync internal/skills/use-modern-go`: it builds the new tree beside the
+  skill and swaps it in atomically (a failed run changes nothing), records the sha256 of each verbatim
+  file in `PROVENANCE.md`, and fails if the upstream skill ships a `NOTICE` file. `task generate:check`
+  runs plain `go generate ./...`, so `-skip mggsync` is gone. Refreshing a copied reference is
+  `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`: the package comes before the
+  custom flag, and `-update ./internal/repo` silently does nothing.
+- **The link check reads the Markdown, not the raw text.** `internal/skillserver` strips fenced code
+  blocks and code spans before it matches inline links (with an optional title) and link reference
+  definitions, so Go such as `m[k](arg)` in a code block is not a link, and a broken definition is.
+  It stays a regexp, not a Markdown parser; the ceiling is in the code.
+- **A file whose name does not make a plain `skill://` URI is an error from `New`**: a space, `#`, `?`,
+  `%` or a non-ASCII character. The SDK panics on a URI it cannot parse; a client would read the others
+  as a different path.
+
+## v1 omissions
+
+- **Not every step of go-standards §13.1 applies.** `serveHTTP` stops the listener, drains in-flight
+  requests within a 10 second grace and exits (steps 3, 4, 6, 7), and restores default signal handling
+  after the first signal so a second one ends a stuck drain. It has no NOT READY state and no drain delay
+  (steps 1 and 2): the server is stateless and has no health or readiness endpoint, so there is no probe
+  for a load balancer to observe. It has no background work to cancel (step 5). Add a readiness
+  endpoint and the first two steps when the server is deployed behind a load balancer that needs them
+  (§13.2).
+- **No authentication on the HTTP listener**, as above: loopback by default, a Warn off loopback.
 
 ## Amendment of §4.4 and D250
 

@@ -54,9 +54,9 @@ func TestStreamableHTTPSession(t *testing.T) {
 	}
 }
 
-// post sends one request the way the specification shows it, with the per-request
-// metadata of protocol 2026-07-28, and returns the response and its decoded message.
-func post(t *testing.T, ts *httptest.Server, method, extraParams string) (status int, sessionID string, msg map[string]any) {
+// newPost builds one request the way the specification shows it, with the per-request
+// metadata of protocol 2026-07-28.
+func newPost(t *testing.T, ts *httptest.Server, method, extraParams string) *http.Request {
 	t.Helper()
 	body := `{"jsonrpc":"2.0","id":4,"method":"` + method + `","params":{` + extraParams + `"_meta":{
 		"io.modelcontextprotocol/protocolVersion":"2026-07-28",
@@ -73,7 +73,13 @@ func post(t *testing.T, ts *httptest.Server, method, extraParams string) (status
 	if method == "resources/read" {
 		req.Header.Set("Mcp-Name", "skill://pdf-processing/SKILL.md")
 	}
-	resp, err := ts.Client().Do(req)
+	return req
+}
+
+// post sends newPost's request and returns the response and its decoded message.
+func post(t *testing.T, ts *httptest.Server, method, extraParams string) (status int, sessionID string, msg map[string]any) {
+	t.Helper()
+	resp, err := ts.Client().Do(newPost(t, ts, method, extraParams))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,5 +129,39 @@ func TestStreamableHTTPUnknownSkillIsInvalidParams(t *testing.T) {
 	errObj, _ := msg["error"].(map[string]any)
 	if errObj["code"] != float64(-32602) || errObj["message"] != "No skill is served at skill://acme/billing/chargebacks/SKILL.md" {
 		t.Errorf("response = %v, want the specification's -32602 error", msg)
+	}
+}
+
+// The base protocol's Streamable HTTP section requires a server to validate Origin:
+// a request that carries an invalid one is answered 403. A client that is not a
+// browser sends no Origin and is served.
+func TestStreamableHTTPValidatesOrigin(t *testing.T) {
+	ts := newHTTPServer(t)
+	tests := []struct {
+		name   string
+		header string
+		value  string
+		want   int
+	}{
+		{"no-origin-is-a-non-browser-client", "", "", http.StatusOK},
+		{"same-origin", "Origin", ts.URL, http.StatusOK},
+		{"cross-origin", "Origin", "https://evil.example", http.StatusForbidden},
+		{"cross-site-fetch-metadata", "Sec-Fetch-Site", "cross-site", http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := newPost(t, ts, "skills/list", "")
+			if tt.header != "" {
+				req.Header.Set(tt.header, tt.value)
+			}
+			resp, err := ts.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != tt.want {
+				t.Errorf("status = %d, want %d", resp.StatusCode, tt.want)
+			}
+		})
 	}
 }

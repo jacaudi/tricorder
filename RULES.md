@@ -77,7 +77,7 @@ This table is generated from `All()`. The ID, Rule and Enforced by cells come fr
 Rule is the title of its `Doc`, the sentence before the first blank line. The rest of the `Doc`
 (clauses, exemptions, known false positives, citations) is in the analyzer's source. Source(s),
 Status and Phase are written by hand in the row. After you add a rule or change a `Doc`, run
-`go test -run TestRulesTableIsCurrent -update ./internal/repo` and commit the result. For a new rule, first
+`go test -run TestRulesTableIsCurrent ./internal/repo -update` and commit the result. For a new rule, first
 add its row with those three cells filled in; the other cells can hold anything, since the test
 overwrites them.
 
@@ -190,7 +190,7 @@ overwrites them.
 one-package analyzer cannot judge. It sees only the files the build configuration selects
 (`--tags`, GOOS/GOARCH), so a use in an excluded file is invisible: pass the repo's
 `run.build-tags`. This table is generated from `modrules.All()` like the analyzer one, so
-`go test -run TestRulesTableIsCurrent -update ./internal/repo` refreshes it.
+`go test -run TestRulesTableIsCurrent ./internal/repo -update` refreshes it.
 
 <!-- BEGIN GENERATED: tm-table -->
 

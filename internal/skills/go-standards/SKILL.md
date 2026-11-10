@@ -40,7 +40,9 @@ greenfield work.
 
 - [references/modern-go-guidelines.md](references/modern-go-guidelines.md): a snapshot of the Modern Go
   Guidelines list plus the local deltas go-standards applies. The `use-modern-go` skill carries
-  the same list with the details and examples of each guideline.
+  the same list with the details and examples of each guideline: its `references/guidelines.md` is the
+  per-version index (each guideline with the Go version it applies from), and `references/<id>.md`
+  holds one guideline.
 - [references/12-factor-go-mapping.md](references/12-factor-go-mapping.md): each twelve-factor
   principle as its Go implementation (config, logging, shutdown, backing services). Read it when
   touching `main`, config or process lifecycle.

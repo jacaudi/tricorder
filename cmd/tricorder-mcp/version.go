@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"runtime/debug"
 
@@ -79,9 +78,7 @@ date.
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			v := currentVersion()
 			if asJSON {
-				enc := json.NewEncoder(cmd.OutOrStdout())
-				enc.SetIndent("", "  ")
-				return enc.Encode(versionJSON{"tricorder-mcp " + v.Version, v.Version, v.Commit, v.Date})
+				return writeJSON(cmd.OutOrStdout(), versionJSON{"tricorder-mcp " + v.Version, v.Version, v.Commit, v.Date})
 			}
 			_, err := fmt.Fprintf(cmd.OutOrStdout(), "tricorder-mcp %s (commit %s, built %s)\n", v.Version, v.Commit, v.Date)
 			return err

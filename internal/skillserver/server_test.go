@@ -180,6 +180,9 @@ func TestSkillsMethodsRejectWithInvalidParams(t *testing.T) {
 			if tt.name == "get-unknown-skill" && !strings.Contains(je.Message, tt.params.URI) {
 				t.Errorf("message = %q, want it to name %s", je.Message, tt.params.URI)
 			}
+			if tt.name == "get-without-a-uri" && !strings.Contains(je.Message, "uri is required") {
+				t.Errorf("message = %q, want it to say uri is required", je.Message)
+			}
 		})
 	}
 }
@@ -259,6 +262,19 @@ func TestResourcesReadSendsNonUTF8AsABlob(t *testing.T) {
 	}
 	if got := res.Contents[0]; got.Text != "" || !bytes.Equal(got.Blob, blob) {
 		t.Errorf("contents = %+v, want the raw bytes as a blob", got)
+	}
+	// text/plain would tell a host these bytes are text; they are not.
+	if got, want := res.Contents[0].MIMEType, "application/octet-stream"; got != want {
+		t.Errorf("contents mimeType = %q, want %q", got, want)
+	}
+	list, err := cs.ListResources(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("resources/list: %v", err)
+	}
+	for _, r := range list.Resources {
+		if r.URI == "skill://bin/data.bin" && r.MIMEType != "application/octet-stream" {
+			t.Errorf("resources/list mimeType = %q, want application/octet-stream", r.MIMEType)
+		}
 	}
 }
 

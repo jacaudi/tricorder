@@ -1,0 +1,3 @@
+# The embedded skills are served byte for byte; a CRLF checkout must not change their bytes
+# (and so the sha256 digests in use-modern-go/PROVENANCE.md).
+internal/skills/** -text

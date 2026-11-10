@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.uber.org/goleak"
 )
 
 // The SDK logs every connection of a stateless server at Info; the event stream
@@ -36,10 +39,11 @@ func TestSDKLoggerKeepsWarningsAndErrors(t *testing.T) {
 // answers it. Close instead of Shutdown cuts the request off; a drain context that
 // is the cancelled signal context gives up at once.
 func TestShutdownDrainsInFlightRequests(t *testing.T) {
+	defer goleak.VerifyNone(t) // registered first, so it runs after the deferred closes below
 	const uri = "test://slow"
 	started, release := make(chan struct{}), make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
-	t.Cleanup(releaseOnce)
+	defer releaseOnce()
 	srv := mcp.NewServer(&mcp.Implementation{Name: "slow", Version: "v0"}, nil)
 	srv.AddResource(&mcp.Resource{URI: uri, Name: "slow"}, func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		close(started)
@@ -48,13 +52,15 @@ func TestShutdownDrainsInFlightRequests(t *testing.T) {
 	})
 
 	addr := freeAddr(t)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
+	ctx, signalled := context.WithCancel(t.Context()) // signalled is what SIGINT or SIGTERM does
+	defer signalled()
+	var stopped atomic.Bool
+	stop := func() { stopped.Store(true) }
 	served := make(chan error, 1)
-	go func() { served <- serveHTTP(ctx, cancel, srv, addr, slog.New(slog.DiscardHandler)) }()
+	go func() { served <- serveHTTP(ctx, stop, srv, addr, slog.New(slog.DiscardHandler)) }()
 
 	cs := connectHTTP(t.Context(), t, mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v0"}, nil), addr)
-	t.Cleanup(func() { _ = cs.Close() })
+	defer cs.Close()
 	type readOutcome struct {
 		res *mcp.ReadResourceResult
 		err error
@@ -70,7 +76,14 @@ func TestShutdownDrainsInFlightRequests(t *testing.T) {
 		t.Fatal("the request never reached the handler")
 	}
 
-	cancel() // what the first SIGINT or SIGTERM does, with the request mid-flight
+	signalled() // the first SIGINT or SIGTERM, with the request mid-flight
+	// serveHTTP must call stop at once: it restores default signal handling, so a
+	// second signal ends a drain that is stuck. Without it the process ignores that signal.
+	for deadline := time.Now().Add(waitFor); !stopped.Load() && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	}
+	if !stopped.Load() {
+		t.Error("serveHTTP did not call stop after the first signal")
+	}
 	select {
 	case err := <-served:
 		t.Fatalf("serveHTTP returned %v while a request was still running; it must drain first", err)
@@ -105,6 +118,53 @@ func TestSDKLoggerKeepsItsFilterThroughWithAndWithGroup(t *testing.T) {
 			logger.Warn("slow client")
 			if !strings.Contains(buf.String(), "slow client") {
 				t.Errorf("log = %q, want the Warn record", buf.String())
+			}
+		})
+	}
+}
+
+// A plaintext listener with no authentication on anything but loopback is worth a
+// Warn event; one on loopback, the default, is not.
+func TestServeHTTPWarnsOnANonLoopbackListener(t *testing.T) {
+	_, port, err := net.SplitHostPort(freeAddr(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name     string
+		host     string
+		wantWarn bool
+	}{
+		{"loopback", "127.0.0.1", false},
+		{"every-interface", "0.0.0.0", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			addr := net.JoinHostPort(tt.host, port)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			served := make(chan error, 1)
+			go func() {
+				served <- serveHTTP(ctx, cancel, mcp.NewServer(&mcp.Implementation{Name: "warn", Version: "v0"}, nil), addr, slog.New(slog.NewJSONHandler(&buf, nil)))
+			}()
+			dialLocal := net.JoinHostPort("127.0.0.1", port)
+			for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				if c, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", dialLocal); err == nil {
+					_ = c.Close()
+					break
+				}
+			}
+			cancel()
+			if err := waitDone(t, served); err != nil {
+				t.Fatalf("serveHTTP: %v", err)
+			}
+			hasWarn := strings.Contains(buf.String(), `"level":"WARN"`)
+			if hasWarn != tt.wantWarn {
+				t.Errorf("log = %q, want a Warn record: %t", buf.String(), tt.wantWarn)
+			}
+			if tt.wantWarn && !strings.Contains(buf.String(), "no authentication") {
+				t.Errorf("log = %q, want the Warn to say the listener has no authentication", buf.String())
 			}
 		})
 	}

@@ -13,6 +13,8 @@ import (
 
 const frontmatterDelim = "---"
 
+const utf8BOM = "\xef\xbb\xbf"
+
 // isStringField reports whether the Agent Skills specification defines the top-level
 // frontmatter field as a string (https://agentskills.io/specification, "Frontmatter");
 // its metadata is a map from string keys to string values.
@@ -39,14 +41,17 @@ const quotedStyles = yaml.DoubleQuotedStyle | yaml.SingleQuotedStyle | yaml.Lite
 // parseFrontmatter returns the YAML frontmatter of a SKILL.md as the JSON-shaped
 // map skills/list publishes. What a skill author wrote is what a host sees: it
 // rejects a duplicate key, and a key or a string field that YAML would coerce.
+//
+// A line ends in LF or CRLF, and a leading UTF-8 byte order mark is ignored: the
+// opening and the closing --- lines follow one rule.
 func parseFrontmatter(src []byte) (map[string]any, error) {
-	rest, ok := bytes.CutPrefix(src, []byte(frontmatterDelim+"\n"))
-	if !ok {
+	first, rest, _ := bytes.Cut(bytes.TrimPrefix(src, []byte(utf8BOM)), []byte("\n"))
+	if !isDelim(first) {
 		return nil, errors.New("no frontmatter: SKILL.md must begin with a --- line")
 	}
 	end := 0
 	for line := range bytes.Lines(rest) {
-		if string(bytes.TrimRight(line, "\r\n")) == frontmatterDelim {
+		if isDelim(line) {
 			return unmarshalFrontmatter(rest[:end])
 		}
 		end += len(line)
@@ -120,4 +125,9 @@ func checkString(n *yaml.Node, label string) error {
 		return fmt.Errorf("frontmatter %s: the plain value %q is read as a YAML boolean, number, date or null, not a string; quote it", label, n.Value)
 	}
 	return nil
+}
+
+// isDelim reports whether line, with its line ending, is a --- delimiter line.
+func isDelim(line []byte) bool {
+	return string(bytes.TrimRight(line, "\r\n")) == frontmatterDelim
 }

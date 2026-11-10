@@ -382,25 +382,28 @@ Dropped as stated; the researched replacement was confirmed by Fable (evidence i
   with `cp docs/standards/*.md ~/.config/reference/` after a standards change.
 - **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds byte-for-byte
   copies of `RULES.md` and `docs/standards/*.md`. After editing a source, run
-  `go test -run TestSkillReferencesAreCurrent -update ./internal/repo` and commit the copies in the same
+  `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
   commit. `internal/skills/use-modern-go/` is JetBrains' skill, unmodified (`SKILL.md`, `scripts/`);
   `references/` and the generated block of `docs/standards/modern-go-guidelines.md` come from
   `go generate ./...`: `internal/gen/mgg` runs the skill's own `scripts/run-tool.sh` (the CLI version
   is its `scripts/VERSION`), and `task generate:check` is in `task ci`. To take a newer guideline set,
-  install the newer plugin and run `go generate ./...` (the opt-in `internal/gen/mggsync` step
-  re-copies the skill from the newest installed plugin and rewrites `PROVENANCE.md`; CI skips it with
-  `-skip mggsync`), then the `-update` command.
+  install the newer plugin and run `task skills:sync` (`internal/gen/mggsync` re-copies the skill from the
+  newest installed plugin and rewrites `PROVENANCE.md` with each file's sha256; it is not a
+  `go:generate` step), then `go generate ./...`, then the `-update` command.
 - **tricorder-mcp:** `cmd/tricorder-mcp` is in the main module, so `task ci` covers it. Bump
   `github.com/modelcontextprotocol/go-sdk` deliberately: re-run the Inspector check in the README's
   "MCP server" section, and `TestGoModPins` must stay green (no require newer than golangci-lint's).
 - **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the `go.mod`
-  `x/tools` pin, the constants and the `golangciRequires` table in `internal/repo/pins_test.go` together
-  (re-derive the table from the new golangci-lint's `go.mod`). Then re-run the modernize-overlap
+  `x/tools` pin, the `golangciVersion` constant in `internal/repo/pins_test.go` and the copy of
+  golangci-lint's own `go.mod` at `internal/repo/testdata/golangci-lint-<version>.go.mod` together. Fetch
+  the copy with `gh api -H 'Accept: application/vnd.github.raw' 'repos/golangci/golangci-lint/contents/go.mod?ref=<version>' > internal/repo/testdata/golangci-lint-<version>.go.mod`
+  and delete the old one; `TestGoModPins` derives its limits from it, so it fails on a missing file or on
+  any require newer than the new release's. Then re-run the modernize-overlap
   check (Phase 4, D150) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Write the analyzer's
   `Doc` as a one-sentence title, a blank line and the detail (clauses, exemptions, known false
   positives, citations); add the rule's `RULES.md` row with its Source(s), Status and Phase
-  cells, then run `go test -run TestRulesTableIsCurrent -update .`, which fills the rest of the
+  cells, then run `go test -run TestRulesTableIsCurrent ./internal/repo -update`, which fills the rest of the
   row from the title. `TestDocTitlesAreOneSentence` rejects a title that runs past one sentence.
   Before writing an idiom rule, check that the x/tools modernize suite at the golangci-lint pin
   has not added it; if it has, mark the row ENFORCED instead.

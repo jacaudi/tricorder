@@ -59,7 +59,7 @@ func moduleDocs() []ruleDoc {
 // TestRulesTableIsCurrent makes Analyzer.Doc and Rule.Doc the one place a
 // rule's description is written: the RULES.md analyzer table is rebuilt from
 // All() and the tricorder-module table from modrules.All(). After a rule or a
-// Doc changes, run `go test -run TestRulesTableIsCurrent -update ./internal/repo` and review
+// Doc changes, run `go test -run TestRulesTableIsCurrent ./internal/repo -update` and review
 // the diff.
 func TestRulesTableIsCurrent(t *testing.T) {
 	doc := readFile(t, rulesPath)
@@ -71,7 +71,7 @@ func TestRulesTableIsCurrent(t *testing.T) {
 		return
 	}
 	if !*update {
-		t.Fatalf("%s: the %s section(s) are stale; run `go test -run TestRulesTableIsCurrent -update ./internal/repo`, review the diff and commit it", rulesPath, strings.Join(stale, ", "))
+		t.Fatalf("%s: the %s section(s) are stale; run `go test -run TestRulesTableIsCurrent ./internal/repo -update`, review the diff and commit it", rulesPath, strings.Join(stale, ", "))
 	}
 	if err := os.WriteFile(repoPath(t, rulesPath), []byte(got), 0o600); err != nil {
 		t.Fatalf("write %s: %v", rulesPath, err)

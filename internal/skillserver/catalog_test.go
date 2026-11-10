@@ -134,6 +134,20 @@ func TestNewCatalogRejects(t *testing.T) {
 		{"link-above-the-skill", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref](../b/SKILL.md).\n")}, "b/SKILL.md": {Data: []byte(skill("b", "d"))}}, "link ../b/SKILL.md leaves the skill"},
 		{"absolute-link", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref](/etc/hosts).\n")}}, "link /etc/hosts leaves the skill"},
 		{"link-to-a-directory", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [refs](references/).\n")}, "a/references/x.md": {Data: []byte("x")}}, "link references/ does not resolve"},
+		{"broken-link-with-a-title", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref](references/gone.md \"Title\").\n")}}, "link references/gone.md does not resolve"},
+		{"broken-link-with-a-single-quoted-title", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref](references/gone.md 'Title').\n")}}, "link references/gone.md does not resolve"},
+		{"broken-link-in-angle-brackets", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref](<references/gone.md>).\n")}}, "link references/gone.md does not resolve"},
+		{"broken-reference-definition", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref][r].\n\n[r]: references/gone.md\n")}}, "link references/gone.md does not resolve"},
+		{"broken-reference-definition-with-a-title", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref][r].\n\n[r]: <references/gone.md> \"Title\"\n")}}, "link references/gone.md does not resolve"},
+		{"reference-definition-above-the-skill", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref][r].\n\n[r]: ../b/SKILL.md\n")}, "b/SKILL.md": {Data: []byte(skill("b", "d"))}}, "link ../b/SKILL.md leaves the skill"},
+		// A code span or fence ends where its own delimiter does: a link after it is a link.
+		{"broken-link-after-a-code-span", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "Run `x`, see [ref](references/gone.md).\n")}}, "link references/gone.md does not resolve"},
+		{"broken-link-after-a-fenced-block", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "```\ncode\n```\nSee [ref](references/gone.md).\n")}}, "link references/gone.md does not resolve"},
+		{"file-name-with-a-percent", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/100%.md": {Data: []byte("x")}}, "a/100%.md"},
+		{"file-name-with-a-space", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/my file.md": {Data: []byte("x")}}, "a/my file.md"},
+		{"file-name-with-a-hash", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/a#b.md": {Data: []byte("x")}}, "a/a#b.md"},
+		{"file-name-with-a-non-ASCII-character", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/é.md": {Data: []byte("x")}}, "a/é.md"},
+		{"file-name-with-a-question-mark", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/what?.md": {Data: []byte("x")}}, "a/what?.md"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -154,8 +168,28 @@ func TestNewCatalogAccepts(t *testing.T) {
 			"a/SKILL.md":        head + "See [ref](references/a.md#top), [up](#top), [web](https://x.test/y) and [mail](mailto:a@x.test).\n",
 			"a/references/a.md": "a",
 		}},
+		{"link-with-a-title", map[string]string{
+			"a/SKILL.md":        head + "See [ref](references/a.md \"Title\") and [again](<references/a.md> 'Title').\n",
+			"a/references/a.md": "a",
+		}},
+		{"reference-style-link", map[string]string{
+			"a/SKILL.md":        head + "See [ref][r].\n\n[r]: references/a.md \"Title\"\n[w]: https://x.test/y\n",
+			"a/references/a.md": "a",
+		}},
+		// A footnote definition is no link reference definition.
+		{"footnote-definition", map[string]string{"a/SKILL.md": head + "Text[^1].\n\n[^1]: see gone.md\n"}},
+		// What a code fence or a code span holds is code, not links: Go indexing and a
+		// call, or a generic instantiation and a call, read as a Markdown link.
+		{"links-in-a-fenced-block", map[string]string{"a/SKILL.md": head + "```go\nx := m[k](arg)\ny := errors.AsType[T](err)\n[ref](references/gone.md)\n```\n"}},
+		{"links-in-a-tilde-fence", map[string]string{"a/SKILL.md": head + "~~~\n[ref](references/gone.md)\n~~~\n"}},
+		{"links-in-a-longer-fence", map[string]string{"a/SKILL.md": head + "````md\n```\n[ref](references/gone.md)\n```\n````\n"}},
+		{"links-in-an-indented-fence", map[string]string{"a/SKILL.md": head + "- item\n  ```go\n  x := m[k](arg)\n  ```\n"}},
+		{"links-in-code-spans", map[string]string{"a/SKILL.md": head + "Use `errors.AsType[T](err)` or ``m[k](a`b)`` here.\n"}},
+		{"reference-definition-in-a-fence", map[string]string{"a/SKILL.md": head + "```\n[r]: references/gone.md\n```\n"}},
 		// Plain YAML scalars may span lines; a hand-written parser of single-line pairs refused this.
 		{"multi-line-description", map[string]string{"a/SKILL.md": "---\nname: a\ndescription: d\n  continued\n---\n"}},
+		{"crlf-frontmatter", map[string]string{"a/SKILL.md": "---\r\nname: a\r\ndescription: d\r\n---\r\nbody\r\n"}},
+		{"frontmatter-after-a-byte-order-mark", map[string]string{"a/SKILL.md": "\xef\xbb\xbf---\nname: a\ndescription: d\n---\nbody\n"}},
 		{"quoted-description-with-a-colon", map[string]string{"a/SKILL.md": "---\nname: a\ndescription: \"Does a thing: well.\"\n---\n"}},
 		{"description-at-the-limit", map[string]string{"a/SKILL.md": "---\nname: a\ndescription: " + strings.Repeat("d", maxDescriptionLen) + "\n---\n"}},
 		{"name-at-the-limit", map[string]string{strings.Repeat("a", maxNameLen) + "/SKILL.md": "---\nname: " + strings.Repeat("a", maxNameLen) + "\ndescription: d\n---\n"}},
@@ -277,5 +311,22 @@ metadata:
 	metaOK := meta["version"] == "1.0" && meta["n"] == "no" && meta["count"] == "3"
 	if !topOK || !metaOK {
 		t.Errorf("frontmatter = %v, want every value as the string written", fm)
+	}
+}
+
+// A file name that does not make a plain skill:// URI is an error from New. The SDK
+// panics on a resource URI that is not a valid URL, so one such file in a skill must
+// not reach it.
+func TestNewReturnsAnErrorForAFileNameThatIsNoURI(t *testing.T) {
+	for _, name := range []string{"100%.md", "my file.md", "a#b.md", "what?.md", "bad%zz"} {
+		t.Run(name, func(t *testing.T) {
+			fsys := fstest.MapFS{
+				"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\n---\n")},
+				"a/" + name:  {Data: []byte("x")},
+			}
+			if _, err := New(fsys, "v0", nil); err == nil || !strings.Contains(err.Error(), "a/"+name) { //nolint:tricorder // errstrcmp: the operator-facing message must name the file to rename
+				t.Errorf("New error = %v, want one naming a/%s", err, name)
+			}
+		})
 	}
 }

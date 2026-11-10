@@ -9,14 +9,24 @@ import (
 	"net"
 	"runtime/debug"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/spf13/cobra"
 	"go.uber.org/goleak"
 )
 
 const waitFor = 5 * time.Second
+
+// newTestRoot is newRootCmd with no arguments. A root command with none set parses
+// os.Args[1:], which here are the arguments of the test binary.
+func newTestRoot() *cobra.Command {
+	cmd := newRootCmd()
+	cmd.SetArgs([]string{}) //nolint:revive // enforce-slice-style: SetArgs(nil) makes cobra read os.Args, which is the bug
+	return cmd
+}
 
 func TestExitCode(t *testing.T) {
 	tests := []struct {
@@ -174,7 +184,7 @@ func TestStdioSession(t *testing.T) {
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	var stderr bytes.Buffer
-	cmd := newRootCmd()
+	cmd := newTestRoot()
 	cmd.SetIn(inR)
 	cmd.SetOut(outW)
 	cmd.SetErr(&stderr)
@@ -237,7 +247,7 @@ func TestStreamableHTTPSessionAndGracefulShutdown(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	var stdout bytes.Buffer
-	cmd := newRootCmd()
+	cmd := newTestRoot()
 	cmd.SetOut(&stdout)
 	cmd.SetErr(io.Discard)
 	done := make(chan error, 1)
@@ -274,7 +284,7 @@ func TestStreamableHTTPSessionAndGracefulShutdown(t *testing.T) {
 
 func TestBadAddrFailsBeforeServing(t *testing.T) {
 	t.Setenv(addrEnv, "not-a-port")
-	cmd := newRootCmd()
+	cmd := newTestRoot()
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
 	err := cmd.ExecuteContext(t.Context())
@@ -293,11 +303,12 @@ func TestAddrInUseFailsFast(t *testing.T) {
 	}
 	defer ln.Close()
 	t.Setenv(addrEnv, ln.Addr().String())
-	cmd := newRootCmd()
+	cmd := newTestRoot()
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
-	if err := cmd.ExecuteContext(t.Context()); err == nil {
-		t.Error("the server started on an address that is in use")
+	err = cmd.ExecuteContext(t.Context())
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		t.Errorf("error = %v, want one wrapping EADDRINUSE", err)
 	}
 }
 
@@ -313,12 +324,15 @@ func TestStdioStopsOnSignal(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	var stderr bytes.Buffer
-	cmd := newRootCmd()
+	cmd := newTestRoot()
 	cmd.SetIn(inR)
 	cmd.SetOut(outW)
 	cmd.SetErr(&stderr)
 	done := make(chan error, 1)
-	go func() { done <- cmd.ExecuteContext(ctx) }()
+	go func() {
+		done <- cmd.ExecuteContext(ctx)
+		_ = outW.Close() // the process's exit closes stdout; the client's Close waits for that EOF
+	}()
 
 	cs, err := newSkillsClient(t).Connect(ctx, &mcp.IOTransport{Reader: outR, Writer: inW}, nil)
 	if err != nil {
@@ -332,5 +346,97 @@ func TestStdioStopsOnSignal(t *testing.T) {
 	// A signal is a clean stop: nothing on stderr may say ERROR.
 	if strings.Contains(stderr.String(), `"level":"ERROR"`) {
 		t.Errorf("stderr = %q, want no ERROR record after a clean signal stop", stderr.String())
+	}
+}
+
+// A failure is reported once (go-standards §6.3): as {"message": ...} on stdout when
+// the command that ran is in JSON mode, and as "tricorder-mcp: <error>" on stderr
+// otherwise. Cobra's own "Error:" line and usage text are silenced.
+func TestExecuteReportsAFailureOnce(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		wantErr string // stderr, exactly
+		wantMsg string // the "message" of the JSON on stdout; "" for none
+	}{
+		{"root-usage-error", []string{"extra"}, "tricorder-mcp: unexpected argument \"extra\"; tricorder-mcp takes no arguments\n", ""},
+		{"unknown-flag", []string{"--bogus"}, "tricorder-mcp: unknown flag: --bogus\n", ""},
+		{"version-usage-error", []string{"version", "extra"}, "tricorder-mcp: unexpected argument \"extra\"; tricorder-mcp version takes no arguments\n", ""},
+		{"version-usage-error-in-json-mode", []string{"version", "--json", "extra"}, "", `unexpected argument "extra"; tricorder-mcp version takes no arguments`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			cmd := newRootCmd()
+			cmd.SetArgs(tt.args)
+			cmd.SetOut(&stdout)
+			cmd.SetErr(&stderr)
+			err := execute(t.Context(), cmd)
+			if got := exitCode(err); got != 2 {
+				t.Errorf("exitCode = %d (error %v), want 2", got, err)
+			}
+			if got := stderr.String(); got != tt.wantErr {
+				t.Errorf("stderr = %q, want %q", got, tt.wantErr)
+			}
+			if tt.wantMsg == "" {
+				if stdout.Len() != 0 {
+					t.Errorf("stdout = %q, want none", stdout.String())
+				}
+				return
+			}
+			var got struct {
+				Message string `json:"message"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || got.Message != tt.wantMsg {
+				t.Errorf("stdout = %q (%v), want a JSON object with message %q", stdout.String(), err, tt.wantMsg)
+			}
+		})
+	}
+}
+
+// Over HTTP stdout is the event stream (twelve-factor XI): a failure that stops the
+// server is an Error event there, once, with the exit status still non-zero, and
+// nothing goes to stderr.
+func TestHTTPFatalErrorIsAnErrorEvent(t *testing.T) {
+	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	t.Setenv(addrEnv, ln.Addr().String())
+	var stdout, stderr bytes.Buffer
+	cmd := newTestRoot()
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	err = execute(t.Context(), cmd)
+	if got := exitCode(err); got != 1 {
+		t.Errorf("exitCode = %d (error %v), want 1", got, err)
+	}
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		t.Errorf("error = %v, want one wrapping EADDRINUSE", err)
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("stderr = %q, want none: the event stream carries the failure", stderr.String())
+	}
+	var errorEvents int
+	for line := range strings.Lines(stdout.String()) {
+		var rec struct {
+			Level     string `json:"level"`
+			Error     string `json:"error"`
+			Transport string `json:"transport"`
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Errorf("stdout line %q is not JSON: %v", line, err)
+			continue
+		}
+		if rec.Level == "ERROR" {
+			errorEvents++
+			if !strings.Contains(rec.Error, "address already in use") || rec.Transport != "http" {
+				t.Errorf("error event = %+v, want the listen failure on the http transport", rec)
+			}
+		}
+	}
+	if errorEvents != 1 {
+		t.Errorf("stdout = %q, want exactly one Error event", stdout.String())
 	}
 }

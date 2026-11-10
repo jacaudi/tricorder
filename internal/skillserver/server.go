@@ -91,11 +91,18 @@ func New(fsys fs.FS, version string, logger *slog.Logger) (*mcp.Server, error) {
 // everything the server needs, so any replica can answer it and a restart loses
 // nothing. Responses are plain JSON, which curl and every client read. The handler
 // logs its transport errors to logger, which may be nil to log none.
+//
+// It validates Origin, as the base protocol requires of a Streamable HTTP server: a
+// state-changing request whose Origin or Sec-Fetch-Site marks it cross-origin gets
+// 403, and one with neither header (a client that is not a browser) is served.
+// http.CrossOriginProtection wraps the handler because the SDK deprecates its own
+// StreamableHTTPOptions.CrossOriginProtection in favour of exactly that.
 func HTTPHandler(srv *mcp.Server, logger *slog.Logger) http.Handler {
-	return mcp.NewStreamableHTTPHandler(
+	h := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return srv },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: logger},
 	)
+	return http.NewCrossOriginProtection().Handler(h)
 }
 
 // instructions point a model at the SKILL.md of each skill (the extension's
@@ -165,6 +172,9 @@ func (c *catalog) get(_ context.Context, _ *mcp.ServerSession, p *getParams) (*g
 	var uri string
 	if p != nil {
 		uri = p.URI
+	}
+	if uri == "" {
+		return nil, invalidParamsf("uri is required: name the SKILL.md of the skill to get")
 	}
 	for _, s := range c.skills {
 		if s.URI == uri {
