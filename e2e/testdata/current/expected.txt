@@ -77,6 +77,7 @@ newval: gated.go:20
 newval: gated.go:7
 nocopy: nocopy.go:7
 nogoinctor: ctor.go:8
+omitzeronum: omitzeronum.go:4
 oncefunc: oncefunc.go:12
 optionstyle: optionstyle.go:9
 persistflag: persistflag.go:7

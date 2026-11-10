@@ -144,6 +144,7 @@ overwrites them.
 | <a id="tr-newval"></a>TR-newval | reports a variable declared only to take its address; use new(expr), &T{...} or new(T) | modern-go-guidelines Go 1.26; D143; design §6.7; Phase 4 design §7.3; EG#allocation_new, GB#vardeclzero (follow-up D2, D3) | tricorder `newval` | ENFORCED | P1 |
 | <a id="tr-nocopy"></a>TR-nocopy | reports a copy of a value, such as a bytes.Buffer or strings.Builder, whose methods use a pointer receiver | CRC#copying, GD#copying; D182; Phase 5 design §7.4 | tricorder `nocopy` | ENFORCED | P5 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | reports a goroutine started in a library constructor or Build method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
+| <a id="tr-omitzeronum"></a>TR-omitzeronum | reports a json omitempty tag on a bool or numeric field; use omitzero | modern-go-guidelines Go 1.24 | tricorder `omitzeronum` | ENFORCED | P7 |
 | <a id="tr-oncefunc"></a>TR-oncefunc | reports a sync.Once that only guards one function; use sync.OnceFunc, OnceValue or OnceValues | modern-go-guidelines Go 1.21; D132, D139; Phase 4 design §6.2 | tricorder `oncefunc` | ENFORCED | P4 |
 | <a id="tr-optionstyle"></a>TR-optionstyle | reports an option constructor not named With…, taking a pointer to a non-struct, or taking no value | go-standards §5.1; D68, D121; Phase 3 design §8.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | <a id="tr-persistflag"></a>TR-persistflag | reports a persistent cobra flag other than json, verbose, config and log-format | go-standards §6, §7; D80; Phase 3 design §6.2 | tricorder `persistflag` | ENFORCED | P3 |
@@ -291,7 +292,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-79 | `slices.Collect(maps.Keys)` / `slices.Sorted` | modern-go-guidelines Go 1.23 | tricorder `sortedkeys` — missing: `[]K{}` seeds (declined, D140: not nil-preserving) | PARTIAL | — |
 | GS-80 | `time.Tick` allowed | modern-go-guidelines Go 1.23 | SA1015 only fires below Go 1.23 | ENFORCED | P1 (baseline) |
 | GS-81 | `t.Context()` | modern-go-guidelines Go 1.24 | testingcontext, usetesting | ENFORCED | P1 (baseline) |
-| GS-82 | `omitzero` | modern-go-guidelines Go 1.24 | modernize omitzero (time.Time and struct fields only) | PARTIAL | unscheduled |
+| GS-82 | `omitzero` | modern-go-guidelines Go 1.24 | modernize omitzero (time.Time and struct fields); tricorder `omitzeronum` (bool and numeric fields) | ENFORCED | P7 |
 | GS-83 | `b.Loop()` | modern-go-guidelines Go 1.24 | tricorder `benchloop` (the three `b.N` loop forms; `b.N` after the loop is allowed unless it bounds another loop) — missing: loops that call `StopTimer`/`StartTimer`/`ResetTimer` (declined, Phase 1 D7, golang/go#74967), and benchmarks that use `b.N` before the loop (declined, D142: setup sized by `b.N` changes meaning under `b.Loop`) | PARTIAL | — |
 | GS-84 | `SplitSeq` / `FieldsSeq` | modern-go-guidelines Go 1.24 | stringsseq | ENFORCED | P1 (baseline) |
 | GS-85 | `wg.Go` | modern-go-guidelines Go 1.25 | waitgroupgo, revive `use-waitgroup-go` | ENFORCED | P1 (baseline) |

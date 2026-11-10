@@ -68,6 +68,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/newval"
 	"github.com/jacaudi/tricorder/analyzers/nocopy"
 	"github.com/jacaudi/tricorder/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/analyzers/omitzeronum"
 	"github.com/jacaudi/tricorder/analyzers/oncefunc"
 	"github.com/jacaudi/tricorder/analyzers/optionstyle"
 	"github.com/jacaudi/tricorder/analyzers/persistflag"
@@ -169,6 +170,7 @@ func All() []*analysis.Analyzer {
 		newval.Analyzer,
 		nocopy.Analyzer,
 		nogoinctor.Analyzer,
+		omitzeronum.Analyzer,
 		oncefunc.Analyzer,
 		optionstyle.Analyzer,
 		persistflag.Analyzer,
