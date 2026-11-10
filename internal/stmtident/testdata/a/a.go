@@ -29,17 +29,54 @@ func loops(s, t []int, arr [3]int, p *[3]int, str string, m map[int]int, x T) {
 	}
 }
 
-func notIndexLoops(s []int, arr [3]int, p *[3]int, str string, m map[int]int, f func() []int) {
+type Grid struct{ cells [4]int }
+
+type Row [5]byte
+
+func arrays(arr [3]int, p *[3]int, g Grid, pg *Grid, row *Row) {
+	for i := range arr { // want `^index loop i over arr array$`
+		_ = i
+	}
+	for i, v := range arr { // want `^index loop i over arr value v array$`
+		_, _ = i, v
+	}
+	for i := range len(arr) { // want `^index loop i over arr array$`
+		_ = i
+	}
+	for i := 0; i < len(arr); i++ { // want `^index loop i over arr array$`
+		_ = i
+	}
+	for i := range p { // want `^index loop i over p array$`
+		_ = i
+	}
+	for i := range len(p) { // want `^index loop i over p array$`
+		_ = i
+	}
+	for i := 0; i < len(p); i++ { // want `^index loop i over p array$`
+		_ = i
+	}
+	for i := range g.cells { // want `^index loop i over g.cells array$`
+		_ = i
+	}
+	for i := range pg.cells { // want `^index loop i over pg.cells array$`
+		_ = i
+	}
+	for i := range row { // want `^index loop i over row array$`
+		_ = i
+	}
+}
+
+func notIndexLoops(s []int, fa func() [3]int, fp func() *[3]int, str string, m map[int]int, f func() []int) {
 	for i := range s[1:] { // want `^not index loop$`
 		_ = i
 	}
 	for i := range f() { // want `^not index loop$`
 		_ = i
 	}
-	for i := range arr { // want `^not index loop$`
+	for i := range fa() { // want `^not index loop$`
 		_ = i
 	}
-	for i := range p { // want `^not index loop$`
+	for i := range fp() { // want `^not index loop$`
 		_ = i
 	}
 	for i := range str { // want `^not index loop$`
@@ -53,7 +90,7 @@ func notIndexLoops(s []int, arr [3]int, p *[3]int, str string, m map[int]int, f 
 	}
 	for range s { // want `^not index loop$`
 	}
-	for i := range len(arr) { // want `^not index loop$`
+	for i := range len(fa()) { // want `^not index loop$`
 		_ = i
 	}
 	for i := range 10 { // want `^not index loop$`
@@ -88,7 +125,7 @@ func notIndexLoops(s []int, arr [3]int, p *[3]int, str string, m map[int]int, f 
 	for j, k := 0, 0; j < len(s); j++ { // want `^not index loop$`
 		_ = k
 	}
-	for j := 0; j < len(arr); j++ { // want `^not index loop$`
+	for j := 0; j < len(fp()); j++ { // want `^not index loop$`
 		_ = j
 	}
 	for j := 0; j < 3; j++ { // want `^not index loop$`

@@ -94,7 +94,8 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
   often deliberate (JSON `[]`), and upstream's rewrite of it broke callers (golang/go#73557).
 - **`clear` (Go 1.21).** `clearloop` reports a delete-every-key loop and a zero-every-element
   loop. Maps whose keys can hold NaN are not reported: `clear` also removes NaN keys, which a
-  `delete` loop cannot. An array loop is not reported; write `clear(a[:])`.
+  `delete` loop cannot. A zero-every-element loop over an array, or a pointer to one, is reported
+  with `clear(a[:])`, since `clear` takes only a map or a slice.
 - **`slices.Index` / `IndexFunc`, `slices.Max` / `Min`, `slices.Reverse` (Go 1.21).**
   `sliceindex`, `minmaxloop` and `reverseloop` report the canonical hand loops. Float Max/Min
   loops are not reported: a NaN makes the loop and `slices.Max` disagree. `slices.Max` panics on

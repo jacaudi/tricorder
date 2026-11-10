@@ -17,13 +17,13 @@ import (
 
 const gate = "go1.21"
 
-// Analyzer reports loops that empty a map or zero a slice one element at a time.
+// Analyzer reports loops that empty a map or zero a slice or array one element at a time.
 var Analyzer = &analysis.Analyzer{
 	Name: "clearloop",
-	Doc: `reports a loop that empties a map or zeroes a slice; use clear
+	Doc: `reports a loop that empties a map or zeroes a slice or array; use clear
 
 Loop that deletes every key of a map or zeroes every element of a slice →
-clear (no auto-fix)
+clear; of an array (or a pointer to one) → clear(a[:]) (no auto-fix)
 
 (Go 1.21)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-clearloop",
@@ -93,7 +93,14 @@ func checkSlice(pass *analysis.Pass, stmt ast.Stmt) {
 		return
 	}
 	s := types.ExprString(loop.Slice)
-	pass.Reportf(stmt.Pos(), "loop zeroes every element of %s one at a time; use clear(%s) (Go 1.21)", s, s)
+	arg := s
+	if loop.Array { // clear takes a map or a slice, so an array goes through its slice
+		if _, deref := loop.Slice.(*ast.StarExpr); deref {
+			arg = "(" + s + ")"
+		}
+		arg += "[:]"
+	}
+	pass.Reportf(stmt.Pos(), "loop zeroes every element of %s one at a time; use clear(%s) (Go 1.21)", s, arg)
 }
 
 // soleCall returns the call when body is exactly one expression statement

@@ -47,8 +47,8 @@ func run(pass *analysis.Pass) (any, error) {
 func check(pass *analysis.Pass, stmt, next ast.Stmt) {
 	info := pass.TypesInfo
 	loop, ok := stmtident.VisitIndexLoop(info, stmt)
-	if !ok || !returnsMinusOne(info, next) {
-		return
+	if !ok || loop.Array || !returnsMinusOne(info, next) {
+		return // slices.Index and IndexFunc take slices, not arrays
 	}
 	cond, ok := foundCondition(info, loop)
 	if !ok {

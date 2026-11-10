@@ -160,13 +160,7 @@ func notZero(s []int, strs []string, ifaces []any, ms []map[string]int, ss [][]i
 	}
 }
 
-func arrays(arr [4]int, p *[4]int, str string, m map[int]int) {
-	for i := range arr { // clear does not take arrays
-		arr[i] = 0
-	}
-	for i := range p {
-		p[i] = 0
-	}
+func notSlices(str string, m map[int]int) {
 	for i := range m { // not a slice
 		m[i] = 0
 	}

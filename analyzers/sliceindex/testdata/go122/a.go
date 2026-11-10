@@ -26,3 +26,13 @@ func rangeConstant(s []string, x string) int {
 	}
 	return -1
 }
+
+// An array is not a slice: slices.Index does not take it.
+func rangeLenArray(arr [3]string, x string) int {
+	for i := range len(arr) {
+		if arr[i] == x {
+			return i
+		}
+	}
+	return -1
+}

@@ -92,7 +92,7 @@ overwrites them.
 | <a id="tr-buildererr"></a>TR-buildererr | reports a builder that returns an error mid-chain or whose Build drops the error it records | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
 | <a id="tr-canonmethod"></a>TR-canonmethod | reports a method or interface method named Read, Write, Close, Flush or String with a non-canonical signature, or named ToString | EG#interface-names; D213, D229; Phase 5dg addendum §5.20 | tricorder `canonmethod` | ENFORCED | P5 |
 | <a id="tr-chandir"></a>TR-chandir | reports a bidirectional channel parameter used in only one direction | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
-| <a id="tr-clearloop"></a>TR-clearloop | reports a loop that empties a map or zeroes a slice; use clear | modern-go-guidelines Go 1.21; D132, D144, D146; Phase 4 design §5.1 | tricorder `clearloop` | ENFORCED | P4 |
+| <a id="tr-clearloop"></a>TR-clearloop | reports a loop that empties a map or zeroes a slice or array; use clear | modern-go-guidelines Go 1.21; D132, D144, D146; Phase 4 design §5.1 | tricorder `clearloop` | ENFORCED | P4 |
 | <a id="tr-cmddoc"></a>TR-cmddoc | reports a package main doc comment that does not start with the command name | CRC#package-comments, GD#package-comments, DC#package, DC#cmd; D158; Phase 5dg addendum §5.13 | tricorder `cmddoc` | ENFORCED | P5 |
 | <a id="tr-cmpor"></a>TR-cmpor | reports a zero-value default written as an if statement; use cmp.Or | modern-go-guidelines Go 1.22; D132, D138; Phase 4 design §6.1 | tricorder `cmpor` | ENFORCED | P4 |
 | <a id="tr-cobractx"></a>TR-cobractx | reports a cobra handler that calls context.Background or context.TODO instead of cmd.Context() | GD#contexts, GB#complex-command-line-interfaces; go-standards §6; Phase 3 design §6.5 | tricorder `cobractx` | ENFORCED | P3 |
@@ -273,7 +273,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-65 | `slices.Clone` / `bytes.Clone` | modern-go-guidelines Go 1.20/1.21 | tricorder `appendclone` (`append(s[:0:0], s...)`, `append([]T(nil), s...)`) — missing: `append([]T{}, s...)` and `append(make([]T, 0, len(s)), s...)` (declined, D137: not nil-preserving) | PARTIAL | — |
 | GS-66 | `CutPrefix` | modern-go-guidelines Go 1.20 | stringscutprefix | ENFORCED | P1 (baseline) |
 | GS-67 | `min` / `max` | modern-go-guidelines Go 1.21 | minmax | ENFORCED | P1 (baseline) |
-| GS-68 | `clear` | modern-go-guidelines Go 1.21 | tricorder `clearloop` — missing: arrays (`clear(a[:])`, unscheduled); maps with NaN-capable keys (declined, D144) | PARTIAL | unscheduled |
+| GS-68 | `clear` | modern-go-guidelines Go 1.21 | tricorder `clearloop` (maps, slices, and arrays and pointers to arrays as `clear(a[:])`); maps with NaN-capable keys are not reported: `clear` also removes NaN keys (declined, D144) | ENFORCED | P7 |
 | GS-69 | `slices.Contains` | modern-go-guidelines Go 1.21 | slicescontains | ENFORCED | P1 (baseline) |
 | GS-70 | `slices.Index` / `IndexFunc` | modern-go-guidelines Go 1.21 | tricorder `sliceindex` | ENFORCED | P4 |
 | GS-71 | `slices.Sort` / `SortFunc` | modern-go-guidelines Go 1.21 | slicessort (basic types), revive `use-slices-sort` (custom sorts) | ENFORCED | P1 (baseline) |

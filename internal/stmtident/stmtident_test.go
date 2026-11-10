@@ -43,6 +43,9 @@ func describe(info *types.Info, stmt ast.Stmt) string {
 	if loop.Value != nil {
 		desc += " value " + loop.Value.Name
 	}
+	if loop.Array {
+		desc += " array"
+	}
 	return desc
 }
 

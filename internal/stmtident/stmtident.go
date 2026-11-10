@@ -15,10 +15,11 @@ type IndexLoop struct {
 	Value *ast.Ident // the element variable of for i, v := range s; nil when absent or blank
 	Slice ast.Expr   // s, without parentheses
 	Body  *ast.BlockStmt
+	Array bool // Slice is an array or a pointer to an array, not a slice
 }
 
 // VisitIndexLoop recognizes, for an effect-free expression s (exprident.Pure)
-// whose underlying type is a slice:
+// whose underlying type is a slice, an array or a pointer to an array:
 //
 //	for i := range s        (and for i, v := range s)
 //	for i := range len(s)
@@ -46,11 +47,11 @@ func visitRange(info *types.Info, loop *ast.RangeStmt) (IndexLoop, bool) {
 		val = v
 	}
 	x := ast.Unparen(loop.X)
-	if s, ok := lenArg(info, x); ok {
-		return IndexLoop{key, nil, s, loop.Body}, true
+	if s, array, ok := lenArg(info, x); ok {
+		return IndexLoop{Index: key, Slice: s, Body: loop.Body, Array: array}, true
 	}
-	if isSlice(info, x) {
-		return IndexLoop{key, val, x, loop.Body}, true
+	if array, ok := indexable(info, x); ok {
+		return IndexLoop{Index: key, Value: val, Slice: x, Body: loop.Body, Array: array}, true
 	}
 	return IndexLoop{}, false
 }
@@ -71,14 +72,14 @@ func visitFor(info *types.Info, loop *ast.ForStmt) (IndexLoop, bool) {
 	if !ok || cond.Op != token.LSS || !IsVar(info, cond.X, obj) {
 		return IndexLoop{}, false
 	}
-	s, ok := lenArg(info, ast.Unparen(cond.Y))
+	s, array, ok := lenArg(info, ast.Unparen(cond.Y))
 	post, isInc := loop.Post.(*ast.IncDecStmt)
 	// The condition is inside the scope of i, so a bound such as len(ss[i]) names
 	// the loop's own i and changes slice on every pass.
 	if !ok || Mentions(info, s, obj) || !isInc || post.Tok != token.INC || !IsVar(info, post.X, obj) {
 		return IndexLoop{}, false
 	}
-	return IndexLoop{i, nil, s, loop.Body}, true
+	return IndexLoop{Index: i, Slice: s, Body: loop.Body, Array: array}, true
 }
 
 // IsVar reports whether e, through parentheses, is an identifier denoting obj.
@@ -100,20 +101,31 @@ func Mentions(info *types.Info, n ast.Node, obj types.Object) bool {
 	return found
 }
 
-// lenArg returns s when e is the builtin len(s) of a slice s.
-func lenArg(info *types.Info, e ast.Expr) (ast.Expr, bool) {
-	call, ok := e.(*ast.CallExpr)
-	if !ok || !objident.Builtin(info, call, "len") {
-		return nil, false
+// lenArg returns s when e is the builtin len(s) of an indexable s.
+func lenArg(info *types.Info, e ast.Expr) (s ast.Expr, array, ok bool) {
+	call, isCall := e.(*ast.CallExpr)
+	if !isCall || !objident.Builtin(info, call, "len") {
+		return nil, false, false
 	}
-	s := ast.Unparen(call.Args[0])
-	return s, isSlice(info, s)
+	s = ast.Unparen(call.Args[0])
+	array, ok = indexable(info, s)
+	return s, array, ok
 }
 
-// isSlice reports whether e is effect-free and its underlying type is a slice.
-func isSlice(info *types.Info, e ast.Expr) bool {
-	_, ok := info.TypeOf(e).Underlying().(*types.Slice)
-	return ok && exprident.Pure(info, e)
+// indexable reports whether e is effect-free and its underlying type is a
+// slice, an array or a pointer to an array; array tells the last two from
+// a slice.
+func indexable(info *types.Info, e ast.Expr) (array, ok bool) {
+	switch t := info.TypeOf(e).Underlying().(type) {
+	case *types.Slice:
+		ok = true
+	case *types.Array:
+		array, ok = true, true
+	case *types.Pointer:
+		_, array = t.Elem().Underlying().(*types.Array)
+		ok = array
+	}
+	return array, ok && exprident.Pure(info, e)
 }
 
 // Lists calls fn once for every statement list under root: the body of a

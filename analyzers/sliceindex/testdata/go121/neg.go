@@ -162,6 +162,36 @@ func notSlices(m map[string]int, str string, arr [3]int, p *[3]int, ch chan int,
 	return -1
 }
 
+// An array or a pointer to an array is not a slice: slices.Index takes a
+// slice, so the array form is not reported (stmtident recognizes the loops
+// for clearloop, which suggests clear(a[:])).
+func overArrayIndex(arr [3]int, x int) int {
+	for i := 0; i < len(arr); i++ {
+		if arr[i] == x {
+			return i
+		}
+	}
+	return -1
+}
+
+func overArrayPointer(p *[3]int, x int) int {
+	for i, v := range p {
+		if v == x {
+			return i
+		}
+	}
+	return -1
+}
+
+func overArrayPointerIndex(p *[3]int, x int) int {
+	for i := 0; i < len(p); i++ {
+		if p[i] == x {
+			return i
+		}
+	}
+	return -1
+}
+
 func overString(str string, x rune) int {
 	for i, c := range str {
 		if c == x {
