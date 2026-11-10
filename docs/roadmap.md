@@ -383,6 +383,9 @@ Dropped as stated; the researched replacement was confirmed by Fable (evidence i
 - **Skills copies:** `skills/*/references/` holds byte-for-byte copies of `RULES.md` and
   `docs/standards/*.md`. After editing a source, run
   `go test -run TestSkillReferencesAreCurrent -update .` and commit the copies in the same commit.
+  After a modern-go-guidelines plugin update, run `task docs:mgg` and `task skills:mgg` (the latter
+  re-copies the vendored `skills/use-modern-go/` and rewrites its `PROVENANCE.md`), then the
+  `-update` command.
 - **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the `go.mod`
   `x/tools` pin and the constants in `pins_test.go` together. Then re-run the modernize-overlap
   check (Phase 4, D150) and `task e2e`.

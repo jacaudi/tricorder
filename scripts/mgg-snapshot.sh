@@ -5,11 +5,9 @@ set -eu
 
 OUT="docs/standards/modern-go-guidelines.md"
 GO_VERSION="${GO_VERSION:-1.27}"
-CACHE="${HOME}/.claude/plugins/cache/goland-claude-marketplace/modern-go-guidelines"
-
-tool=$(find "${CACHE}" -path '*/skills/use-modern-go/scripts/run-tool.sh' 2>/dev/null | sort -V | tail -1)
-[ -n "${tool}" ] || { echo "use-modern-go CLI not found under ${CACHE}" >&2; exit 1; }
-plugin_version=$(basename "$(dirname "$(dirname "$(dirname "$(dirname "${tool}")")")")")
+. "$(dirname "$0")/mgg-plugin.sh"
+tool="${mgg_skill_dir}/scripts/run-tool.sh"
+plugin_version="${mgg_plugin_version}"
 
 block=$(mktemp)
 trap 'rm -f "${block}"' EXIT

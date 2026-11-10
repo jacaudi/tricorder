@@ -17,3 +17,8 @@ tasks:
     desc: Regenerate docs/standards/modern-go-guidelines.md from the use-modern-go CLI (design §9.1)
     cmds:
       - sh scripts/mgg-snapshot.sh
+
+  skills:mgg:
+    desc: Re-copy skills/use-modern-go from the newest installed modern-go-guidelines plugin
+    cmds:
+      - sh scripts/mgg-skill-sync.sh

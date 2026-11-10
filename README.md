@@ -75,6 +75,7 @@ serve it.
 |---|---|
 | [`tricorder-lint`](skills/tricorder-lint/SKILL.md) | How to run the lint, read a finding, fix it, and suppress one with a reason; `references/RULES.md` |
 | [`go-standards`](skills/go-standards/SKILL.md) | An index of go-standards §1–§17; `references/` holds the standards and their two companions |
+| [`use-modern-go`](skills/use-modern-go/SKILL.md) | JetBrains' `use-modern-go` skill, vendored: it runs the Modern Go Guidelines CLI for the idioms a Go version allows |
 
 To use them in Claude Code, install the plugin from this repository's marketplace:
 
@@ -99,6 +100,24 @@ inside the skill directory.
 `tricorder-mcp` can serve them. It is a second public package beside `plugin`, deliberate because
 the skills are the product (a justified §2 variation, like `docs/standards/snippets/`).
 
+### How the modern-Go guidance is generated
+
+The source of truth for modern idioms is the Modern Go Guidelines CLI (JetBrains'
+[`go-modern-guidelines`](https://github.com/JetBrains/go-modern-guidelines), Apache-2.0), which
+ships inside its Claude Code plugin. Its `list --go-version <v>` subcommand prints the guideline
+IDs that apply to a Go version, and `explain <id>` prints one guideline's details and examples.
+Two tasks copy what it provides into this repository, and both find the newest installed plugin
+the same way (`scripts/mgg-plugin.sh`):
+
+- `task docs:mgg` regenerates the dated snapshot block of
+  [`docs/standards/modern-go-guidelines.md`](docs/standards/modern-go-guidelines.md) from
+  `list --go-version 1.27`; `skills/go-standards/references/` carries that file.
+- `task skills:mgg` re-copies the plugin's `use-modern-go` skill into `skills/use-modern-go/` and
+  rewrites its `PROVENANCE.md` (upstream, plugin and CLI versions, date, changes). The copy is
+  unmodified; `LICENSE` is upstream's Apache-2.0 text and the upstream repository ships no
+  NOTICE file. Run both after a plugin update, then
+  `go test -run TestSkillReferencesAreCurrent -update .` and commit.
+
 ## Development
 
 `task ci` runs everything CI runs: format, tidy, lint through `bin/custom-gcl`, govulncheck,
@@ -109,7 +128,8 @@ A new rule is an `internal/analyzers/<rule>/` package, one line in `All()` in
 `internal/analyzers/analyzers.go`, and its row
 in `RULES.md`, all in one commit. A module-wide rule is an `internal/modrules/<rule>/` package and
 one line in `modrules.All()` instead. The public packages are `plugin` (what golangci-lint
-imports) and `skills` (the embedded skills, see Skills); everything else is `internal/` (go-standards §2). `docs/standards/snippets/` holds the
+imports) and `skills` (the embedded skills, a second justified §2 variation: the skills are the product, see
+Skills); everything else is `internal/` (go-standards §2). `docs/standards/snippets/` holds the
 standard's compiled reference code, kept beside the text it illustrates (a justified §2 variation). The rule's `Doc` is its description: one sentence, a blank
 line, then the detail. Both `RULES.md` generated tables come from the `Doc` titles, so run
 `go test -run TestRulesTableIsCurrent -update .` after changing one.
