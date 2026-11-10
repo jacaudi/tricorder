@@ -6,7 +6,8 @@ and from the upstream idiomatic-Go canon.
 
 The baseline config, `config/golangci.yml`, enables maintained linters for the rules they already
 enforce. The plugin adds one analyzer per rule, for the gaps. [`RULES.md`](RULES.md) lists every
-rule: where it comes from, what enforces it and its status.
+rule: where it comes from, what enforces it and its status. The standards themselves live in
+[`docs/standards/`](docs/standards/): this repository holds the canonical copy.
 
 ## Quick start
 
@@ -48,8 +49,9 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 A golangci-lint plugin sees one package at a time, so it cannot count an interface's
 implementations. `tricorder-module` is a second command that loads the whole module and runs the
 rules that need that view: [`singleimpl`](RULES.md#tm-singleimpl),
-[`localiface`](RULES.md#tm-localiface), [`modalias`](RULES.md#tm-modalias) and
-[`geninst`](RULES.md#tm-geninst). Run it from the module root, with the version pinned in your
+[`localiface`](RULES.md#tm-localiface), [`modalias`](RULES.md#tm-modalias),
+[`geninst`](RULES.md#tm-geninst), [`onemock`](RULES.md#tm-onemock) and
+[`ifaceowner`](RULES.md#tm-ifaceowner). Run it from the module root, with the version pinned in your
 taskfile:
 
 ```bash

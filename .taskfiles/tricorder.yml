@@ -14,6 +14,6 @@ tasks:
       - sh scripts/floor-check.sh
 
   docs:mgg:
-    desc: Regenerate docs/proposed/modern-go-guidelines.md from the use-modern-go CLI (design §9.1)
+    desc: Regenerate docs/standards/modern-go-guidelines.md from the use-modern-go CLI (design §9.1)
     cmds:
       - sh scripts/mgg-snapshot.sh

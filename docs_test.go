@@ -10,19 +10,19 @@ import (
 )
 
 const (
-	snippetsDir    = "docs/proposed/snippets"
-	proposedStdDoc = "docs/proposed/go-standards.md"
-	beginMarker    = "// doc:begin"
-	endMarker      = "// doc:end"
+	snippetsDir  = "docs/standards/snippets"
+	standardsDoc = "docs/standards/go-standards.md"
+	beginMarker  = "// doc:begin"
+	endMarker    = "// doc:end"
 )
 
 var goFence = regexp.MustCompile("(?s)```go\n(.*?)\n```")
 
 // TestSnippetsAppearVerbatimInProposedStandards proves design D8: the code
-// shown in the proposed go-standards is the code that compiles and lints clean.
+// shown in go-standards is the code that compiles and lints clean.
 func TestSnippetsAppearVerbatimInProposedStandards(t *testing.T) {
 	var blocks []string
-	for _, m := range goFence.FindAllStringSubmatch(readFile(t, proposedStdDoc), -1) {
+	for _, m := range goFence.FindAllStringSubmatch(readFile(t, standardsDoc), -1) {
 		blocks = append(blocks, m[1])
 	}
 	checked := 0
@@ -45,7 +45,7 @@ func TestSnippetsAppearVerbatimInProposedStandards(t *testing.T) {
 				return nil
 			}
 		}
-		t.Errorf("%s: its doc:begin/doc:end region is not in any go block of %s", path, proposedStdDoc)
+		t.Errorf("%s: its doc:begin/doc:end region is not in any go block of %s", path, standardsDoc)
 		return nil
 	})
 	if err != nil {

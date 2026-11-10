@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacaudi/tricorder/docs/proposed/snippets/core"
-	"github.com/jacaudi/tricorder/docs/proposed/snippets/health"
+	"github.com/jacaudi/tricorder/docs/standards/snippets/core"
+	"github.com/jacaudi/tricorder/docs/standards/snippets/health"
 )
 
 // TestSnippetEnumsMarshalAsNames proves go-standards §4.2 in its own reference

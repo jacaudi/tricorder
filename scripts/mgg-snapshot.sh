@@ -1,9 +1,9 @@
 #!/bin/sh
-# Regenerate docs/proposed/modern-go-guidelines.md's generated block from the
+# Regenerate docs/standards/modern-go-guidelines.md's generated block from the
 # use-modern-go CLI (design §9.1, D29). Only the block between the markers changes.
 set -eu
 
-OUT="docs/proposed/modern-go-guidelines.md"
+OUT="docs/standards/modern-go-guidelines.md"
 GO_VERSION="${GO_VERSION:-1.27}"
 CACHE="${HOME}/.claude/plugins/cache/goland-claude-marketplace/modern-go-guidelines"
 

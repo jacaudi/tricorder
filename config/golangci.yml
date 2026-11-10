@@ -1,4 +1,4 @@
-# go-tricorder baseline: codifies go-standards (~/.config/reference/go-standards.md).
+# go-tricorder baseline: codifies go-standards (docs/standards/go-standards.md, the canonical copy).
 # A superset of the github-actions-align fleet floor (config/fleet-floor.golangci.yml, D12);
 # every deviation from the floor carries a "deviation:" head comment (task floor:check).
 # Needs the custom binary built from .custom-gcl.yml; stock golangci-lint cannot load the

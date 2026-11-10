@@ -3,8 +3,10 @@
 Every rule go-tricorder's lint setup knows about: where it comes from, what enforces it, and how
 far. Enforcement comes from a linter in the baseline config (`config/golangci.yml`), from a
 tricorder analyzer, or from a rule of `tricorder-module`, the second command that checks the whole
-module. "go-standards" in the tables is the personal Go standards document; its
-proposed corrections are in [`docs/proposed/go-standards.md`](docs/proposed/go-standards.md).
+module. "go-standards" in the tables is the personal Go standards document, kept canonically in this
+repository at [`docs/standards/go-standards.md`](docs/standards/go-standards.md) with its companions
+[`modern-go-guidelines.md`](docs/standards/modern-go-guidelines.md) and
+[`12-factor-go-mapping.md`](docs/standards/12-factor-go-mapping.md); a `§N` in a cell is a section there.
 
 The rows come from the research in [`docs/research/`](docs/research/) and from the decisions in
 the design documents:
@@ -322,7 +324,7 @@ Practices the review of samber/cc-skills-golang recommended adopting
 | SR-13 | Config: `viper.New()` decoded into a typed struct in `cmd/`; no global `viper.*`; viper and cobra imported only under `cmd/` | samber/cc-skills-golang `viper SKILL.md:149` | forbidigo global-viper pattern + depguard `cli-config-in-cmd-only` (baseline) | ENFORCED | P1 (baseline) |
 | SR-14 | Lint integration-tagged files | samber/cc-skills-golang `derived from gopls settings.md:24` | `run.build-tags: [integration, e2e]` (baseline) | ENFORCED | P1 (baseline) |
 | SR-15 | Add to roadmap P5: `logandreturn` (upstream-rules.md:79; not in the P5 list today), `regexpinfunc` (SA6000 only covers loops; gochecknoglobals exempts regexp globals, verified). Extend spec §6.8 `nogoinctor` to builder `Build()` (samber-hot `.WithJanitor().Build()`; §5.2 "Build() only finalizes"). | samber/cc-skills-golang `error-handling ref :14; common-go-bugs.md:802; samber-hot SKILL.md:71` | tricorder `logandreturn`, `mustcall` (constant `regexp` patterns), `nogoinctor` (`Build()`, since Phase 1) | ENFORCED | P5 |
-| SR-16 | Doc-only additions | samber/cc-skills-golang `various` | go-standards text (proposed) | NOT-STATIC | go-standards text |
+| SR-16 | Doc-only additions | samber/cc-skills-golang `various` | go-standards text | NOT-STATIC | go-standards text |
 
 ## Effective Go practices
 
@@ -377,7 +379,7 @@ outdated (audit §4).
 | EG-FN6 | Defer semantics (args evaluated at defer, LIFO) | Effective Go #defer | gocritic deferInLoop flags EG's own loop (`functions.go:97`) | ENFORCED | P1 (baseline) |
 | EG-FN7 | `defer un(trace())` idiom | Effective Go #defer | — | NOT-STATIC | — |
 | EG-FN8 | Manual read loop | Effective Go #defer | os.ReadFile | DECLINED | — |
-| EG-D1 | Make the zero value useful | Effective Go #allocation_new | go-standards §5.4 (proposed): make the zero value useful | NOT-STATIC | — |
+| EG-D1 | Make the zero value useful | Effective Go #allocation_new | go-standards §5.4: make the zero value useful | NOT-STATIC | — |
 | EG-D2 | `new(expr)` | Effective Go #allocation_new | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143; composite-literal initializers as `&T{…}` and `var x T; &x` as `new(T)`, follow-up D2); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) | ENFORCED | P7 |
 | EG-D3 | Composite literal over `new` + assignments | Effective Go #composite_literals | tricorder `initstyle` (protobuf messages excepted) | ENFORCED | P5 |
 | EG-D4 | Returning the address of a local is fine | Effective Go #composite_literals | — | NOT-STATIC | — |
@@ -454,7 +456,7 @@ outdated (audit §4).
 | EG-ER7 | Panic in init if setup fails | Effective Go #panic | #1 | DECLINED | — |
 | EG-ER8 | Recover in server goroutines | Effective Go #recover | #4 | DECLINED | — |
 | EG-ER9 | recover only works in a defer | Effective Go #recover | revive `defer` (D37) | ENFORCED | P1 (baseline) |
-| EG-ER10 | Internal panic → error; never expose panics | Effective Go #recover | go-standards §4.5 (proposed): internal panic → error, never exposed (D36) | NOT-STATIC | — |
+| EG-ER10 | Internal panic → error; never expose panics | Effective Go #recover | go-standards §4.5: internal panic → error, never exposed (D36) | NOT-STATIC | — |
 | EG-ER11 | Re-panic via unchecked assertion | Effective Go #recover | #7 | DECLINED | — |
 | EG-ER12 | A method named `error` is fine | Effective Go #recover | — | NOT-STATIC | — |
 | EG-W1 | `flag` globals in main | Effective Go #web_server | §6 Cobra; gochecknoglobals is excluded under `cmd/` | NOT-STATIC | — |

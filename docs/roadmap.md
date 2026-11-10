@@ -368,6 +368,11 @@ Dropped as stated; the researched replacement was confirmed by Fable (evidence i
 
 ## Maintenance (every phase)
 
+- **The standards are canonical in this repository** (`docs/standards/`, jacaudi 2026-11-09):
+  `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
+  `snippets/`. Edit them here, in the same commit as the rule or config change that follows from
+  the edit. `~/.config/reference/` holds an installed copy for tools outside the repo; refresh it
+  with `cp docs/standards/*.md ~/.config/reference/` after a standards change.
 - **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the `go.mod`
   `x/tools` pin and the constants in `pins_test.go` together. Then re-run the modernize-overlap
   check (Phase 4, D150) and `task e2e`.
