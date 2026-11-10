@@ -9,8 +9,9 @@ slice runs in its own session and merges locally into `main`.
 
 **Where things stand (2026-11-09):** Phases 1–6 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
 5dg-a and 5dg-b; Phase 6 shipped the `tricorder-module` command, tagged `v0.5.0` after the final
-review). The repo-structure checker and fleet integration have not started. `RULES.md` lists every
-rule `All()` and `modrules.All()` hold.
+review). On 2026-11-09 every follow-up and the repo-structure checker went through the decision
+flow; the outcome is the Phase 7 slice plan under Follow-ups. Fleet integration is deferred.
+`RULES.md` lists every rule `All()` and `modrules.All()` hold.
 
 **How to pick up a phase or slice:**
 1. Read this file and the phase's design.
@@ -208,51 +209,63 @@ Kept off the list because existing linters cover them: test helpers calling `t.H
 
 ### Separate sub-project: repo-structure checker
 
-These rules are not go/analysis rules, so they need a separate command or CI step. Not yet
-designed.
-- no `pkg/`;
-- `cmd/<bin>/main.go`;
-- `examples/<name>/` as `package main` inside the main module, with a README (D24);
-- lowercase `taskfile.yml` + `.taskfiles/` per the github-actions-align contract (`task ci`;
-  D11);
-- `.golangci.yml` at the repo root;
-- README section order (go-standards §11.1);
-- no `vendor/`;
-- `go mod tidy -diff` is clean;
-- `govulncheck` passes;
-- no cgo (`go list -f '{{.CgoFiles}}'`; depguard cannot do this, verified; RULES.md GS-36);
-- a cross-compile matrix;
-- `testdata/fuzz` committed.
+**Decided 2026-11-09** through the decision flow
+([`research/2026-11-09-followups/decisions.md`](research/2026-11-09-followups/decisions.md), group A,
+evidence in `A.md`). Every check has a go-standards section behind it (step 2) or Go-team practice
+(step 1); none was dropped. Package-shaped checks become `tricorder-module` rules (D234 left room for
+them); file, git and toolchain checks become tasks in go-tricorder's own `.taskfiles/`, and reach the
+fleet templates with fleet integration. Slice 7e below builds them.
+- **`tricorder-module` rules:** no `pkg/` path element (`pkgdir`, §2); every released binary at
+  `cmd/<bin>/` with a `main.go` (`cmdlayout`, §2 and §6, sharing `versionvars`' exemption list);
+  `examples/<name>/` as `package main` with a README and no nested `go.mod` (`examplelayout`, §2,
+  §11.4, D24).
+- **Tasks:** the taskfile contract checked with `git ls-files` (APFS is case-insensitive; D11);
+  `-c .golangci.yml` on the lint and fmt commands, so a missing config fails instead of falling back
+  to defaults (§8.5); no tracked `vendor/` (§10); no cgo, by `CGO_ENABLED=1 go list -deps` for linux
+  and darwin with a per-repo allowlist, because `go list -f '{{.CgoFiles}}'` misses cgo under
+  `CGO_ENABLED=0`, in other-GOOS files and in dependencies (§9.3, GS-36); a four-target
+  `CGO_ENABLED=0` cross-compile of `./...` (§9.4); fuzz corpora under `testdata/fuzz` neither ignored
+  nor left untracked (§8.6; the directory exists only after a fuzz failure).
+- **README section order (§11.1, jacaudi 2026-11-09):** markdownlint MD043 on `README.md`, lenient:
+  case-insensitive, other sections allowed between the required ones, `## Examples` required only
+  when `examples/` exists. No sampled README complies today; go-tricorder's is rewritten in 7e, the
+  fleet's with fleet integration.
+- **Already enforced:** `go mod tidy -diff` (`tidy:check`) and `govulncheck` (`vuln`); they gain
+  RULES.md GS rows only.
 
 ### Fleet integration
 
-Make tricorder the lint gate that `github-actions-align` rolls out. Its templates live at
-`~/.claude/skills/github-actions-align/templates/`, which is not a git repo, so these changes are
-tracked here rather than as issues.
-
-- **First, publish the release.** Tags `v0.1.0`–`v0.4.0` exist; `v0.5.0` follows the Phase 6
-  merge, and pushing `main` and the tag waits for jacaudi. Then run the live consumer test of
-  `config/custom-gcl.yml` that Phase 1 could only check statically (design §2).
-- **Consumer lint cache:** a consumer that pins tricorder by `version:` without `path:` gets no
-  plugin hash in golangci-lint's cache salt at all (from reading the source, not tested), so its
-  lint cache must be cleared on every tricorder upgrade (D171).
-- **`templates/taskfiles/go.yml`:** adopt go-tricorder's D25 deviation: `lint` depends on a
-  `gcl:build` task (`golangci-lint custom` with `sources:`/`generates:`) and runs
-  `bin/custom-gcl run`; `fmt`/`fmt:check` run through `bin/custom-gcl fmt`, so one golangci-lint
-  version is used.
+**Deferred by jacaudi (2026-11-09, follow-up B6).** `tricorder-module` runs only in go-tricorder for
+now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
+- **Access:** `github.com/jacaudi/tricorder` is a private repository, so consumers' `golangci-lint
+  custom` (the plugin) and `go run …/cmd/tricorder-module@vX` need `GOPRIVATE` and a read credential
+  in every CI, plus Renovate host rules — or the repository made public. Undecided.
+- **Renovate:** a bare `go run …@vX` line in a taskfile is not bumped (verified, Renovate 44.7.1).
+  Use an annotated `TRICORDER_VERSION` var plus a taskfile regex custom manager in
+  jacaudi/renovate-config. The fleet's existing `# renovate:` annotations are not extracted under
+  the shared presets either.
+- **Release:** published. `v0.1.0`–`v0.5.0` are on origin (`v0.5.0` pushed 2026-11-09). The live
+  consumer test of `config/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
+  still to run.
+- **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned plugin
+  (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade
+  once the pin moves to v2.15.0. A `path:` plugin still hits the subdirectory defect D171 works
+  around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
+- **`templates/taskfiles/go.yml`:** adopt go-tricorder's D25 deviation (`lint` through `gcl:build`
+  and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder-module`
+  line with the tags derived from `run.build-tags` (B1b), and the repo-structure tasks (slice 7e).
+  Its `build` task should set `CGO_ENABLED=0` (§9.3).
 - **`templates/lint/.golangci.yml`:** replace it with, or generate it from, go-tricorder's
   `config/golangci.yml`, so the fleet has one baseline and not two (D12). Add
   `templates/.custom-gcl.yml`.
-- **`templates/actions/setup/action.yml`:**
-  - its golangci-lint pin is 2.12.2; align it with the tricorder pin (v2.14.0), keeping the
-    `# renovate:` annotation;
-  - confirm that git and network access are available to `golangci-lint custom` in CI;
-  - cache `bin/custom-gcl` keyed on `.custom-gcl.yml` plus the plugin version.
-- **`templates/ignore/gitignore.base` drift:** the template commits `.worktrees/` to
-  `.gitignore`, while feature-workflow keeps it in `.git/info/exclude`. Reconcile the template.
-- **Decide:** whether CI builds the custom binary per repo (simple, about 13 s cold and 7 s warm
-  locally) or downloads a prebuilt `custom-gcl` released by go-tricorder
-  (faster, but adds a release pipeline).
+- **`templates/actions/setup/action.yml`:** align its golangci-lint pin (2.12.2) with tricorder's,
+  keeping the `# renovate:` annotation; confirm git and network access for `golangci-lint custom` in
+  CI; cache `bin/custom-gcl` keyed on `.custom-gcl.yml` plus the plugin version.
+- **`templates/ignore/gitignore.base` drift:** the template commits `.worktrees/` to `.gitignore`,
+  while feature-workflow keeps it in `.git/info/exclude`. Reconcile the template.
+- **READMEs:** stormglass, fleet-cli and diyddns rewritten to §11.1's order (A6).
+- **Decide:** whether CI builds the custom binary per repo (about 13 s cold and 7 s warm locally) or
+  downloads a prebuilt `custom-gcl` released by go-tricorder (faster, but adds a release pipeline).
 
 ### Standards-vs-canon conflicts
 
@@ -271,119 +284,85 @@ settled (D21–D24). Every conflict found in the same audit is now settled too:
 
 ---
 
-## Follow-ups (unscheduled)
+## Follow-ups: decided 2026-11-09
 
-Each was checked against the code on 2026-10-17, the slice-5c items on 2026-11-05, the slice-5dg-a
-items on 2026-11-07, the slice-5dg-b items on 2026-11-08, and still applies.
+Every unscheduled follow-up (and the repo-structure checker's checks) went through jacaudi's decision
+flow ([`research/2026-11-08-decision-flow.svg`](research/2026-11-08-decision-flow.svg)): an Opus agent per
+group researched each item and quoted its primary sources, and every step-3 item, plus two
+cross-checks, was re-verified from step 1 by Fable, briefed cold; all confirmed. The decision table is
+[`research/2026-11-09-followups/decisions.md`](research/2026-11-09-followups/decisions.md); the evidence
+per item is in `A.md`–`F.md` there, the verifications in `verify-*-result.md`. IDs below are the table's.
 
-**Module-wide analysis (Phase 6 design, 2026-11-08):**
-- `tricorder-module` per-repo tuning: if disabling rules becomes common across the fleet, read
-  tricorder's settings block and `run.build-tags` from the repo's existing `.golangci.yml`
-  instead of `--disable`/`--tags` flags (D239).
-- Enable iface `unexported` (an unexported interface in an exported signature) in the baseline,
-  after measuring its churn on the D58 corpora (D241).
-- A configured canonical alias map for UP-21 (importas or Kubernetes `hack/.import-aliases`
-  style), when a fleet module imports versioned paths that need one (D243).
-- Baseline config `errcheck.exclude-functions: [errors.AsType]`, which removes the one
-  `//nolint:errcheck` in `cmd/tricorder-module/main.go` (a config change, fleet-wide).
-- `TestGoModPins` asserts the three direct requires but not the indirect `pflag` and `mousetrap`
-  pins (D250), so a `pflag` bump beyond golangci-lint's would pass.
-- Fleet integration of `tricorder-module`: its `go run …@vX` line in the fleet taskfile template
-  (D247), and whether Renovate bumps a version in that line.
+### Phase 7: follow-up slices (proposed)
 
-**Naming, imports and docs (slice 5dg-b):**
-- A data-driven `pkgname` that reports a package whose name its importers shadow (D206); UP-17
-  ships as a revive `package-naming` denylist.
-- Baseline duplicate pairs: gocritic `importShadow` with revive `import-shadowing`, revive
-  `receiver-naming` with ST1006, revive `var-naming` with ST1003 (evidence pack §7).
-- `timeunit.lastWord` splits camel-case words by hand; `nameident.Words` now holds that knowledge.
-- `ptrparam` spells `!Foreign && !Local` where `ifaceident.Fixed` now exists.
-- `namerepeat.receiverNames` repeats `recvname.namedType`'s receiver-type steps (two copies;
-  extract at a third).
-- `ifaceident`'s generic-interface matching binds type parameters without checking their
-  constraints (it can only lose reports, in contrived code).
-- `blankimport`: revive `blank-imports` skips an uncommented blank import that follows another, so
-  in a group whose first blank import is commented the rest surface only after it is moved.
+Each slice starts with a short design addendum (D152) that takes the table's decisions as settled
+and fixes shapes, messages, tests and golden lines. Order: 7a and 7b first (7b's helpers are used by 7c
+and 7d); 7e is independent.
 
-**Tests, declarations and control flow (slice 5dg-a):**
-- `linebreak`: an `if`/`for`/`switch` header broken only inside a call's arguments
-  (`if err := rows.Scan(\n…); err != nil`) is treated as a call site and not reported. Google's
-  "an if statement should not be line broken" can be read to cover it; that reading adds about
-  100 corpus lines (1/7/7 production, 17/7/62 tests) and needs jacaudi's decision.
-- `subtestname`: a `tt := tt` copy is not resolved, so names read through it are not checked.
-- `emptyslice` and `fieldcompare` each carry a small `identExprs` adapter; extract it at a third
-  copy.
+- **7a — baseline config and docs (no analyzer code).**
+  - iface `unexported` (B2): enable it, exclude `_test.go`, add a GS row and the §12/D240 carve-out
+    (an interface in an exported signature is not a single-use export; go-standards §1 wins).
+    Churn 0/10/0, self 0.
+  - errcheck `exclude-functions: [errors.AsType]` and drop the `//nolint:errcheck` in
+    `cmd/tricorder-module` (B4); delete the line on the golangci-lint v2.15.0 bump.
+  - Duplicate pairs: `-ST1006` (revive receiver-naming covers it; C2a); `-ST1003` with its five extra
+    initialisms moved into revive var-naming (C2c, its own commit, golden −14); gocritic
+    `importShadow` and revive `import-shadowing` kept as complementary and documented (C2b).
+  - revive `forbidden-call-in-wg-go` (E1).
+  - `--tags` derived from `run.build-tags` with yq in `.taskfiles/go.yml`, replacing the hand-sync
+    guard test (B1b); `TestGoModPins` asserts all seven requires exactly (B5).
+  - Docs: the 5c addendum §5.8 erratum (F4); RULES.md GS-76 (copyloopvar is not enabled); Doc
+    rewordings — `timeunit` unit-bearing types are reported on purpose (F12), `printfstyle`'s local
+    func-literal wrapper miss (F2), `ctxerr` and consumer-site interfaces (E9b), `ptrparam`'s reason
+    not to use `ifaceident.Fixed` (C4), `subtestname` defers `tt := tt` to `forvar` (C9).
+- **7b — shared helpers (DRY tier A).**
+  - `typeident.ReceiverBase` for the seven receiver-base-type copies (C5); fixes `refrecv`'s miss and
+    a `ptrstringer` false positive on `type P = *T`.
+  - One spawner matcher and `objident.FuncDecls` (E2; `nogoinctor` gains `TryGo`, `gofatal` gains
+    `time.AfterFunc`).
+  - `exprident.Callee` for the four callee namers (F5); `timeunit` uses `nameident.Words` (C3).
+  - `ifaceident` validates bound type parameters against their constraints (C6).
+- **7c — idioms, errors and imports analyzers.**
+  - `clearloop` arrays, `clear(a[:])` (D1); `newval` composite-literal and `var x T` forms (D2), keyed
+    literals and case/select bodies (D3); D132's fixes for `clearloop` maps and `sliceindex` (D4);
+    drop the shadowed-package gates in `cmpor`, `oncefunc`, `sortedkeys` (D5).
+  - `mustcall` at package level (D8), then the gochecknoglobals `source:` exclusion for `Must*`
+    initializers (D6); `libloglevel` takes over forbidigo's slog patterns (D7).
+  - `blankimport` past revive's grouped-import skip (C7); `linebreak` reports headers broken inside
+    a call's arguments (C8: back to D218's text, reversing the 5dg-a §9a narrowing; about 91 corpus
+    lines, the fleet fix in its own commit).
+- **7d — concurrency and types/fmt analyzers.**
+  - `lockdefer`: `select` releases, labeled `Lock`, restore re-Locks (E3); `t.Fatal`/`Goexit` exits
+    (E4). `nocopy`: interface parameters outside print calls (E5); type-parameter slices (E6).
+  - `ctxerr`: for a function the package starts with `go`, the message names zero-value
+    `errgroup.Group.Go` (E8; amends D181 under go-standards §13).
+  - `ptrstringer` nested operands and slog attributes (F1); `printfstyle` cross-package e2e fixture
+    (F3) and Sprintf-like wrappers (F6); `timeunit` module-path fact for nested modules (F9);
+    `blankvar` side-effect clause (F10) and file-qualified zero values (F11); then the deferred 5c
+    fixtures (F7) and `ptrparam`'s generic-interface fixture (F8).
+- **7e — repo-structure checks in go-tricorder.** The repo-structure checker section above:
+  `pkgdir`, `cmdlayout`, `examplelayout` and `pkgname` (C1, importer-shadowed package names) as
+  `tricorder-module` rules; the taskfile, vendor, cgo, cross-compile, fuzz-corpus and README-order
+  tasks; go-tricorder's README rewritten to §11.1.
 
-**Modern idioms (Phase 4):**
-- `clearloop`: `clear(a[:])` for arrays (D144); `stmtident`'s index loops accept slices only.
-- `newval`: the composite-literal form (`x := T{…}; f(&x)` → `&T{…}`) and `var x T; … &x` →
-  `new(T)` (D143).
-- `newval`: a non-constant initializer holding a keyed composite literal (`x := f(T{A: 1})`),
-  whose field keys fail condition 5's scope lookup; and declarations in `case` and `select`
-  clause bodies, which are never reported (`newval` only searches block statements).
-- D132's fix candidates: `clear(m)` for maps whose key type cannot hold NaN, and `slices.Index`.
-  Only `newval` offers a fix today.
-- `objident.PackageAt` for the five slice-4a rules that name `slices`, `maps` or `bytes`
-  (`sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc`, `appendclone`); only `cmpor`,
-  `oncefunc` and `sortedkeys` use it.
+### Resolved without new work
 
-**Errors and config (slice 5a):**
-- A tricorder replacement for `gochecknoglobals` that knows `Must*` initializers, so a hoisted
-  `template.Must(...)` needs no `//nolint:gochecknoglobals` (D178).
-- Folding forbidigo's slog patterns into `libloglevel` (D179).
-- `mustcall`: report a package-level `template.Must(template.ParseFiles(…))` in library code (the
-  hoisted file read); `mustcall` checks function bodies only.
-- golangci-lint's cache-salt defect: `golangci-lint custom`'s version hash ignores
-  subdirectories (`pkg/commands/internal/dirhash.go:62`; D171). Worked around locally, not
-  reported upstream (jacaudi, 2026-10-16); filing it needs jacaudi's explicit permission.
+Dropped as stated; the researched replacement was confirmed by Fable (evidence in the table).
+- B1a `--disable` stays a flag (reopen if two fleet repos carry the same `--disable`). B3 no
+  baseline alias map (only `pb` is mandated; a repo adds importas entries if it wants fixed names).
+- D5 replaced by "report always" (7c). E7 no cancellation-inspector exemption (D153 nolint route).
+  E8 replaced by the errgroup message (7d). E9a already shipped (6a44193). E9b, F2, F12, C4, C9:
+  doc lines only (7a). C2b: both linters kept (7a).
 
-**Concurrency (slice 5b):**
-- Enable revive `forbidden-call-in-wg-go` (parked by the slice 5b recon).
-- Shared names: `gofatal` and `nogoinctor` each spell the `WaitGroup.Go`/`errgroup` method names,
-  and `golife` and `mainexit` borrow `cobraident.FuncDecls`. Give both one neutral home.
-- `lockdefer`: recognize a `select` whose every clause unlocks, and a labeled `Lock`; stop
-  reporting the re-`Lock` of an unlock-before-blocking loop (`mu.Unlock(); c.Wait(); mu.Lock()`),
-  which D180 cites as Go canon.
-- `lockdefer`: `t.Fatal`, `t.FailNow` and `runtime.Goexit` are not counted as exits (design
-  §7.1's exit list is closed).
-- `nocopy`: copies boxed into an interface parameter (`fmt.Println(*b)`) are not reported.
-- `nocopy`: a range over a type-parameter slice (`S ~[]bytes.Buffer`) is missed: `rangeValue`
-  switches on the constraint's underlying interface.
-- `ctxerr`: functions whose job is to inspect cancellation (`context.Cause` classifiers) get the
-  cancellation message; consider exempting them.
-- `ctxerr`: skip a declaration started with `go` and never called synchronously in non-test
-  files (narrows design §7.9).
-- `ifaceident.Foreign` misses, which `ctxerr` reports as false positives: a method implementing
-  an imported generic interface (`types.Identical` compares it with the uninstantiated `T`), and
-  an interface declared by a consumer the implementor does not import.
+### Deferred by jacaudi (2026-11-09)
 
-**Types and fmt (slice 5c):**
-- `ptrstringer`: operands nested in slices, maps or structs, and `slog` attributes, are not
-  checked (addendum §2).
-- `printfstyle`: a tricorder wrapper fact, in the style of `typednilerr`'s, if
-  `printf.Result.Kind`'s coverage of wrappers proves short.
-- `printfstyle`: `Result.Kind` on a wrapper declared in another package is proven under
-  analysistest only; no e2e fixture calls one through `bin/custom-gcl`.
-- Erratum: addendum §5.8's "(as go/doc reads it)" one-spec rule contradicts go/doc
-  (reader.go:374-377, 619-636); `typealias` and `testdouble` follow go/doc.
-- Shared callee text: `printfstyle`, `ptrstringer` and `ctxerr` each name a callee for their
-  messages (`check` in `printfstyle` and `ptrstringer`, `callee` in `ctxerr`, which differs on
-  a long selector); one `exprident` helper could serve all three, but it changes a shipped
-  message.
-- `printfstyle`: D191 exempts `fmt.Sprintf` and `fmt.Appendf` by name, so a Sprintf-like wrapper
-  (a helper that returns the formatted string) is still reported; narrowing it needs a rule for
-  what makes a wrapper Sprintf-like.
-- Coverage fixtures the slice-5c task reviews asked for and the final review deferred: the
-  untested shapes of Tasks 3.3, 4.2, 6.2, 7.4, 10.2 and 10.3.
-- `ptrparam`: `ifaceident.Local` is not tested against generic interface methods.
-- `timeunit`: a nested module's same-module declaration is not covered by a test (spec-level
-  question, for jacaudi).
-- `blankvar`: the `var _ I = f()` advice drops `f`'s side effect (spec-level question, for
-  jacaudi).
-- `blankvar`: the suggested zero value names a type from another package by its import path
-  (`types.RelativeTo`), which is not valid Go source.
-- `timeunit`: a field whose defined type carries the unit (`type Seconds int`) is still
-  reported; only the declaration's own name is checked.
+- Fleet integration of `tricorder-module` (B6); see Fleet integration above.
+- Filing the golangci-lint `dirhash.go` cache-salt defect upstream (D9): kept not reported.
+
+### Triggers
+
+- `identExprs` (emptyslice, fieldcompare): extract at a third copy, if the extraction gate still
+  holds (C10).
 
 ---
 
