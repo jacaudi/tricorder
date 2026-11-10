@@ -146,6 +146,16 @@ linters:
       # errcheck covers unhandled errors, and better (fleet floor).
       excludes:
         - G104
+      config:
+        # GS-54 (§15 "No secrets in code or config files"): the default entropy gate inverts the
+        # check, because zxcvbn scores the typical weak literal (hunter2hunter2) far below a header
+        # name like X-Auth-Token, so `var Password = "..."` passes and GITHUB_TOKEN is flagged.
+        # Without the gate, a name that ends in a secret word reports any string assigned to it;
+        # the exclusion rule below drops the comparisons to "" that this would also report.
+        # Value patterns (cloud keys, private key blocks) are checked either way.
+        G101:
+          ignore_entropy: true
+          pattern: "(?i)(passwd|password|passphrase|pwd|secret|apikey|api_key|token|bearer|credentials?)s?$"
 
     # go-standards §3, §4.4, §11.2, §13; fleet floor rules first.
     revive:
@@ -361,6 +371,16 @@ linters:
           deny:
             - pkg: reflect
               desc: no reflection-driven config injection (go-standards §5.4)
+            # GS-17: struct-tag config libraries are reflection-driven injection too; config is loaded
+            # and validated in cmd/ run() (go-standards §5.4, §15.3). viper is denied below.
+            - pkg: github.com/kelseyhightower/envconfig
+              desc: no struct-tag config injection; load config in cmd/ and pass it down (go-standards §5.4, §15.3)
+            - pkg: github.com/caarlos0/env
+              desc: no struct-tag config injection; load config in cmd/ and pass it down (go-standards §5.4, §15.3)
+            - pkg: github.com/go-viper/mapstructure
+              desc: no struct-tag config injection; load config in cmd/ and pass it down (go-standards §5.4, §15.3)
+            - pkg: github.com/mitchellh/mapstructure
+              desc: no struct-tag config injection; load config in cmd/ and pass it down (go-standards §5.4, §15.3)
         cli-config-in-cmd-only:
           files:
             - "!$test"
@@ -402,6 +422,10 @@ linters:
           msg: "use errors.Is(err, fs.ErrNotExist) etc. (Effective Go #blank_assign)"
         - pattern: ^http\.(Handle|HandleFunc)$
           msg: "use an explicit http.ServeMux (Effective Go #web_server)"
+        # GS-55 (§15 "TLS for all network communication"): analyze-types names a method as
+        # <package>.<Type>.<Method>, so the server method is http.Server.ListenAndServe.
+        - pattern: ^(http\.(ListenAndServe|Server\.ListenAndServe)|grpc\.WithInsecure|insecure\.NewCredentials)$
+          msg: "plaintext listener or transport; serve TLS, or justify the opt-out with //nolint:forbidigo // <why> (go-standards §15)"
         # UP-64 (U#use-gouberorgatomic): modernize atomictypes skips exported fields; this catches the calls.
         - pattern: ^atomic\.(Add|And|Or|Load|Store|Swap|CompareAndSwap)(Int32|Int64|Uint32|Uint64|Uintptr)$
           msg: use the typed atomics such as atomic.Int64 (U#use-gouberorgatomic)
@@ -440,6 +464,12 @@ linters:
         linters:
           - forbidigo
         text: must not log at Info
+      # deviation: G101 without its entropy gate (GS-54, go-standards §15) reports `token == ""` and
+      # `password != ""`; an empty string is the absence of a secret. Matched on the line's source.
+      - linters:
+          - gosec
+        text: "^G101: "
+        source: (==|!=) ""
       # deviation: tests may use package-level fixtures and banned helpers.
       - path: _test\.go
         linters:

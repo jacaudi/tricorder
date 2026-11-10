@@ -546,3 +546,31 @@ func TestLineDiff(t *testing.T) {
 		})
 	}
 }
+
+// TestBaselineFlagsConfigLibrariesPlaintextAndSecrets pins the config-only rules
+// GS-17 (struct-tag config libraries outside cmd/ and tests), GS-55 (plaintext
+// listener or transport) and GS-54 (G101 on `var Password = "..."`), each with
+// its control: cmd/ and test imports, TLS, a justified opt-out, a comparison
+// with "" and a plain string stay quiet.
+func TestBaselineFlagsConfigLibrariesPlaintextAndSecrets(t *testing.T) {
+	out := lintDir(t, copyModule(t, "baseline"), repoPath(t, "config", "golangci.yml"), "--enable-only", "depguard,forbidigo,gosec")
+	if out.exit != 1 {
+		t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	got := ruleLines(out.report, "")
+	want := []string{
+		"depguard libcfg/libcfg.go:5",
+		"depguard libcfg/libcfg.go:6",
+		"depguard libcfg/libcfg.go:7",
+		"depguard libcfg/libcfg.go:8",
+		"forbidigo plaintext.go:14",
+		"forbidigo plaintext.go:18",
+		"forbidigo plaintext.go:35",
+		"forbidigo plaintext.go:35",
+		"gosec/G101 secrets.go:4",
+		"gosec/G114 plaintext.go:14",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

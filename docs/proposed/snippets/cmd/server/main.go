@@ -62,7 +62,7 @@ func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context
 	errCh := make(chan error, 1)
 	go func() {
 		logger.InfoContext(ctx, "server starting", "addr", srv.Addr)
-		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) { //nolint:forbidigo // TLS terminates at the ingress; the shutdown sequence is transport-agnostic
 			errCh <- err
 		}
 		close(errCh)
