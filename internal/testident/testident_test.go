@@ -256,3 +256,32 @@ func TestIsDoublePackage(t *testing.T) {
 		})
 	}
 }
+
+func TestIsTestName(t *testing.T) {
+	tests := []struct {
+		name   string
+		fn     string
+		prefix string
+		want   bool
+	}{
+		{"prefix-alone", "Test", "Test", true},
+		{"upper-after-prefix", "TestFoo", "Test", true},
+		{"underscore-after-prefix", "Test_foo", "Test", true},
+		{"digit-after-prefix", "Test1", "Test", true},
+		{"non-ASCII-upper-after-prefix", "TestÉtoile", "Test", true},
+		{"lower-after-prefix", "Testfoo", "Test", false},
+		{"non-ASCII-lower-after-prefix", "Testétoile", "Test", false},
+		{"other-prefix", "BenchmarkFoo", "Test", false},
+		{"benchmark", "BenchmarkFoo", "Benchmark", true},
+		{"fuzz-lower", "Fuzzy", "Fuzz", false},
+		{"prefix-case-sensitive", "testFoo", "Test", false},
+		{"empty", "", "Test", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsTestName(tt.fn, tt.prefix); got != tt.want {
+				t.Errorf("IsTestName(%q, %q) = %v, want %v", tt.fn, tt.prefix, got, tt.want)
+			}
+		})
+	}
+}

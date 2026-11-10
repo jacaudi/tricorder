@@ -2,13 +2,11 @@ package examplefile
 
 import (
 	"go/ast"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/testident"
 )
 
 // prefix starts the name of an example function.
@@ -52,13 +50,5 @@ func isExample(fn *ast.FuncDecl) bool {
 	if len(fn.Type.Params.List) != 0 || fn.Type.Results != nil && len(fn.Type.Results.List) != 0 {
 		return false
 	}
-	rest, ok := strings.CutPrefix(fn.Name.Name, prefix)
-	if !ok {
-		return false
-	}
-	if rest == "" {
-		return true
-	}
-	r, _ := utf8.DecodeRuneInString(rest)
-	return !unicode.IsLower(r)
+	return testident.IsTestName(fn.Name.Name, prefix)
 }

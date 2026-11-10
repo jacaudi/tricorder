@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/types"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/tools/go/types/typeutil"
 
@@ -176,4 +178,17 @@ func testifyStops(fn *types.Func) bool {
 // letters, such as latest, matches too.
 func IsDoublePackage(name string) bool {
 	return strings.HasSuffix(name, "test")
+}
+
+// IsTestName reports whether name is a test, benchmark, fuzz or example name
+// with the given prefix (Test, Benchmark, Fuzz or Example), as go test reads
+// it: the prefix alone, or the prefix followed by a rune that is not a
+// lower-case letter (cmd/go/internal/load.isTest).
+func IsTestName(name, prefix string) bool {
+	rest, ok := strings.CutPrefix(name, prefix)
+	if !ok {
+		return false
+	}
+	r, _ := utf8.DecodeRuneInString(rest)
+	return rest == "" || !unicode.IsLower(r)
 }
