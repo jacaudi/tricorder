@@ -65,6 +65,29 @@ pass the repo's `run.build-tags`. Other flags are `--disable <rule>[,<rule>]`,
 failure, and 2 on a usage error. Suppress a finding with `//tricorder:ignore <rule> // <why>`,
 trailing, or alone on the line above; the reason is required.
 
+## Skills
+
+[`skills/`](skills/) holds go-standards' guidance as [Agent Skills](https://agentskills.io/specification),
+one directory per skill. It is the single source: the Claude Code plugin and `tricorder-mcp` both
+serve it.
+
+| Skill | What it carries |
+|---|---|
+| [`tricorder-lint`](skills/tricorder-lint/SKILL.md) | How to run the lint, read a finding, fix it, and suppress one with a reason; `references/RULES.md` |
+| [`go-standards`](skills/go-standards/SKILL.md) | An index of go-standards §1–§17; `references/` holds the standards and their two companions |
+
+The files under `skills/*/references/` are byte-for-byte copies of `RULES.md` and
+`docs/standards/*.md`. Edit the source, then run
+`go test -run TestSkillReferencesAreCurrent -update .` and commit the copies;
+`TestSkillReferencesAreCurrent` fails while they differ. `TestSkillsAreValid` holds each
+`SKILL.md` to the Agent Skills specification: the frontmatter `name` equals its directory and
+follows the name rules, `description` is 1–1024 characters, and every relative link resolves
+inside the skill directory.
+
+`skills/skills.go` is package `skills`, which embeds every skill file as `skills.FS` so that
+`tricorder-mcp` can serve them. It is a second public package beside `plugin`, deliberate because
+the skills are the product (a justified §2 variation, like `docs/standards/snippets/`).
+
 ## Development
 
 `task ci` runs everything CI runs: format, tidy, lint through `bin/custom-gcl`, govulncheck,
@@ -74,8 +97,8 @@ govulncheck and yamllint.
 A new rule is an `internal/analyzers/<rule>/` package, one line in `All()` in
 `internal/analyzers/analyzers.go`, and its row
 in `RULES.md`, all in one commit. A module-wide rule is an `internal/modrules/<rule>/` package and
-one line in `modrules.All()` instead. The only public package is `plugin` (what golangci-lint
-imports); everything else is `internal/` (go-standards §2). `docs/standards/snippets/` holds the
+one line in `modrules.All()` instead. The public packages are `plugin` (what golangci-lint
+imports) and `skills` (the embedded skills, see Skills); everything else is `internal/` (go-standards §2). `docs/standards/snippets/` holds the
 standard's compiled reference code, kept beside the text it illustrates (a justified §2 variation). The rule's `Doc` is its description: one sentence, a blank
 line, then the detail. Both `RULES.md` generated tables come from the `Doc` titles, so run
 `go test -run TestRulesTableIsCurrent -update .` after changing one.

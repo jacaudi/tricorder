@@ -19,7 +19,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/modrules"
 )
 
-var update = flag.Bool("update", false, "rewrite the generated tables (tr-table and tm-table) in RULES.md")
+var update = flag.Bool("update", false, "rewrite the generated files: the tr-table and tm-table tables in RULES.md, and the copies under skills/*/references/")
 
 const rulesPath = "RULES.md"
 
