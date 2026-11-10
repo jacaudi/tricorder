@@ -10,7 +10,11 @@ slice runs in its own session and merges locally into `main`.
 **Where things stand (2026-11-09):** Phases 1–6 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
 5dg-a and 5dg-b; Phase 6 shipped the `tricorder-module` command, tagged `v0.5.0` after the final
 review). On 2026-11-09 every follow-up and the repo-structure checker went through the decision
-flow; the outcome is the Phase 7 slice plan under Follow-ups. Fleet integration is deferred.
+flow; the outcome is the Phase 7 slice plan under Follow-ups. Later that day the 16 open `RULES.md` rows
+were closed (GS-4, 7, 13, 16, 17, 30, 32, 40, 47, 48, 54, 55, 68, 82, 86 and EG-D2; the rules are
+`strenum`, `enumgroup`, `chainlen`, `xtestfunc`, `omitzeronum`, `onemock` and `ifaceowner`, the rest
+config and status changes), so no row is GAP or
+`unscheduled`, and Phase 7's D1–D3 shipped with them (7c below). Fleet integration is deferred.
 `RULES.md` lists every rule `All()` and `modrules.All()` hold.
 
 **How to pick up a phase or slice:**
@@ -323,8 +327,8 @@ and 7d); 7e is independent.
   - `exprident.Callee` for the four callee namers (F5); `timeunit` uses `nameident.Words` (C3).
   - `ifaceident` validates bound type parameters against their constraints (C6).
 - **7c — idioms, errors and imports analyzers.**
-  - `clearloop` arrays, `clear(a[:])` (D1); `newval` composite-literal and `var x T` forms (D2), keyed
-    literals and case/select bodies (D3); D132's fixes for `clearloop` maps and `sliceindex` (D4);
+  - Done 2026-11-09 with the 16 rows: `clearloop` arrays, `clear(a[:])` (D1); `newval` composite-literal and `var x T` forms (D2), keyed
+    literals and case/select bodies (D3). Still open: D132's fixes for `clearloop` maps and `sliceindex` (D4);
     drop the shadowed-package gates in `cmpor`, `oncefunc`, `sortedkeys` (D5).
   - `mustcall` at package level (D8), then the gochecknoglobals `source:` exclusion for `Must*`
     initializers (D6); `libloglevel` takes over forbidigo's slog patterns (D7).
@@ -363,6 +367,9 @@ Dropped as stated; the researched replacement was confirmed by Fable (evidence i
 
 - `identExprs` (emptyslice, fieldcompare): extract at a third copy, if the extraction gate still
   holds (C10).
+- A shared `modcheck` test helper for the six copies of `report` and `at` in the module-rule tests
+  (`geninst`, `ifaceowner`, `localiface`, `modalias`, `onemock`, `singleimpl`); extract it with the next
+  module rule (past the rule of three).
 
 ---
 

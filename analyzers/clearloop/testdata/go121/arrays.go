@@ -95,3 +95,25 @@ func arrayOperands(p *[4]int, pp **[4]int) {
 		(**pp)[i] = 0
 	}
 }
+
+type Empty [0]int
+
+// A zero-length array is not reported: the loop runs zero times, while
+// clear(p[:]) on a nil *[0]T panics (D135). One element is.
+func arrayZeroLength(a [0]int, p *[0]int, e Empty, pe *Empty, one [1]int) {
+	for i := range a {
+		a[i] = 0
+	}
+	for i := 0; i < len(p); i++ {
+		p[i] = 0
+	}
+	for i := range e {
+		e[i] = 0
+	}
+	for i := range pe {
+		pe[i] = 0
+	}
+	for i := range one { // want `use clear\(one\[:\]\)`
+		one[i] = 0
+	}
+}

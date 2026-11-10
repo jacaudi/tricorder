@@ -19,7 +19,6 @@ type Config struct {
 	Big     uint64        `json:"big,omitempty"`     // want `json tag on Big uses omitempty on a uint64 field`
 	Ptr     uintptr       `json:"ptr,omitempty"`     // want `json tag on Ptr uses omitempty on a uintptr field`
 	Rate    float64       `json:"rate,omitempty"`    // want `json tag on Rate uses omitempty on a float64 field`
-	Cplx    complex128    `json:"cplx,omitempty"`    // want `json tag on Cplx uses omitempty on a complex128 field`
 	Verbose Flag          `json:"verbose,omitempty"` // want `json tag on Verbose uses omitempty on a Flag field`
 	Depth   Level         `json:"depth,omitempty"`   // want `json tag on Depth uses omitempty on a Level field`
 	Ratio   Ratio         `json:"ratio,omitempty"`   // want `json tag on Ratio uses omitempty on a Ratio field`

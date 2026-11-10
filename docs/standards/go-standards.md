@@ -988,6 +988,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-10-18 | go-tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder Phase 5c addendum D197 |
 | 2026-11-06 | go-tricorder Phase 5dg: Appendix F subtest names without spaces (Appendix F) | go-tricorder Phase 5dg addendum D228 |
 | 2026-11-08 | go-tricorder Phase 6: the `tricorder-module` command and its `//tricorder:ignore` directive (§8.5) | go-tricorder Phase 6 design D232, D238 |
+| 2026-11-09 | go-tricorder finish-16: the §8.5 module-rule list grew by `onemock` and `ifaceowner`; the §13.1 `ListenAndServe` line carries `//nolint:forbidigo` with its reason (plaintext opt-out, §15); this repository's copy of the standards became canonical | go-tricorder finish-16 spec, roadmap Maintenance |
 
 ---
 ---

@@ -25,6 +25,9 @@ var Analyzer = &analysis.Analyzer{
 Loop that deletes every key of a map or zeroes every element of a slice →
 clear; of an array (or a pointer to one) → clear(a[:]) (no auto-fix)
 
+A zero-length array ([0]T, or a pointer to one) is not reported: its loop runs
+zero times, but clear(p[:]) on a nil *[0]T panics (D135).
+
 (Go 1.21)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-clearloop",
 	Run: run,
@@ -78,7 +81,7 @@ func checkSlice(pass *analysis.Pass, stmt ast.Stmt) {
 	// A value variable needs no check: s[i] = <zero> cannot use it, and an
 	// unused loop variable does not compile.
 	loop, ok := stmtident.VisitIndexLoop(info, stmt)
-	if !ok || len(loop.Body.List) != 1 {
+	if !ok || len(loop.Body.List) != 1 || loop.Array && zeroLength(info.TypeOf(loop.Slice)) {
 		return
 	}
 	assign, ok := loop.Body.List[0].(*ast.AssignStmt)
@@ -174,4 +177,14 @@ func zeroConst(v constant.Value) bool {
 		return constant.StringVal(v) == ""
 	}
 	return constant.Sign(v) == 0
+}
+
+// zeroLength reports whether t is [0]T or a pointer to one: its loop runs zero
+// times, while clear(p[:]) on a nil *[0]T panics (D135).
+func zeroLength(t types.Type) bool {
+	if p, ok := t.Underlying().(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	a, ok := t.Underlying().(*types.Array)
+	return ok && a.Len() == 0
 }

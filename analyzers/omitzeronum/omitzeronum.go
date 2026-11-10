@@ -20,13 +20,15 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a json omitempty tag on a bool or numeric field; use omitzero
 
 A struct field whose json tag has the omitempty option and whose type's
-underlying type is bool or a numeric basic type (int, uint, float and complex
+underlying type is bool or a real numeric basic type (int, uint and float
 kinds, a defined type over one, an alias of one) in a file whose Go version is
 at least 1.24 → one diagnostic per field, at the tag, asking for omitzero. For
 such a type omitempty and omitzero omit exactly the same values, the zero
 value, so the change keeps the behaviour. A type with an IsZero() bool method
 is skipped: omitzero would call it and omit what it says, not the zero value.
-A tag that already has omitzero is not reported. Struct and time.Time fields
+A complex kind is skipped: encoding/json's omitempty never omits a complex
+value, so omitzero would change the output (D135). A tag that already has
+omitzero is not reported. Struct and time.Time fields
 are modernize's omitzero; strings, slices and maps keep omitempty. Test files
 are checked too; generated files are not.
 
@@ -86,11 +88,11 @@ func names(field *ast.Field) string {
 	return strings.Join(list, ", ")
 }
 
-// isBoolOrNumber reports whether t's underlying type is bool or a numeric
-// basic type.
+// isBoolOrNumber reports whether t's underlying type is bool or a real numeric
+// basic type; a complex kind is not: omitempty never omits one.
 func isBoolOrNumber(t types.Type) bool {
 	basic, ok := t.Underlying().(*types.Basic)
-	return ok && basic.Info()&(types.IsBoolean|types.IsNumeric) != 0
+	return ok && basic.Info()&(types.IsBoolean|types.IsInteger|types.IsFloat) != 0
 }
 
 // hasIsZero reports whether t, or *t, has a method IsZero() bool.

@@ -87,3 +87,15 @@ type Malformed struct {
 	K int `:"k" json:"k,omitempty"`
 	L int `a b:"x" json:"l,omitempty"`
 }
+
+// A complex kind is not reported: encoding/json's omitempty never omits a
+// complex value, while omitzero omits a zero one, so the change would alter
+// the output.
+type Complexes struct {
+	A complex64  `json:"a,omitempty"`
+	B complex128 `json:"b,omitempty"`
+	C Cplx       `json:"c,omitempty"`
+}
+
+// Cplx is a defined complex type.
+type Cplx complex128
