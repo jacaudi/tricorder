@@ -190,8 +190,10 @@ one-package analyzer cannot judge. It sees only the files the build configuratio
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
 | <a id="tm-geninst"></a>TM-geninst | reports a generic declaration that the module instantiates with one type list only | GD#generics; D244; Phase 6 design §5.4 | tricorder-module `geninst` | ENFORCED | P6 |
+| <a id="tm-ifaceowner"></a>TM-ifaceowner | reports an exported interface declared beside its implementations that its package only returns | personal Go standards §12, CRC#interfaces; D242 | tricorder-module `ifaceowner` | ENFORCED | P7 |
 | <a id="tm-localiface"></a>TM-localiface | reports an exported interface that only its own package uses | GD#interfaces, GB#interface-ownership-and-visibility; D241, D242; Phase 6 design §5.2 | tricorder-module `localiface` | ENFORCED | P6 |
 | <a id="tm-modalias"></a>TM-modalias | reports an import path that different packages of the module rename differently | GD#import-renaming, GD#package-names; D243, D252; Phase 6 design §5.3 | tricorder-module `modalias` | ENFORCED | P6 |
+| <a id="tm-onemock"></a>TM-onemock | reports every import of a mock library in a module that imports two or more distinct mock libraries | personal Go standards §8.4 | tricorder-module `onemock` | ENFORCED | P7 |
 | <a id="tm-singleimpl"></a>TM-singleimpl | reports an exported interface that has exactly one implementation in the module | personal Go standards §12; D240, D242; Phase 6 design §5.1 | tricorder-module `singleimpl` | ENFORCED | P6 |
 
 <!-- END GENERATED: tm-table -->
@@ -235,7 +237,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-29 | `t.TempDir`; never write to the repo from tests | go-standards §8.1 | usetesting (MkdirTemp, CreateTemp, Chdir); tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms), the `os` writers it does not list (`os.Link`, `os.Truncate`, `os.Chmod`, `os.Chtimes`), `ioutil.WriteFile`, and a write before `t.Chdir` in the same function | PARTIAL | — |
 | GS-30 | Test file next to code, same package | go-standards §8.1 | — | GAP | unscheduled |
 | GS-31 | Don't mix testify and stdlib asserts in one file | go-standards §8.2 | tricorder `testifymix` | ENFORCED | P3 |
-| GS-32 | Fakes over mock libraries; one mock library | go-standards §8.4 | depguard | PARTIAL | unscheduled |
+| GS-32 | Fakes over mock libraries; one mock library | go-standards §8.4 | depguard (denies `github.com/golang/mock` and `go.uber.org/mock`); tricorder-module `onemock` (one mock library per module) — missing: whether a fake would do instead of a mock library is judgement (not static) | PARTIAL | — |
 | GS-33 | `//nolint` must name a linter and explain why | go-standards §8.5, 15 | nolintlint `require-explanation`/`require-specific` | ENFORCED | P1 (baseline) |
 | GS-34 | goleak in packages that start goroutines | go-standards §8.6 | goleak runs at test time; external test packages make it undecidable per package (D64) | NOT-STATIC | — |
 | GS-35 | `version`/`commit`/`date` vars in main | go-standards §9.2 | tricorder `versionvars` | ENFORCED | P3 |
@@ -243,7 +245,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-37 | Every exported symbol has a doc comment | go-standards §11.2 | revive `exported`, godoclint `require-doc` | ENFORCED | P1 (baseline) |
 | GS-38 | Doc comment starts with the name | go-standards §11.2 | revive, ST1020/ST1021, godoclint `start-with-name` | ENFORCED | P1 (baseline) |
 | GS-39 | Package doc exists (in `doc.go`) | go-standards §11.2 | godoclint `require-pkg-doc` and `single-pkg-doc`, revive `package-comments`, tricorder `pkgdocfile` | ENFORCED | P5 |
-| GS-40 | Interfaces defined where they're used | go-standards §12 | iface `unused`/`opaque` | PARTIAL | unscheduled |
+| GS-40 | Interfaces defined where they're used | go-standards §12 | iface `unused`/`opaque`; tricorder-module `ifaceowner` (an interface declared beside its implementations and only returned) — missing: an interface the producing package also takes as a parameter, or one implemented across packages, is a judgement about who the consumer is (not static) | PARTIAL | — |
 | GS-41 | ≤ 5 methods per interface | go-standards §12 | interfacebloat `max:5` | ENFORCED | P1 (baseline) |
 | GS-42 | Accept interfaces, return structs | go-standards §12 | ireturn | ENFORCED | P1 (baseline) |
 | GS-43 | No exported interface with a single implementation in the module | go-standards §12 | tricorder-module `singleimpl` | ENFORCED | P6 |

@@ -3,8 +3,10 @@ package modrules
 import (
 	"github.com/jacaudi/tricorder/internal/modcheck"
 	"github.com/jacaudi/tricorder/internal/modrules/geninst"
+	"github.com/jacaudi/tricorder/internal/modrules/ifaceowner"
 	"github.com/jacaudi/tricorder/internal/modrules/localiface"
 	"github.com/jacaudi/tricorder/internal/modrules/modalias"
+	"github.com/jacaudi/tricorder/internal/modrules/onemock"
 	"github.com/jacaudi/tricorder/internal/modrules/singleimpl"
 )
 
@@ -13,8 +15,10 @@ import (
 func All() []modcheck.Rule {
 	return []modcheck.Rule{
 		geninst.New(),
+		ifaceowner.New(),
 		localiface.New(),
 		modalias.New(),
+		onemock.New(),
 		singleimpl.New(),
 	}
 }
