@@ -563,14 +563,18 @@ func TestBaselineFlagsConfigLibrariesPlaintextAndSecrets(t *testing.T) {
 		"depguard libcfg/libcfg.go:6",
 		"depguard libcfg/libcfg.go:7",
 		"depguard libcfg/libcfg.go:8",
-		"forbidigo plaintext.go:14",
-		"forbidigo plaintext.go:18",
-		"forbidigo plaintext.go:35",
-		"forbidigo plaintext.go:35",
+		"forbidigo plaintext.go:15",
+		"forbidigo plaintext.go:19",
+		"forbidigo plaintext.go:36",
+		"forbidigo plaintext.go:36",
+		"forbidigo plaintext.go:41",
+		"forbidigo plaintext.go:45",
 		"gosec/G101 secrets.go:39",
 		"gosec/G101 secrets.go:4",
 		"gosec/G101 secrets.go:42",
-		"gosec/G114 plaintext.go:14",
+		"gosec/G114 plaintext.go:15",
+		"gosec/G114 plaintext.go:41",
+		"gosec/G114 plaintext.go:50",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
