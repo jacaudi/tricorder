@@ -20,7 +20,7 @@ func IsCommand(t types.Type) bool {
 
 // IsHandlerField reports whether name is a cobra.Command field that holds a
 // handler function.
-func IsHandlerField(name string) bool {
+func IsHandlerField(name string) bool { //nolint:tricorder // strenum: name is a field name read from source, matched against cobra.Command's handler fields
 	switch name {
 	case
 		"Run", "RunE",

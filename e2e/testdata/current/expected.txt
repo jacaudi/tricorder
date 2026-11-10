@@ -98,6 +98,7 @@ sortedkeys: sortedkeys.go:8
 sprintfbytes: gated.go:11
 sprintfbytes: gated.go:15
 srvtimeout: srvtimeout.go:5
+strenum: strenum.go:4
 strenumcodec: strenumcodec.go:12
 subtestname: subtestname_test.go:6
 tablerow: tablerow_test.go:12

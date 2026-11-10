@@ -161,6 +161,7 @@ overwrites them.
 | <a id="tr-sortedkeys"></a>TR-sortedkeys | reports a loop that collects map keys or values; use slices.Collect or slices.Sorted with maps.Keys or maps.Values | modern-go-guidelines Go 1.23; D132, D140; Phase 4 design §6.3 | tricorder `sortedkeys` | ENFORCED | P4 |
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | suggests fmt.Appendf over []byte(fmt.Sprintf(...)) and append(b, fmt.Sprintf(...)...) | modern-go-guidelines Go 1.19; D7, D34, D141; design §6.10; Phase 4 design §7.1 | tricorder `sprintfbytes` | ENFORCED | P1 |
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | reports an http.Server literal that does not set all four timeouts, or sets one to zero or less | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
+| <a id="tr-strenum"></a>TR-strenum | reports an exported function whose string parameter is compared with fixed strings | go-standards §4.1 | tricorder `strenum` | ENFORCED | P7 |
 | <a id="tr-strenumcodec"></a>TR-strenumcodec | reports a string enum that declares MarshalJSON, MarshalText or UnmarshalJSON | go-standards §4.3; D71, D92; Phase 3 design §5.3 | tricorder `strenumcodec` | ENFORCED | P3 |
 | <a id="tr-subtestname"></a>TR-subtestname | reports a t.Run or b.Run subtest name with a space, a slash or a non-printing character | GD#subtest-names, TC#choose-human-readable-subtest-names; D167, D228; Phase 5dg addendum §5.1 | tricorder `subtestname` | ENFORCED | P5 |
 | <a id="tr-tablerow"></a>TR-tablerow | reports a table-driven test that identifies its rows by index or calls a func-typed row field | TC#identify-the-input, GD#identifying-the-row, U#test-tables, GD#table-driven-tests, TC#table-driven-tests-vs-multiple-test-functions; D168, D223; Phase 5dg addendum §5.2 | tricorder `tablerow` | ENFORCED | P5 |
@@ -209,7 +210,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-1 | No local `replace` | go-standards §3 | gomoddirectives `replace-local:false` | ENFORCED | P1 (baseline) |
 | GS-2 | Package names: no underscores | go-standards §3 | staticcheck ST1003 | ENFORCED | P1 (baseline) |
 | GS-3 | Package name carries the prefix (no stutter) | go-standards §3 | revive `exported` | ENFORCED | P1 (baseline) |
-| GS-4 | Named types instead of `string` params | go-standards §4.1 | — | GAP | unscheduled |
+| GS-4 | Named types instead of `string` params | go-standards §4.1 | tricorder `strenum` | ENFORCED | P7 |
 | GS-5 | iota enum implements Stringer | go-standards §4.2 | tricorder `enumstringer` | ENFORCED | P1 |
 | GS-6 | Exported iota enum implements `encoding.TextMarshaler`/`TextUnmarshaler` (its name in every encoding) | go-standards §4.2 | tricorder `enumtext` — missing: unexported enums (their serialization is not visible) | PARTIAL | — |
 | GS-7 | Grouped const block, type on first entry | go-standards §4.2/4.3 | iotamixing; staticcheck SA9004 | PARTIAL | unscheduled |

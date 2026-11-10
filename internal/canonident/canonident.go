@@ -11,7 +11,7 @@ import (
 // canonical. Parameters and results are unnamed. Compare it with
 // types.Identical, which ignores names; a variadic parameter makes a different
 // signature.
-func Signature(name string) *types.Signature {
+func Signature(name string) *types.Signature { //nolint:tricorder // strenum: name is a method name read from source, looked up against the standard library's canonical ones
 	errType := types.Universe.Lookup("error").Type()
 	switch name {
 	case "Read", "Write":

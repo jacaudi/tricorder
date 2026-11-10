@@ -27,7 +27,7 @@ const ToolName = "tricorder-module"
 // text, JSON or SARIF 2.1.0 (D237, D252). version is the tool version SARIF
 // names in tool.driver.version; the other formats ignore it. Text and JSON
 // paths are relative to the working directory, SARIF's to the module root.
-func Write(w io.Writer, m *Module, findings []Finding, format, version string) error {
+func Write(w io.Writer, m *Module, findings []Finding, format, version string) error { //nolint:tricorder // strenum: format is the --format flag's value, which Write validates
 	switch format {
 	case FormatText:
 		return writeText(w, m, findings)

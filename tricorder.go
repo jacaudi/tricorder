@@ -85,6 +85,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/sortedkeys"
 	"github.com/jacaudi/tricorder/analyzers/sprintfbytes"
 	"github.com/jacaudi/tricorder/analyzers/srvtimeout"
+	"github.com/jacaudi/tricorder/analyzers/strenum"
 	"github.com/jacaudi/tricorder/analyzers/strenumcodec"
 	"github.com/jacaudi/tricorder/analyzers/subtestname"
 	"github.com/jacaudi/tricorder/analyzers/tablerow"
@@ -182,6 +183,7 @@ func All() []*analysis.Analyzer {
 		sortedkeys.Analyzer,
 		sprintfbytes.Analyzer,
 		srvtimeout.Analyzer,
+		strenum.Analyzer,
 		strenumcodec.Analyzer,
 		subtestname.Analyzer,
 		tablerow.Analyzer,
