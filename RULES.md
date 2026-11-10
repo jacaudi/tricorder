@@ -91,6 +91,7 @@ overwrites them.
 | <a id="tr-boundarycopy"></a>TR-boundarycopy | reports a method that locks and returns a receiver slice or map field, or an exported method that stores a slice or map parameter in one; copy it | U#copy-slices-and-maps-at-boundaries; D153, D192; Phase 5c addendum §5.6 | tricorder `boundarycopy` | ENFORCED | P5 |
 | <a id="tr-buildererr"></a>TR-buildererr | reports a builder that returns an error mid-chain or whose Build drops the error it records | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
 | <a id="tr-canonmethod"></a>TR-canonmethod | reports a method or interface method named Read, Write, Close, Flush or String with a non-canonical signature, or named ToString | EG#interface-names; D213, D229; Phase 5dg addendum §5.20 | tricorder `canonmethod` | ENFORCED | P5 |
+| <a id="tr-chainlen"></a>TR-chainlen | reports a builder chain of more than six calls in one expression | go-standards §5.2 | tricorder `chainlen` | ENFORCED | P7 |
 | <a id="tr-chandir"></a>TR-chandir | reports a bidirectional channel parameter used in only one direction | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
 | <a id="tr-clearloop"></a>TR-clearloop | reports a loop that empties a map or zeroes a slice or array; use clear | modern-go-guidelines Go 1.21; D132, D144, D146; Phase 4 design §5.1 | tricorder `clearloop` | ENFORCED | P4 |
 | <a id="tr-cmddoc"></a>TR-cmddoc | reports a package main doc comment that does not start with the command name | CRC#package-comments, GD#package-comments, DC#package, DC#cmd; D158; Phase 5dg addendum §5.13 | tricorder `cmddoc` | ENFORCED | P5 |
@@ -223,7 +224,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-13 | Actionable error messages | go-standards §4.4 | revive `error-strings`/ST1005 (format only) — missing: whether a message is actionable (not static: it is judgement) | PARTIAL | — |
 | GS-14 | Options named `WithFoo`, never `SetFoo` | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | GS-15 | Options take values, not pointers | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
-| GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | — | GAP | unscheduled |
+| GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | tricorder `chainlen` | ENFORCED | P7 |
 | GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect`, `kelseyhightower/envconfig`, `caarlos0/env` and both `mapstructure` modules outside tests and `cmd/`; `cli-config-in-cmd-only` bans viper (SR-13) | ENFORCED | P7 |
 | GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals (it accepts `version`, and `commit` and `date` in any package: D76, D129), gochecknoinits | ENFORCED | P1 (baseline) |
 | GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | tricorder `cobravar` | ENFORCED | P3 |

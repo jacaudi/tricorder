@@ -7,6 +7,7 @@ blankvar: blankvar.go:11
 boundarycopy: boundarycopy.go:10
 buildererr: buildererr.go:13
 canonmethod: canonmethod.go:6
+chainlen: chainlen.go:10
 chandir: chan.go:3
 clearloop: clearloop.go:12
 clearloop: clearloop.go:5

@@ -15,6 +15,7 @@ import (
 	"github.com/jacaudi/tricorder/analyzers/boundarycopy"
 	"github.com/jacaudi/tricorder/analyzers/buildererr"
 	"github.com/jacaudi/tricorder/analyzers/canonmethod"
+	"github.com/jacaudi/tricorder/analyzers/chainlen"
 	"github.com/jacaudi/tricorder/analyzers/chandir"
 	"github.com/jacaudi/tricorder/analyzers/clearloop"
 	"github.com/jacaudi/tricorder/analyzers/cmddoc"
@@ -114,6 +115,7 @@ func All() []*analysis.Analyzer {
 		boundarycopy.Analyzer,
 		buildererr.Analyzer,
 		canonmethod.Analyzer,
+		chainlen.Analyzer,
 		chandir.Analyzer,
 		clearloop.Analyzer,
 		cmddoc.Analyzer,
