@@ -76,6 +76,17 @@ serve it.
 | [`tricorder-lint`](skills/tricorder-lint/SKILL.md) | How to run the lint, read a finding, fix it, and suppress one with a reason; `references/RULES.md` |
 | [`go-standards`](skills/go-standards/SKILL.md) | An index of go-standards §1–§17; `references/` holds the standards and their two companions |
 
+To use them in Claude Code, install the plugin from this repository's marketplace:
+
+```text
+/plugin marketplace add jacaudi/tricorder
+/plugin install go-tricorder@go-tricorder
+```
+
+`.claude-plugin/plugin.json` names the plugin and points at `./skills/`; `.claude-plugin/marketplace.json`
+lists that one plugin with source `./`. `claude plugin validate . --strict` checks both. The plugin's
+`version` is the next release: bump it with each release tag (a set `version` pins users to it).
+
 The files under `skills/*/references/` are byte-for-byte copies of `RULES.md` and
 `docs/standards/*.md`. Edit the source, then run
 `go test -run TestSkillReferencesAreCurrent -update .` and commit the copies;
