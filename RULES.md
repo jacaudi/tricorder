@@ -216,11 +216,11 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-10 | Wrap errors with `%w` | go-standards §4.4 | errorlint `errorf` | ENFORCED | P1 (baseline) |
 | GS-11 | No `==` or type assertions on errors | go-standards §4.4 | errorlint `comparison`/`asserts` | ENFORCED | P1 (baseline) |
 | GS-12 | Sentinels named `ErrFoo`; error types named `XxxError` | go-standards §4.4 | errname, revive `error-naming`, ST1012 | ENFORCED | P1 (baseline) |
-| GS-13 | Actionable error messages | go-standards §4.4 | revive `error-strings`/ST1005 (format only) | PARTIAL | unscheduled |
+| GS-13 | Actionable error messages | go-standards §4.4 | revive `error-strings`/ST1005 (format only) — missing: whether a message is actionable (not static: it is judgement) | PARTIAL | — |
 | GS-14 | Options named `WithFoo`, never `SetFoo` | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | GS-15 | Options take values, not pointers | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | — | GAP | unscheduled |
-| GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect` outside tests and `cmd/` | PARTIAL | unscheduled |
+| GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect`, `kelseyhightower/envconfig`, `caarlos0/env` and both `mapstructure` modules outside tests and `cmd/`; `cli-config-in-cmd-only` bans viper (SR-13) | ENFORCED | P7 |
 | GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals (it accepts `version`, and `commit` and `date` in any package: D76, D129), gochecknoinits | ENFORCED | P1 (baseline) |
 | GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | tricorder `cobravar` | ENFORCED | P3 |
 | GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | tricorder `persistflag` (replaces the forbidigo pattern) — missing: persistent flag sets passed to helpers or stored in fields (not decidable per function) | PARTIAL | — |
@@ -250,15 +250,15 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-44 | ctx is the first parameter | go-standards §13 | revive `context-as-argument` | ENFORCED | P1 (baseline) |
 | GS-45 | ctx parameter is named `ctx` | go-standards §13 | tricorder `ctxname` | ENFORCED | P1 |
 | GS-46 | No context stored in a struct | go-standards §13 | containedctx | ENFORCED | P1 (baseline) |
-| GS-47 | Pass ctx down; respect cancellation | go-standards §13 | contextcheck, noctx, fatcontext (`ctx.Err()` in loops is not checked) | PARTIAL | unscheduled |
-| GS-48 | `context.Value` not used for parameters | go-standards §13 | revive `context-keys-type`/SA1029 (key type only) | PARTIAL | unscheduled |
+| GS-47 | Pass ctx down; respect cancellation | go-standards §13 | contextcheck, noctx, fatcontext — missing: `ctx.Err()` in long-running loops (not static: which loops are long-running is judgement, and `ctx.Err()` placement stays a review item) | PARTIAL | — |
+| GS-48 | `context.Value` not used for parameters | go-standards §13 | revive `context-keys-type`/SA1029 (key type only) — missing: whether a context value is a parameter or a cross-cutting concern (not static) | PARTIAL | — |
 | GS-49 | Every goroutine can be shut down | go-standards §13 | tricorder `golife`, `nogoinctor`; runtime goleak (§8.6) | ENFORCED | P5 |
 | GS-50 | Channel direction in signatures | go-standards §13 | tricorder `chandir` | ENFORCED | P1 |
 | GS-51 | No goroutines in `New*` constructors | go-standards §13 | tricorder `nogoinctor` | ENFORCED | P1 |
 | GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; tricorder `srvtimeout` (the graceful-shutdown sequence is not statically checkable: noted, not counted) | ENFORCED | P3 |
 | GS-53 | `slog.*Context` wherever ctx is in scope | go-standards §14.2 | sloglint `context: scope` | ENFORCED | P1 (baseline) |
-| GS-54 | No hard-coded secrets | go-standards §15 | gosec G101 | PARTIAL | unscheduled |
-| GS-55 | TLS for all network traffic | go-standards §15 | gosec G402, revive `unsecure-url-scheme` | PARTIAL | unscheduled |
+| GS-54 | No hard-coded secrets | go-standards §15 | gosec G101 with `ignore_entropy` and a name `pattern` that ends in a secret word, so `var Password = "..."` reports; an exclusion drops `== ""` comparisons — missing: secrets in non-Go config files (not static in a Go linter), and names that do not end in a secret word (`Pass`, `Pw`) | PARTIAL | — |
+| GS-55 | TLS for all network traffic | go-standards §15 | gosec G402, revive `unsecure-url-scheme`, forbidigo `http.ListenAndServe`, `http.Server.ListenAndServe`, `grpc.WithInsecure`, `insecure.NewCredentials` (an opt-out is `//nolint:forbidigo` with a reason) — missing: raw `net.Listen` (whether TLS wraps it is not static) and `ListenAndServe` promoted through an embedded `*http.Server` (forbidigo names the outer type) | PARTIAL | — |
 | GS-56 | TLS 1.3 minimum | go-standards §15.1 | tricorder `tlsfloor` | ENFORCED | P1 |
 | GS-57 | Never use `http.DefaultClient` / `http.Get` | go-standards §15.1 | forbidigo, noctx | ENFORCED | P1 (baseline) |
 | GS-58 | `http.Client` sets a Timeout | go-standards §15.1 | tricorder `httptimeout` | ENFORCED | P1 |
