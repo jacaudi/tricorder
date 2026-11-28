@@ -90,6 +90,7 @@ All projects follow a consistent top-level layout. Variations are allowed but mu
 **Rules:**
 
 - Library code lives in named domain packages (`core/`, `sdk/`, `engine/`), **not** a generic `pkg/`. Name the package after what it does.
+- **A module that exports exactly one package puts it at the module root**, so the import path ends in the package name (`import "github.com/acme/widget"`, `package widget`) instead of stuttering (`github.com/acme/widget/widget`). This is Go's own "basic package" layout ([Organizing a Go module](https://go.dev/doc/modules/layout#basic-package)). Named domain packages start when the module exports a second package; helpers that are not part of the API still go in `internal/`.
 - `internal/` is for code that has no business being imported by other projects. Default to `internal/` when unsure — it's easier to promote later than to demote.
 - API usage is shown by testable `ExampleXxx` functions in the external `foo_test` package (§8.1). Larger runnable programs live in `examples/<name>/` as `package main` **inside the main module** — no nested `go.mod`, so no `replace` directive is ever needed (§3) and `go test ./...` builds them.
 - Every project has a lowercase `taskfile.yml` (plus `.taskfiles/`) implementing the github-actions-align contract: `task ci` runs everything CI runs, and `build`, `test`, `lint` exist. CI invokes `task ci` — do not duplicate logic in CI scripts.
@@ -222,7 +223,8 @@ func NewScheduler(opts ...SchedulerOption) *Scheduler {
 
 **Rules:**
 
-- The zero-arg call (`NewScheduler()`) must produce a working instance with sane defaults.
+- Every input that has a sane default is an option, so the call with no options (`NewScheduler()`) produces a working instance.
+- **An input the service cannot work without, and has no sane default for, is a positional parameter before `opts`** — a credential, or the one resource the service wraps: `New(apiKey Secret, opts ...ClientOption) (*Client, error)`, not `New(WithAPIKey(k))`. Leaving it out is then a compile error, not a runtime failure on the first call (§1: compile-time over runtime); the standard library does the same (`slog.New(h Handler)`, `sql.Open(driverName, dataSourceName)`). Keep positional parameters to these few; the constructor still rejects an empty value at once (§15.3).
 - Options are named `WithFoo`, never `SetFoo` (which implies post-construction mutation) (tricorder `optionstyle`).
 - Options take values, not pointers to any non-struct type; a pointer to a struct (a shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`).
 - Every option takes a value — `WithFailFast(bool)`, not a presence-only `FailFast()` — so callers can pass a configured value straight through (tricorder `optionstyle`).
@@ -985,6 +987,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-05-11 | Review: split string/iota enums (§4.2-4.3), add zap carve-out (§7), add test doubles and linting (§8.4-8.5), expand deps table (§10), add interfaces (§12), concurrency (§13), security (§14), clarify constructor error returns (§5.3), add README prerequisites (§11.1) | — |
 | 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
 | 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
+| 2026-11-28 | A single-package library sits at the module root (§2); a required input with no sane default, such as a credential, is a positional constructor parameter before the options (§5.1) | nextdns v1.0.0 design §8 (owner decisions OD-1, OD-3) |
 | 2026-10-18 | go-tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder Phase 5c addendum D197 |
 | 2026-11-06 | go-tricorder Phase 5dg: Appendix F subtest names without spaces (Appendix F) | go-tricorder Phase 5dg addendum D228 |
 | 2026-11-08 | go-tricorder Phase 6: the `tricorder-module` command and its `//tricorder:ignore` directive (§8.5) | go-tricorder Phase 6 design D232, D238 |
