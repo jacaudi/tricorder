@@ -114,3 +114,82 @@ func TestBeginNotNil(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// testify's whole error-asserting family on Begin's err expects it to fail
+// (#29).
+
+var errWant = context.Canceled
+
+func TestBeginFailsErrorf(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.Errorf(t, err, "want %s", "an error")
+}
+
+func TestBeginFailsErrorIs(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.ErrorIs(t, err, errWant)
+}
+
+func TestBeginFailsErrorIsf(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.ErrorIsf(t, err, errWant, "want %v", errWant)
+}
+
+func TestBeginFailsErrorAs(t *testing.T) {
+	var db *sql.DB
+	var target *sql.TxOptions
+	_, err := db.Begin()
+	require.ErrorAs(t, err, &target)
+}
+
+func TestBeginFailsErrorAsf(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.ErrorAsf(t, err, new(error), "want %s", "a match")
+}
+
+func TestBeginFailsErrorContains(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.ErrorContains(t, err, "closed")
+}
+
+func TestBeginFailsErrorContainsf(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.ErrorContainsf(t, err, "closed", "want %s", "closed")
+}
+
+func TestBeginFailsEqualError(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.EqualError(t, err, "sql: database is closed")
+}
+
+func TestBeginFailsEqualErrorf(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.EqualErrorf(t, err, "sql: database is closed", "want %s", "closed")
+}
+
+func TestBeginFailsAssertErrorIs(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	assert.ErrorIs(t, err, errWant)
+}
+
+func TestBeginFailsMethod(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin()
+	require.New(t).ErrorContains(err, "closed")
+}
+
+// An assertion outside the family, such as Equal, does not expect a failure.
+func TestBeginSucceedsEqual(t *testing.T) {
+	var db *sql.DB
+	_, err := db.Begin() // want `^the transaction from Begin is discarded`
+	require.Equal(t, nil, err)
+}

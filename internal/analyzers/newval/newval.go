@@ -18,6 +18,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 const (
@@ -38,7 +39,9 @@ Suggest new(expr) for a variable declared only to take its address: x :=
 <constant> or var x = <constant> at any distance, or a non-constant
 initializer whose &x is in the next statement (Go 1.26; fix for basic literals
 in := only). Suggest &T{...} for x := T{...} under the same conditions, and
-new(T) for var x T at any distance, at any Go version (no fix).
+new(T) for var x T at any distance, at any Go version (no fix), unless T is a
+slice, map or chan: initstyle reports new of one, and var x T with &x is the
+form it accepts, as in json.Unmarshal(b, &v).
 
 (Go 1.26 for new(expr))`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-newval",
@@ -210,15 +213,17 @@ func singleVar(n ast.Node) (def ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
 }
 
 // classify returns the rewrite that allocates a variable of obj's type holding
-// value, and false when there is none. A value-less declaration is formZero.
-// A composite literal is formLit; x := &T{...} is already a pointer and gets
-// none. With an explicit type T, only a value of type T qualifies; for
-// formNew it must also have a type of its own (exprident.OwnType): a constant
-// (var x int64 = 5), a comparison, a shift or a generic function (var f
-// func(int) = g) would give new a different type, or none.
+// value, and false when there is none. A value-less declaration is formZero,
+// unless T is a slice, map or chan: initstyle reports new of one, and accepts
+// var x T with &x (#27). A composite literal is formLit; x := &T{...} is
+// already a pointer and gets none. With an explicit type T, only a value of
+// type T qualifies; for formNew it must also have a type of its own
+// (exprident.OwnType): a constant (var x int64 = 5), a comparison, a shift or
+// a generic function (var f func(int) = g) would give new a different type,
+// or none.
 func classify(info *types.Info, obj types.Object, value, typ ast.Expr) (form, bool) {
 	if value == nil {
-		return formZero, true
+		return formZero, typeident.MakeKind(obj.Type()) == ""
 	}
 	switch v := ast.Unparen(value).(type) {
 	case *ast.CompositeLit:

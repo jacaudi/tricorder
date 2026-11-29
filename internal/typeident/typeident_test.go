@@ -152,6 +152,39 @@ type Generic[T any] struct{ v T }
 	}
 }
 
+func TestMakeKind(t *testing.T) {
+	pkg := checkSource(t, `package p
+
+type Names []string
+
+type Generic[S ~[]int] struct{ v S }
+`)
+	generic, ok := pkg.Scope().Lookup("Generic").Type().(*types.Named)
+	if !ok {
+		t.Fatal("Generic is not a *types.Named")
+	}
+	tests := []struct {
+		name string
+		typ  types.Type
+		want string
+	}{
+		{name: "slice", typ: types.NewSlice(types.Typ[types.Int]), want: "slice"},
+		{name: "named_slice", typ: pkg.Scope().Lookup("Names").Type(), want: "slice"},
+		{name: "map", typ: types.NewMap(types.Typ[types.String], types.Typ[types.Int]), want: "map"},
+		{name: "chan", typ: types.NewChan(types.RecvOnly, types.Typ[types.Int]), want: "chan"},
+		{name: "type_param", typ: generic.TypeParams().At(0), want: ""},
+		{name: "array", typ: types.NewArray(types.Typ[types.Int], 2), want: ""},
+		{name: "pointer_to_slice", typ: types.NewPointer(types.NewSlice(types.Typ[types.Int])), want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := MakeKind(tt.typ); got != tt.want {
+				t.Errorf("MakeKind(%s) = %q, want %q", tt.typ, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestReceiverBase(t *testing.T) {
 	pkg := checkSource(t, `package p
 

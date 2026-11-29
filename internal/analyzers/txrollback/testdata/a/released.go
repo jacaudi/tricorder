@@ -203,3 +203,72 @@ func SqlxHandOn(db *sqlx.DB) error {
 	}
 	return commitAll(tx.Tx)
 }
+
+// #29: an assigned tx that a defer releases, and the assigned ones that are
+// not checked: one assigned in a loop or a branch, a parameter, a named
+// result, and one whose address is taken.
+
+func AssignedDeferred(db *sql.DB) error {
+	var tx *sql.Tx
+	var err error
+	tx, err = db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec("DELETE FROM t")
+	return err
+}
+
+func AssignedInLoop(db *sql.DB) error {
+	var tx *sql.Tx
+	var err error
+	for range 3 {
+		tx, err = db.Begin()
+		if err == nil {
+			break
+		}
+	}
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	return nil
+}
+
+func AssignedInBranch(db *sql.DB, c bool) error {
+	var tx *sql.Tx
+	if c {
+		var err error
+		tx, err = db.Begin()
+		if err != nil {
+			return err
+		}
+	}
+	return commitAll(tx)
+}
+
+func AssignedParam(db *sql.DB, tx *sql.Tx) {
+	tx, _ = db.Begin()
+	_, _ = tx.Exec("DELETE FROM t")
+}
+
+func AssignedResult(db *sql.DB) (tx *sql.Tx, err error) {
+	tx, err = db.Begin()
+	if err != nil {
+		return
+	}
+	_, _ = tx.Exec("DELETE FROM t")
+	return
+}
+
+func AssignedThroughPointer(db *sql.DB) error {
+	var tx *sql.Tx
+	p := &tx
+	var err error
+	tx, err = db.Begin()
+	if err != nil {
+		return err
+	}
+	return (*p).Commit()
+}

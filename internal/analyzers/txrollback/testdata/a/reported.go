@@ -146,3 +146,55 @@ func SqlxEmbeddedUse(db *sqlx.DB) error {
 	}
 	return tx.Commit()
 }
+
+// #29: a local declared without a value earlier in its list and assigned
+// only by Begin, with = or a := that reuses it, is checked like one Begin
+// declares.
+
+func Assigned(db *sql.DB) error {
+	var tx *sql.Tx
+	var err error
+	tx, err = db.Begin() // want `^tx from Begin is neither committed nor rolled back at the return on line 162;`
+	if err != nil {
+		return err
+	}
+	_, _ = tx.Exec("DELETE FROM t")
+	return nil
+}
+
+func AssignedGrouped(db *sql.DB) {
+	var (
+		tx  *sql.Tx
+		err error
+	)
+	tx, err = db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block;`
+	_ = err
+	_, _ = tx.Exec("DELETE FROM t")
+}
+
+func AssignedReused(db *sql.DB) {
+	var tx *sql.Tx
+	tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block;`
+	_ = err
+	_, _ = tx.Exec("DELETE FROM t")
+}
+
+func AssignedDiscarded(db *sql.DB) error {
+	var err error
+	_, err = db.Begin() // want `^the transaction from Begin is discarded`
+	return err
+}
+
+// go tx.Commit() or go tx.Rollback() does not end tx: the call can run after
+// the function returns, and so after its caller expects the work committed
+// (#29).
+func CommitInGoroutine(db *sql.DB) {
+	tx, _ := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block;`
+	go tx.Commit()
+}
+
+func RollbackInGoroutine(db *sql.DB) error {
+	tx, _ := db.Begin() // want `^tx from Begin is neither committed nor rolled back at the return on line 199;`
+	go tx.Rollback()
+	return nil
+}

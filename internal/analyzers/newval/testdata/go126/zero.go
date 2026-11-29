@@ -1,6 +1,11 @@
 package a
 
-import "sync"
+import (
+	"encoding/json"
+	"sync"
+)
+
+type names []string
 
 // --- Form 2: var x T used only as &x is new(T) (Google style: declaring
 // variables with zero values). A zero value evaluates nothing, so it is
@@ -25,9 +30,11 @@ func zeroQualified() {
 	start(&wg) // want `^wg is declared only to take its address; use new\(sync\.WaitGroup\) \(Google style`
 }
 
-func zeroSlice() *[]int {
-	var s []int
-	return &s // want `^s is declared only to take its address; use new\(\[\]int\) \(Google style`
+// A type parameter's underlying type is its constraint, so new(S) is not
+// initstyle's new-of-a-slice report.
+func zeroSliceTypeParam[S ~[]int]() *S {
+	var s S
+	return &s // want `^s is declared only to take its address; use new\(S\) \(Google style`
 }
 
 func zeroInterface() *error {
@@ -60,6 +67,33 @@ func zeroLongType() *struct{ aaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbb, ccccccc
 }
 
 // --- Form 2, not reported ---
+
+// A slice, map or chan type: initstyle reports new(T) of one, and var x T with
+// &x is the form it accepts, as in json.Unmarshal(b, &v) (#27).
+
+func zeroMapDecode(b []byte) error {
+	var m map[string]any
+	return json.Unmarshal(b, &m)
+}
+
+func zeroMapNew(b []byte) error {
+	return json.Unmarshal(b, new(map[string]any))
+}
+
+func zeroSlice() *[]int {
+	var s []int
+	return &s
+}
+
+func zeroNamedSlice() *names {
+	var s names
+	return &s
+}
+
+func zeroChan() *chan int {
+	var c chan int
+	return &c
+}
 
 func zeroUsedTwice() *point {
 	var p point

@@ -1,5 +1,7 @@
 package a
 
+import "encoding/json"
+
 // EG-D8: new of a slice, map or chan type.
 
 type names []string
@@ -23,6 +25,17 @@ func newNamed() *names {
 
 // Package-level expressions are checked too.
 var global = new([]string) // want `^new\(\[\]string\) returns a pointer to a nil slice`
+
+// A decode target (#27): new of a map is reported; var m T with &m, the form
+// newval accepts, is not.
+func decodeNew(b []byte) error {
+	return json.Unmarshal(b, new(map[string]any)) // want `^new\(map\[string\]any\) returns a pointer to a nil map; use make\(map\[string\]any, …\)`
+}
+
+func decodeVar(b []byte) error {
+	var m map[string]any
+	return json.Unmarshal(b, &m)
+}
 
 // Not reported: Go 1.26 new(expr) with a slice value, other types, and a type
 // parameter, whose underlying type is its constraint interface.

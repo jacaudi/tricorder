@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports new of a slice, map or chan type, a struct built empty
@@ -66,10 +67,9 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// madeKind returns "slice", "map" or "chan" when call is the builtin new with
-// a type argument of that underlying type, which make builds instead. A Go
-// 1.26 new(expr) takes a value, not a type, and a type parameter's
-// underlying type is its constraint interface.
+// madeKind returns typeident.MakeKind of T when call is the builtin new with
+// a type argument T, which make builds instead. A Go 1.26 new(expr) takes a
+// value, not a type. newval leaves var x T alone for the same T (#27).
 func madeKind(info *types.Info, call *ast.CallExpr) string {
 	if !objident.Builtin(info, call, "new") || len(call.Args) != 1 {
 		return ""
@@ -78,15 +78,7 @@ func madeKind(info *types.Info, call *ast.CallExpr) string {
 	if !tv.IsType() {
 		return ""
 	}
-	switch tv.Type.Underlying().(type) {
-	case *types.Slice:
-		return "slice"
-	case *types.Map:
-		return "map"
-	case *types.Chan:
-		return "chan"
-	}
-	return ""
+	return typeident.MakeKind(tv.Type)
 }
 
 // addressedVars returns the variables that are the operand of & in f. A local

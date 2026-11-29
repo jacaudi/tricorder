@@ -13,6 +13,12 @@
 // (unlock before blocking, then Lock again) is not checked on its own: the
 // outer lock owns the exits after it.
 //
+// A labeled unlock counts, and a goto to a label later in the checked
+// statements is not an exit when the statements from that label release the
+// lock. An unlock or deferred unlock in a bare block { … } counts: the block
+// always runs, and a defer runs at function return. One in an if, for or
+// switch body runs on some paths only, so it does not.
+//
 // A short straight-line section, Lock … Unlock with no exit between, is not
 // reported (D180).
 //

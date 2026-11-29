@@ -3,6 +3,7 @@ package lockdefer
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"slices"
 
@@ -35,7 +36,11 @@ own owns the exit. A re-Lock that restores a lock
 taken outside its list (unlock before blocking, then Lock again: the list's
 first unlock or Lock of the receiver is an unlock) is not checked on its own;
 the outer lock owns the exits after it. A Lock after a deferred unlock of the
-same receiver in its list is not checked: that defer releases it. Straight-line Lock…Unlock with no exit
+same receiver in its list is not checked: that defer releases it. A labeled
+unlock counts, and a goto to a later label of the checked statements is not
+an exit when the statements from the label release the lock. An unlock or
+deferred unlock in a bare block { … } counts (a defer runs at function
+return); one in an if, for or switch body does not. Straight-line Lock…Unlock with no exit
 between is not reported (D180). Known false positive (design §7.1): a lock handed to
 another function to release, such as a delegating func (w *wrap) Lock() {
 w.mu.Lock() } or a helper that returns the locked value; suppress with
@@ -107,24 +112,46 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 	if stmtident.InLoop(file, l.call) {
 		advice = fmt.Sprintf("move the locked section into a function or closure that calls defer %s.%s() (a defer directly in the loop would hold the lock until the function returns)", x, l.unlock)
 	}
-	for _, stmt := range rest {
+	exit, kind, held := l.held(info, rest)
+	switch {
+	case exit != nil:
+		pass.Reportf(l.call.Pos(), "%s.%s is still held at the %s on line %d; %s (Uber: defer to clean up)", x, l.name, kind, pass.Fset.Position(exit.Pos()).Line, advice)
+	case held:
+		pass.Reportf(l.call.Pos(), "%s.%s has no matching %s in this block; %s (Uber: defer to clean up)", x, l.name, l.unlock, advice)
+	}
+}
+
+// held returns the first exit in rest at which l is still held, and whether
+// l is still held there or, with no exit, at rest's end. A bare block always
+// runs, so its statements are scanned in place: a defer in it runs at
+// function return like any other.
+func (l lock) held(info *types.Info, rest []ast.Stmt) (ast.Node, string, bool) {
+	for i, stmt := range rest {
 		if l.unlocks(info, stmt) || l.defers(info, stmt) {
-			return
+			return nil, "", false
 		}
-		if exit, kind := l.exit(info, stmt); exit != nil {
-			pass.Reportf(l.call.Pos(), "%s.%s is still held at the %s on line %d; %s (Uber: defer to clean up)", x, l.name, kind, pass.Fset.Position(exit.Pos()).Line, advice)
-			return
+		if b, ok := stmt.(*ast.BlockStmt); ok {
+			if exit, kind, held := l.held(info, b.List); exit != nil || !held {
+				return exit, kind, held
+			}
+			continue
+		}
+		if exit, kind := l.exit(info, stmt, rest[i+1:]); exit != nil {
+			return exit, kind, true
 		}
 		if l.releases(info, stmt) {
-			return
+			return nil, "", false
 		}
 	}
-	pass.Reportf(l.call.Pos(), "%s.%s has no matching %s in this block; %s (Uber: defer to clean up)", x, l.name, l.unlock, advice)
+	return nil, "", true
 }
 
 // unlocks reports whether stmt is the expression statement x.Unlock(), or
-// x.RUnlock() for an RLock.
+// x.RUnlock() for an RLock, labeled or not.
 func (l lock) unlocks(info *types.Info, stmt ast.Stmt) bool {
+	if ls, ok := stmt.(*ast.LabeledStmt); ok {
+		return l.unlocks(info, ls.Stmt)
+	}
 	es, ok := stmt.(*ast.ExprStmt)
 	return ok && l.isUnlock(info, es.X)
 }
@@ -205,9 +232,34 @@ func (l lock) releases(info *types.Info, stmt ast.Stmt) bool {
 }
 
 // exit returns the first exit in stmt (stmtident.FirstExit) that no unlock
-// precedes in a statement list holding it.
-func (l lock) exit(info *types.Info, stmt ast.Stmt) (ast.Node, string) {
-	return stmtident.FirstExit(info, stmt, func(n ast.Node, stack []ast.Node) bool { return !l.unlockedBefore(info, n, stack) })
+// precedes in a statement list holding it, other than a goto to a label of
+// later, the statements after stmt, from which l is released.
+func (l lock) exit(info *types.Info, stmt ast.Stmt, later []ast.Stmt) (ast.Node, string) {
+	return stmtident.FirstExit(info, stmt, func(n ast.Node, stack []ast.Node) bool {
+		return !l.unlockedBefore(info, n, stack) && !l.releasedAt(info, n, later)
+	})
+}
+
+// releasedAt reports whether n is a goto to the label of a statement of later
+// from which l is released: the jump stays in the checked statements.
+func (l lock) releasedAt(info *types.Info, n ast.Node, later []ast.Stmt) bool {
+	b, ok := n.(*ast.BranchStmt)
+	if !ok || b.Tok != token.GOTO {
+		return false
+	}
+	k := slices.IndexFunc(later, func(s ast.Stmt) bool {
+		for ls, ok := s.(*ast.LabeledStmt); ok; ls, ok = ls.Stmt.(*ast.LabeledStmt) {
+			if info.Defs[ls.Label] == info.Uses[b.Label] {
+				return true
+			}
+		}
+		return false
+	})
+	if k < 0 {
+		return false
+	}
+	_, _, held := l.held(info, later[k:])
+	return !held
 }
 
 // unlockedBefore reports whether l does not own the exit n: in the innermost

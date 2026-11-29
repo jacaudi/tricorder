@@ -1,6 +1,6 @@
 // Package require stubs the parts of testify's require that the testident,
-// oncefunc and errstrcmp testdata use. Every function stops the test on
-// failure.
+// oncefunc, errstrcmp and txrollback testdata use. Every function stops the
+// test on failure.
 package require
 
 // TestingT is the interface require's functions accept.
@@ -14,6 +14,21 @@ func NoError(t TestingT, err error, msgAndArgs ...any) {}
 
 // Error stops the test when err is nil.
 func Error(t TestingT, err error, msgAndArgs ...any) {}
+
+// Errorf stops the test when err is nil.
+func Errorf(t TestingT, err error, msg string, args ...any) {}
+
+// ErrorIs stops the test when err does not wrap target.
+func ErrorIs(t TestingT, err error, target error, msgAndArgs ...any) {}
+
+// ErrorIsf stops the test when err does not wrap target.
+func ErrorIsf(t TestingT, err error, target error, msg string, args ...any) {}
+
+// ErrorAs stops the test when no error in err's chain matches target.
+func ErrorAs(t TestingT, err error, target any, msgAndArgs ...any) {}
+
+// ErrorAsf stops the test when no error in err's chain matches target.
+func ErrorAsf(t TestingT, err error, target any, msg string, args ...any) {}
 
 // EqualError stops the test when theError's text is not errString.
 func EqualError(t TestingT, theError error, errString string, msgAndArgs ...any) {}

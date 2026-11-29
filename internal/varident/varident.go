@@ -28,6 +28,17 @@ func SoleValue(info *types.Info, body *ast.BlockStmt, v *types.Var) ast.Expr {
 	return c.value
 }
 
+// AssignedOnce reports whether root declares the variable v and assigns it
+// exactly once, by any form of assignment (a multi-value call included), and
+// does not take its address. A var x T declaration without a value is not an
+// assignment, and a parameter or named result is not declared. Pass the
+// whole function body or file, so every assignment to v is under root.
+func AssignedOnce(info *types.Info, root ast.Node, v *types.Var) bool {
+	c := &counter{info: info, v: v}
+	ast.Inspect(root, c.visit)
+	return c.declared && !c.addressed && c.assignments == 1
+}
+
 // counter records whether the walked code declares v or takes its address,
 // counts the assignments to v and keeps the last assigned value.
 type counter struct {

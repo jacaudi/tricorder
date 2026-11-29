@@ -15,6 +15,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/testident"
+	"github.com/jacaudi/tricorder/internal/varident"
 )
 
 // Analyzer reports a transaction still open at an exit or past its
@@ -23,11 +24,14 @@ var Analyzer = &analysis.Analyzer{
 	Name: "txrollback",
 	Doc: `reports a transaction from Begin that an exit leaves neither committed nor rolled back
 
-tx, err := x.Begin / BeginTx / Beginx / BeginTxx(...), or var tx, err = …,
-whose first result's type has Commit and Rollback methods (database/sql,
-sqlx, bun, pgx: no library list): reported when tx is _ (discarded) unless
+tx, err := x.Begin / BeginTx / Beginx / BeginTxx(...), var tx, err = …, or
+tx, err = … where tx is a local declared without a value earlier in the
+same statement list and assigned nowhere else, whose first result's type
+has Commit and Rollback methods (database/sql, sqlx, bun, pgx: no library
+list): reported when tx is _ (discarded) unless
 a test checks Begin failed next (if err == nil { t.Fatal(…) }, or testify's
-Error(t, err)), else when still open at a return, goto, panic, runtime.Goexit,
+Error, ErrorIs, ErrorAs, ErrorContains or EqualError on err, or its f
+form), else when still open at a return, goto, panic, runtime.Goexit,
 test-stopping call or a break / continue that leaves the checked statements,
 or at the end of its statement list. Released by a statement that calls
 tx.Commit or tx.Rollback (also through an embedded field: sqlx's
@@ -35,11 +39,15 @@ tx.Tx.Commit), a deferred one (defer tx.Rollback(), defer tx.Rollback(ctx),
 or a deferred closure that calls it), or an if/else chain ending in else,
 switch with default or select that releases in every branch; the if err !=
 nil (or nil != err), or test stop given err (require.NoError(t, err)), right
-after Begin is skipped. Not checked: a tx used other than as tx.<method>
+after Begin is skipped. go tx.Commit() and go tx.Rollback() do not release:
+the call can run after the function returns, and so after its caller
+expects the work committed. Not checked: a tx used other than as tx.<method>
 (returned, stored, passed to a call, also as an embedded field such as
 tx.Tx, or a tx.Commit or tx.Rollback method
 value: ownership moves) or released in a closure that is not deferred, a tx
-assigned with = rather than declared or in a var group of several specs, and
+assigned with = in a loop or a branch, more than once, or as a parameter,
+named result or package variable (it may be ended where the check does not
+look), a tx in a var group of several specs, and
 pgx.BeginFunc / BeginTxFunc, which manage the transaction.
 Report only (D133).
 
@@ -52,7 +60,7 @@ func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
 		stmtident.Lists(f, func(list []ast.Stmt) {
 			for i, stmt := range list {
-				if t, ok := begin(pass.TypesInfo, stmt); ok {
+				if t, ok := begin(pass.TypesInfo, stmt); ok && (!t.assigned || t.soleAssign(pass.TypesInfo, f, list[:i])) {
 					t.check(pass, f, list[i+1:])
 				}
 			}
@@ -68,11 +76,23 @@ type tx struct {
 	err   *types.Var // Begin's error result, or nil
 	begin string     // the Begin method's name
 	ctx   string     // Rollback's argument: Begin's first, when Rollback takes a context
+	// assigned is set when Begin assigns v, declared elsewhere, with = or a
+	// := that reuses it.
+	assigned bool
 }
 
-// begin returns the transaction stmt declares when stmt is tx, … :=
-// <x>.Begin(…), BeginTx, Beginx or BeginTxx, or var tx, … = …, and tx's
-// type has Commit and Rollback methods. tx may be _.
+// soleAssign reports whether t's Begin assigns a local declared earlier in
+// before, the statements before Begin in its list, and assigned nowhere
+// else in file. A tx declared outside the list, as one assigned in a loop
+// or a branch is, may be ended after the list, where check does not look.
+func (t tx) soleAssign(info *types.Info, file *ast.File, before []ast.Stmt) bool {
+	declared := slices.ContainsFunc(before, func(s ast.Stmt) bool { return s.Pos() <= t.v.Pos() && t.v.Pos() < s.End() })
+	return declared && varident.AssignedOnce(info, file, t.v)
+}
+
+// begin returns the transaction stmt declares or assigns when stmt is tx, …
+// := <x>.Begin(…), BeginTx, Beginx or BeginTxx, tx, … = …, or var tx, … =
+// …, and tx's type has Commit and Rollback methods. tx may be _.
 func begin(info *types.Info, stmt ast.Stmt) (tx, bool) {
 	lhs, rhs := sides(stmt)
 	if len(rhs) != 1 {
@@ -86,13 +106,9 @@ func begin(info *types.Info, stmt ast.Stmt) (tx, bool) {
 	if !ok || !slices.Contains([]string{"Begin", "BeginTx", "Beginx", "BeginTxx"}, fn.Name()) {
 		return tx{}, false
 	}
-	id, _ := lhs[0].(*ast.Ident)
-	v, _ := info.Defs[id].(*types.Var) // nil for a variable := reuses
-	if id == nil || v == nil && id.Name != "_" {
+	v, assigned, ok := target(info, lhs[0])
+	if !ok {
 		return tx{}, false
-	}
-	if id.Name == "_" {
-		v = nil
 	}
 	typ := info.TypeOf(call)
 	if tup, ok := typ.(*types.Tuple); ok && tup.Len() > 0 {
@@ -102,13 +118,28 @@ func begin(info *types.Info, stmt ast.Stmt) (tx, bool) {
 	if _, commits := method(typ, "Commit"); !ok || !commits {
 		return tx{}, false
 	}
-	t := tx{call: call, v: v, begin: fn.Name(), ctx: rollbackArg(rollback, call)}
+	t := tx{call: call, v: v, begin: fn.Name(), ctx: rollbackArg(rollback, call), assigned: assigned}
 	if len(lhs) == 2 {
 		if id, ok := lhs[1].(*ast.Ident); ok {
 			t.err, _ = info.ObjectOf(id).(*types.Var)
 		}
 	}
 	return t, true
+}
+
+// target resolves Begin's first left-hand side e: the variable, nil for _,
+// and whether the statement assigns a variable declared elsewhere (= or a :=
+// that reuses it). ok is false when e is not an identifier of a variable.
+func target(info *types.Info, e ast.Expr) (v *types.Var, assigned, ok bool) {
+	id, _ := e.(*ast.Ident)
+	switch {
+	case id == nil:
+		return nil, false, false
+	case id.Name == "_":
+		return nil, false, true
+	}
+	v, ok = info.ObjectOf(id).(*types.Var)
+	return v, info.Defs[id] == nil, ok
 }
 
 // rollbackArg returns the argument of rollback written after Begin's call:
@@ -123,12 +154,12 @@ func rollbackArg(rollback *types.Func, call *ast.CallExpr) string {
 	return "ctx"
 }
 
-// sides returns the two sides of stmt when it is := or a var declaration of
-// one spec.
+// sides returns the two sides of stmt when it is :=, = or a var declaration
+// of one spec.
 func sides(stmt ast.Stmt) (lhs, rhs []ast.Expr) {
 	switch s := stmt.(type) {
 	case *ast.AssignStmt:
-		if s.Tok == token.DEFINE {
+		if s.Tok == token.DEFINE || s.Tok == token.ASSIGN {
 			return s.Lhs, s.Rhs
 		}
 	case *ast.DeclStmt:
@@ -216,7 +247,8 @@ func (t tx) errCheck(info *types.Info, stmt ast.Stmt) bool {
 }
 
 // expectsErr reports whether stmt is a test's check that Begin failed:
-// if err == nil { … } whose body stops the test, or testify's Error on err.
+// if err == nil { … } whose body stops the test, or testify's assertion
+// that err is not nil (testifyError).
 func (t tx) expectsErr(info *types.Info, stmt ast.Stmt) bool {
 	if t.err == nil {
 		return false
@@ -245,10 +277,17 @@ func stopsTest(info *types.Info, stmt ast.Stmt) bool {
 	return ok && testident.Stops(info, call)
 }
 
-// testifyError reports whether call is testify's require or assert Error.
+// testifyError reports whether call is one of testify's require or assert
+// assertions that an error is not nil.
 func testifyError(info *types.Info, call *ast.CallExpr) bool {
 	fn, ok := typeutil.Callee(info, call).(*types.Func)
-	return ok && fn.Pkg() != nil && (fn.Pkg().Path() == testident.RequirePath || fn.Pkg().Path() == testident.AssertPath) && fn.Name() == "Error"
+	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != testident.RequirePath && fn.Pkg().Path() != testident.AssertPath {
+		return false
+	}
+	return slices.Contains([]string{
+		"Error", "Errorf", "ErrorIs", "ErrorIsf", "ErrorAs", "ErrorAsf",
+		"ErrorContains", "ErrorContainsf", "EqualError", "EqualErrorf",
+	}, fn.Name())
 }
 
 // escapes reports whether rest hands tx on: a use other than tx.<method>
@@ -285,7 +324,8 @@ func (t tx) escapes(info *types.Info, rest []ast.Stmt) bool {
 }
 
 // ends reports whether stmt ends tx when it runs: it calls tx.Commit or
-// tx.Rollback (an if or switch in its header), or defers one.
+// tx.Rollback (an if or switch in its header), or defers one. A go statement
+// does not: its call may run after the function returns.
 func (t tx) ends(info *types.Info, stmt ast.Stmt) bool {
 	switch s := stmt.(type) {
 	case *ast.ExprStmt, *ast.AssignStmt, *ast.ReturnStmt, *ast.DeclStmt:

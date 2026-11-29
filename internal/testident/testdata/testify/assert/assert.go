@@ -1,6 +1,6 @@
 // Package assert stubs the parts of testify's assert that the testident,
-// oncefunc and errstrcmp testdata use. Only FailNow and FailNowf stop the
-// test.
+// oncefunc, errstrcmp and txrollback testdata use. Only FailNow and FailNowf
+// stop the test.
 package assert
 
 // TestingT is the interface assert's functions accept: it cannot stop a test.
@@ -19,6 +19,21 @@ func NoError(t TestingT, err error, msgAndArgs ...any) bool { return false }
 
 // Error marks the test failed when err is nil.
 func Error(t TestingT, err error, msgAndArgs ...any) bool { return false }
+
+// Errorf marks the test failed when err is nil.
+func Errorf(t TestingT, err error, msg string, args ...any) bool { return false }
+
+// ErrorIs marks the test failed when err does not wrap target.
+func ErrorIs(t TestingT, err error, target error, msgAndArgs ...any) bool { return false }
+
+// ErrorIsf marks the test failed when err does not wrap target.
+func ErrorIsf(t TestingT, err error, target error, msg string, args ...any) bool { return false }
+
+// ErrorAs marks the test failed when no error in err's chain matches target.
+func ErrorAs(t TestingT, err error, target any, msgAndArgs ...any) bool { return false }
+
+// ErrorAsf marks the test failed when no error in err's chain matches target.
+func ErrorAsf(t TestingT, err error, target any, msg string, args ...any) bool { return false }
 
 // EqualError marks the test failed when theError's text is not errString.
 func EqualError(t TestingT, theError error, errString string, msgAndArgs ...any) bool { return false }

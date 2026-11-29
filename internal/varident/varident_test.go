@@ -2,6 +2,8 @@ package varident
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
 	"path/filepath"
 	"testing"
@@ -115,4 +117,54 @@ var reportEscapes = &analysis.Analyzer{
 
 func TestEscapes(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "escapes"), reportEscapes, "./...")
+}
+
+func TestAssignedOnce(t *testing.T) {
+	tests := []struct {
+		name string
+		fn   string // a function h whose variable x is checked
+		want bool
+	}{
+		{name: "var_then_assign", fn: "func h() { var x int; x = f(); _ = x }", want: true},
+		{name: "multi_value", fn: "func h() { var x int; var err error; x, err = g(); _, _ = x, err }", want: true},
+		{name: "grouped_var", fn: "func h() { var (x int; err error); x, err = g(); _, _ = x, err }", want: true},
+		{name: "define", fn: "func h() { x := f(); _ = x }", want: true},
+		{name: "never_assigned", fn: "func h() { var x int; _ = x }", want: false},
+		{name: "declared_with_value", fn: "func h() { var x = 1; x = f(); _ = x }", want: false},
+		{name: "assigned_twice", fn: "func h() { var x int; x = f(); x = f(); _ = x }", want: false},
+		{name: "in_closure_too", fn: "func h() { var x int; x = f(); func() { x = 2 }(); _ = x }", want: false},
+		{name: "range", fn: "func h() { var x int; x = f(); for x = range 3 {}; _ = x }", want: false},
+		{name: "inc", fn: "func h() { var x int; x = f(); x++ }", want: false},
+		{name: "address", fn: "func h() { var x int; x = f(); p := &x; _ = p }", want: false},
+		{name: "parameter", fn: "func h(x int) { x = f(); _ = x }", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, "p.go", "package p\n\nfunc f() int { return 0 }\n\nfunc g() (int, error) { return 0, nil }\n\n"+tt.fn+"\n", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
+			if _, err := new(types.Config).Check("p", fset, []*ast.File{file}, info); err != nil {
+				t.Fatal(err)
+			}
+			var x *types.Var
+			for id, obj := range info.Defs {
+				if v, ok := obj.(*types.Var); ok && id.Name == "x" {
+					x = v
+				}
+			}
+			if x == nil {
+				t.Fatal("no variable x")
+			}
+			h, ok := file.Decls[len(file.Decls)-1].(*ast.FuncDecl)
+			if !ok {
+				t.Fatal("the last declaration is not func h")
+			}
+			if got := AssignedOnce(info, h.Body, x); got != tt.want {
+				t.Errorf("AssignedOnce(x) = %t, want %t", got, tt.want)
+			}
+		})
+	}
 }

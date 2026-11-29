@@ -67,6 +67,21 @@ func ImplementsError(t types.Type) bool {
 	return types.Implements(t, errType) || types.Implements(types.NewPointer(t), errType)
 }
 
+// MakeKind returns "slice", "map" or "chan" when t's underlying type is one,
+// which make builds, and "" otherwise. A type parameter's underlying type is
+// its constraint interface, so it is not one.
+func MakeKind(t types.Type) string {
+	switch t.Underlying().(type) {
+	case *types.Slice:
+		return "slice"
+	case *types.Map:
+		return "map"
+	case *types.Chan:
+		return "chan"
+	}
+	return ""
+}
+
 // Nillable reports whether t's underlying type is a pointer, map, slice,
 // channel or function: a concrete type with a nil value. Interfaces and type
 // parameters are not.
