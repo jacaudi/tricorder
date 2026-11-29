@@ -1,0 +1,143 @@
+package repo
+
+import (
+	"fmt"
+	"go/version"
+	"regexp"
+	"strings"
+	"testing"
+
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
+)
+
+// golangciVersion is the golangci-lint release the plugin builds into (design §4.4,
+// amended by Phase 6 D250 and again by the tricorder-mcp design). The plugin must never
+// require a newer version of any module than the host binary does, or it silently
+// overrides the host's. A golangci-lint bump changes this constant, the two
+// custom-gcl.yml files, and the go.mod copy named by golangciGoMod, together.
+const (
+	golangciVersion = "v2.14.0"
+	pluginImport    = "github.com/jacaudi/tricorder/plugin"
+)
+
+// golangciGoMod is golangci-lint golangciVersion's own go.mod, committed as testdata so
+// TestGoModPins derives the limits from the real file instead of a hand-kept table. To
+// refresh it after changing golangciVersion:
+//
+//	gh api -H 'Accept: application/vnd.github.raw' 'repos/golangci/golangci-lint/contents/go.mod?ref=<version>' > internal/repo/testdata/golangci-lint-<version>.go.mod
+const golangciGoMod = "internal/repo/testdata/golangci-lint-" + golangciVersion + ".go.mod"
+
+// exactPins are the modules go.mod must require at exactly golangci-lint's version: the
+// plugin compiles against their API.
+var exactPins = []string{
+	"github.com/golangci/plugin-module-register",
+	"github.com/spf13/cobra",
+	"golang.org/x/tools",
+}
+
+func TestGolangciVersionPinned(t *testing.T) {
+	want := regexp.MustCompile(`(?m)^version: ` + regexp.QuoteMeta(golangciVersion) + `$`)
+	for _, path := range []string{".custom-gcl.yml", "config/custom-gcl.yml"} {
+		if !want.MatchString(readFile(t, path)) {
+			t.Errorf("%s does not pin golangci-lint %s", path, golangciVersion)
+		}
+	}
+}
+
+func TestConsumerTemplateImportsPlugin(t *testing.T) {
+	want := regexp.MustCompile(`(?m)^\s+import: ` + regexp.QuoteMeta(pluginImport) + `$`)
+	if !want.MatchString(readFile(t, "config/custom-gcl.yml")) {
+		t.Errorf("config/custom-gcl.yml does not import %s", pluginImport)
+	}
+}
+
+// parseGoMod parses a go.mod, failing the test if it does not.
+func parseGoMod(t *testing.T, name, text string) *modfile.File {
+	t.Helper()
+	f, err := modfile.Parse(name, []byte(text), nil)
+	if err != nil {
+		t.Fatalf("parse %s: %v", name, err)
+	}
+	return f
+}
+
+// checkPins reports every way ours breaks the invariant behind design §4.4 against
+// theirs, golangci-lint's go.mod: a plugin's dependency versions silently override the
+// host binary's in the custom build, so no require of ours, direct or indirect, may be
+// newer than the one theirs holds, and our go directive may not be newer than theirs.
+// A module theirs lacks is exempt: the build adds it without overriding anything. It
+// also reports each exactPins module that is not required at theirs' version.
+func checkPins(ours, theirs *modfile.File) []string {
+	limits := map[string]string{}
+	for _, r := range theirs.Require {
+		limits[r.Mod.Path] = r.Mod.Version
+	}
+	var problems []string
+	if ours.Go != nil && theirs.Go != nil && version.Compare("go"+ours.Go.Version, "go"+theirs.Go.Version) > 0 {
+		problems = append(problems, fmt.Sprintf("go directive %s is newer than golangci-lint's %s", ours.Go.Version, theirs.Go.Version))
+	}
+	for _, r := range ours.Require {
+		if limit, shared := limits[r.Mod.Path]; shared && semver.Compare(r.Mod.Version, limit) > 0 {
+			problems = append(problems, fmt.Sprintf("requires %s %s, newer than golangci-lint's %s: the custom build would override the host's version", r.Mod.Path, r.Mod.Version, limit))
+		}
+	}
+	for _, path := range exactPins {
+		got := ""
+		for _, r := range ours.Require {
+			if r.Mod.Path == path {
+				got = r.Mod.Version
+			}
+		}
+		if got != limits[path] {
+			problems = append(problems, fmt.Sprintf("requires %s %q, want exactly golangci-lint's %q", path, got, limits[path]))
+		}
+	}
+	return problems
+}
+
+func TestCheckPins(t *testing.T) {
+	const theirs = "module host\n\ngo 1.26.0\n\nrequire (\n\tgithub.com/mgechev/revive v1.17.0\n\tgolang.org/x/tools v0.50.0\n\tgithub.com/spf13/cobra v1.10.2\n\tgithub.com/golangci/plugin-module-register v0.1.2\n)\n"
+	const base = "\trequire golang.org/x/tools v0.50.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n"
+	tests := []struct {
+		name string
+		ours string
+		want []string // a substring of each problem, in order
+	}{
+		{"matching", "module m\n\ngo 1.26.0\n" + base, nil},
+		{"module_absent_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/new/dep v1.9.9\n", nil},
+		{"older_than_upstream", "module m\n\ngo 1.25.0\n" + base + "\trequire github.com/mgechev/revive v1.16.0 // indirect\n", nil},
+		{"indirect_newer_than_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.17.1 // indirect\n", []string{"github.com/mgechev/revive v1.17.1"}},
+		{"prerelease_newer_than_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.18.0-rc.1\n", []string{"github.com/mgechev/revive v1.18.0-rc.1"}},
+		{"newer_go_directive", "module m\n\ngo 1.26.1\n" + base, []string{"go directive 1.26.1"}},
+		{"exact_pin_older", "module m\n\ngo 1.26.0\n\trequire golang.org/x/tools v0.49.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n", []string{"golang.org/x/tools"}},
+		{"exact_pin_missing", "module m\n\ngo 1.26.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n", []string{"golang.org/x/tools"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := checkPins(parseGoMod(t, "ours", tt.ours), parseGoMod(t, "theirs", theirs))
+			if len(got) != len(tt.want) {
+				t.Fatalf("checkPins = %q, want %d problems containing %q", got, len(tt.want), tt.want)
+			}
+			for i, want := range tt.want {
+				if !strings.Contains(got[i], want) {
+					t.Errorf("problem %d = %q, want one containing %q", i, got[i], want)
+				}
+			}
+		})
+	}
+}
+
+// TestGoModPins holds the invariant behind design §4.4 against the real go.mod of
+// golangci-lint golangciVersion: checkPins reports nothing. The limits come from the
+// committed copy of that file, so a module golangci-lint requires cannot be missed.
+func TestGoModPins(t *testing.T) {
+	ours := parseGoMod(t, "go.mod", readFile(t, "go.mod"))
+	theirs := parseGoMod(t, golangciGoMod, readFile(t, golangciGoMod))
+	if got, want := theirs.Module.Mod.Path, "github.com/golangci/golangci-lint/v2"; got != want {
+		t.Fatalf("%s declares module %s, want %s", golangciGoMod, got, want)
+	}
+	if problems := checkPins(ours, theirs); len(problems) > 0 {
+		t.Errorf("go.mod breaks the golangci-lint %s pins:\n%s", golangciVersion, strings.Join(problems, "\n"))
+	}
+}

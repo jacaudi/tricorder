@@ -1,4 +1,4 @@
-package tricorder
+package repo
 
 import (
 	"bytes"
@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -19,7 +18,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/modrules"
 )
 
-var update = flag.Bool("update", false, "rewrite the generated tables (tr-table and tm-table) in RULES.md")
+var update = flag.Bool("update", false, "rewrite the generated files: the tr-table and tm-table tables in RULES.md, and the copies under internal/skills/*/references/")
 
 const rulesPath = "RULES.md"
 
@@ -60,7 +59,7 @@ func moduleDocs() []ruleDoc {
 // TestRulesTableIsCurrent makes Analyzer.Doc and Rule.Doc the one place a
 // rule's description is written: the RULES.md analyzer table is rebuilt from
 // All() and the tricorder-module table from modrules.All(). After a rule or a
-// Doc changes, run `go test -run TestRulesTableIsCurrent -update .` and review
+// Doc changes, run `go test -run TestRulesTableIsCurrent ./internal/repo -update` and review
 // the diff.
 func TestRulesTableIsCurrent(t *testing.T) {
 	doc := readFile(t, rulesPath)
@@ -72,9 +71,9 @@ func TestRulesTableIsCurrent(t *testing.T) {
 		return
 	}
 	if !*update {
-		t.Fatalf("%s: the %s section(s) are stale; run `go test -run TestRulesTableIsCurrent -update .`, review the diff and commit it", rulesPath, strings.Join(stale, ", "))
+		t.Fatalf("%s: the %s section(s) are stale; run `go test -run TestRulesTableIsCurrent ./internal/repo -update`, review the diff and commit it", rulesPath, strings.Join(stale, ", "))
 	}
-	if err := os.WriteFile(rulesPath, []byte(got), 0o600); err != nil { //nolint:tricorder // testrelpath: -update rewrites the checked-in RULES.md, which is the golden file
+	if err := os.WriteFile(repoPath(t, rulesPath), []byte(got), 0o600); err != nil {
 		t.Fatalf("write %s: %v", rulesPath, err)
 	}
 }
@@ -84,7 +83,7 @@ func TestRulesTableIsCurrent(t *testing.T) {
 // RULES.md tm-table renders for it. A helpUri that names no anchor is a dead
 // link in GitHub code scanning.
 func TestSARIFHelpURIsAreRulesAnchors(t *testing.T) {
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", "sarif"), nil)
+	m, err := modcheck.Load(t.Context(), repoPath(t, "testdata/sarif"), nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

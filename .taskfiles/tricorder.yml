@@ -13,7 +13,20 @@ tasks:
     cmds:
       - sh scripts/floor-check.sh
 
-  docs:mgg:
-    desc: Regenerate docs/standards/modern-go-guidelines.md from the use-modern-go CLI (design §9.1)
+  skills:sync:
+    desc: Re-copy the use-modern-go skill from the newest installed modern-go-guidelines plugin; then run go generate and the -update test
     cmds:
-      - sh scripts/mgg-snapshot.sh
+      - go run ./internal/gen/mggsync internal/skills/use-modern-go
+
+  generate:check:
+    desc: Fail if go generate would change the use-modern-go references or the modern-go-guidelines block
+    cmds:
+      # internal/gen/mgg runs JetBrains' own scripts/run-tool.sh, which installs the CLI named by
+      # the skill's scripts/VERSION into ~/.cache/go-modern-guidelines on its first run: that needs
+      # the network and a Go toolchain once, and the cache directory afterwards.
+      - go generate ./...
+      - git diff --exit-code -- internal/skills/use-modern-go docs/standards/modern-go-guidelines.md
+      # git diff does not see a file that go generate created and nobody has added.
+      - |
+        new=$(git ls-files --others --exclude-standard -- internal/skills/use-modern-go docs/standards)
+        [ -z "${new}" ] || { echo "go generate made files that are not in git:" >&2; echo "${new}" >&2; exit 1; }

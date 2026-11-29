@@ -2,6 +2,7 @@
 package baseline
 
 import (
+	"net"
 	"net/http"
 	"time"
 
@@ -33,4 +34,28 @@ func ServeBehindIngress(h http.Handler) error {
 // Dial returns plaintext gRPC options.
 func Dial() (grpc.DialOption, insecure.Credentials) {
 	return grpc.WithInsecure(), insecure.NewCredentials()
+}
+
+// ServeListener serves plaintext on a listener the caller opened: two findings.
+func ServeListener(h http.Handler, ln net.Listener) error {
+	if err := http.Serve(ln, h); err != nil {
+		return err
+	}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: time.Second}
+	return srv.Serve(ln)
+}
+
+// ServeListenerTLS serves TLS on a listener the caller opened: no finding.
+func ServeListenerTLS(h http.Handler, ln net.Listener) error {
+	if err := http.ServeTLS(ln, h, "cert.pem", "key.pem"); err != nil {
+		return err
+	}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: time.Second}
+	return srv.ServeTLS(ln, "cert.pem", "key.pem")
+}
+
+// ServeListenerBehindIngress opts out of TLS with a reason: no finding.
+func ServeListenerBehindIngress(h http.Handler, ln net.Listener) error {
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: time.Second}
+	return srv.Serve(ln) //nolint:forbidigo // TLS terminates at the ingress
 }

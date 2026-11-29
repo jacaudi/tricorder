@@ -1,9 +1,9 @@
-package tricorder
+package repo
 
 import (
 	"fmt"
 	"io/fs"
-	"path/filepath"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -26,7 +26,7 @@ func TestSnippetsAppearVerbatimInProposedStandards(t *testing.T) {
 		blocks = append(blocks, m[1])
 	}
 	checked := 0
-	err := filepath.WalkDir(snippetsDir, func(path string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(os.DirFS(repoRoot(t)), snippetsDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

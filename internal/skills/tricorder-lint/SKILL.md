@@ -1,0 +1,83 @@
+---
+name: tricorder-lint
+description: Run the go-tricorder lint on Go code, read what a finding says and fix it. Use after editing Go code in a repo that uses go-tricorder, before committing, and whenever a lint finding names a tricorder rule such as ctxname or singleimpl or cites a go-standards section.
+---
+
+# tricorder-lint
+
+go-tricorder is a golangci-lint v2 plugin, `tricorder`, plus a baseline config (`.golangci.yml`).
+It scans Go code for drift from the personal Go standards, modern Go idioms and the upstream
+idiomatic-Go canon. A second command, `tricorder-module`, runs the rules that need the whole
+module (an interface with one implementation, for example).
+
+## When
+
+After editing Go code in a repo that carries `.custom-gcl.yml`, and before every commit.
+
+## Run it
+
+```bash
+task lint                      # when the repo has a taskfile: builds bin/custom-gcl if needed, then lints
+golangci-lint custom           # build bin/custom-gcl, golangci-lint with the plugin (first time, or after the plugin version changed)
+bin/custom-gcl run ./...       # the plugin and the baseline linters
+go run github.com/jacaudi/tricorder/cmd/tricorder-module@<ver> --tags <run.build-tags>
+```
+
+- Lint only through `bin/custom-gcl`. The stock `golangci-lint` fails with
+  `plugin "tricorder" not found`.
+- `<ver>` is the go-tricorder version the repo's taskfile pins; `<run.build-tags>` is `run.build-tags`
+  in `.golangci.yml`, comma-separated. The command takes no arguments, runs from the module root, and
+  exits 0 with no findings, 1 with findings or a failure, 2 on a usage error. If the taskfile's lint task
+  does not already run it, run it by hand.
+- When the plugin changed (a new `version:` in `.custom-gcl.yml`; in go-tricorder itself, an edit to
+  its analyzers), rebuild first: `golangci-lint custom` (go-tricorder: `task go:gcl:build --force`).
+- Report the result line you saw (`0 issues.`), not "lint is clean".
+
+## Read a finding
+
+```
+cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-standards §6) (tricorder)
+```
+
+`<file>:<line>:<col>: <rule>: <what is wrong>; <what to do> (<source>) (tricorder)`. A
+`tricorder-module` finding ends `(tricorder-module)`.
+
+- The message already says what to do. Do that.
+- The source names the standard behind the rule. `go-standards §6` is section 6 of the
+  `go-standards` skill's `references/go-standards.md`. `KEY#anchor` is an upstream guide: CRC Code
+  Review Comments, GD / GB / GG the Google Go Style decisions / best practices / guide, U Uber,
+  EG Effective Go, TC Test Comments, DC Go Doc Comments.
+- The rule ID is the lookup key in [references/RULES.md](references/RULES.md): anchor `tr-<rule>` for
+  the plugin, `tm-<rule>` for `tricorder-module`. The row gives the rule, its sources, what enforces
+  it and its status.
+
+## Fix first
+
+Change the code so the finding goes away. Do not edit `.golangci.yml` or `.custom-gcl.yml`, add
+exclusions, or turn a rule off to get a clean run. If a finding looks wrong, read its row in
+`RULES.md` and the standard it cites before deciding it is a false positive.
+
+## Suppress, rarely, with a reason
+
+The reason is required in every form.
+
+| Finding from | Write |
+|---|---|
+| a tricorder rule | `//nolint:tricorder // <rule>: <why>` (`//nolint:<rule>` does not work) |
+| another linter | `//nolint:<linter> // <why>` |
+| `tricorder-module` | `//tricorder:ignore <rule>[,<rule>] // <why>`, trailing on the reported line or alone on the line above; `//nolint` never reaches this command |
+
+A `tricorder:ignore` directive with no reason, no rule name or an unknown rule is reported as rule
+`ignore` and suppresses nothing. gofmt moves a directive that follows doc text onto its own
+paragraph, so write it that way:
+
+```go
+// Reader reads rows.
+//
+//tricorder:ignore singleimpl // the other implementation lives in another module
+type Reader interface{ Read() Row }
+```
+
+To switch a rule off for a whole repo, with a comment saying why: `disable: [<rule>]` under
+`linters.settings.custom.tricorder.settings` in `.golangci.yml`, or `--disable <rule>[,<rule>]` on
+`tricorder-module`. An unknown name fails the run and lists the valid rules.

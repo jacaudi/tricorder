@@ -1,0 +1,1718 @@
+# Go Coding Standards
+
+A coding standards document for Go code across platform projects. This is a living document — refine as patterns evolve.
+
+The audience is human engineers and AI agents working together. Standards optimize for **clarity, consistency, and discoverability** over cleverness.
+
+**Companion reference:** [Modern Go Guidelines](modern-go-guidelines.md) — version-specific idioms from Go 1.0 through 1.26. Always use modern alternatives when available for the project's target version.
+
+---
+
+## My Toolchain Preferences
+
+**Existing projects: follow their established patterns.** Before writing code in an existing project, check `go.mod` for dependency choices, read 2-3 existing test files for testing patterns, and grep for the logging library in use. Match what you find, not what this table says.
+
+These preferences apply to greenfield work:
+
+### Standard (base — applies to all project types)
+
+| Concern | Standard | Notes |
+|---------|----------|-------|
+| **CLI** | Cobra | All CLI tools |
+| **Logging (small)** | `log/slog` | Simple services, CLI tools; use `charmbracelet/log` as slog handler for styled CLI output |
+| **Logging (large)** | Zap | Exception, not a default: only with a benchmark showing slog is the bottleneck (§7) |
+| **Config** | Viper | `viper.New()` instance, file + env, `SetDefault` for every key (§10) |
+| **Linting** | golangci-lint + go-tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
+| **Build** | Task (`taskfile.yml`, lowercase) | github-actions-align contract: `task ci` runs everything CI runs; `build`, `test`, `lint` |
+| **Testing** | stdlib `testing` | Table-driven tests preferred |
+| **Errors** | `fmt.Errorf("%w", err)` | stdlib wrapping |
+
+### SDKs & Services (Standard +)
+
+| Concern | Standard | Notes |
+|---------|----------|-------|
+| **HTTP (SDKs)** | stdlib `net/http` only | Zero deps — consumers inject `*http.Client` |
+| **HTTP (services)** | [Huma](https://huma.rocks/) | Code-first OpenAPI 3.1; use `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) when route groups or layered middleware are needed; built-in Scalar renderer |
+| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `scalar-go` for non-Huma services |
+
+**HTTP decision tree:**
+- Writing an SDK or library others import → stdlib `net/http` only, no router deps
+- Writing a service with simple routing → Huma + `humago` (stdlib adapter)
+- Writing a service with complex routing/middleware → Huma + `humachi` (chi adapter)
+- All services produce an OpenAPI spec. Huma is always the service framework.
+- chi is only used as an adapter underneath Huma, not standalone
+- Avoid echo/gin — framework lock-in, non-stdlib handler signatures
+
+### TUIs (Standard +)
+
+| Concern | Standard | Notes |
+|---------|----------|-------|
+| **Framework** | [Bubble Tea](https://github.com/charmbracelet/bubbletea) | Elm-architecture TUI framework |
+| **Components** | [Bubbles](https://github.com/charmbracelet/bubbles) | Inputs, spinners, progress bars for Bubble Tea |
+| **Styling** | [Lip Gloss](https://github.com/charmbracelet/lipgloss) | Terminal styling and layout; works standalone for CLIs or with Bubble Tea for TUIs |
+
+---
+
+## 1. Guiding Principles
+
+These are the load-bearing values. When a rule below conflicts with one of these, the principle wins and the rule needs revision.
+
+- **Convention over magic.** Predictable layouts and naming beat clever DSLs. A new engineer (or agent) should be able to find things by guessing.
+- **A little copy is better than a little dependency.** Copy a 20-line helper before adding a transitive dependency tree. Pin dependencies you do take.
+- **Batteries included.** A module ships with sane defaults, working examples, and a CLI (where applicable) so users can be productive in under five minutes.
+- **Design for humans.** A consumer should not need to read the implementation to use the package. Public APIs are self-documenting.
+- **Design for AI agents.** JSON output modes, structured help text, actionable error messages. Agents are first-class users.
+- **Compile-time over runtime.** Use Go's type system to make invalid states unrepresentable. Prefer named types and enums over stringly-typed APIs.
+- **Test-driven design is mandatory.** Tests describe intended behavior; code conforms to tests, not the other way around.
+
+---
+
+## 2. Project Layout
+
+All projects follow a consistent top-level layout. Variations are allowed but must be justified.
+
+```
+<project>/
+  cmd/<binary>/        # main.go entry points, one dir per binary
+  internal/            # non-exported packages (only consumed by this project)
+  <domain>/            # exported library code (e.g. core/, sdk/, engine/)
+  examples/<name>/     # runnable example programs (package main) inside the main module
+  docs/                # design docs, ADRs, supplementary documentation
+  testdata/            # golden files, fixtures, sample inputs
+  taskfile.yml         # lowercase; the github-actions-align CI contract (`task ci`)
+  .taskfiles/          # repo.yml, go.yml (included by taskfile.yml)
+  README.md            # 1-sentence hook + Quick Start + link to examples
+  .claude/CLAUDE.md    # (optional) agent-specific guidance, separate from README
+  go.mod
+  .goreleaser.yml      # if the project ships binaries
+```
+
+**Rules:**
+
+- Library code lives in named domain packages (`core/`, `sdk/`, `engine/`), **not** a generic `pkg/`. Name the package after what it does.
+- **A module that exports exactly one package puts it at the module root**, so the import path ends in the package name (`import "github.com/acme/widget"`, `package widget`) instead of stuttering (`github.com/acme/widget/widget`). This is Go's own "basic package" layout ([Organizing a Go module](https://go.dev/doc/modules/layout#basic-package)). Named domain packages start when the module exports a second package; helpers that are not part of the API still go in `internal/`.
+- `internal/` is for code that has no business being imported by other projects. Default to `internal/` when unsure — it's easier to promote later than to demote.
+- API usage is shown by testable `ExampleXxx` functions in the external `foo_test` package (§8.1). Larger runnable programs live in `examples/<name>/` as `package main` **inside the main module** — no nested `go.mod`, so no `replace` directive is ever needed (§3) and `go test ./...` builds them.
+- Every project has a lowercase `taskfile.yml` (plus `.taskfiles/`) implementing the github-actions-align contract: `task ci` runs everything CI runs, and `build`, `test`, `lint` exist. CI invokes `task ci` — do not duplicate logic in CI scripts.
+
+---
+
+## 3. Modules & Packages
+
+- **Module path**: use your organization's canonical path (e.g. `github.com/acme/project`). Standalone tools may use a shorter path, but must document why in their README.
+- **No local `replace` directives** in committed `go.mod` files. Use `go.work` for multi-module development locally; never ship a `replace` directive pointing at a local path.
+- **Package names** are short, lowercase, no underscores or camelCase. `infralib/core`, not `infraLib/Core`.
+- **Go directive policy.** Pin the `go` directive to the lowest `1.N.0` your dependencies allow and raise it only when the code or a dependency needs a newer version. Version-gated linters key off it. After a toolchain bump, run `go fix ./...` and review the diff.
+- **Packages namespace constants and types.** A constant `core.LifecycleStatus` is preferred over a free-floating `CoreLifecycleStatus`. Let the package name carry the prefix.
+
+---
+
+## 4. Types & Constants
+
+### 4.1 Strong typing over strings
+
+Wrap string constants in named types so the compiler catches misuse.
+
+```go
+// Good
+type Environment string
+
+const (
+    EnvDev  Environment = "dev"
+    EnvProd Environment = "prod"
+)
+
+func Deploy(env Environment) error { ... }
+
+// Bad
+func Deploy(env string) error { ... }  // anyone can pass "porduction"
+```
+
+### 4.2 Iota enums
+
+Use `iota` with a named `int` type when values are opaque identifiers with no meaningful string representation at the declaration site. See [Appendix A](#appendix-a-iota-enum-reference) for the full reference implementation.
+
+```go
+type LifecycleStatus int
+
+const (
+    StatusUnknown LifecycleStatus = iota // zero value: unset is never a real state
+    Active
+    Destroying
+    Abandoned
+    Tainted
+)
+
+func (s LifecycleStatus) String() string { ... }                // always implement Stringer
+func (s LifecycleStatus) MarshalText() ([]byte, error) { ... }  // and the text pair (enumtext)
+func (s *LifecycleStatus) UnmarshalText(text []byte) error { ... }
+```
+
+**Rules for iota enums:**
+
+- **The zero value is a meaningful default or an explicit `Unknown`.** A zero struct field must never silently read as a real state: `var e Entry` should not mean `Active`.
+- Implement `fmt.Stringer` (enforced by tricorder `enumstringer` for sequential iota groups).
+- Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` / `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair is used by `encoding/json` for values and map keys (so also by `sigs.k8s.io/yaml`, which goes through JSON), by both slog handlers, by `flag.TextVar` / `pflag.TextVar`, and by Viper through §10's `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
+- Adding the pair to an enum that is already serialized changes its wire format from the int to the name. Data stored as ints needs a migration, during which `UnmarshalText` may also accept the decimal form.
+- Group related constants in a single `const ( ... )` block with the type declared on the first entry.
+- Computed units are not sequential enums; write them without a bare `iota` line so `iotamixing` accepts them: `KB ByteSize = 1 << (10 * (iota + 1))`.
+
+### 4.3 String enums
+
+Use a named `string` type (§4.1) when the underlying value is meaningful and stable (API identifiers, config keys, wire-format values). String enums marshal correctly by default in every encoding — do not add `MarshalText` or `MarshalJSON`. Add `UnmarshalText` only when decoding must reject unknown values.
+
+**Rules for string enums:**
+
+- Do **not** implement `MarshalText`, `MarshalJSON` or `UnmarshalJSON` (enforced by tricorder `strenumcodec`). Validate with `UnmarshalText`, which `encoding/json`, Viper's `TextUnmarshallerHookFunc` (§10) and `flag.TextVar` all call.
+- Group related constants in a single `const ( ... )` block, same as iota enums.
+
+### 4.4 Errors
+
+- **Wrap with context using `%w`**: `fmt.Errorf("load state from %s: %w", path, err)`. Wrapped errors must remain checkable via `errors.Is` / `errors.As`.
+- **Sentinel errors are exported as `ErrFoo`** when callers need to branch on them: `var ErrNotFound = errors.New("not found")`.
+- **Validation errors are structured types** so they can be marshaled to JSON for agent consumers. See [Appendix B](#appendix-b-structured-errors) for the reference implementation.
+- **Error messages are actionable**: state what failed, what was expected, and (when possible) what to do about it.
+- **`%v` at a deliberate public boundary.** `%w` is the default. When an exported API must not leak its internal error chain, wrap with `%v` and mark it: `//nolint:errorlint // hide internal chain`.
+- **Classify once, at the boundary.** Turn internal errors into an HTTP status, exit code, or condition in one `errors.Is`/`errors.As` switch at the edge, not throughout business logic.
+- **Return errors, not in-band values.** Use an extra `error` or `ok` result, never `-1`/`""` sentinels.
+- **Never discard an error with `_`** (errcheck `check-blank`). For writes, join the close error: `defer func() { err = errors.Join(err, f.Close()) }()`. For read-only closes: `defer f.Close() //nolint:errcheck // read-only`.
+- **Handle an error once**: either log it or return it, never both.
+
+```go
+// Bad
+return fmt.Errorf("invalid input")
+
+// Good
+return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d chars", name, len(name))
+```
+
+### 4.5 Panics and recover
+
+- **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization, in `main`, or in tests (tricorder `mustcall`). Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
+- **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind; Google's guide calls net/http's handler recovery "a historical mistake". Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic. In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
+- **Re-panic with the original value**: `pe, ok := e.(Error); if !ok { panic(e) }`, not an unchecked type assertion (forcetypeassert).
+- Effective Go #recover shows a server recovering failed goroutines; this standard deliberately does not (D20, D36).
+
+---
+
+## 5. Constructors & Builders
+
+Three patterns are blessed. Pick based on the use case.
+
+### 5.1 Functional options (for configurable services)
+
+Use when a struct has many optional fields and you want a minimal default constructor. See [Appendix C](#appendix-c-functional-options) for the full reference implementation.
+
+```go
+type Scheduler struct { ... }
+
+type SchedulerOption func(*Scheduler)
+
+func WithQueue(q *Queue) SchedulerOption {
+    return func(s *Scheduler) { s.queue = q }
+}
+
+func NewScheduler(opts ...SchedulerOption) *Scheduler {
+    s := &Scheduler{queue: NewQueue()}  // sane defaults
+    for _, opt := range opts {
+        opt(s)
+    }
+    return s
+}
+```
+
+**Rules:**
+
+- Every input that has a sane default is an option, so the call with no options (`NewScheduler()`) produces a working instance.
+- **An input the service cannot work without, and has no sane default for, is a positional parameter before `opts`** — a credential, or the one resource the service wraps: `New(apiKey Secret, opts ...ClientOption) (*Client, error)`, not `New(WithAPIKey(k))`. Leaving it out is then a compile error, not a runtime failure on the first call (§1: compile-time over runtime); the standard library does the same (`slog.New(h Handler)`, `sql.Open(driverName, dataSourceName)`). Keep positional parameters to these few; the constructor still rejects an empty value at once (§15.3).
+- Options are named `WithFoo`, never `SetFoo` (which implies post-construction mutation) (tricorder `optionstyle`).
+- Options take values, not pointers to any non-struct type; a pointer to a struct (a shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`).
+- Every option takes a value — `WithFailFast(bool)`, not a presence-only `FailFast()` — so callers can pass a configured value straight through (tricorder `optionstyle`).
+
+### 5.2 Fluent builder (for resource graphs / declarative trees)
+
+Use when constructing a tree-shaped value that reads naturally as a chain. See [Appendix D](#appendix-d-fluent-builder) for the reference implementation.
+
+```go
+deploy, err := workload.NewDeployment("myapp").
+    Image(image).
+    Replicas(3).
+    Port("http", 8080).
+    Build()
+if err != nil {
+    return fmt.Errorf("configure myapp: %w", err)
+}
+```
+
+**Rules:**
+
+- `New*` returns the builder; `Build()` returns the constructed value. Builders are one-shot — do not reuse a builder after `Build()`.
+- **Sticky errors.** Chain methods never return an error. A method that gets invalid input records the first error in the builder, and `Build()` returns `(T, error)`, as §5.3's `Build(stack)` does. A builder whose chain cannot fail may return `T` alone (enforced by tricorder `buildererr`).
+- Method chains end at the same indent level. If a chain exceeds ~6 calls, split into multiple statements.
+- Defaults are applied at `New*` time; `Build()` only finalizes.
+
+### 5.3 Composable builders (for tree-shaped configs with progressive disclosure)
+
+Use when a config has independently-configurable sub-structures (subnet groups, node groups, pipeline stages) that compose into a parent. Sub-builders own their own concerns; the parent just assembles them. See [Appendix E](#appendix-e-composable-builder) for full examples.
+
+```go
+// Sub-builders: each concern is independently configured
+system := eks.NodeGroup("system").
+    InstanceType("m6i.large").
+    InAZCount(2).
+    MinSize(2).MaxSize(4).
+    Tag("workload", "system")
+
+app := eks.NodeGroup("app").
+    InstanceType("m6i.xlarge").
+    InAZCount(4).
+    MinSize(4).MaxSize(20).
+    Tag("workload", "application")
+
+// Parent builder: composes sub-builders
+_, err := eks.NewCluster("my-cluster").
+    InRegion(regions.USWest2).
+    WithVPC(vpcOut).
+    WithNodeGroup(system).
+    WithNodeGroup(app).
+    WithAddon(eks.CoreDNS).
+    Build(stack)
+```
+
+**Rules:**
+
+1. **Smallest valid config first.** The simplest constructor call + one or two required methods must produce a working result. Every feature after that is opt-in.
+2. **Sub-builders for tree nodes.** When a config has repeated or complex sub-structures, each gets its own constructor + fluent chain. The parent accepts the finished sub-builder via `With*` or `Add*`.
+3. **Constructors encode domain constraints.** If a value is always the same, the constructor sets it — don't make the user pass it. (e.g., a `NonroutableGroup` constructor always sets the fixed CIDR; a `PublicGroup` constructor always sets IGW routing.)
+4. **Explicit over magical.** `.InAZs("a", "b")` over auto-detection. Named constants over raw strings. If a reader can't tell what a line does without checking the implementation, it's too magical.
+5. **Adding features doesn't change existing lines.** New capability = new line appended, not existing lines modified. This is what makes configs reviewable in PRs.
+
+### 5.4 What to avoid
+
+- **No reflection-driven config injection** for public APIs. The compiler should know the field exists.
+- **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly.
+- **No `init()` functions** (gochecknoinits, everywhere including `cmd/`). Validate configuration in `run()` at startup (§15.3), build lookup tables with pure `var x = f()` expressions, and wire flags through Cobra. Effective Go treats `init` as normal for verifying program state; this standard does not, because `init` runs on import, inside tests, and hides failures. **The single exception** is a golangci-lint module plugin's registration, which golangci-lint only triggers by blank-importing the package: exactly one `init()` containing only `register.Plugin(...)`, with `//nolint:gochecknoinits // module plugins register only via package init`.
+- **Make the zero value useful.** Design types so `var t T` is ready to use (like `sync.Mutex` or `bytes.Buffer`) or clearly invalid, never subtly wrong.
+- **Fail fast on fixed inputs.** A constructor that can fail returns `(T, error)`, whatever its inputs. When the inputs are fixed at build time (constants, `//go:embed` data), also offer, or call, a `Must*` form at package initialization (a package-level `var`), in `main`, or in a test, so a bad input stops the program at startup and fails `go test` (tricorder `mustcall`; Google style: Must functions). Outside `cmd/`, a package-level `var` built this way, other than `regexp.MustCompile`, carries `//nolint:gochecknoglobals // built once at startup`. If validation is expensive, name it `Validate()` and let callers invoke it.
+
+---
+
+## 6. CLI Tools (Cobra)
+
+All CLIs use [Cobra](https://github.com/spf13/cobra). Conventions:
+
+- **Root command** lives in `cmd/<binary>/main.go`. Subcommand definitions live in sibling files (`plan.go`, `apply.go`).
+- **Each subcommand is built by a `newXxxCmd()` function** returning `*cobra.Command`. No global `var cmd = ...` declarations (tricorder `cobravar`; this deliberately departs from cobra-cli's `var rootCmd` + `init()` scaffold, following Uber's avoid-mutable-globals and avoid-`init()` rules and kubectl, gh and docker practice).
+- **Flag scope**: prefer per-command `cmd.Flags()` over `PersistentFlags()`. Only use persistent flags for truly global concerns (`--json`, `--verbose`, `--config`, `--log-format`) (tricorder `persistflag`).
+- **Flag names**: long form is kebab-case (`--dry-run`), short form is single character only when the meaning is obvious (`-v` for verbose, `-h` for help) (tricorder `flagname`; cobra follows the getopt convention, per Google's best practices on complex CLIs, so Google's snake_case `flag` guidance does not apply).
+- **Required flags** use `cmd.MarkFlagRequired("name")`. Don't manually validate "required" flags in `RunE`.
+- **`RunE`, never `Run`.** Return errors (tricorder `cobrarune`).
+- **Handlers write through the command:** `cmd.OutOrStdout()` / `cmd.ErrOrStderr()`, never `os.Stdout`/`os.Stderr`, so tests capture output with `SetOut`/`SetErr` (tricorder `cobraout`).
+- **Handlers take their context from `cmd.Context()`**, never `context.Background()` (tricorder `cobractx`); `main` passes the root context with `ExecuteContext`.
+- **`main.go` is wiring only**: parse config, build the logger, construct dependencies, run, translate the top-level error into an exit code. Business logic lives in `internal/`.
+- **Subcommands, reconcilers and code generators are idempotent**: running one twice with the same input leaves the same state, with no accumulating side effects.
+
+### 6.1 JSON output mode
+
+Every command that produces structured output supports `--json`:
+
+```go
+if jsonOutput {
+    enc := json.NewEncoder(cmd.OutOrStdout())
+    enc.SetIndent("", "  ")
+    return enc.Encode(result)
+}
+// human-readable output, also to cmd.OutOrStdout()
+```
+
+- JSON output is pretty-printed with two-space indent.
+- JSON shapes are versioned implicitly via SemVer of the binary. Breaking changes to JSON output are breaking changes to the API.
+- JSON output includes a top-level `message` field where helpful, so agents get both structured data and human-readable context.
+
+### 6.2 Help text
+
+- `Short` is one line, sentence case, no trailing period. Shown in command lists.
+- `Long` is a full paragraph, includes 1–2 example invocations.
+- `Example` is a multiline block with realistic usage. Agents read this.
+
+tricorder `cobrahelp` checks the `Short` form, and that every runnable command sets `Long` and `Example`.
+
+```go
+&cobra.Command{
+    Use:   "apply",
+    Short: "Apply a plan to reach the desired state",
+    Long:  "Apply executes the plan produced by `infra plan`...",
+    Example: "  infra apply --json\n  infra apply --plan-file=plan.json",
+}
+```
+
+### 6.3 Errors and exit codes
+
+- The root command sets `SilenceUsage: true`: a runtime error is not a usage error (tricorder `cobraout`).
+- With `--json`, also set `SilenceErrors: true` and have `main` print the error exactly once, as JSON, so agents get one machine-readable failure.
+- `main` maps the returned error to the process exit code with one `errors.Is`/`errors.As` switch (§4.4): 0 success, 1 failure, 2 usage error; further codes are allowed when documented in the command's help (tricorder `mainexit`).
+
+---
+
+## 7. Logging
+
+**Standardize on `log/slog`** (Go 1.21+) for structured logging. Do not introduce zerolog or logrus to new projects.
+
+For high-throughput services where allocation-free logging is a measured requirement, `go.uber.org/zap` is permitted. Document the benchmark justification in the project README or an ADR. When zap is used, use `zapslog.NewHandler` to bridge it behind the `slog.Handler` interface so library code remains slog-native.
+
+- Loggers are passed explicitly via constructor options or context. No package-level loggers in library code.
+- CLI binaries set the default logger in `main()` based on flags (`--verbose`, `--log-format=json|text`).
+- Log levels: `Debug` for tracing, `Info` for milestones, `Warn` for recoverable issues, `Error` for failures. **Library code does not log at `Info` or above** — return errors and let the caller decide.
+
+**Migration:** Existing projects that do not yet use `slog` should adopt it incrementally. Start with new packages and CLI entry points. Existing logging can be wrapped behind an `slog.Handler` adapter rather than rewritten in one pass.
+
+---
+
+## 8. Testing
+
+Test-driven design is **mandatory**. The cycle is: write the test, watch it fail, write the code, watch it pass, refactor.
+
+**You do not write tests to conform to existing code. You write code that conforms to tests.** When this rule feels inconvenient, it is doing its job.
+
+### 8.1 Conventions
+
+- Test files live next to the code: `foo.go` and `foo_test.go` in the same package. **Exception:** `ExampleXxx` functions go in the external `foo_test` package with an `// Output:` comment (testableexamples), because they prove the public API and render with the package qualifier on pkg.go.dev.
+- Run tests with the race detector: `go test -race ./...` (§9.3 explains the cgo exception).
+- Integration tests use the `_integration_test.go` suffix and a `//go:build integration` tag. Run with `go test -tags integration ./...`; a repo with integration tests adds a `test-integration` task to `.taskfiles/go.yml` that runs exactly that (tricorder `integtag`).
+- Use **table-driven tests** for any function with more than one input/output case. See [Appendix F](#appendix-f-table-driven-tests) for the reference implementation.
+- In a loop that is not a `t.Run` subtest, report with `t.Error` and `continue`; `t.Fatal` is for setup (tricorder `fatalloop`).
+- Tests fail with `t.Fatal` / `t.FailNow`, never `panic` (tricorder `testpanic`).
+- Use `t.TempDir()` for filesystem fixtures. Never write to the repo working directory from tests (tricorder `testrelpath` flags writes to literal relative paths; `testdata/` is exempt for golden updates).
+- Golden files live in `testdata/` and are updated via a `-update` flag on the test binary.
+
+### 8.2 Assertion library
+
+`github.com/stretchr/testify` is permitted but not required. Within a single package, be consistent. Do not mix testify and stdlib assertions in the same test file (tricorder `testifymix`). Never use a parent test's `assert.New(t)` / `require.New(t)` inside a `t.Run` closure: failures are reported against the parent, or stop the parent, instead of the subtest (tricorder `assertreuse`).
+
+### 8.3 Examples are tested
+
+Every example is compiled by CI: `ExampleXxx` functions run with `go test`, and `examples/<name>/` programs live inside the main module, so `go build ./...` and `task ci` cover them (the lint baseline does not exclude `examples/`).
+
+A broken example is a broken release.
+
+### 8.4 Test doubles
+
+Test through the real implementation first: real types, in-memory backends, `httptest`. When a double is needed, prefer a hand-written fake against an interface the consumer defines (§12) over a mock-generation library: it is easier to read, debug and maintain than generated expectations. A fake shared across packages lives in a `<pkg>test` package, never exported from production code (tricorder `testdouble`; Google best practices: test doubles).
+
+If a mock library is needed for complex interaction verification, standardize on one per project. Do not mix mock libraries in the same codebase.
+
+Integration tests (tagged `//go:build integration`) hit real services. Unit tests use fakes or in-memory implementations. Do not mock the database in integration tests.
+
+### 8.5 Linting
+
+**`golangci-lint` with the go-tricorder plugin** is the standard linter for all projects. Every project includes `.golangci.yml` (copied from go-tricorder's `config/golangci.yml`, a superset of the github-actions-align fleet floor) and `.custom-gcl.yml` (copied from `config/custom-gcl.yml`).
+
+- `golangci-lint custom` builds `bin/custom-gcl`, golangci-lint with the tricorder analyzers. The stock binary cannot load this config (`plugin "tricorder" not found`); point editors at `bin/custom-gcl` too.
+- `task lint` builds the binary when its inputs change and runs `bin/custom-gcl run`. CI fails on lint violations.
+- Disable linters intentionally, with a comment, not by omitting them. A tricorder rule can be switched off per repo with `disable: [<rule>]` in its settings.
+- No `//nolint` without a specific linter and a justifying comment (nolintlint). Tricorder rules are suppressed only as `//nolint:tricorder // <rule>: <why>`; `//nolint:<rule>` does not work.
+- **`tricorder-module`** is go-tricorder's second command, for rules that need the whole module (an exported interface with one implementation, an interface only its own package uses, an import path renamed differently across packages, a generic instantiated with one type-argument list only, mixed mock libraries, an interface declared beside its implementations). A golangci-lint plugin sees one package at a time, so these cannot run in `bin/custom-gcl`. Run it from the module root with the same tags as `run.build-tags`; it exits 0 with no findings, 1 with findings or a failure, and 2 on a usage error. go-tricorder's own `lint` task runs it after `bin/custom-gcl run`; wiring it into the fleet's taskfile is fleet integration's work.
+- Suppress a `tricorder-module` finding only as `//tricorder:ignore <rule> // <why>`, trailing on the reported line or alone on the line above it; the reason is required, and `//nolint` does not reach this command. gofmt moves a directive that follows doc text onto its own paragraph, with a `//` line between, so write it that way:
+
+```go
+// Reader reads rows.
+//
+//tricorder:ignore singleimpl // the other implementation lives in another module
+type Reader interface{ Read() Row }
+```
+
+---
+
+### 8.6 Leak detection and fuzzing
+
+- **Goroutine leaks.** In packages that start goroutines, tests that exercise them end with `defer goleak.VerifyNone(t)`, or the package's `TestMain` calls `goleak.VerifyTestMain(m)` (`go.uber.org/goleak`). A leak is a failing test, not a warning. Not statically checkable (goleak often lives in an external `_test` package), so reviewers check it.
+- **Fuzzing.** Parsers, decoders, and anything that reads untrusted bytes get a `FuzzXxx(f *testing.F)` seeded from the table-test inputs. Run `go test -fuzz=FuzzXxx -fuzztime=30s` locally before merging; keep `testdata/fuzz/` committed so CI replays the corpus as regular tests.
+- **Snapshots** of large structured output (rendered templates, generated manifests) are golden files per §8.1: compared from `testdata/`, regenerated only with the explicit `-update` flag, never silently in CI.
+
+## 9. Build & Release
+
+### 9.1 Versioning
+
+- **SemVer** for all git tags: `v1.2.3`. No `v` prefix variations, no date-based tags.
+- Pre-releases use `-rc.N` / `-beta.N` suffixes: `v1.2.0-rc.1`.
+- A tag is a release. Once pushed, never re-tag.
+
+### 9.2 Version injection
+
+Every binary embeds version info via `-ldflags`. See [Appendix G](#appendix-g-version-injection-taskfile) for the reference taskfile.
+
+```yaml
+vars:
+  VERSION: {sh: git describe --tags --always --dirty}
+  COMMIT: {sh: git rev-parse --short HEAD}
+  DATE: {sh: date -u +%Y-%m-%dT%H:%M:%SZ}
+  LDFLAGS: -X main.version={{.VERSION}} -X main.commit={{.COMMIT}} -X main.date={{.DATE}}
+```
+
+`main.go` declares:
+
+```go
+var (
+    version = "dev"
+    commit  = "unknown"
+    date    = "unknown"
+)
+```
+
+tricorder `versionvars` checks that every `package main` declares all three; programs under `examples/`, `tools/`, `hack/` and `internal/` are exempt. A binary built without `-ldflags` (`go install module@vX`, or a plain `go build`, which stamps the VCS tag since Go 1.24) falls back to its build info:
+
+```go
+// buildVersion returns the -ldflags version, or the module version from the build info.
+func buildVersion() string {
+    if version != "dev" {
+        return version
+    }
+    if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "(devel)" {
+        return info.Main.Version
+    }
+    return version
+}
+```
+
+The build info's `vcs.revision` and `vcs.time` settings carry the commit and date in the same way.
+
+Every binary exposes a `version` subcommand that prints these in both text and `--json` form.
+
+### 9.3 CGO
+
+**`CGO_ENABLED=0` by default.** Use pure-Go alternatives:
+
+- SQLite → `modernc.org/sqlite` (not `mattn/go-sqlite3`)
+- Crypto → stdlib `crypto/*` first
+- DNS → stdlib resolver
+
+CGO is permitted only when there is no pure-Go alternative for a hard requirement. Adding CGO requires explicit justification in a commit message or ADR.
+
+**Exception: the race detector.** `go test -race` requires cgo on linux (`go: -race requires cgo`). Race-enabled test runs set `CGO_ENABLED=1`; built and released binaries stay `CGO_ENABLED=0`.
+
+**Containers:** services set `GOMEMLIMIT` (about 85% of the container memory limit) so the GC reclaims before the cgroup OOM-kills the process. `GOMAXPROCS` needs nothing: it respects cgroup CPU limits since Go 1.25.
+
+### 9.4 Cross-compilation
+
+All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64` without code changes. If a feature breaks cross-compilation, gate it with build tags.
+
+---
+
+## 10. Dependencies
+
+- **Default to the standard library.** If you can do it with `net/http` and `encoding/json`, do.
+- **Justify each new direct dependency** in the PR description: what does it provide that we can't do in 50 lines?
+- **Run `go mod tidy`** before every commit that touches `go.mod`.
+- **No vendored directories** in committed code. Use Go modules.
+- **Pin major versions** in `go.mod`. Update intentionally via Renovate/Dependabot, not on a whim.
+
+Dependencies blessed for projects (use these before introducing alternatives):
+
+| Need | Choice |
+|---|---|
+| CLI | `github.com/spf13/cobra` |
+| Config | `github.com/spf13/viper` (file + env; see below) |
+| Logging | `log/slog` (stdlib); `go.uber.org/zap` for high-throughput (see §7) |
+| Testing | `github.com/stretchr/testify` (optional) |
+| Linting | `github.com/golangci/golangci-lint` |
+| YAML | `sigs.k8s.io/yaml` (k8s-compatible) |
+| SQLite | `modernc.org/sqlite` |
+| HTTP client | stdlib `net/http` |
+| HTTP services | `github.com/danielgtaylor/huma/v2` with `humago` (stdlib) or `humachi` (chi) adapter — all services produce an OpenAPI 3.1 spec |
+| API docs renderer | [Scalar](https://scalar.com/) (dark theme) — built in to Huma; use `scalar-go` for non-Huma services |
+| K8s client | `k8s.io/client-go` |
+
+**Viper pattern (file + env).** Use a viper instance in `cmd/`, created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
+
+```go
+// ExperimentalBindStruct makes Unmarshal read every struct key from the environment, even
+// one with no default; plain viper.New() silently drops env-only keys (verified, v1.21.0).
+v := viper.NewWithOptions(viper.ExperimentalBindStruct())
+v.SetEnvPrefix("APP")
+v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // APP_DB_HOST overrides db.host
+v.AutomaticEnv()
+v.SetDefault("port", 8080) // defaults only for keys that have one
+v.SetConfigName("config")
+v.AddConfigPath(".")
+if err := v.ReadInConfig(); err != nil {
+    if _, notFound := errors.AsType[viper.ConfigFileNotFoundError](err); !notFound {
+        return nil, fmt.Errorf("read config: %w", err)
+    }
+}
+var cfg Config // mapstructure tags on every field (musttag)
+// TextUnmarshallerHookFunc decodes typed values such as slog.Level from strings like "info";
+// without it Unmarshal fails on them. mapstructure is github.com/go-viper/mapstructure/v2.
+hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+    mapstructure.TextUnmarshallerHookFunc(),
+    mapstructure.StringToTimeDurationHookFunc(),
+    mapstructure.StringToSliceHookFunc(","), // DecodeHook replaces Viper's defaults; keep APP_HOSTS=a,b → [a b]
+))
+if err := v.Unmarshal(&cfg, hook); err != nil {
+    return nil, fmt.Errorf("decode config: %w", err)
+}
+return &cfg, cfg.Validate() // report every problem at once with errors.Join (§15.3)
+```
+
+`ExperimentalBindStruct` is marked experimental upstream (introduced in v1.18, a runtime option since v1.20). If a release renames or removes it, the build fails loudly; the `viper_bind_struct` build tag enables the same behaviour. Keep one config test that sets an env-only nested key (no default, no config file) and asserts it decodes, so a change in behaviour also fails loudly.
+
+Precedence is flags, then environment, then the config file, then defaults.
+
+`golang.org/x/*` packages (`x/sync`, `x/text`, `x/crypto`, etc.) are treated as near-stdlib. They do not require the same justification bar as third-party dependencies, but should still be imported intentionally — not speculatively.
+
+**HTTP decision tree:**
+
+- Writing a service with simple routing → Huma + `humago` adapter (stdlib).
+- Writing a service with complex routing/middleware → Huma + `humachi` adapter (chi).
+- All services produce an OpenAPI spec. Huma is always the service framework.
+- chi is only used as an adapter underneath Huma, not as a standalone router.
+- Avoid echo/gin — framework lock-in, non-stdlib handler signatures.
+
+---
+
+## 11. Documentation
+
+### 11.1 README.md
+
+Every project's README opens with:
+
+1. **One-sentence hook**: what is this and why does it exist?
+2. **Quick Start**: a copy-pasteable example that produces a visible result in <30 seconds.
+3. **Prerequisites**: Go version, required tools, environment setup.
+4. **Link to `examples/`** for more.
+5. **Architecture overview** with a diagram (ASCII or linked image).
+6. **Installation / build** instructions.
+7. **Contributing** pointer.
+
+See [Appendix H](#appendix-h-readme-template) for a reference README structure.
+
+### 11.2 Godoc
+
+- Every exported symbol has a doc comment.
+- Doc comments start with the symbol name: `// NewScheduler creates...`, not `// Creates a...`.
+- Package-level docs live in a `doc.go` file in the package.
+- Comments explain non-obvious constraints (a hidden invariant, why a workaround exists); they never narrate what the code says or describe the change that introduced it — that belongs in the commit message.
+- Prefer a short name plus a doc comment over a long name that tries to be its own documentation.
+
+### 11.3 CLAUDE.md (agent guidance)
+
+Projects that are actively worked on by AI agents include a `CLAUDE.md` at `.claude/CLAUDE.md`. It covers:
+
+- Architecture quirks and gotchas not obvious from the code.
+- Build / test invocations specific to this project.
+- Common pitfalls (e.g. "the `apply` step is not idempotent if X").
+- Pointers to where to find domain context.
+
+CLAUDE.md is **agent-facing** and may be more verbose than the README. Keep it accurate — stale agent docs are worse than no docs. The `.claude/` directory keeps all agent-related configuration (settings, skills, hooks) in one place.
+
+### 11.4 Examples
+
+`examples/` is documentation. Every major feature has a runnable example. Each example:
+
+- Lives inside the main module as `package main` (no nested `go.mod`).
+- Has a short README explaining what it demonstrates.
+- Is buildable and (where applicable) executable via `go run ./examples/<name>`.
+
+---
+
+## 12. Interfaces
+
+- **Define interfaces at the consumer site**, not alongside the implementation. The package that calls `Read()` defines the `Reader` it needs; the implementation just satisfies it.
+- **Keep interfaces small.** One to three methods is ideal. If an interface has more than five methods, it probably needs splitting.
+- **Accept interfaces, return structs.** Functions accept the narrowest interface they need and return concrete types. This keeps call sites flexible and return values discoverable. **Carve-out:** returning a *standard-library* interface (`hash.Hash32`, `io.Reader`, `cipher.Block`) from a constructor is fine when the concrete type exists only to implement it (Effective Go #generality); `ireturn` allows `stdlib`. Google style also allows a project interface as a result for encapsulation and for the command, chaining, factory and strategy patterns; mark each such constructor `//nolint:ireturn // <pattern>`.
+- **Embedding** an exported type in an exported struct makes every promoted method permanent public API. Prefer a named field unless the promotion is the point (Effective Go allows it; Uber discourages it).
+- A compile-time assertion `var _ I = (*T)(nil)` is allowed but not required; add one only when nothing else in the package checks the conversion.
+- **Do not export an interface if only one implementation exists within the same module.** Extract the interface when a second consumer appears, not before.
+
+---
+
+## 13. Concurrency
+
+- **`context.Context` is the first parameter**, named `ctx`. Never store a context in a struct field.
+- **Respect cancellation.** Check `ctx.Err()` in loops and before expensive operations. Propagate the context to downstream calls.
+- **Do not use `context.Value` for function parameters.** That is what functional options and explicit arguments are for. Reserve context values for cross-cutting concerns (request IDs, trace spans).
+- **Use `golang.org/x/sync/errgroup`** for bounded concurrent work with error propagation. Prefer `errgroup` over manually managing goroutines and channels.
+- **Every goroutine has a shutdown path.** If you launch it, you must be able to stop it. Use context cancellation, done channels, or `errgroup` — never fire-and-forget.
+- **Channel direction in signatures.** Functions that only send use `chan<- T`; functions that only receive use `<-chan T`. Never pass a bidirectional channel when a directional one suffices.
+- **No goroutines in library constructors.** If a library needs background work, make it explicit: `Start(ctx)` / `Stop()` or accept a context that controls the lifetime.
+
+### 13.1 Graceful shutdown pattern
+
+Every network service must shut down gracefully. Serve with an explicit `http.ServeMux`, never `http.DefaultServeMux` (forbidigo). The correct sequence:
+
+```
+Signal received
+  1. Mark NOT READY          (readiness probe → 503)
+  2. Wait drain delay        (LBs observe probe, deregister)
+  3. Stop listener           (reject new connections)
+  4. Drain in-flight         (existing requests complete)
+  5. Cancel background work  (workers finish current item)
+  6. Wait for completion     (bounded by grace period)
+  7. Exit
+```
+
+Reference implementation (stdlib only; compiled and lint-checked in go-tricorder's `docs/standards/snippets/cmd/server`). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
+
+```go
+// Set at build time with -ldflags -X (§9.2).
+var (
+	version = "dev"
+	commit  = "unknown"
+	date    = "unknown"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger.Info("starting", "version", version, "commit", commit, "date", date)
+	// Pass the real TracerProvider.Shutdown / MeterProvider.Shutdown here;
+	// a no-op keeps this example free of OpenTelemetry dependencies.
+	shutdown := func(context.Context) error { return nil }
+	if err := run(context.Background(), logger, shutdown); err != nil {
+		logger.Error("server stopped with error", "error", err)
+		os.Exit(1)
+	}
+}
+
+// run serves HTTP until SIGINT or SIGTERM, then drains in-flight requests.
+func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context) error) error {
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(2 * time.Second):
+			if _, err := w.Write([]byte("done")); err != nil {
+				logger.WarnContext(r.Context(), "write response", "error", err)
+			}
+		case <-r.Context().Done():
+		}
+	})
+
+	srv := &http.Server{
+		Addr:              ":8080",
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.InfoContext(ctx, "server starting", "addr", srv.Addr)
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) { //nolint:forbidigo // TLS terminates at the ingress; the shutdown sequence is transport-agnostic
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case err := <-errCh:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+		logger.InfoContext(ctx, "shutdown signal received")
+	}
+	stop() // restore default signal handling: a second SIGINT/SIGTERM kills a stuck drain
+
+	// ctx is already cancelled here. WithoutCancel keeps its values but not its
+	// cancellation, so the drain gets its full grace period.
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown server: %w", err)
+	}
+	if err := shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("flush telemetry: %w", err)
+	}
+	logger.InfoContext(shutdownCtx, "server stopped gracefully")
+	return nil
+}
+```
+
+Keep all four timeouts on every `http.Server` (tricorder `srvtimeout`). A handler that streams, or accepts a large upload, extends its own deadline with `http.NewResponseController(w).SetWriteDeadline(time.Time{})` or `SetReadDeadline`, instead of the server dropping the timeout for everyone.
+
+### 13.2 Health check state machine
+
+For Kubernetes deployments, readiness transitions to "not ready" before draining begins, giving load balancers time to deregister:
+
+```go
+// State is the service lifecycle state that health probes report.
+type State int
+
+const (
+	// Starting means the service is initializing and not yet serving.
+	Starting State = iota
+	// Ready means the service accepts traffic.
+	Ready
+	// Draining means the service is shutting down and rejects new traffic.
+	Draining
+	// Stopped means the service has stopped.
+	Stopped
+)
+
+// String returns the state's name.
+func (s State) String() string {
+	switch s {
+	case Starting:
+		return "starting"
+	case Ready:
+		return "ready"
+	case Draining:
+		return "draining"
+	case Stopped:
+		return "stopped"
+	default:
+		return "unknown"
+	}
+}
+
+// MarshalText encodes the state as its name, so every encoding carries the
+// string form (§4.2).
+func (s State) MarshalText() ([]byte, error) {
+	if s < Starting || s > Stopped {
+		return nil, fmt.Errorf("invalid state %d", int(s))
+	}
+	return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a state name and rejects unknown names.
+func (s *State) UnmarshalText(text []byte) error {
+	for c := range Stopped + 1 {
+		if c.String() == string(text) {
+			*s = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown state %q", text)
+}
+
+// Checker serves liveness and readiness probes from the current State.
+type Checker struct {
+	state atomic.Int64
+}
+
+// Set records the current state.
+func (c *Checker) Set(s State) { c.state.Store(int64(s)) }
+
+// Current returns the current state.
+func (c *Checker) Current() State { return State(c.state.Load()) }
+
+// LivenessHandler reports 503 once the service has stopped; it checks no dependencies.
+func (c *Checker) LivenessHandler(w http.ResponseWriter, _ *http.Request) {
+	c.respond(w, c.Current() != Stopped)
+}
+
+// ReadinessHandler reports 503 unless the service is Ready.
+func (c *Checker) ReadinessHandler(w http.ResponseWriter, _ *http.Request) {
+	c.respond(w, c.Current() == Ready)
+}
+
+func (c *Checker) respond(w http.ResponseWriter, healthy bool) {
+	if !healthy {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+	if _, err := fmt.Fprintf(w, `{"status":%q}`, c.Current()); err != nil {
+		return // the probe client went away; there is no one left to tell
+	}
+}
+```
+
+---
+
+## 14. Observability
+
+### 14.1 Trace-correlated logging
+
+Wrap any `slog.Handler` to inject `trace_id` and `span_id` from context into every log record. This enables joining logs and traces in backends like Grafana/Loki:
+
+```go
+type TraceHandler struct {
+	inner slog.Handler
+}
+
+func NewTraceHandler(inner slog.Handler) *TraceHandler {
+	return &TraceHandler{inner: inner}
+}
+
+func (h *TraceHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	return h.inner.Enabled(ctx, level)
+}
+
+func (h *TraceHandler) Handle(ctx context.Context, rec slog.Record) error {
+	sc := trace.SpanContextFromContext(ctx)
+	if sc.IsValid() {
+		rec.AddAttrs(
+			slog.String("trace_id", sc.TraceID().String()),
+			slog.String("span_id", sc.SpanID().String()),
+		)
+	}
+	return h.inner.Handle(ctx, rec)
+}
+
+func (h *TraceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return &TraceHandler{inner: h.inner.WithAttrs(attrs)}
+}
+
+func (h *TraceHandler) WithGroup(name string) slog.Handler {
+	return &TraceHandler{inner: h.inner.WithGroup(name)}
+}
+```
+
+### 14.2 Conventions
+
+- **Metrics:** Use OpenTelemetry with a Prometheus exporter. Expose `/metrics` on a separate port (not mixed with application traffic).
+- **Tracing:** Use W3C TraceContext propagation. One span per inbound request. Pass `ctx` to all downstream calls so spans nest correctly.
+- **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — all deps reachable). See §13.2.
+- **Structured logs:** Always log through the injected logger's `…Context` methods (`logger.InfoContext(ctx, ...)`) so trace IDs propagate (sloglint `context: scope`). Never the package-level `slog.Info`/`slog.InfoContext` (sloglint `no-global: all`, §7).
+
+---
+
+## 15. Security
+
+- **Validate at system boundaries.** User input, API responses, file contents, and environment variables are untrusted. Validate and sanitize before use. Internal function calls between packages within the same module do not need redundant validation.
+- **No secrets in code or config files.** Use environment variables or a secret manager. Never commit `.env` files, credentials, or API keys.
+- **TLS for all network communication.** Default to TLS; require explicit opt-out (with justification) for plaintext.
+- **`gosec` runs in CI** as part of the golangci-lint configuration (see §8.5). Do not suppress `gosec` findings without a justifying comment.
+- **Dependency auditing.** Run `govulncheck` as part of CI. Address findings before release.
+- **Error messages do not leak internals.** User-facing errors are actionable (see §4.4). Internal details (stack traces, file paths, SQL queries) go to logs, not to the caller.
+
+### 15.1 Secure HTTP client defaults
+
+Every HTTP client must have explicit timeouts and a TLS floor. The zero-arg constructor below is safe for production use:
+
+```go
+func NewSecureClient() *http.Client {
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{
+				MinVersion: tls.VersionTLS13,
+			},
+			DialContext: (&net.Dialer{
+				Timeout:   5 * time.Second,
+				KeepAlive: 30 * time.Second,
+			}).DialContext,
+			TLSHandshakeTimeout:   5 * time.Second,
+			ResponseHeaderTimeout: 10 * time.Second,
+			IdleConnTimeout:       90 * time.Second,
+			MaxIdleConns:          100,
+			MaxIdleConnsPerHost:   10,
+			MaxConnsPerHost:       25,
+			ForceAttemptHTTP2:     true,
+		},
+	}
+}
+```
+
+Never use `http.DefaultClient` in production — it has no timeouts.
+
+TLS 1.3 is the floor (tricorder `tlsfloor`). A legacy endpoint that genuinely needs TLS 1.2 gets a visible, justified exception: `//nolint:tricorder // tlsfloor: <endpoint> needs 1.2`.
+
+### 15.2 Secret type pattern
+
+Prevent accidental secret exposure in logs, JSON, and fmt output with a named type:
+
+```go
+// Secret holds a sensitive string and redacts it in fmt, slog, JSON and text output.
+type Secret string
+
+// String redacts the value for %s and %v.
+func (s Secret) String() string { return "****" }
+
+// Format redacts the value for every fmt verb except %p, including %#v, %d
+// and %x. fmt handles %p before calling Format and prints the raw value.
+func (s Secret) Format(f fmt.State, _ rune) {
+	if _, err := io.WriteString(f, "****"); err != nil {
+		return // fmt.State offers no way to report a write error
+	}
+}
+
+// LogValue redacts the value in slog output.
+func (s Secret) LogValue() slog.Value { return slog.StringValue("****") }
+
+// MarshalJSON redacts the value in JSON.
+func (s Secret) MarshalJSON() ([]byte, error) { return []byte(`"****"`), nil }
+
+// MarshalText redacts the value in text encodings.
+func (s Secret) MarshalText() ([]byte, error) { return []byte("****"), nil }
+
+// Expose returns the real value. Call it only where the secret is consumed
+// (an API client, a TLS config); the name keeps those call sites grep-able.
+func (s Secret) Expose() string { return string(s) }
+```
+
+`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb except `%p`, and `LogValue` covers slog. Two gaps remain that no method on `Secret` can close. **`%p` bypasses `Format`:** fmt handles the verb before calling any method and prints `%!p(main.Secret=hunter2)` (verified), and `go vet` stays silent because `Secret` implements `fmt.Formatter`, so never format a `Secret` with `%p`. **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (tricorder `secretfield`, which also flags `%p` on a `Secret`, and a `string` or `[]byte` field in a config struct — one with `mapstructure` tags — whose name says password, secret, token, API key, private key or credential).
+
+gosec G117 reports an exported `Secret` field when its struct is JSON- or YAML-marshaled, even though `Secret.MarshalJSON` redacts it, because G117 checks for a marshaler only on the outer type. Suppress it on the marshal call: `//nolint:gosec // G117: Secret redacts itself`.
+
+Use `Expose()` only when passing the value to an API client or TLS config. The name is intentional — it is grep-able in code review.
+
+### 15.3 Fail-fast secret validation
+
+Validate all required secrets at startup. Report all missing secrets in one error so operators fix everything in one deploy cycle:
+
+```go
+func validateSecrets(dbURL, apiKey Secret) error {
+	var missing []error
+	if dbURL.Expose() == "" {
+		missing = append(missing, errors.New("DATABASE_URL is required"))
+	}
+	if apiKey.Expose() == "" {
+		missing = append(missing, errors.New("API_KEY is required"))
+	}
+	return errors.Join(missing...)
+}
+```
+
+---
+
+## 16. Open Questions / Inconsistencies to Resolve
+
+These are real inconsistencies that may exist across projects. The standards above pick a direction, but existing code may not yet match.
+
+- **Logging framework**: resolved — §7 as written (adopt slog incrementally; zap only with a benchmark).
+- **Dependency injection style**: resolved — manual constructors plus functional options (§5.1). DI containers (`go.uber.org/dig`, `go.uber.org/fx`) are banned by depguard: they are reflection-driven (§5.4) and defer misconfiguration past startup.
+- **CLI flag inheritance**: resolved — per-command flags; persistent only for `--json`, `--verbose`, `--config`, `--log-format` (§6).
+- **Module paths**: standardize on a single convention; eliminate local `replace` directives.
+- **JSON output coverage**: audit all CLIs for `--json` support completeness.
+
+---
+
+## 17. Changelog
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-05-11 | Initial draft | — |
+| 2026-05-11 | Review: split string/iota enums (§4.2-4.3), add zap carve-out (§7), add test doubles and linting (§8.4-8.5), expand deps table (§10), add interfaces (§12), concurrency (§13), security (§14), clarify constructor error returns (§5.3), add README prerequisites (§11.1) | — |
+| 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
+| 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
+| 2026-11-28 | A single-package library sits at the module root (§2); a required input with no sane default, such as a credential, is a positional constructor parameter before the options (§5.1) | nextdns v1.0.0 design §8 (owner decisions OD-1, OD-3) |
+| 2026-10-18 | go-tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder Phase 5c addendum D197 |
+| 2026-11-06 | go-tricorder Phase 5dg: Appendix F subtest names without spaces (Appendix F) | go-tricorder Phase 5dg addendum D228 |
+| 2026-11-08 | go-tricorder Phase 6: the `tricorder-module` command and its `//tricorder:ignore` directive (§8.5) | go-tricorder Phase 6 design D232, D238 |
+| 2026-11-09 | go-tricorder finish-16: the §8.5 module-rule list grew by `onemock` and `ifaceowner`; the §13.1 `ListenAndServe` line carries `//nolint:forbidigo` with its reason (plaintext opt-out, §15); this repository's copy of the standards became canonical | go-tricorder finish-16 spec, roadmap Maintenance |
+
+---
+---
+
+# Appendices — Reference Implementations
+
+These appendices contain generic reference implementations for the patterns described throughout the standards. They demonstrate the conventions in a self-contained way.
+
+---
+
+## Appendix A: Iota Enum Reference
+
+**Referenced by:** §4.2 (iota enums), §3 (package namespacing)
+
+This shows the core types for a resource management library: interfaces, iota enums with Stringer, and value types.
+
+```go
+package core
+
+import (
+    "context"
+    "fmt"
+)
+
+// Resource is the base interface for all managed resources.
+type Resource interface {
+    // Type returns the resource type identifier (e.g., "compute_instance").
+    Type() string
+    // Name returns the unique name of this resource within its type.
+    Name() string
+}
+
+// ResourceWithFields exposes displayable fields for plan output.
+type ResourceWithFields interface {
+    Resource
+    // Fields returns field name -> value pairs for display.
+    // Sensitive fields should be redacted (e.g., "****").
+    Fields() map[string]any
+}
+
+// Reconciler defines the CRUD lifecycle for a managed resource.
+type Reconciler interface {
+    Create(ctx context.Context) (id string, err error)
+    Read(ctx context.Context, id string) (any, error)
+    Update(ctx context.Context, id string) (string, error)
+    Delete(ctx context.Context, id string) error
+}
+
+// ReconcilerWithValidate adds static validation before operations.
+type ReconcilerWithValidate interface {
+    Reconciler
+    Validate(ctx context.Context) error
+}
+
+// LifecycleStatus represents the current lifecycle state of a resource.
+type LifecycleStatus int
+
+const (
+    // StatusUnknown is the zero value: an unset status is never mistaken for a real one (§4.2).
+    StatusUnknown LifecycleStatus = iota
+    // Active indicates the resource is actively managed.
+    Active
+    // Destroying indicates the resource is scheduled for deletion.
+    Destroying
+    // Abandoned indicates the resource is unmanaged but not deleted.
+    Abandoned
+    // Tainted indicates the resource should be recreated.
+    Tainted
+)
+
+// String returns the string representation of a LifecycleStatus.
+func (s LifecycleStatus) String() string {
+    switch s {
+    case StatusUnknown:
+        return "unknown"
+    case Active:
+        return "active"
+    case Destroying:
+        return "destroying"
+    case Abandoned:
+        return "abandoned"
+    case Tainted:
+        return "tainted"
+    default:
+        return "unknown"
+    }
+}
+
+// MarshalText encodes the status as its name, so every encoding carries the
+// string form (§4.2).
+func (s LifecycleStatus) MarshalText() ([]byte, error) {
+    if s < StatusUnknown || s > Tainted {
+        return nil, fmt.Errorf("invalid lifecycle status %d", int(s))
+    }
+    return []byte(s.String()), nil
+}
+
+// UnmarshalText decodes a status name and rejects unknown names.
+func (s *LifecycleStatus) UnmarshalText(text []byte) error {
+    for c := range Tainted + 1 {
+        if c.String() == string(text) {
+            *s = c
+            return nil
+        }
+    }
+    return fmt.Errorf("unknown lifecycle status %q", text)
+}
+
+// Mutability describes how a field can be changed after creation.
+type Mutability int
+
+const (
+    // Mutable fields can be updated in-place.
+    Mutable Mutability = iota
+    // Immutable fields require resource replacement to change.
+    Immutable
+    // Computed fields are set by the provider, not the user.
+    Computed
+)
+
+// String returns the string representation of a Mutability.
+func (m Mutability) String() string {
+    switch m {
+    case Mutable:
+        return "mutable"
+    case Immutable:
+        return "immutable"
+    case Computed:
+        return "computed"
+    default:
+        return "unknown"
+    }
+}
+
+// MarshalText encodes the mutability as its name (§4.2).
+func (m Mutability) MarshalText() ([]byte, error) {
+    if m < Mutable || m > Computed {
+        return nil, fmt.Errorf("invalid mutability %d", int(m))
+    }
+    return []byte(m.String()), nil
+}
+
+// UnmarshalText decodes a mutability name and rejects unknown names.
+func (m *Mutability) UnmarshalText(text []byte) error {
+    for c := range Computed + 1 {
+        if c.String() == string(text) {
+            *m = c
+            return nil
+        }
+    }
+    return fmt.Errorf("unknown mutability %q", text)
+}
+
+// ResourceRef is a reference to a resource by type and name.
+type ResourceRef struct {
+    Type string
+    Name string
+}
+
+// String returns "type.name" for display.
+func (r ResourceRef) String() string {
+    return r.Type + "." + r.Name
+}
+
+// Edge represents a dependency between two resources.
+type Edge struct {
+    From ResourceRef
+    To   ResourceRef
+}
+
+// Inventory tracks managed resources and their provider-assigned IDs.
+type Inventory struct {
+    Resources map[ResourceRef]InventoryEntry
+}
+
+// InventoryEntry represents a single resource in the inventory.
+type InventoryEntry struct {
+    ID     string
+    Status LifecycleStatus
+}
+
+// NewInventory creates a new empty Inventory.
+func NewInventory() *Inventory {
+    return &Inventory{
+        Resources: make(map[ResourceRef]InventoryEntry),
+    }
+}
+```
+
+---
+
+## Appendix B: Structured Errors
+
+**Referenced by:** §4.4 (errors)
+
+This shows a family of typed errors: operation errors with `Unwrap()` for chaining, lifecycle errors, and structured validation errors suitable for JSON marshaling.
+
+```go
+package core
+
+import (
+	"fmt"
+	"strings"
+)
+
+// OperationError represents a failure during a resource operation.
+type OperationError struct {
+	Resource  ResourceRef
+	Operation string // "create", "read", "update", "delete"
+	Cause     error
+}
+
+// Error describes the failed operation and its cause.
+func (e *OperationError) Error() string {
+	return fmt.Sprintf("%s failed for %s: %v", e.Operation, e.Resource, e.Cause)
+}
+
+// Unwrap returns the underlying cause for errors.Is and errors.As.
+func (e *OperationError) Unwrap() error { return e.Cause }
+
+// LifecycleError represents an invalid state transition.
+type LifecycleError struct {
+	Resource      ResourceRef
+	CurrentStatus LifecycleStatus
+	TargetStatus  LifecycleStatus
+	Reason        string
+}
+
+// Error describes the rejected transition.
+func (e *LifecycleError) Error() string {
+	return fmt.Sprintf("lifecycle error for %s: cannot transition from %s to %s: %s",
+		e.Resource, e.CurrentStatus, e.TargetStatus, e.Reason)
+}
+
+// ValidationError collects multiple validation issues.
+type ValidationError struct {
+	Issues []ValidationIssue
+}
+
+// ValidationIssue describes a single validation problem.
+type ValidationIssue struct {
+	Resource *ResourceRef
+	Type     ValidationIssueType
+	Message  string
+}
+
+// ValidationIssueType categorizes validation issues.
+type ValidationIssueType int
+
+const (
+	// CyclicDependency means resources depend on each other in a cycle.
+	CyclicDependency ValidationIssueType = iota
+	// MissingDependency means a referenced resource does not exist.
+	MissingDependency
+	// DuplicateResource means two resources share a type and name.
+	DuplicateResource
+	// InvalidReference means a reference cannot be resolved.
+	InvalidReference
+	// InvalidConfiguration means a resource's configuration is invalid.
+	InvalidConfiguration
+)
+
+// String returns a string representation of the issue type.
+func (t ValidationIssueType) String() string {
+	switch t {
+	case CyclicDependency:
+		return "cyclic_dependency"
+	case MissingDependency:
+		return "missing_dependency"
+	case DuplicateResource:
+		return "duplicate_resource"
+	case InvalidReference:
+		return "invalid_reference"
+	case InvalidConfiguration:
+		return "invalid_configuration"
+	default:
+		return "unknown"
+	}
+}
+
+// MarshalText encodes the issue type as its name, so every encoding carries
+// the string form (§4.2).
+func (t ValidationIssueType) MarshalText() ([]byte, error) {
+	if t < CyclicDependency || t > InvalidConfiguration {
+		return nil, fmt.Errorf("invalid validation issue type %d", int(t))
+	}
+	return []byte(t.String()), nil
+}
+
+// UnmarshalText decodes an issue type name and rejects unknown names.
+func (t *ValidationIssueType) UnmarshalText(text []byte) error {
+	for c := range InvalidConfiguration + 1 {
+		if c.String() == string(text) {
+			*t = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown validation issue type %q", text)
+}
+
+// Error lists every issue, one per line when there is more than one.
+func (e *ValidationError) Error() string {
+	if len(e.Issues) == 0 {
+		return "validation error: no issues specified"
+	}
+	if len(e.Issues) == 1 {
+		issue := e.Issues[0]
+		if issue.Resource != nil {
+			return fmt.Sprintf("validation error for %s: [%s] %s",
+				issue.Resource, issue.Type, issue.Message)
+		}
+		return fmt.Sprintf("validation error: [%s] %s", issue.Type, issue.Message)
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "validation error: %d issues found:\n", len(e.Issues))
+	for i, issue := range e.Issues {
+		if issue.Resource != nil {
+			fmt.Fprintf(&sb, "  %d. %s: [%s] %s", i+1, issue.Resource, issue.Type, issue.Message)
+		} else {
+			fmt.Fprintf(&sb, "  %d. [%s] %s", i+1, issue.Type, issue.Message)
+		}
+		if i < len(e.Issues)-1 {
+			sb.WriteString("\n")
+		}
+	}
+	return sb.String()
+}
+```
+
+---
+
+## Appendix C: Functional Options
+
+**Referenced by:** §5.1 (functional options)
+
+This shows a scheduler with functional options: sane defaults, `With*` option functions, and a zero-arg constructor that produces a working instance.
+
+```go
+package core
+
+// ReconcilerFactory creates a reconciler for a given resource.
+type ReconcilerFactory func(ref ResourceRef, resource Resource) (Reconciler, bool)
+
+// Scheduler coordinates resource operations with dependency ordering.
+type Scheduler struct {
+    inventory *Inventory
+    factory   ReconcilerFactory
+}
+
+// SchedulerOption configures a Scheduler.
+type SchedulerOption func(*Scheduler)
+
+// WithInventory sets the inventory for the scheduler.
+func WithInventory(inv *Inventory) SchedulerOption {
+    return func(s *Scheduler) {
+        s.inventory = inv
+    }
+}
+
+// WithReconcilerFactory sets a custom reconciler factory.
+func WithReconcilerFactory(factory ReconcilerFactory) SchedulerOption {
+    return func(s *Scheduler) {
+        s.factory = factory
+    }
+}
+
+// NewScheduler creates a new Scheduler with the given options.
+// The zero-arg call produces a working instance with sane defaults.
+func NewScheduler(opts ...SchedulerOption) *Scheduler {
+    s := &Scheduler{
+        inventory: NewInventory(),
+    }
+    for _, opt := range opts {
+        opt(s)
+    }
+    return s
+}
+
+// Inventory returns the scheduler's inventory.
+func (s *Scheduler) Inventory() *Inventory {
+    return s.inventory
+}
+```
+
+---
+
+## Appendix D: Fluent Builder
+
+**Referenced by:** §5.2 (fluent builder)
+
+This shows a deployment builder: `New*` returns the builder, method calls configure it and record the first invalid input, and `Build()` finalizes, returning that error.
+
+```go
+package workload
+
+import (
+    "errors"
+    "fmt"
+)
+
+// Deployment represents a container deployment specification.
+type Deployment struct {
+    name     string
+    image    string
+    replicas int
+    ports    map[string]int
+}
+
+// DeploymentBuilder constructs a Deployment via a fluent API. A chain method
+// that gets invalid input records the first error, and Build returns it
+// (sticky error, §5.2); the chain itself never returns an error.
+type DeploymentBuilder struct {
+    d   Deployment
+    err error
+}
+
+// NewDeployment starts building a deployment with the given name.
+func NewDeployment(name string) *DeploymentBuilder {
+    return &DeploymentBuilder{
+        d: Deployment{
+            name:     name,
+            replicas: 1,
+            ports:    make(map[string]int),
+        },
+    }
+}
+
+// Image sets the container image.
+func (b *DeploymentBuilder) Image(image string) *DeploymentBuilder {
+    if image == "" {
+        b.fail(errors.New("image must not be empty"))
+    }
+    b.d.image = image
+    return b
+}
+
+// Replicas sets the desired replica count.
+func (b *DeploymentBuilder) Replicas(n int) *DeploymentBuilder {
+    if n < 1 {
+        b.fail(fmt.Errorf("replicas must be at least 1, got %d", n))
+    }
+    b.d.replicas = n
+    return b
+}
+
+// Port adds a named port mapping.
+func (b *DeploymentBuilder) Port(name string, port int) *DeploymentBuilder {
+    if _, dup := b.d.ports[name]; dup {
+        b.fail(fmt.Errorf("port %q is already mapped", name))
+    }
+    b.d.ports[name] = port
+    return b
+}
+
+// fail records err unless an earlier error is already recorded.
+func (b *DeploymentBuilder) fail(err error) {
+    if b.err == nil {
+        b.err = err
+    }
+}
+
+// Build returns the constructed Deployment, or the first error the chain
+// recorded. The builder should not be reused.
+func (b *DeploymentBuilder) Build() (Deployment, error) {
+    if b.err != nil {
+        return Deployment{}, fmt.Errorf("build deployment %q: %w", b.d.name, b.err)
+    }
+    return b.d, nil
+}
+```
+
+---
+
+## Appendix E: Composable Builder
+
+**Referenced by:** §5.3 (composable builders)
+
+The composable builder pattern addresses configs with tree-shaped structure: a parent config that composes independently-configured sub-structures. The key properties are progressive disclosure (simplest config first, features opt-in) and additive modification (new features = new lines, not changed lines).
+
+### Minimal config — two lines, working VPC
+
+```go
+nonroute := network.NonroutableGroup(routes.NAT).InAZs("a", "b")
+public := network.PublicGroup("100.64.0.0/20").InAZs("a", "b")
+
+_, err := network.NewConfig("my-vpc").
+    InEnvironment("dev").
+    InRegion(regions.USWest2).
+    WithNonroutable(nonroute).
+    WithPublic(public).
+    Build(stack)
+```
+
+`NonroutableGroup` encodes the domain constraint (always `10.255.0.0/16`). `PublicGroup` encodes its constraint (always IGW routing). The user decides only what matters: route mode and AZs.
+
+### Adding features incrementally
+
+Start from the minimal config. Each feature is one more line — nothing moves, nothing breaks:
+
+```go
+// Sub-builders: each concern is independently configured
+private := network.Group("10.188.42.0/26", routes.None).
+    InAZs("a", "b").
+    Tag("NetworkGroup", "private").
+    Tag("private", "true")
+
+nonroute := network.NonroutableGroup(routes.None).
+    InAZCount(4).
+    Tag("NetworkGroup", "nonroute")
+
+// Parent builder: composes sub-builders, each feature is one line
+_, err := network.NewConfig("my-vpc").
+    InEnvironment("production").
+    InRegion(regions.USWest2).
+    WithPrivate(private).
+    WithNonroutable(nonroute).
+    WithPrivateNAT("10.0.0.0/8").
+    WithGatewayEndpoints("nonroute", endpoints.S3).
+    MergeTags(map[string]string{"Team": "platform"}).
+    Build(stack)
+```
+
+### Sub-builders for repeated structures
+
+When the parent has multiple instances of the same kind (node groups, pipeline stages), each instance gets its own sub-builder. The parent doesn't know or care about the sub-builder's internals:
+
+```go
+system := eks.NodeGroup("system").
+    InstanceType("m6i.large").
+    InAZCount(2).
+    MinSize(2).MaxSize(4).
+    Tag("workload", "system")
+
+app := eks.NodeGroup("app").
+    InstanceType("m6i.xlarge").
+    InAZCount(4).
+    MinSize(4).MaxSize(20).
+    Tag("workload", "application")
+
+_, err := eks.NewCluster("my-cluster").
+    InRegion(regions.USWest2).
+    WithVPC(vpcOut).
+    WithNodeGroup(system).
+    WithNodeGroup(app).
+    WithAddon(eks.CoreDNS).
+    WithAddon(eks.VPCCni).
+    Build(stack)
+```
+
+Adding a third node group is one variable definition + one `WithNodeGroup()` line. No existing lines change.
+
+### Pattern summary
+
+| Concern | How it's handled |
+|---------|-----------------|
+| Required values | Constructor parameters: `Group(cidr, mode)`, `NewCluster(name)` |
+| Domain constraints | Specialized constructors: `NonroutableGroup()` always sets the CIDR, `PublicGroup()` always sets IGW |
+| Optional per-node config | Fluent methods on sub-builder: `.InAZs()`, `.Tag()`, `.MinSize()` |
+| Composition | Parent `With*`/`Add*` methods accept finished sub-builders |
+| Cross-cutting config | Parent methods after composition: `.MergeTags()`, `.WithPrivateNAT()` |
+| Finalization | `.Build(stack)` validates and produces the result |
+
+---
+
+## Appendix F: Table-Driven Tests
+
+**Referenced by:** §8.1 (testing conventions)
+
+This shows the table-driven test pattern for a `MergeConfigs` function: test cases as a slice of structs, iterated with `t.Run` for clear subtests.
+
+```go
+package config
+
+import (
+    "testing"
+)
+
+func TestMergeConfigs(t *testing.T) {
+    tests := []struct {
+        name     string
+        base     map[string]string
+        override map[string]string
+        want     map[string]string
+    }{
+        {
+            name:     "empty_base_and_override",
+            base:     nil,
+            override: nil,
+            want:     map[string]string{},
+        },
+        {
+            name:     "override_wins_on_conflict",
+            base:     map[string]string{"key": "base"},
+            override: map[string]string{"key": "override"},
+            want:     map[string]string{"key": "override"},
+        },
+        {
+            name:     "disjoint_keys_are_merged",
+            base:     map[string]string{"a": "1"},
+            override: map[string]string{"b": "2"},
+            want:     map[string]string{"a": "1", "b": "2"},
+        },
+        {
+            name:     "nil_override_preserves_base",
+            base:     map[string]string{"key": "value"},
+            override: nil,
+            want:     map[string]string{"key": "value"},
+        },
+    }
+
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            got := MergeConfigs(tt.base, tt.override)
+            if len(got) != len(tt.want) {
+                t.Fatalf("MergeConfigs() returned %d entries, want %d", len(got), len(tt.want))
+            }
+            for k, want := range tt.want {
+                if got[k] != want {
+                    t.Errorf("MergeConfigs()[%q] = %q, want %q", k, got[k], want)
+                }
+            }
+        })
+    }
+}
+```
+
+---
+
+## Appendix G: Version Injection Taskfile
+
+**Referenced by:** §9.2 (version injection)
+
+This shows `.taskfiles/go.yml` build and test tasks (github-actions-align contract) with `-ldflags` version injection, `-trimpath`, and the race detector.
+
+```yaml
+version: '3'
+
+vars:
+  BINARY: infra
+  VERSION: {sh: git describe --tags --always --dirty}
+  COMMIT: {sh: git rev-parse --short HEAD}
+  DATE: {sh: date -u +%Y-%m-%dT%H:%M:%SZ}
+
+tasks:
+  build:
+    desc: Build the binary into ./bin/
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - go build -trimpath -ldflags "-X main.version={{.VERSION}} -X main.commit={{.COMMIT}} -X main.date={{.DATE}}" -o bin/{{.BINARY}} ./cmd/{{.BINARY}}
+
+  test:
+    desc: Run tests with the race detector (needs cgo on linux, §9.3)
+    env:
+      CGO_ENABLED: '1'
+    cmds:
+      - go test ./... -race
+
+  lint:
+    desc: golangci-lint with the tricorder plugin (§8.5)
+    cmds:
+      - bin/custom-gcl run
+```
+
+---
+
+## Appendix H: README Template
+
+**Referenced by:** §11.1 (README structure)
+
+This shows the recommended README structure with all seven sections.
+
+```markdown
+# projectname
+
+One-sentence description of what this project does and why it exists.
+
+## Quick Start
+
+\`\`\`bash
+go install github.com/acme/projectname/cmd/projectname@latest
+projectname init --name my-stack
+projectname plan
+projectname apply
+\`\`\`
+
+## Prerequisites
+
+- Go 1.22+
+- golangci-lint (for development)
+- Docker (for integration tests)
+
+## Examples
+
+See [`examples/`](./examples/) for runnable examples:
+
+- [`examples/basic/`](./examples/basic/) — minimal setup
+- [`examples/advanced/`](./examples/advanced/) — multi-resource with dependencies
+
+## Architecture
+
+\`\`\`
+cmd/projectname/     CLI entry point
+  core/              Types, interfaces, scheduler
+  internal/planner/  Plan computation
+  internal/executor/ Plan execution with dependency ordering
+\`\`\`
+
+## Installation
+
+\`\`\`bash
+go install github.com/acme/projectname/cmd/projectname@latest
+\`\`\`
+
+Or build from source:
+
+\`\`\`bash
+task build
+\`\`\`
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and guidelines.
+```

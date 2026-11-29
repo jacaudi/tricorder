@@ -1,4 +1,4 @@
-package tricorder
+package repo
 
 import (
 	"regexp"

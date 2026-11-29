@@ -423,8 +423,9 @@ linters:
         - pattern: ^http\.(Handle|HandleFunc)$
           msg: "use an explicit http.ServeMux (Effective Go #web_server)"
         # GS-55 (§15 "TLS for all network communication"): analyze-types names a method as
-        # <package>.<Type>.<Method>, so the server method is http.Server.ListenAndServe.
-        - pattern: ^(http\.(ListenAndServe|Server\.ListenAndServe)|grpc\.WithInsecure|insecure\.NewCredentials)$
+        # <package>.<Type>.<Method>, so the server methods are http.Server.ListenAndServe and
+        # http.Server.Serve. ServeTLS and ListenAndServeTLS stay legal.
+        - pattern: ^(http\.(ListenAndServe|Serve|Server\.ListenAndServe|Server\.Serve)|grpc\.WithInsecure|insecure\.NewCredentials)$
           msg: "plaintext listener or transport; serve TLS, or justify the opt-out with //nolint:forbidigo // <why> (go-standards §15)"
         # UP-64 (U#use-gouberorgatomic): modernize atomictypes skips exported fields; this catches the calls.
         - pattern: ^atomic\.(Add|And|Or|Load|Store|Swap|CompareAndSwap)(Int32|Int64|Uint32|Uint64|Uintptr)$

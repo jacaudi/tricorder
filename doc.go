@@ -1,6 +1,7 @@
-// Package tricorder is go-tricorder's module root. It holds no library code:
-// the golangci-lint plugin is package plugin, the analyzers are in
-// internal/analyzers, and cmd/tricorder-module is the whole-module command.
-// The tests here check the repository itself (RULES.md, the pins, the
-// taskfile, the standards documents).
+// Package tricorder is go-tricorder's module root. It holds no library code and is
+// the only Go file here. The golangci-lint plugin is package plugin; cmd/ holds the
+// two commands, tricorder-module (the whole-module checks) and tricorder-mcp (the MCP
+// server for the skills); everything else is under internal/: the analyzers, the
+// module-wide rules, the skills and their server, the generator for the JetBrains
+// guidance, and the tests that check the repository itself (internal/repo).
 package tricorder

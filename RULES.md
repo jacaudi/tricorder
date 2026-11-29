@@ -77,7 +77,7 @@ This table is generated from `All()`. The ID, Rule and Enforced by cells come fr
 Rule is the title of its `Doc`, the sentence before the first blank line. The rest of the `Doc`
 (clauses, exemptions, known false positives, citations) is in the analyzer's source. Source(s),
 Status and Phase are written by hand in the row. After you add a rule or change a `Doc`, run
-`go test -run TestRulesTableIsCurrent -update .` and commit the result. For a new rule, first
+`go test -run TestRulesTableIsCurrent ./internal/repo -update` and commit the result. For a new rule, first
 add its row with those three cells filled in; the other cells can hold anything, since the test
 overwrites them.
 
@@ -190,7 +190,7 @@ overwrites them.
 one-package analyzer cannot judge. It sees only the files the build configuration selects
 (`--tags`, GOOS/GOARCH), so a use in an excluded file is invisible: pass the repo's
 `run.build-tags`. This table is generated from `modrules.All()` like the analyzer one, so
-`go test -run TestRulesTableIsCurrent -update .` refreshes it.
+`go test -run TestRulesTableIsCurrent ./internal/repo -update` refreshes it.
 
 <!-- BEGIN GENERATED: tm-table -->
 
@@ -267,7 +267,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-52 | Server timeouts / graceful shutdown | go-standards §13.1 | gosec G112/G114; tricorder `srvtimeout` (the graceful-shutdown sequence is not statically checkable: noted, not counted) | ENFORCED | P3 |
 | GS-53 | `slog.*Context` wherever ctx is in scope | go-standards §14.2 | sloglint `context: scope` | ENFORCED | P1 (baseline) |
 | GS-54 | No hard-coded secrets | go-standards §15 | gosec G101 with `ignore_entropy` and a name `pattern` that ends in a secret word, so `var Password = "..."` reports; an exclusion drops a line whose every string literal is empty (`== ""`, `:= ""`, `Password: ""`) — missing: secrets in non-Go config files (not static in a Go linter), names that do not end in a secret word (`Pass`, `Pw`), and a secret on a later line of a multi-line literal whose first line holds only empty strings | PARTIAL | — |
-| GS-55 | TLS for all network traffic | go-standards §15 | gosec G402, revive `unsecure-url-scheme`, forbidigo `http.ListenAndServe`, `http.Server.ListenAndServe`, `grpc.WithInsecure`, `insecure.NewCredentials` (an opt-out is `//nolint:forbidigo` with a reason) — missing: raw `net.Listen` (whether TLS wraps it is not static) and `ListenAndServe` promoted through an embedded `*http.Server` (forbidigo names the outer type) | PARTIAL | — |
+| GS-55 | TLS for all network traffic | go-standards §15 | gosec G402, revive `unsecure-url-scheme`, forbidigo `http.ListenAndServe`, `http.Serve`, `http.Server.ListenAndServe`, `http.Server.Serve` (`ServeTLS` stays legal), `grpc.WithInsecure`, `insecure.NewCredentials` (an opt-out is `//nolint:forbidigo` with a reason) — missing: raw `net.Listen` (whether TLS wraps it is not static) and `ListenAndServe` or `Serve` promoted through an embedded `*http.Server` (forbidigo names the outer type) | PARTIAL | — |
 | GS-56 | TLS 1.3 minimum | go-standards §15.1 | tricorder `tlsfloor` | ENFORCED | P1 |
 | GS-57 | Never use `http.DefaultClient` / `http.Get` | go-standards §15.1 | forbidigo, noctx | ENFORCED | P1 (baseline) |
 | GS-58 | `http.Client` sets a Timeout | go-standards §15.1 | tricorder `httptimeout` | ENFORCED | P1 |

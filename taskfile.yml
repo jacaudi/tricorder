@@ -22,6 +22,7 @@ tasks:
       - task: repo:ci
       - task: go:ci
       - task: floor:check
+      - task: generate:check
       - task: e2e
 
   lint:

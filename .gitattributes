@@ -1,0 +1,6 @@
+# Text checks out with LF everywhere, so a reference copy under internal/skills and its
+# source (RULES.md, docs/standards/*.md) compare equal on any checkout.
+* text=auto eol=lf
+# The embedded skills are served byte for byte; no checkout may change their bytes
+# (and so the sha256 digests in use-modern-go/PROVENANCE.md).
+internal/skills/** -text
