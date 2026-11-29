@@ -98,6 +98,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/analyzers/testrelpath"
 	"github.com/jacaudi/tricorder/internal/analyzers/timeunit"
 	"github.com/jacaudi/tricorder/internal/analyzers/tlsfloor"
+	"github.com/jacaudi/tricorder/internal/analyzers/txrollback"
 	"github.com/jacaudi/tricorder/internal/analyzers/typealias"
 	"github.com/jacaudi/tricorder/internal/analyzers/typednilerr"
 	"github.com/jacaudi/tricorder/internal/analyzers/versionvars"
@@ -200,6 +201,7 @@ func All() []*analysis.Analyzer {
 		testrelpath.Analyzer,
 		timeunit.Analyzer,
 		tlsfloor.Analyzer,
+		txrollback.Analyzer,
 		typealias.Analyzer,
 		typednilerr.Analyzer,
 		versionvars.Analyzer,

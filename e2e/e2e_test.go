@@ -581,6 +581,57 @@ func TestBaselineFlagsConfigLibrariesPlaintextAndSecrets(t *testing.T) {
 	}
 }
 
+// TestBaselineRunsPreventiveLinters pins SR-17: the baseline enables bidichk,
+// reassign, durationcheck, exptostd, usestdlibvars and asciicheck, each proved
+// by one probe in the preventive fixture module.
+func TestBaselineRunsPreventiveLinters(t *testing.T) {
+	out := lintDir(t, copyModule(t, "preventive"), repoPath(t, "config", "golangci.yml"))
+	if out.exit != 1 {
+		t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	preventive := []string{"bidichk", "reassign", "durationcheck", "exptostd", "usestdlibvars", "asciicheck"}
+	got := slices.DeleteFunc(ruleLines(out.report, ""), func(l string) bool {
+		id, _, _ := strings.Cut(l, " ")
+		return !slices.Contains(preventive, id)
+	})
+	want := []string{
+		"asciicheck preventive.go:37",
+		"bidichk preventive.go:14",
+		"durationcheck preventive.go:23",
+		"exptostd preventive.go:10",
+		"reassign preventive.go:18",
+		"usestdlibvars preventive.go:33",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestBaselineBansYAMLAndErrorsLibraries pins issue #7 and H4: the archived
+// gopkg.in/yaml.v3 is denied with a message that names its fork, goccy/go-yaml,
+// cockroachdb/errors and the fork's v2 major are denied, and its v3 and v4
+// majors are not.
+func TestBaselineBansYAMLAndErrorsLibraries(t *testing.T) {
+	out := lintDir(t, copyModule(t, "depban"), repoPath(t, "config", "golangci.yml"), "--enable-only", "depguard")
+	if out.exit != 1 {
+		t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	var got []string
+	for _, is := range out.report.Issues {
+		got = append(got, fmt.Sprintf("%s:%d %s", is.Pos.Filename, is.Pos.Line, is.Text))
+	}
+	slices.Sort(got)
+	want := []string{
+		"archived/archived.go:4 import 'gopkg.in/yaml.v3' is not allowed from list 'banned': gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)",
+		"crdb/crdb.go:4 import 'github.com/cockroachdb/errors' is not allowed from list 'banned': fmt.Errorf with %w and errors.Is/As (go-standards §4.4)",
+		"goccy/goccy.go:4 import 'github.com/goccy/go-yaml' is not allowed from list 'banned': one YAML library: use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)",
+		"yamlv2/yamlv2.go:4 import 'go.yaml.in/yaml/v2' is not allowed from list 'banned': go.yaml.in/yaml/v2 is the old major; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // TestBaselineExemptsMustGlobals checks the gochecknoglobals source:
 // exclusion (D6): a package var initialized by a Must* call is not reported;
 // an unexported must helper, a plain call and a must-prefixed name that is
@@ -600,4 +651,53 @@ func TestBaselineExemptsMustGlobals(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+}
+
+// TestSubtestnameFixKeepsTestNames pins issue #17's done-when: --fix replaces
+// the spaces in subtest name literals, one of them also reported by
+// rawstring, and go test -v reports the same subtest names after as before.
+func TestSubtestnameFixKeepsTestNames(t *testing.T) {
+	dir := copyModule(t, "subtestfix")
+	config := repoPath(t, "config", "golangci.yml")
+	before := runNames(t, dir)
+	overlap := []string{"rawstring: names_test.go:9", "subtestname: names_test.go:9"}
+	if got := tricorderLines(lintDir(t, dir, config, "--enable-only", "tricorder").report); !slices.Contains(got, overlap[0]) || !slices.Contains(got, overlap[1]) {
+		t.Fatalf("findings = %q, want both of %q", got, overlap)
+	}
+	if out := lintDir(t, dir, config, "--enable-only", "tricorder", "--fix"); out.exit != 1 {
+		t.Fatalf("--fix exit = %d, want 1 (rawstring stays reported)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	src, err := os.ReadFile(filepath.Join(dir, "names_test.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, lit := range []string{`"has_space"`, `"say_\"hi\"_now"`, `"row_one"`, `"row_two"`} {
+		if !strings.Contains(string(src), lit) {
+			t.Errorf("fixed source has no %s:\n%s", lit, src)
+		}
+	}
+	if after := runNames(t, dir); !slices.Equal(after, before) {
+		t.Errorf("go test -v subtest names changed\nbefore:\n%s\nafter:\n%s", strings.Join(before, "\n"), strings.Join(after, "\n"))
+	}
+}
+
+// runNames runs go test -v in dir and returns its === RUN lines.
+func runNames(t *testing.T, dir string) []string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-run", ".", "./...")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go test: %v\n%s", err, out)
+	}
+	var names []string
+	for line := range strings.Lines(string(out)) {
+		if name, ok := strings.CutPrefix(line, "=== RUN"); ok {
+			names = append(names, strings.TrimSpace(name))
+		}
+	}
+	if len(names) != 5 {
+		t.Fatalf("go test -v ran %d tests, want 5:\n%s", len(names), out)
+	}
+	return names
 }

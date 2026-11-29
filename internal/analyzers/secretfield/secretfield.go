@@ -18,7 +18,8 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a Secret that bypasses redaction, and a secret-named plain config field
 
 Secret in an unexported field of a struct without Format/LogValue; %p on a
-string Secret; secret-named plain field in a mapstructure config struct
+string Secret; secret-named plain field in a config struct, one with a
+mapstructure, env, envconfig or koanf tag
 
 (go-standards §15.2)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-secretfield",

@@ -82,6 +82,15 @@ linters:
     - musttag
     # banned calls (§10, §15.1; D13, D37)
     - forbidigo
+    # preventive (SR-17, samber review 2026-11-28 §4 item 1): Trojan Source, reassigned
+    # package vars, Duration*Duration, x/exp where the stdlib has it, literals for stdlib
+    # constants, non-ASCII identifiers. dupword stays off (false positives).
+    - bidichk
+    - reassign
+    - durationcheck
+    - exptostd
+    - usestdlibvars
+    - asciicheck
     # upstream catalogue (Phase 2 D48, D49): importas UP-21 (GB#protocol-buffer-messages-and-stubs),
     # embeddedstructfieldcheck UP-57/UP-76 (U#embedding-in-structs), perfsprint UP-109
     # (U#prefer-strconv-over-fmt), godot UP-27 (CRC#comment-sentences; defaults: period only).
@@ -101,6 +110,8 @@ linters:
         original-url: github.com/jacaudi/tricorder
         settings:
           disable: []
+          # A module that builds a binary sets `application: true`: libloglevel then lets internal/ log at Info+ (go-standards §7).
+          # go-tricorder leaves it unset: plugin/ runs its internal/ packages in golangci-lint, another module's process, so they are library code.
 
     # go-standards §8.5 minimum set; fieldalignment and shadow are noise for this codebase style.
     govet:
@@ -351,8 +362,13 @@ linters:
               desc: Huma generates OpenAPI (go-standards §10)
             - pkg: github.com/mattn/go-sqlite3
               desc: cgo; use modernc.org/sqlite (go-standards §9.3)
+            # go.yaml.in/yaml/v3 and /v4, the maintained fork, stay allowed for the Node API (issue #7).
             - pkg: gopkg.in/yaml
-              desc: use sigs.k8s.io/yaml (go-standards §10)
+              desc: gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)
+            - pkg: go.yaml.in/yaml/v2
+              desc: go.yaml.in/yaml/v2 is the old major; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)
+            - pkg: github.com/goccy/go-yaml
+              desc: "one YAML library: use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)"
             - pkg: github.com/golang/mock
               desc: prefer hand-written fakes (go-standards §8.4)
             - pkg: go.uber.org/mock
@@ -372,6 +388,8 @@ linters:
             - pkg: github.com/samber/oops
               desc: fmt.Errorf with %w (go-standards §4.4)
             - pkg: github.com/pkg/errors
+              desc: fmt.Errorf with %w and errors.Is/As (go-standards §4.4)
+            - pkg: github.com/cockroachdb/errors
               desc: fmt.Errorf with %w and errors.Is/As (go-standards §4.4)
             - pkg: go.uber.org/automaxprocs
               desc: GOMAXPROCS is cgroup-aware since Go 1.25

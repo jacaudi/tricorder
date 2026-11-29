@@ -96,3 +96,21 @@ type APIToken string
 type Form struct {
 	Password string `json:"password"`
 }
+
+// EnvConfig is decoded by caarlos0/env, as konflate's config is.
+type EnvConfig struct {
+	Token string `env:"KONFLATE_TOKEN,unset"` // want `^config field Token looks like a secret; make it a Secret \(go-standards §15\.2\)$`
+}
+
+type EnvconfigConfig struct {
+	Password string `envconfig:"DB_PASSWORD"` // want `^config field Password looks like a secret;`
+}
+
+type KoanfConfig struct {
+	ClientSecret string `koanf:"client_secret"` // want `^config field ClientSecret looks like a secret;`
+}
+
+// XenvConfig's tag key is xenv, not env: not a config struct.
+type XenvConfig struct {
+	Token string `xenv:"TOKEN"`
+}

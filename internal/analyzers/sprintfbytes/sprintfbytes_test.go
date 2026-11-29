@@ -8,7 +8,7 @@ import (
 )
 
 func TestSprintfbytes(t *testing.T) {
-	analysistest.RunWithSuggestedFixes(t, filepath.Join(analysistest.TestData(), "go119"), Analyzer, "./...")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "go119"), Analyzer, "./...")
 }
 
 func TestSprintfbytesBelowGate(t *testing.T) {

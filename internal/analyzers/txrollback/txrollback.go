@@ -1,0 +1,369 @@
+package txrollback
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"slices"
+
+	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/types/typeutil"
+
+	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/stmtident"
+	"github.com/jacaudi/tricorder/internal/testident"
+)
+
+// Analyzer reports a transaction still open at an exit or past its
+// statement list.
+var Analyzer = &analysis.Analyzer{
+	Name: "txrollback",
+	Doc: `reports a transaction from Begin that an exit leaves neither committed nor rolled back
+
+tx, err := x.Begin / BeginTx / Beginx / BeginTxx(...), or var tx, err = …,
+whose first result's type has Commit and Rollback methods (database/sql,
+sqlx, bun, pgx: no library list): reported when tx is _ (discarded) unless
+a test checks Begin failed next (if err == nil { t.Fatal(…) }, or testify's
+Error(t, err)), else when still open at a return, goto, panic, runtime.Goexit,
+test-stopping call or a break / continue that leaves the checked statements,
+or at the end of its statement list. Released by a statement that calls
+tx.Commit or tx.Rollback (also through an embedded field: sqlx's
+tx.Tx.Commit), a deferred one (defer tx.Rollback(), defer tx.Rollback(ctx),
+or a deferred closure that calls it), or an if/else chain ending in else,
+switch with default or select that releases in every branch; the if err !=
+nil (or nil != err), or test stop given err (require.NoError(t, err)), right
+after Begin is skipped. Not checked: a tx used other than as tx.<method>
+(returned, stored, passed to a call, also as an embedded field such as
+tx.Tx, or a tx.Commit or tx.Rollback method
+value: ownership moves) or released in a closure that is not deferred, a tx
+assigned with = rather than declared or in a var group of several specs, and
+pgx.BeginFunc / BeginTxFunc, which manage the transaction.
+Report only (D133).
+
+(go-standards §10)`,
+	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-txrollback",
+	Run: run,
+}
+
+func run(pass *analysis.Pass) (any, error) {
+	for _, f := range scope.Files(pass, true) {
+		stmtident.Lists(f, func(list []ast.Stmt) {
+			for i, stmt := range list {
+				if t, ok := begin(pass.TypesInfo, stmt); ok {
+					t.check(pass, f, list[i+1:])
+				}
+			}
+		})
+	}
+	return nil, nil
+}
+
+// tx is a transaction a Begin statement declares.
+type tx struct {
+	call  *ast.CallExpr
+	v     *types.Var // the transaction, or nil when Begin's is discarded (_)
+	err   *types.Var // Begin's error result, or nil
+	begin string     // the Begin method's name
+	ctx   string     // Rollback's argument: Begin's first, when Rollback takes a context
+}
+
+// begin returns the transaction stmt declares when stmt is tx, … :=
+// <x>.Begin(…), BeginTx, Beginx or BeginTxx, or var tx, … = …, and tx's
+// type has Commit and Rollback methods. tx may be _.
+func begin(info *types.Info, stmt ast.Stmt) (tx, bool) {
+	lhs, rhs := sides(stmt)
+	if len(rhs) != 1 {
+		return tx{}, false
+	}
+	call, ok := ast.Unparen(rhs[0]).(*ast.CallExpr)
+	if !ok {
+		return tx{}, false
+	}
+	fn, ok := typeutil.Callee(info, call).(*types.Func)
+	if !ok || !slices.Contains([]string{"Begin", "BeginTx", "Beginx", "BeginTxx"}, fn.Name()) {
+		return tx{}, false
+	}
+	id, _ := lhs[0].(*ast.Ident)
+	v, _ := info.Defs[id].(*types.Var) // nil for a variable := reuses
+	if id == nil || v == nil && id.Name != "_" {
+		return tx{}, false
+	}
+	if id.Name == "_" {
+		v = nil
+	}
+	typ := info.TypeOf(call)
+	if tup, ok := typ.(*types.Tuple); ok && tup.Len() > 0 {
+		typ = tup.At(0).Type()
+	}
+	rollback, ok := method(typ, "Rollback")
+	if _, commits := method(typ, "Commit"); !ok || !commits {
+		return tx{}, false
+	}
+	t := tx{call: call, v: v, begin: fn.Name(), ctx: rollbackArg(rollback, call)}
+	if len(lhs) == 2 {
+		if id, ok := lhs[1].(*ast.Ident); ok {
+			t.err, _ = info.ObjectOf(id).(*types.Var)
+		}
+	}
+	return t, true
+}
+
+// rollbackArg returns the argument of rollback written after Begin's call:
+// none, or, when it takes a context, Begin's first argument.
+func rollbackArg(rollback *types.Func, call *ast.CallExpr) string {
+	switch {
+	case rollback.Signature().Params().Len() == 0:
+		return ""
+	case len(call.Args) > 0:
+		return exprident.Print(call.Args[0])
+	}
+	return "ctx"
+}
+
+// sides returns the two sides of stmt when it is := or a var declaration of
+// one spec.
+func sides(stmt ast.Stmt) (lhs, rhs []ast.Expr) {
+	switch s := stmt.(type) {
+	case *ast.AssignStmt:
+		if s.Tok == token.DEFINE {
+			return s.Lhs, s.Rhs
+		}
+	case *ast.DeclStmt:
+		gd, ok := s.Decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.VAR || len(gd.Specs) != 1 {
+			return nil, nil
+		}
+		if vs, ok := gd.Specs[0].(*ast.ValueSpec); ok {
+			for _, id := range vs.Names {
+				lhs = append(lhs, id)
+			}
+			return lhs, vs.Values
+		}
+	}
+	return nil, nil
+}
+
+// method returns the method name of an addressable value of type t.
+func method(t types.Type, name string) (*types.Func, bool) {
+	obj, _, _ := types.LookupFieldOrMethod(t, true, nil, name)
+	fn, ok := obj.(*types.Func)
+	return fn, ok
+}
+
+// check reports t unless rest, the statements after Begin in its list, ends
+// it before any exit, or hands it on (escapes).
+func (t tx) check(pass *analysis.Pass, file *ast.File, rest []ast.Stmt) {
+	if t.v == nil {
+		if len(rest) > 0 && t.expectsErr(pass.TypesInfo, rest[0]) {
+			return
+		}
+		pass.Reportf(t.call.Pos(), "the transaction from %s is discarded, so nothing can commit or roll it back; keep it and defer a Rollback right after %s that handles its error (go-standards §10)", t.begin, t.begin)
+		return
+	}
+	info := pass.TypesInfo
+	if t.escapes(info, rest) {
+		return
+	}
+	if len(rest) > 0 && t.errCheck(info, rest[0]) {
+		rest = rest[1:]
+	}
+	name := t.v.Name()
+	advice := fmt.Sprintf("defer a Rollback right after %s that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer %s.Rollback(%s) //nolint:errcheck // a no-op once Commit has run", t.begin, name, t.ctx)
+	if stmtident.InLoop(file, t.call) {
+		advice = "move the transaction into a function that defers a Rollback that handles its error (a defer in the loop would run only when the function returns)"
+	}
+	ends := func(list []ast.Stmt) bool {
+		return slices.ContainsFunc(list, func(s ast.Stmt) bool { return t.ends(info, s) })
+	}
+	for _, stmt := range rest {
+		if t.ends(info, stmt) {
+			return
+		}
+		owned := func(n ast.Node, stack []ast.Node) bool { return !t.endedBefore(info, n, stack) }
+		if exit, kind := stmtident.FirstExit(info, stmt, owned); exit != nil {
+			pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10)", name, t.begin, kind, pass.Fset.Position(exit.Pos()).Line, advice)
+			return
+		}
+		if stmtident.EveryBranch(stmt, ends) {
+			return
+		}
+	}
+	pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back by the end of its block; %s (go-standards §10)", name, t.begin, advice)
+}
+
+// errCheck reports whether stmt checks Begin's error, where tx is not open:
+// if err != nil { … }, or a test-stopping call given err
+// (require.NoError(t, err)).
+func (t tx) errCheck(info *types.Info, stmt ast.Stmt) bool {
+	if t.err == nil {
+		return false
+	}
+	switch s := stmt.(type) {
+	case *ast.IfStmt:
+		cond, ok := ast.Unparen(s.Cond).(*ast.BinaryExpr)
+		isErr := func(x, y ast.Expr) bool {
+			return stmtident.IsVar(info, x, t.err) && objident.Predeclared(info, y, "nil")
+		}
+		return ok && s.Init == nil && cond.Op == token.NEQ && (isErr(cond.X, cond.Y) || isErr(cond.Y, cond.X))
+	case *ast.ExprStmt:
+		call, ok := ast.Unparen(s.X).(*ast.CallExpr)
+		return ok && testident.Stops(info, call) && slices.ContainsFunc(call.Args, func(a ast.Expr) bool { return stmtident.IsVar(info, a, t.err) })
+	}
+	return false
+}
+
+// expectsErr reports whether stmt is a test's check that Begin failed:
+// if err == nil { … } whose body stops the test, or testify's Error on err.
+func (t tx) expectsErr(info *types.Info, stmt ast.Stmt) bool {
+	if t.err == nil {
+		return false
+	}
+	isErr := func(e ast.Expr) bool { return stmtident.IsVar(info, e, t.err) }
+	switch s := stmt.(type) {
+	case *ast.IfStmt:
+		cond, ok := ast.Unparen(s.Cond).(*ast.BinaryExpr)
+		isNil := func(x, y ast.Expr) bool { return isErr(x) && objident.Predeclared(info, y, "nil") }
+		return ok && s.Init == nil && cond.Op == token.EQL && (isNil(cond.X, cond.Y) || isNil(cond.Y, cond.X)) &&
+			slices.ContainsFunc(s.Body.List, func(b ast.Stmt) bool { return stopsTest(info, b) })
+	case *ast.ExprStmt:
+		call, ok := ast.Unparen(s.X).(*ast.CallExpr)
+		return ok && testifyError(info, call) && slices.ContainsFunc(call.Args, isErr)
+	}
+	return false
+}
+
+// stopsTest reports whether stmt is a call that stops the test (t.Fatal).
+func stopsTest(info *types.Info, stmt ast.Stmt) bool {
+	es, ok := stmt.(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	call, ok := ast.Unparen(es.X).(*ast.CallExpr)
+	return ok && testident.Stops(info, call)
+}
+
+// testifyError reports whether call is testify's require or assert Error.
+func testifyError(info *types.Info, call *ast.CallExpr) bool {
+	fn, ok := typeutil.Callee(info, call).(*types.Func)
+	return ok && fn.Pkg() != nil && (fn.Pkg().Path() == testident.RequirePath || fn.Pkg().Path() == testident.AssertPath) && fn.Name() == "Error"
+}
+
+// escapes reports whether rest hands tx on: a use other than tx.<method>
+// (returned, stored, passed to a call), also through embedded fields
+// (commitAll(tx.Tx)), a tx.Commit or tx.Rollback method value, or a Commit or
+// Rollback in a function literal that is not deferred.
+func (t tx) escapes(info *types.Info, rest []ast.Stmt) bool {
+	escaped := false
+	deferred := map[*ast.FuncLit]bool{}
+	called := map[ast.Expr]bool{}
+	for _, stmt := range rest {
+		ast.Inspect(stmt, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				called[ast.Unparen(n.Fun)] = true
+			case *ast.DeferStmt:
+				if lit, ok := ast.Unparen(n.Call.Fun).(*ast.FuncLit); ok {
+					deferred[lit] = true
+				}
+			case *ast.FuncLit:
+				escaped = escaped || !deferred[n] && t.calls(info, n.Body)
+			case *ast.SelectorExpr:
+				escaped = escaped || t.handedOn(info, n, called[n])
+				if stmtident.IsVar(info, root(info, n.X), t.v) {
+					return false
+				}
+			case *ast.Ident:
+				escaped = escaped || info.Uses[n] == t.v
+			}
+			return !escaped
+		})
+	}
+	return escaped
+}
+
+// ends reports whether stmt ends tx when it runs: it calls tx.Commit or
+// tx.Rollback (an if or switch in its header), or defers one.
+func (t tx) ends(info *types.Info, stmt ast.Stmt) bool {
+	switch s := stmt.(type) {
+	case *ast.ExprStmt, *ast.AssignStmt, *ast.ReturnStmt, *ast.DeclStmt:
+		return t.calls(info, s)
+	case *ast.IfStmt:
+		return t.calls(info, s.Init) || t.calls(info, s.Cond)
+	case *ast.SwitchStmt:
+		return t.calls(info, s.Init) || t.calls(info, s.Tag)
+	case *ast.DeferStmt:
+		lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit)
+		return t.release(info, s.Call) || ok && t.calls(info, lit.Body)
+	}
+	return false
+}
+
+// endedBefore reports whether tx is ended at the exit n: n or a statement
+// enclosing it ends tx, or an earlier statement does in a list holding n.
+func (t tx) endedBefore(info *types.Info, n ast.Node, stack []ast.Node) bool {
+	for _, a := range append(slices.Clip(stack), n) {
+		if s, ok := a.(ast.Stmt); ok && t.ends(info, s) {
+			return true
+		}
+	}
+	for before := range stmtident.Earlier(n, stack) {
+		if slices.ContainsFunc(before, func(s ast.Stmt) bool { return t.ends(info, s) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// calls reports whether n, outside function literals, calls tx.Commit or
+// tx.Rollback.
+func (t tx) calls(info *types.Info, n ast.Node) bool {
+	if n == nil {
+		return false
+	}
+	found := false
+	ast.Inspect(n, func(m ast.Node) bool {
+		if call, ok := m.(*ast.CallExpr); ok && t.release(info, call) {
+			found = true
+		}
+		_, isLit := m.(*ast.FuncLit)
+		return !found && !isLit
+	})
+	return found
+}
+
+// handedOn reports whether sel hands tx on: a tx.Commit or tx.Rollback method
+// value (not called), or an embedded field of tx (tx.Tx).
+func (t tx) handedOn(info *types.Info, sel *ast.SelectorExpr, called bool) bool {
+	x := root(info, sel)
+	return !called && t.releases(info, sel) || x != ast.Expr(sel) && stmtident.IsVar(info, x, t.v)
+}
+
+// release reports whether call is tx.Commit(…) or tx.Rollback(…).
+func (t tx) release(info *types.Info, call *ast.CallExpr) bool {
+	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+	return ok && t.releases(info, sel)
+}
+
+// releases reports whether sel is tx.Commit or tx.Rollback, through any
+// embedded fields (sqlx's tx.Tx.Commit).
+func (t tx) releases(info *types.Info, sel *ast.SelectorExpr) bool {
+	return (sel.Sel.Name == "Commit" || sel.Sel.Name == "Rollback") && stmtident.IsVar(info, root(info, sel.X), t.v)
+}
+
+// root returns x without its embedded-field selectors: tx for tx.Tx.
+func root(info *types.Info, x ast.Expr) ast.Expr {
+	x = ast.Unparen(x)
+	for {
+		s, ok := x.(*ast.SelectorExpr)
+		if !ok || info.Selections[s] == nil || info.Selections[s].Kind() != types.FieldVal {
+			return x
+		}
+		if f, _ := info.Selections[s].Obj().(*types.Var); !f.Embedded() {
+			return x
+		}
+		x = ast.Unparen(s.X)
+	}
+}

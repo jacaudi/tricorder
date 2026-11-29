@@ -17,3 +17,18 @@ func TestLibloglevel(t *testing.T) {
 func TestLibloglevelCheckoutUnderCmd(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "cmd", "lib"), Analyzer, "./...")
 }
+
+// TestLibloglevelApplication runs with the application setting: a package
+// under an internal element of its module path is application code.
+func TestLibloglevelApplication(t *testing.T) {
+	setApplication(t, "true")
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "app"), Analyzer, "./...")
+}
+
+func setApplication(t *testing.T, value string) {
+	t.Helper()
+	if err := Analyzer.Flags.Set("application", value); err != nil {
+		t.Fatalf("set application: %v", err)
+	}
+	t.Cleanup(func() { _ = Analyzer.Flags.Set("application", "false") })
+}

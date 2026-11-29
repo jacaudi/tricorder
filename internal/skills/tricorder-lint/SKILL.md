@@ -1,6 +1,7 @@
 ---
 name: tricorder-lint
 description: Run the go-tricorder lint on Go code, read what a finding says and fix it. Use after editing Go code in a repo that uses go-tricorder, before committing, and whenever a lint finding names a tricorder rule such as ctxname or singleimpl or cites a go-standards section.
+compatibility: Needs a Go toolchain and bin/custom-gcl, the golangci-lint custom build of go-tricorder (golangci-lint custom).
 ---
 
 # tricorder-lint
@@ -44,12 +45,15 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 
 - The message already says what to do. Do that.
 - The source names the standard behind the rule. `go-standards §6` is section 6 of the
-  `go-standards` skill's `references/go-standards.md`. `KEY#anchor` is an upstream guide: CRC Code
+  `go-standards` skill's `references/go-standards.md`, alone in its `references/sections/6.md`.
+  `KEY#anchor` is an upstream guide: CRC Code
   Review Comments, GD / GB / GG the Google Go Style decisions / best practices / guide, U Uber,
   EG Effective Go, TC Test Comments, DC Go Doc Comments.
 - The rule ID is the lookup key in [references/RULES.md](references/RULES.md): anchor `tr-<rule>` for
-  the plugin, `tm-<rule>` for `tricorder-module`. The row gives the rule, its sources, what enforces
-  it and its status.
+  the plugin, `tm-<rule>` for `tricorder-module`. Each row is also a file of its own, so read only
+  that: `references/rules/tr-<rule>.md` or `references/rules/tm-<rule>.md`
+  ([references/rules/tr-ctxname.md](references/rules/tr-ctxname.md), for example). The row gives the
+  rule, its sources, what enforces it and its status; RULES.md's opening explains the columns.
 
 ## Fix first
 
@@ -80,4 +84,6 @@ type Reader interface{ Read() Row }
 
 To switch a rule off for a whole repo, with a comment saying why: `disable: [<rule>]` under
 `linters.settings.custom.tricorder.settings` in `.golangci.yml`, or `--disable <rule>[,<rule>]` on
-`tricorder-module`. An unknown name fails the run and lists the valid rules.
+`tricorder-module`. An unknown name fails the run and lists the valid rules. In a module that builds
+a binary, `application: true` in the same settings block makes `internal/` application code, which
+`libloglevel` lets log at Info and above (go-standards §7).

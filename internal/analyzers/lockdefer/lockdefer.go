@@ -3,19 +3,15 @@ package lockdefer
 import (
 	"fmt"
 	"go/ast"
-	"go/token"
 	"go/types"
 	"slices"
 
 	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/ast/astutil"
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
-	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
-	"github.com/jacaudi/tricorder/internal/testident"
 )
 
 // Analyzer reports a lock still held at an exit or past its statement list.
@@ -108,7 +104,7 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 	info := pass.TypesInfo
 	x := exprident.Print(l.x)
 	advice := fmt.Sprintf("call defer %s.%s() right after it (a deferred unlock runs when the function returns, not where the unlock is now, and also on panic)", x, l.unlock)
-	if inLoop(file, l.call) {
+	if stmtident.InLoop(file, l.call) {
 		advice = fmt.Sprintf("move the locked section into a function or closure that calls defer %s.%s() (a defer directly in the loop would hold the lock until the function returns)", x, l.unlock)
 	}
 	for _, stmt := range rest {
@@ -124,22 +120,6 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 		}
 	}
 	pass.Reportf(l.call.Pos(), "%s.%s has no matching %s in this block; %s (Uber: defer to clean up)", x, l.name, l.unlock, advice)
-}
-
-// inLoop reports whether call's innermost enclosing loop, not crossing a
-// function literal, is in the same function: a defer there would hold every
-// iteration's lock until the function returns.
-func inLoop(file *ast.File, call *ast.CallExpr) bool {
-	path, _ := astutil.PathEnclosingInterval(file, call.Pos(), call.End())
-	for _, n := range path {
-		switch n.(type) {
-		case *ast.ForStmt, *ast.RangeStmt:
-			return true
-		case *ast.FuncLit, *ast.FuncDecl:
-			return false
-		}
-	}
-	return false
 }
 
 // unlocks reports whether stmt is the expression statement x.Unlock(), or
@@ -215,123 +195,19 @@ func (l lock) deferredBefore(info *types.Info, before []ast.Stmt) bool {
 	return slices.ContainsFunc(before, func(s ast.Stmt) bool { return l.defers(info, s) })
 }
 
-// releases reports whether stmt is an if/else chain ending in else, a switch
-// or type switch with a default clause, or a select with a clause, every
-// branch of which has the unlock as a top-level statement. A select runs
-// exactly one clause.
+// releases reports whether stmt is an if/else chain, switch or select every
+// branch of which has the unlock as a top-level statement
+// (stmtident.EveryBranch).
 func (l lock) releases(info *types.Info, stmt ast.Stmt) bool {
-	unlocked := func(list []ast.Stmt) bool {
+	return stmtident.EveryBranch(stmt, func(list []ast.Stmt) bool {
 		return slices.ContainsFunc(list, func(s ast.Stmt) bool { return l.unlocks(info, s) })
-	}
-	switch s := stmt.(type) {
-	case *ast.IfStmt:
-		for unlocked(s.Body.List) {
-			switch e := s.Else.(type) {
-			case *ast.IfStmt:
-				s = e
-			case *ast.BlockStmt:
-				return unlocked(e.List)
-			default:
-				return false
-			}
-		}
-	case *ast.SwitchStmt:
-		return everyClause(s.Body, unlocked)
-	case *ast.TypeSwitchStmt:
-		return everyClause(s.Body, unlocked)
-	case *ast.SelectStmt:
-		for _, c := range s.Body.List {
-			if list, _ := stmtident.Body(c); !unlocked(list) {
-				return false
-			}
-		}
-		return len(s.Body.List) > 0
-	}
-	return false
+	})
 }
 
-// everyClause reports whether body, a switch body, has a default clause and
-// unlocked holds for the statements of every clause.
-func everyClause(body *ast.BlockStmt, unlocked func([]ast.Stmt) bool) bool {
-	hasDefault := false
-	for _, stmt := range body.List {
-		clause, ok := stmt.(*ast.CaseClause)
-		if !ok || !unlocked(clause.Body) {
-			return false
-		}
-		hasDefault = hasDefault || clause.List == nil
-	}
-	return hasDefault
-}
-
-// exit returns the first exit in stmt, in source order, and its kind: a
-// return, goto or panic call, or a break or continue whose target is not
-// inside stmt, nested anywhere but in a function literal, that no unlock
+// exit returns the first exit in stmt (stmtident.FirstExit) that no unlock
 // precedes in a statement list holding it.
 func (l lock) exit(info *types.Info, stmt ast.Stmt) (ast.Node, string) {
-	var (
-		found ast.Node
-		kind  string
-		stack []ast.Node // the nodes inside stmt enclosing the one visited
-	)
-	ast.Inspect(stmt, func(n ast.Node) bool {
-		if n == nil {
-			stack = stack[:len(stack)-1]
-			return true
-		}
-		if _, ok := n.(*ast.FuncLit); ok || found != nil {
-			return false
-		}
-		if k, ok := exitKind(info, n, stack); ok && !l.unlockedBefore(info, n, stack) {
-			found, kind = n, k
-			return false
-		}
-		stack = append(stack, n)
-		return true
-	})
-	return found, kind
-}
-
-// exitKind names n when it is an exit, given the nodes enclosing it inside
-// the statement being checked.
-func exitKind(info *types.Info, n ast.Node, stack []ast.Node) (string, bool) {
-	switch n := n.(type) {
-	case *ast.ReturnStmt:
-		return "return", true
-	case *ast.CallExpr:
-		// Goexit, and a test stop through it, run only the deferred calls. A
-		// process exit (os.Exit, log.Fatal) runs none, so a defer would not help.
-		if testident.Stops(info, n) || objident.PkgFunc(info, n, "runtime") == "Goexit" {
-			return exprident.Print(n.Fun), true
-		}
-		return "panic", objident.Builtin(info, n, "panic")
-	case *ast.BranchStmt:
-		if n.Tok == token.GOTO {
-			return "goto", true
-		}
-		// A fallthrough stays in its switch.
-		if n.Tok == token.BREAK || n.Tok == token.CONTINUE {
-			return n.Tok.String(), !targetInside(info, n, stack)
-		}
-	}
-	return "", false
-}
-
-// targetInside reports whether the statement branch, a break or continue,
-// leaves is one of stack's: its label's statement, or for an unlabeled
-// branch any loop, and for an unlabeled break also any switch or select.
-func targetInside(info *types.Info, branch *ast.BranchStmt, stack []ast.Node) bool {
-	return slices.ContainsFunc(stack, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.LabeledStmt:
-			return branch.Label != nil && info.Uses[branch.Label] == info.Defs[n.Label]
-		case *ast.ForStmt, *ast.RangeStmt:
-			return branch.Label == nil
-		case *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt:
-			return branch.Label == nil && branch.Tok == token.BREAK
-		}
-		return false
-	})
+	return stmtident.FirstExit(info, stmt, func(n ast.Node, stack []ast.Node) bool { return !l.unlockedBefore(info, n, stack) })
 }
 
 // unlockedBefore reports whether l does not own the exit n: in the innermost
@@ -343,20 +219,15 @@ func targetInside(info *types.Info, branch *ast.BranchStmt, stack []ast.Node) bo
 // holds no lock. A re-lock checked on its own owns n; one that restores l
 // (restores) leaves l holding the lock, so l owns n.
 func (l lock) unlockedBefore(info *types.Info, n ast.Node, stack []ast.Node) bool {
-	child := n
-	for _, parent := range slices.Backward(stack) {
-		if list, ok := stmtident.Body(parent); ok {
-			i := slices.IndexFunc(list, func(s ast.Stmt) bool { return s == child })
-			for j, s := range slices.Backward(list[:max(i, 0)]) {
-				if l.unlocks(info, s) {
-					return true
-				}
-				if l.relocks(info, s) {
-					return !l.restores(info, list[:j])
-				}
+	for before := range stmtident.Earlier(n, stack) {
+		for j, s := range slices.Backward(before) {
+			if l.unlocks(info, s) {
+				return true
+			}
+			if l.relocks(info, s) {
+				return !l.restores(info, before[:j])
 			}
 		}
-		child = parent
 	}
 	return false
 }

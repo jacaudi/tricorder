@@ -340,7 +340,7 @@ and 7d); 7e is independent.
   - `ifaceident` validates bound type parameters against their constraints (C6); `getter` and
     `printfname` tests cover the implementer a constraint excludes.
 - **7c — idioms, errors and imports analyzers.** Done 2026-11-28, `7a32c6e..0bc2102` on
-  `feat/phase7`, except D4 (parked by jacaudi) and H1 (ruled below, built after Phase 7). D1–D3
+  `feat/phase7`, except D4 (parked by jacaudi) and H1 (ruled below, built 2026-11-29 in `eda658c`). D1–D3
   shipped 2026-11-09 with the 16 rows. Golden +1: `up098.go:32`, C8's call-argument case.
   - D4, D132's fixes for `clearloop` maps and `sliceindex`: parked by jacaudi.
   - `mustcall` reports a package-level `Must*` initializer that reads files, outside package main
@@ -351,9 +351,9 @@ and 7d); 7e is independent.
     and sloglint pair on a library `slog.Info` line becomes `libloglevel` and sloglint `no-global`:
     two faults, the level and the global logger. H1 (library code is code another module can
     import) is not built in Phase 7: a per-package analyzer cannot tell whether the module builds a
-    binary. jacaudi ruled on 2026-11-28 that H1 becomes a tricorder setting, built after Phase 7:
-    `application: true` exempts `internal/` from libloglevel's Info+ check. A `tricorder-module`
-    rule follows after B6 (GitHub issue #19).
+    binary. jacaudi ruled on 2026-11-28 that H1 becomes a tricorder setting: `application: true`
+    exempts `internal/` from libloglevel's Info+ check. Built 2026-11-29 in the review-adoptions
+    batch (`eda658c`). A `tricorder-module` rule follows after B6 (GitHub issue #19).
   - `blankimport` reports the later blank imports of a group, which revive skips (C7). `linebreak`
     reports a header broken inside a call's arguments (C8: D218's text; self 0); RULES.md UP-98
     (PARTIAL while C8 was open) now has golden evidence for it.
@@ -414,6 +414,41 @@ Dropped as stated; the researched replacement was confirmed by Fable (evidence i
 
 - `identExprs` (emptyslice, fieldcompare): extract at a third copy, if the extraction gate still
   holds (C10).
+
+---
+
+## Considered and not taken (2026-11-28 reviews)
+
+From the home-operations review §5 and the samber/cc-skills-golang review §5 (both 2026-11-28),
+ruled by jacaudi; one line each, with the reason.
+
+- **A global default logger** (`slog.SetDefault`, then `slog.Info` anywhere): it costs testability
+  and per-request context; §7 injects the logger, and sloglint `no-global` enforces it (GS-26).
+- **`_ =` for fire-and-forget calls:** errcheck `check-blank` found 483 unchecked production errors
+  in the org's code, mostly real `Close` and write errors (UP-36).
+- **The `"<package>: %w"` origin prefix:** UP-35 stays DECLINED (D50); the org's own code mostly
+  does not follow it.
+- **Black-box `_test` packages by default:** Google style decisions default to the same package,
+  as `xtestfunc` does (GS-30).
+- **No forcetypeassert in tests:** an unchecked assertion panics and aborts the whole test binary,
+  which `testpanic` already rejects.
+- **A TLS 1.2 floor and `pkg/`:** `tlsfloor`, with a justified per-endpoint exception, and §2 with
+  `pkgdir` are stricter.
+- **govulncheck as a daily job:** ours runs in `task ci`, a merge gate (GS-98).
+- **The kubebuilder lint scaffold and `default: all`:** the first is weak (17 linters, and a regex
+  used as a glob in `path: internal/*`); the second adds every new linter on each golangci-lint bump.
+- **`warn-unused` in the shared baseline:** it warned 9 times on echo and 8 on konflate, because most
+  baseline exclusions are preventive; it fits a consumer's own overlay.
+- **samber's always-on router skill, `--fix` in agents, DI containers and samber's own libraries:**
+  the router over-triggers by samber's own guide; `--fix` breaks D154 and samber's own guide; dig, fx,
+  `lo`, `mo`, `ro` and `oops` stay banned (SR-9, §16).
+- **samber's canon-conflicting advice:** nil-free slices, error strings lowercased through acronyms,
+  `is` prefixes on bool fields, an `In` suffix, `input`/`expected`, no pointers on channels, and a
+  mandatory interface assertion all contradict Go canon.
+- **caarlos0/env instead of Viper:** kept Viper per §10 and D13, settled at decision-flow step 2. For
+  it: zero dependencies against viper's 10, a struct that doubles as the config reference, built-in
+  `,unset` and `,file`, no decode-hook ceremony. Against it: reflection-driven tag injection (GS-17),
+  no file or flag precedence, and v11 retracted three releases for accidental breaking changes.
 
 ---
 

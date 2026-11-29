@@ -189,9 +189,11 @@ return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d 
 ### 4.5 Panics and recover
 
 - **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization, in `main`, or in tests (tricorder `mustcall`). Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
-- **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind; Google's guide calls net/http's handler recovery "a historical mistake". Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic. In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
+- **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind. Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic. In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
 - **Re-panic with the original value**: `pe, ok := e.(Error); if !ok { panic(e) }`, not an unchecked type assertion (forcetypeassert).
-- Effective Go #recover shows a server recovering failed goroutines; this standard deliberately does not (D20, D36).
+- **Go canon is split here.** Effective Go #recover shows a server recovering failed goroutines, and `net/http` recovers handler panics itself; Google's guide calls that recovery "a historical mistake". This standard deliberately does not recover (D20, D36).
+  - For no recover: no corrupted state or held locks survive, and the crash restarts the process clean.
+  - Against: one bad request kills the in-flight requests of everyone else.
 
 ---
 
@@ -363,6 +365,7 @@ For high-throughput services where allocation-free logging is a measured require
 - Loggers are passed explicitly via constructor options or context. No package-level loggers in library code.
 - CLI binaries set the default logger in `main()` based on flags (`--verbose`, `--log-format=json|text`).
 - Log levels: `Debug` for tracing, `Info` for milestones, `Warn` for recoverable issues, `Error` for failures. **Library code does not log at `Info` or above** — return errors and let the caller decide.
+- **Library code** is code another module can import. A package in an `internal/` directory of a module that builds a binary is application code: it may log at `Info` and above, through the injected logger. tricorder's `libloglevel` treats every package outside `main` and `cmd/` as library code unless the repo sets the plugin setting `application: true`, which makes `internal/` application code.
 
 **Migration:** Existing projects that do not yet use `slog` should adopt it incrementally. Start with new packages and CLI entry points. Existing logging can be wrapped behind an `slog.Handler` adapter rather than rewritten in one pass.
 
@@ -426,6 +429,7 @@ type Reader interface{ Read() Row }
 ### 8.6 Leak detection and fuzzing
 
 - **Goroutine leaks.** In packages that start goroutines, tests that exercise them end with `defer goleak.VerifyNone(t)`, or the package's `TestMain` calls `goleak.VerifyTestMain(m)` (`go.uber.org/goleak`). A leak is a failing test, not a warning. Not statically checkable (goleak often lives in an external `_test` package), so reviewers check it.
+- **Timers, deadlines and goroutines.** Test them inside `synctest.Test(t, func(t *testing.T) { … })` (`testing/synctest`, Go 1.25). Inside the bubble, time is fake and moves only when every goroutine in it is blocked, and `synctest.Wait()` waits for them to settle, so the test needs no `time.Sleep` and does not flake.
 - **Fuzzing.** Parsers, decoders, and anything that reads untrusted bytes get a `FuzzXxx(f *testing.F)` seeded from the table-test inputs. Run `go test -fuzz=FuzzXxx -fuzztime=30s` locally before merging; keep `testdata/fuzz/` committed so CI replays the corpus as regular tests.
 - **Snapshots** of large structured output (rendered templates, generated manifests) are golden files per §8.1: compared from `testdata/`, regenerated only with the explicit `-update` flag, never silently in CI.
 
@@ -503,6 +507,7 @@ All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwi
 - **Default to the standard library.** If you can do it with `net/http` and `encoding/json`, do.
 - **Justify each new direct dependency** in the PR description: what does it provide that we can't do in 50 lines?
 - **Run `go mod tidy`** before every commit that touches `go.mod`.
+- **`task ci` runs `go mod verify`**, which checks that the module cache has not been modified since download, and, in a repo with `//go:generate` directives, a drift check: `go generate ./...`, then `git diff --exit-code` and a check for untracked files, so committed generated code matches its generator.
 - **No vendored directories** in committed code. Use Go modules.
 - **Pin major versions** in `go.mod`. Update intentionally via Renovate/Dependabot, not on a whim.
 
@@ -524,7 +529,8 @@ Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **A
 | `net/http` (stdlib) | HTTP client; SDKs use nothing else | everywhere | Go release | Active |
 | `github.com/scalar/scalar-go` | API docs renderer outside Huma | services | v0.7.0 · 2026-11-25 | Active |
 | `sigs.k8s.io/yaml` | YAML via JSON tags | everywhere | v1.6.0 · 2025-07-24 | Steady (Kubernetes SIG) |
-| `go.yaml.in/yaml/v3` | YAML Node API (positions, comments, key order) | Node API only (#7) | v4.0.0 · 2026-11-04 (repo) | Active |
+| `go.yaml.in/yaml/v3` | YAML Node API, the maintained `gopkg.in/yaml.v3` fork | Node API only (positions, comments, key order, duplicate-key errors) | v3.0.6 · 2026-10-13 | Maintenance (stable, frozen API; security fixes only) |
+| `go.yaml.in/yaml/v4` | YAML Node API, the fork's developed major | Node API only (positions, comments, key order, duplicate-key errors) | v4.0.0 · 2026-11-04 | Active |
 | `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.63.0 · 2026-11-22 | Active |
 | `k8s.io/client-go` | Kubernetes API client | operators | v0.37.3 · 2026-11-25 | Active |
 | `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-19 | Active |
@@ -548,7 +554,8 @@ Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **A
 | `github.com/gofiber/fiber` | fasthttp web framework, not `net/http` | Huma (§10) | v3.7.0 · 2026-11-09 | Active |
 | `github.com/swaggo/*` | OpenAPI from comments | Huma generates OpenAPI | v2.0.0-rc6 · 2026-09-13 | Active (v2 still RC) |
 | `github.com/mattn/go-sqlite3` | SQLite via cgo | `modernc.org/sqlite` (§9.3) | v1.14.53 · 2026-11-05 | Active |
-| `gopkg.in/yaml` | YAML | `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` for the Node API | last commit 2025-04-01 | Archived |
+| `gopkg.in/yaml` | YAML (`yaml.v2`, `yaml.v3`) | `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` or `/v4` for the Node API | last commit 2025-04-01 | Archived |
+| `go.yaml.in/yaml/v2` | YAML, the fork's old major | `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` or `/v4` for the Node API | v2.4.5 · 2026-11-02 | Maintenance |
 | `github.com/golang/mock` | Generated mocks | hand-written fakes (§8.4) | v1.6.0 · 2021-06-11 | Archived |
 | `go.uber.org/mock` | Generated mocks (golang/mock fork) | hand-written fakes (§8.4) | v0.6.0 · 2025-08-18 | Active |
 | `go.uber.org/dig` | Reflection DI container | manual constructors (§16) | v1.19.0 · 2025-05-13 | Slowing |
@@ -570,8 +577,8 @@ Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **A
 | `github.com/mitchellh/mapstructure` | Map → struct decoding | banned outside `cmd/` and tests; use the go-viper fork | last commit 2024-06 | Archived |
 | `github.com/spf13/viper`, `github.com/spf13/cobra` | Config, CLI | banned outside `cmd/` and tests (§6) | see Allowed | Scope ban |
 | `flag`, `github.com/spf13/pflag` | Flags | banned outside `cmd/`, `examples/` and tests (GD#flags) | see Allowed | Scope ban |
-| `github.com/goccy/go-yaml` | YAML | one YAML library (H4, planned) | v1.19.2 · 2026-01-08 | Active |
-| `github.com/cockroachdb/errors` | pkg/errors superset with Sentry | `fmt.Errorf` `%w` (H4, planned) | v1.14.0 · 2026-06-18 | Active |
+| `github.com/goccy/go-yaml` | YAML | one YAML library (H4) | v1.19.2 · 2026-01-08 | Active |
+| `github.com/cockroachdb/errors` | pkg/errors superset with Sentry | `fmt.Errorf` `%w` (H4) | v1.14.0 · 2026-06-18 | Active |
 
 **Viper pattern (file + env).** Use a viper instance in `cmd/`, created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
 
@@ -601,12 +608,57 @@ hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
 if err := v.Unmarshal(&cfg, hook); err != nil {
     return nil, fmt.Errorf("decode config: %w", err)
 }
+// Unmarshal has read the environment; drop the secret from it now (§15.3).
+if err := os.Unsetenv("APP_API_TOKEN"); err != nil {
+    return nil, fmt.Errorf("unset APP_API_TOKEN: %w", err)
+}
 return &cfg, cfg.Validate() // report every problem at once with errors.Join (§15.3)
 ```
 
 `ExperimentalBindStruct` is marked experimental upstream (introduced in v1.18, a runtime option since v1.20). If a release renames or removes it, the build fails loudly; the `viper_bind_struct` build tag enables the same behaviour. Keep one config test that sets an env-only nested key (no default, no config file) and asserts it decodes, so a change in behaviour also fails loudly.
 
 Precedence is flags, then environment, then the config file, then defaults.
+
+**Databases.** The linters enforce the first four rules; the reasons are here.
+
+- **Parameterized queries only** (gosec G201/G202): `tx.ExecContext(ctx, "UPDATE users SET name = $1 WHERE id = $2", name, id)`. A query built with `fmt.Sprintf` or `+` is SQL injection.
+- **`*Context` calls** (noctx): `QueryContext`, `ExecContext`, `BeginTx`, so a cancelled request stops its query.
+- **Close rows and check `rows.Err()`** (sqlclosecheck, rowserrcheck; RULES SR-1). Open rows hold their connection, and a `rows.Next` loop that ends early hides its error until `rows.Err()`.
+- **`errors.Is(err, sql.ErrNoRows)`** (errorlint), never `==`, so a wrapped "not found" still matches.
+- **Defer the `Rollback` right after `BeginTx`, and handle its error.** A binary logs it:
+
+  ```go
+  defer func() {
+  	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+  		logger.WarnContext(ctx, "rollback failed", "err", err)
+  	}
+  }()
+  ```
+
+  Library code joins it into a named `err` result:
+
+  ```go
+  func (s *Store) Put(ctx context.Context, key, value string) (err error) {
+  	tx, err := s.db.BeginTx(ctx, nil)
+  	if err != nil {
+  		return err
+  	}
+  	defer func() {
+  		if rbErr := tx.Rollback(); rbErr != nil && !errors.Is(rbErr, sql.ErrTxDone) {
+  			err = errors.Join(err, rbErr)
+  		}
+  	}()
+  	if _, err := tx.ExecContext(ctx, "INSERT INTO kv (k, v) VALUES ($1, $2)", key, value); err != nil {
+  		return err
+  	}
+  	return tx.Commit()
+  }
+  ```
+
+  The error is never discarded (D38, §4.4), and libraries return errors while binaries log them (§7). With pgx, either form calls `tx.Rollback(ctx)` and skips `pgx.ErrTxClosed`. After `Commit` the call is a no-op that returns that error: the `database/sql` example says "The rollback will be ignored if the tx has been committed later in the function", and pgx's `Tx.Rollback` doc says "a defer tx.Rollback() is safe even if tx.Commit() will be called first". Where neither form fits, `defer tx.Rollback() //nolint:errcheck // a no-op once Commit has run` is acceptable. errcheck stays strict, with no `Tx.Rollback` exclusion: one would also silence an explicit `tx.Rollback()` on an error path. tricorder `txrollback` reports a transaction from `Begin`, `BeginTx`, `Beginx` or `BeginTxx` that an exit leaves neither committed nor rolled back (issue #9).
+- **Size the pool** at startup with `SetMaxOpenConns` and `SetConnMaxLifetime`: by default open connections are unlimited and live forever.
+- **Agents do not design schemas.** A person writes or approves each schema and migration; an agent implements against it (samber/cc-skills-golang `golang-database`).
+- A nullable column scans into `sql.Null[T]` (Go 1.22), which replaces the per-type `sql.NullString`, `sql.NullInt64` family.
 
 `golang.org/x/*` packages (`x/sync`, `x/text`, `x/crypto`, etc.) are treated as near-stdlib. They do not require the same justification bar as third-party dependencies, but should still be imported intentionally — not speculatively.
 
@@ -635,6 +687,8 @@ Every project's README opens with:
 7. **Contributing** pointer.
 
 See [Appendix H](#appendix-h-readme-template) for a reference README structure.
+
+Every repository also has a `LICENSE` file at its root.
 
 ### 11.2 Godoc
 
@@ -869,6 +923,12 @@ func (c *Checker) respond(w http.ResponseWriter, healthy bool) {
 }
 ```
 
+A `/readyz` that also checks dependencies (§14.2):
+
+- caches the result for a short TTL (seconds), so frequent probes from many probers do not become load on the dependency;
+- collapses concurrent probes into one check with `golang.org/x/sync/singleflight` (`Group.Do`);
+- returns a **generic** body, such as `{"status":"not ready"}`, and logs the cause. A dependency's error names hosts and topology, and the prober is unauthenticated (§15: error messages do not leak internals).
+
 ---
 
 ## 14. Observability
@@ -927,6 +987,8 @@ func (h *TraceHandler) WithGroup(name string) slog.Handler {
 - **`gosec` runs in CI** as part of the golangci-lint configuration (see §8.5). Do not suppress `gosec` findings without a justifying comment.
 - **Dependency auditing.** Run `govulncheck` as part of CI. Address findings before release.
 - **Error messages do not leak internals.** User-facing errors are actionable (see §4.4). Internal details (stack traces, file paths, SQL queries) go to logs, not to the caller.
+- **Paths from untrusted input** open through `os.OpenRoot(dir)` and its `*os.Root` methods, or `os.OpenInRoot(dir, name)` (Go 1.24), which fail when a name resolves outside `dir` through `..` or a symlink. That is the fix for gosec G304 and G703.
+- **Browser-facing services** wrap their handler in `http.NewCrossOriginProtection().Handler(h)` (Go 1.25), which rejects non-safe cross-origin browser requests (CSRF) by `Sec-Fetch-Site` or `Origin`, with no tokens.
 
 ### 15.1 Secure HTTP client defaults
 
@@ -959,6 +1021,14 @@ func NewSecureClient() *http.Client {
 Never use `http.DefaultClient` in production — it has no timeouts.
 
 TLS 1.3 is the floor (tricorder `tlsfloor`). A legacy endpoint that genuinely needs TLS 1.2 gets a visible, justified exception: `//nolint:tricorder // tlsfloor: <endpoint> needs 1.2`.
+
+**Retries** follow this policy. It is a review item; nothing checks it statically.
+
+- Retry only idempotent methods: GET, HEAD, OPTIONS, TRACE, PUT and DELETE (RFC 9110 §9.2.2). A retried POST can create the record twice.
+- Retry 429 (RFC 6585 §4) and 503 (RFC 9110 §15.6.4) for any method: the server did not process the request. Never auto-retry a non-idempotent request after any other 5xx; the server may have applied it.
+- Honour `Retry-After` (RFC 9110 §10.2.3: seconds or an HTTP-date), clamped to a maximum. Otherwise back off exponentially with jitter, and bound the number of attempts.
+- Wait with `select` on `ctx.Done()` and a timer, never `time.Sleep`, so cancellation ends the loop.
+- Drain (`io.Copy(io.Discard, resp.Body)`) and close the previous body before retrying, so the connection goes back to the pool.
 
 ### 15.2 Secret type pattern
 
@@ -993,7 +1063,7 @@ func (s Secret) MarshalText() ([]byte, error) { return []byte("****"), nil }
 func (s Secret) Expose() string { return string(s) }
 ```
 
-`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb except `%p`, and `LogValue` covers slog. Two gaps remain that no method on `Secret` can close. **`%p` bypasses `Format`:** fmt handles the verb before calling any method and prints `%!p(main.Secret=hunter2)` (verified), and `go vet` stays silent because `Secret` implements `fmt.Formatter`, so never format a `Secret` with `%p`. **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (tricorder `secretfield`, which also flags `%p` on a `Secret`, and a `string` or `[]byte` field in a config struct — one with `mapstructure` tags — whose name says password, secret, token, API key, private key or credential).
+`String` alone is not enough (verified): `%#v` printed `"hunter2"` and `%d` printed `%!d(main.Secret=hunter2)`. `Format` covers every fmt verb except `%p`, and `LogValue` covers slog. Two gaps remain that no method on `Secret` can close. **`%p` bypasses `Format`:** fmt handles the verb before calling any method and prints `%!p(main.Secret=hunter2)` (verified), and `go vet` stays silent because `Secret` implements `fmt.Formatter`, so never format a `Secret` with `%p`. **fmt cannot call methods on unexported struct fields**, so a struct holding a `Secret` in an unexported field leaks it through `%v`, `%+v`, `%#v` and slog. Such a struct must implement `Format` and `LogValue` itself (tricorder `secretfield`, which also flags `%p` on a `Secret`, and a `string` or `[]byte` field in a config struct — one with `mapstructure`, `env`, `envconfig` or `koanf` tags — whose name says password, secret, token, API key, private key or credential).
 
 gosec G117 reports an exported `Secret` field when its struct is JSON- or YAML-marshaled, even though `Secret.MarshalJSON` redacts it, because G117 checks for a marshaler only on the outer type. Suppress it on the marshal call: `//nolint:gosec // G117: Secret redacts itself`.
 
@@ -1015,6 +1085,10 @@ func validateSecrets(dbURL, apiKey Secret) error {
 	return errors.Join(missing...)
 }
 ```
+
+**Where a secret comes from.** Prefer a mounted file to a plain environment variable: read the path in `<NAME>_FILE`, such as a Kubernetes Secret volume. A secret that must come from the environment is removed with `os.Unsetenv` once read, so a later `os.Environ()` dump or an `os/exec` child cannot see it; in the §10 Viper pattern that is after `Unmarshal`. caarlos0/env's `,file` and `,unset` tags are the same two defences.
+
+The limit (verified 2026-11-28): after `os.Unsetenv`, `os.Getenv` and `os/exec` children no longer see the value, but `/proc/self/environ` still holds it, with and without cgo, because it shows the environment the process started with. That is why the mounted file comes first.
 
 ---
 
@@ -1047,6 +1121,20 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-28 | go-tricorder Phase 7e: the §8.5 module-rule list grew by `pkgdir`, `cmdlayout`, `examplelayout` and `pkgname` | go-tricorder follow-ups A1, A2, A3, C1 (decisions 2026-11-09) |
 | 2026-11-28 | go-tricorder Phase 7c: a `Must*`-initialized package `var` needs no `//nolint:gochecknoglobals`, and its inputs never read files (§5.4) | go-tricorder follow-ups D6, D8 (decisions 2026-11-09) |
 | 2026-11-28 | §10's blessed-dependency table becomes the Allowed and Banned libraries tables, each library with where it may be used (the depguard `files:` scopes: `cmd/`, `examples/` for flags, and tests), its latest release and maintenance status; the toolchain tables name the v2 `charm.land/...` import paths and `github.com/scalar/scalar-go` | the owner (2026-11-28); go-tricorder `TestBannedTableCoversDepguard` keeps the Banned table and depguard in step |
+| 2026-11-29 | An outbound retry policy: idempotent methods only, 429 and 503 for any method, `Retry-After` clamped, backoff with jitter, a context-aware wait, the body drained first (§15.1, a review item) | home-ops review (2026-11-28) §4 item 2, adopted by the owner |
+| 2026-11-29 | Secret hygiene: prefer a mounted `<NAME>_FILE` to an env var, `os.Unsetenv` an env secret once read (after `Unmarshal` in the §10 Viper pattern), and the verified limit that `/proc/self/environ` keeps it (§15.3, §10) | home-ops review (2026-11-28) §4 item 3a, adopted by the owner |
+| 2026-11-29 | A dependency-checking `/readyz` caches its result for a short TTL, collapses concurrent probes with `singleflight`, and returns a generic body, logging the cause (§13.2) | home-ops review (2026-11-28) §4 item 5, adopted by the owner |
+| 2026-11-29 | The SR-16 text: `testing/synctest` (§8.6); `go mod verify` and a `go generate` drift check in `task ci`, and `sql.Null[T]` (§10); `os.Root`/`OpenInRoot` for gosec G304/G703, and `http.CrossOriginProtection` (§15) | samber review (2026-11-28) §4 item 3, adopted by the owner |
+| 2026-11-29 | A "Databases" block in §10: why parameterized queries, `*Context` calls, closed rows and `errors.Is(err, sql.ErrNoRows)`; `defer tx.Rollback()` right after `BeginTx`; pool sizing; no agent-designed schemas | samber review (2026-11-28) §4 item 4, adopted by the owner; `txrollback` decided in issue #9 (2026-11-29) |
+| 2026-11-29 | §4.5 notes that Go canon is split on recovering server panics, with both sides; the no-recover rule stays (D20, D36) | home-ops review (2026-11-28) §5, note approved by the owner |
+| 2026-11-29 | Every repository has a `LICENSE` file at its root (§11.1) | samber review (2026-11-28) §4 item 3, adopted by the owner; go-tricorder's own is MIT (issue #10, 2026-11-29) |
+| 2026-11-29 | §7 defines library code as code another module can import; a binary's `internal/` packages are application code, and tricorder's `application` setting exempts them from `libloglevel` | home-ops review (2026-11-28) §4 item 1 (H1), option A chosen by the owner (2026-11-28) |
+| 2026-11-29 | tricorder `secretfield` recognises a config struct by `env`, `envconfig` and `koanf` tags as well as `mapstructure` (§15.2) | home-ops review (2026-11-28) §4 item 3b, adopted by the owner |
+| 2026-11-29 | §10 Databases: tricorder `txrollback` enforces the deferred `Rollback`, for any `Begin*` result with `Commit` and `Rollback` methods | samber review (2026-11-28) proposal 6; owner decision on issue #9 (2026-11-29) |
+| 2026-11-29 | §10: depguard denies `github.com/goccy/go-yaml` and `github.com/cockroachdb/errors` (no longer planned); the `gopkg.in/yaml` message names the April 2025 archive and the `go.yaml.in/yaml/v3` fork, which is allowed for the Node API only (positions, comments, key order, duplicate-key errors) | home-ops review (2026-11-28) §4 item 4 (H4), adopted by the owner aligned with issue #7 |
+| 2026-11-29 | §10: the fork's `go.yaml.in/yaml/v3` and `/v4` majors are allowed for the Node API only; depguard denies `go.yaml.in/yaml/v2`, and the `gopkg.in/yaml` message names both archived paths (`yaml.v2`, `yaml.v3`) and both allowed majors | the owner (2026-11-29) |
+| 2026-11-29 | §10 Databases: the deferred `Rollback` that handles its error (skipping `sql.ErrTxDone`, or `pgx.ErrTxClosed`) is the main form; the one-line `//nolint:errcheck` form stays acceptable where no logger is in scope; errcheck gets no `Tx.Rollback` exclusion, which would also silence an explicit `tx.Rollback()` on an error path | the owner (2026-11-29) |
+| 2026-11-29 | §10 Databases: library code joins the deferred `Rollback`'s error into a named `err` result (D38, §7); binaries log it; the one-line `//nolint:errcheck` form stays acceptable where neither fits | the owner (2026-11-29) |
 
 ---
 ---

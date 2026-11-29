@@ -16,24 +16,34 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
-// Analyzer reports slog logging at Info or above in library code.
-var Analyzer = &analysis.Analyzer{
-	Name: "libloglevel",
-	Doc: `reports library code that logs at Info or above through slog
+// Analyzer reports slog logging at Info or above in library code. Its
+// application flag, the plugin's application setting, makes a package in an
+// internal directory of its module application code, which is not checked.
+var Analyzer = newAnalyzer()
+
+func newAnalyzer() *analysis.Analyzer {
+	var application bool
+	a := &analysis.Analyzer{
+		Name: "libloglevel",
+		Doc: `reports library code that logs at Info or above through slog
 
 slog.Log / slog.LogAttrs / (*slog.Logger).Log / LogAttrs at a constant level ≥
 slog.LevelInfo, and every use (a call, or a function or method value) of
 slog's and *slog.Logger's Info, Warn and Error and their Context forms, in
 library code: not package main, not in a cmd/ directory of its module
-(wherever the repo is checked out), not _test.go
+(wherever the repo is checked out), not _test.go, and with the application
+setting not in an internal directory of its module
 
 (go-standards §7)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libloglevel",
-	Run: run,
+		URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libloglevel",
+		Run: func(pass *analysis.Pass) (any, error) { return run(pass, application) },
+	}
+	a.Flags.BoolVar(&application, "application", false, "treat a package in an internal directory of its module as application code, which may log at Info and above")
+	return a
 }
 
-func run(pass *analysis.Pass) (any, error) {
-	if pass.Pkg.Name() == "main" || underCmd(pass) {
+func run(pass *analysis.Pass, application bool) (any, error) {
+	if pass.Pkg.Name() == "main" || under(pass, "cmd") || application && under(pass, "internal") {
 		return nil, nil
 	}
 	report := func(e ast.Expr, level string) {
@@ -82,10 +92,10 @@ func byName(obj types.Object) (string, bool) {
 	return "", false
 }
 
-// underCmd reports whether the package is in a cmd directory of its module:
-// a cmd segment in its import path below the module path, or anywhere in the
+// under reports whether the package is in a dir directory of its module: a
+// dir segment in its import path below the module path, or anywhere in the
 // import path when the module is unknown, wherever the repo is checked out.
-func underCmd(pass *analysis.Pass) bool {
+func under(pass *analysis.Pass, dir string) bool {
 	path := pass.Pkg.Path()
 	if m := pass.Module; m != nil {
 		if path == m.Path {
@@ -93,7 +103,7 @@ func underCmd(pass *analysis.Pass) bool {
 		}
 		path = strings.TrimPrefix(path, m.Path+"/")
 	}
-	return slices.Contains(strings.Split(path, "/"), "cmd")
+	return slices.Contains(strings.Split(path, "/"), dir)
 }
 
 // infoLevel returns the level call logs at, printed as Info, Warn, Error or

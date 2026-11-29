@@ -20,11 +20,11 @@ func locationSuffixes() []string {
 }
 
 // checkConfigFields reports string or []byte fields, embedded ones included,
-// with secret-like names in a struct that carries mapstructure tags, which
-// marks it as config decoded from files and the environment.
+// with secret-like names in a struct that carries config tags, which marks
+// it as config decoded from files and the environment.
 func checkConfigFields(pass *analysis.Pass, tn *types.TypeName) {
 	st, ok := tn.Type().Underlying().(*types.Struct)
-	if !ok || !hasMapstructureTag(st) {
+	if !ok || !hasConfigTag(st) {
 		return
 	}
 	for f := range st.Fields() {
@@ -37,11 +37,14 @@ func checkConfigFields(pass *analysis.Pass, tn *types.TypeName) {
 	}
 }
 
-// hasMapstructureTag reports whether any field of st has a mapstructure tag.
-func hasMapstructureTag(st *types.Struct) bool {
+// hasConfigTag reports whether any field of st has a tag of a config
+// decoder: mapstructure (Viper), env (caarlos0/env), envconfig or koanf.
+func hasConfigTag(st *types.Struct) bool {
 	for i := range st.NumFields() {
-		if hasTagKey(st.Tag(i), "mapstructure") {
-			return true
+		for _, key := range []string{"mapstructure", "env", "envconfig", "koanf"} {
+			if hasTagKey(st.Tag(i), key) {
+				return true
+			}
 		}
 	}
 	return false

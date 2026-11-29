@@ -12,6 +12,9 @@ type TestingT interface {
 // NoError stops the test when err is not nil.
 func NoError(t TestingT, err error, msgAndArgs ...any) {}
 
+// Error stops the test when err is nil.
+func Error(t TestingT, err error, msgAndArgs ...any) {}
+
 // EqualError stops the test when theError's text is not errString.
 func EqualError(t TestingT, theError error, errString string, msgAndArgs ...any) {}
 

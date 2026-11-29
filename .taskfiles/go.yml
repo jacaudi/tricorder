@@ -20,6 +20,7 @@ tasks:
     cmds:
       - task: fmt:check
       - task: tidy:check
+      - task: verify:check
       - task: vendor:check
       - task: cgo:check
       - task: cross:check
@@ -82,6 +83,11 @@ tasks:
     desc: Fail if go.mod/go.sum are not tidy
     cmds:
       - go mod tidy -diff   # -diff exits non-zero; a bare `tidy` MUTATES go.mod in CI
+
+  verify:check:
+    desc: Check that the module cache has not been modified since download (go-standards §10)
+    cmds:
+      - go mod verify
 
   vendor:check:
     desc: Fail on a committed vendor/ directory at a module root (go-standards §10)

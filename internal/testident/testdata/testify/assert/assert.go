@@ -17,6 +17,9 @@ func FailNowf(t TestingT, failure, msg string, args ...any) bool { return false 
 // NoError marks the test failed when err is not nil.
 func NoError(t TestingT, err error, msgAndArgs ...any) bool { return false }
 
+// Error marks the test failed when err is nil.
+func Error(t TestingT, err error, msgAndArgs ...any) bool { return false }
+
 // EqualError marks the test failed when theError's text is not errString.
 func EqualError(t TestingT, theError error, errString string, msgAndArgs ...any) bool { return false }
 
