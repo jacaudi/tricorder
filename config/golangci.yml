@@ -491,10 +491,6 @@ linters:
           - errcheck
           - unparam
           - prealloc
-      # deviation: binaries hold the version/commit/date vars injected by -ldflags (go-standards §9.2).
-      - path: (^|/)cmd/
-        linters:
-          - gochecknoglobals
       # deviation: G101 without its entropy gate (GS-54, go-standards §15) reports `token == ""`,
       # `token := ""`, `Password: ""` and `var Token = ""`; an empty string is the absence of a secret.
       # Matched on the line's source: a line whose every string literal is empty, map keys aside, so a
@@ -538,7 +534,8 @@ linters:
       - linters:
           - gochecknoglobals
         source: '^\s*(var\s+)?\w+(\s+[^=]+)?\s*=\s*(\w+\.)?Must([A-Z0-9]\w*)?\('
-      # deviation: version vars live in main outside cmd/ too; matched by text, so commit and date pass in any package (go-standards §9.2; Phase 3 D76, D129).
+      # deviation: the -ldflags version vars, keyed on their names and not a cmd/ path, which a go.mod in cmd/<bin>/ hides (#13);
+      # gochecknoglobals accepts version itself; matched by text, so commit and date pass in any package (go-standards §9.2; Phase 3 D76, D129).
       - linters:
           - gochecknoglobals
         text: ^(commit|date) is a global variable$

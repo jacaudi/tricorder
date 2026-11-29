@@ -653,6 +653,37 @@ func TestBaselineExemptsMustGlobals(t *testing.T) {
 	}
 }
 
+// TestBaselineGlobalsIgnoreModuleRoot pins issue #13: a binary's version,
+// commit and date vars are exempt and its other globals are reported, the
+// same with the module root above cmd/ (go-standards §2) and with a go.mod
+// inside cmd/<bin>/, where the gomod-relative path holds no cmd/.
+func TestBaselineGlobalsIgnoreModuleRoot(t *testing.T) {
+	config := repoPath(t, "config", "golangci.yml")
+	nested := filepath.Join(copyModule(t, "baseline"), "cmd", "stamp")
+	if err := os.WriteFile(filepath.Join(nested, "go.mod"), []byte("module example.com/stamp\n\ngo 1.27\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, dir, file string
+	}{
+		{"root_above_cmd", copyModule(t, "baseline"), "cmd/stamp/main.go"},
+		{"gomod_in_cmd_stamp", nested, "main.go"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := lintDir(t, tt.dir, config, "--enable-only", "gochecknoglobals")
+			if out.exit != 1 {
+				t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+			}
+			got := slices.DeleteFunc(ruleLines(out.report, ""), func(l string) bool { return !strings.Contains(l, " "+tt.file+":") })
+			want := []string{"gochecknoglobals " + tt.file + ":13"}
+			if !slices.Equal(got, want) {
+				t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		})
+	}
+}
+
 // TestSubtestnameFixKeepsTestNames pins issue #17's done-when: --fix replaces
 // the spaces in subtest name literals, one of them also reported by
 // rawstring, and go test -v reports the same subtest names after as before.

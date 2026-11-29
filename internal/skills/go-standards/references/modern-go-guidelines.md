@@ -109,7 +109,7 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
   functions re-panic on every call after the function panics. A `sync.Once` struct field is not
   reported: the replacement needs a func field set in a constructor, which breaks zero-value use.
   The rewrite of the package-level shape still leaves one package-level variable, which
-  gochecknoglobals reports outside `cmd/` and tests. Nothing is reported in `_test.go` files, nor
+  gochecknoglobals reports outside tests. Nothing is reported in `_test.go` files, nor
   for a `Do` literal that can stop a test, because the `Once*` functions turn `runtime.Goexit`
   (`t.Fatal`, `t.Skip`) into a panic.
 - **`cmp.Or` (Go 1.22).** `cmpor` reports `if x == <zero> { x = d }` and chains of them. `cmp.Or`

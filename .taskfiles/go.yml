@@ -100,8 +100,14 @@ tasks:
         for mod in ${mods}; do
           case "${mod}" in testdata/* | */testdata/*) continue ;; esac
           d=$(dirname "${mod}")
-          if [ -n "$(git ls-files -- "${d}/vendor")" ]; then
-            echo "${d}/vendor is committed; use Go modules (go-standards §10)" >&2; fail=1
+          # :(icase): cmd/go finds <modroot>/vendor with os.Stat, so on APFS a committed Vendor/ is used (#23).
+          # Its own assignment, so set -e fails the task when git fails (#38).
+          vendored=$(git ls-files -- ":(icase)${d}/vendor")
+          if [ -n "${vendored}" ]; then
+            # name the directory in the case git committed it: Vendor/, not vendor/
+            rel=$(printf '%s\n' "${vendored}" | head -n 1)
+            rel=${rel#"${d}/"}
+            echo "${d}/${rel%%/*} is committed; use Go modules (go-standards §10)" >&2; fail=1
           fi
         done
         [ "${fail}" = 0 ] || exit 1

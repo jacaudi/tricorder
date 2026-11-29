@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
 	"runtime/debug"
 	"strings"
 	"syscall"
@@ -226,13 +227,17 @@ func freeAddr(t *testing.T) string {
 }
 
 // connectHTTP connects client to the server on addr. The server starts in a goroutine,
-// so it retries until the server listens.
+// so it retries until the server listens. Keep-alives are off: with them a connection
+// dialed for a request that another, freed connection served sits unused in the pool,
+// and Server.Shutdown waits until such a connection is over 5 s old before it closes
+// it, past waitFor (#21).
 func connectHTTP(ctx context.Context, t *testing.T, client *mcp.Client, addr string) *mcp.ClientSession {
 	t.Helper()
+	hc := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: waitFor}
 	var cs *mcp.ClientSession
 	var err error
 	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		if cs, err = client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: "http://" + addr + "/mcp", MaxRetries: -1}, nil); err == nil {
+		if cs, err = client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: "http://" + addr + "/mcp", HTTPClient: hc, MaxRetries: -1}, nil); err == nil {
 			return cs
 		}
 	}
