@@ -20,8 +20,9 @@ parameter or result list (from its opening bracket to its closing one) spans
 lines is reported at the function name; a single unparenthesised result is no
 list. An if, for (range included) or switch (type switch included) statement
 whose header (init, condition, post, tag) has a line break outside every
-composite literal, function literal, multi-line string, call and interface or
-struct type literal it contains is reported at the keyword. A case clause of
+composite literal, function literal, multi-line string and interface or
+struct type literal it contains (a break between a call's arguments counts)
+is reported at the keyword. A case clause of
 two or more expressions whose first starts on the case line and whose last
 starts on a later line is reported at the case keyword; a case whose
 expressions all start after the case line (the long form, with one or
@@ -95,10 +96,10 @@ func listBroken(line func(token.Pos) int, fl *ast.FieldList) bool {
 
 // headerBroken reports whether a statement's header, from its keyword to the
 // body's opening brace, has a line break outside every composite literal,
-// function literal, multi-line basic literal, call and interface or struct
-// type literal in the header's nodes (a call's arguments are as unbroken-able
-// as at a call site, which this rule skips). A line break is inside one of
-// them when it covers both of the break's lines.
+// function literal, multi-line basic literal and interface or struct type
+// literal in the header's nodes. A break between a call's arguments is the
+// header's (D218, C8): the call can move above the statement. A line break is
+// inside one of them when it covers both of the break's lines.
 func headerBroken(line func(token.Pos) int, kw token.Pos, body *ast.BlockStmt, nodes []ast.Node) bool {
 	first, last := line(kw), line(body.Lbrace)
 	if first == last {
@@ -111,7 +112,7 @@ func headerBroken(line func(token.Pos) int, kw token.Pos, body *ast.BlockStmt, n
 		}
 		ast.Inspect(n, func(c ast.Node) bool {
 			switch c.(type) {
-			case *ast.CompositeLit, *ast.FuncLit, *ast.BasicLit, *ast.CallExpr, *ast.InterfaceType, *ast.StructType:
+			case *ast.CompositeLit, *ast.FuncLit, *ast.BasicLit, *ast.InterfaceType, *ast.StructType:
 				inside = append(inside, span{line(c.Pos()), line(c.End())})
 				return false
 			}

@@ -2,37 +2,17 @@ package onemock
 
 import (
 	"fmt"
-	"go/token"
-	"path/filepath"
 	"regexp"
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modcheck/modchecktest"
 )
 
 // report runs onemock, alone, over the fixture module under testdata.
 func report(t *testing.T, fixture string) (*modcheck.Module, []modcheck.Finding) {
 	t.Helper()
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", fixture), nil)
-	if err != nil {
-		t.Fatalf("Load(%s): %v", fixture, err)
-	}
-	findings, err := modcheck.Report(m, []modcheck.Rule{New()}, nil)
-	if err != nil {
-		t.Fatalf("Report: %v", err)
-	}
-	return m, findings
-}
-
-// at renders a position as file:line:col, the file relative to the module's
-// working directory.
-func at(t *testing.T, m *modcheck.Module, pos token.Position) string {
-	t.Helper()
-	rel, err := filepath.Rel(m.WorkDir, pos.Filename)
-	if err != nil {
-		t.Fatalf("relative path of %s: %v", pos.Filename, err)
-	}
-	return fmt.Sprintf("%s:%d:%d", filepath.ToSlash(rel), pos.Line, pos.Column)
+	return modchecktest.Report(t, fixture, []modcheck.Rule{New()})
 }
 
 // The four libraries the mixed fixture imports, by import path.
@@ -104,11 +84,11 @@ func TestReportsEveryImportOfAMixedModule(t *testing.T) {
 		}
 		f := findings[i]
 		if i >= len(tests) {
-			t.Errorf("unexpected finding %s: %s", at(t, m, f.Pos), f.Message)
+			t.Errorf("unexpected finding %s: %s", modchecktest.At(t, m, f.Pos), f.Message)
 			continue
 		}
 		w := tests[i]
-		if got := at(t, m, f.Pos); got != w.pos {
+		if got := modchecktest.At(t, m, f.Pos); got != w.pos {
 			t.Errorf("finding %d at %s, want %s (%s)", i, got, w.pos, w.name)
 		}
 		if f.Rule != "onemock" {
@@ -123,7 +103,7 @@ func TestReportsEveryImportOfAMixedModule(t *testing.T) {
 		}
 		for j, wr := range w.related {
 			rel := f.Related[j]
-			if got := at(t, m, rel.Pos); got != wr.pos {
+			if got := modchecktest.At(t, m, rel.Pos); got != wr.pos {
 				t.Errorf("finding %s: related %d at %s, want %s", w.pos, j, got, wr.pos)
 			}
 			if want := "imports " + wr.lib; rel.Message != want {
@@ -138,6 +118,6 @@ func TestReportsEveryImportOfAMixedModule(t *testing.T) {
 func TestOneLibraryIsNotReported(t *testing.T) {
 	m, findings := report(t, "single")
 	for _, f := range findings {
-		t.Errorf("unexpected finding %s: %s", at(t, m, f.Pos), f.Message)
+		t.Errorf("unexpected finding %s: %s", modchecktest.At(t, m, f.Pos), f.Message)
 	}
 }

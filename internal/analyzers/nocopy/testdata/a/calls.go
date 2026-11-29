@@ -2,8 +2,11 @@ package a
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"strings"
+	"sync"
+	"testing"
 )
 
 // Such an expression passed as an argument to a value parameter.
@@ -26,11 +29,30 @@ func args(b *bytes.Buffer, h *holder, s sink, sb *strings.Builder) {
 	_ = generic(h.buf) // want `^h.buf copies a bytes.Buffer,`
 }
 
-// Interface parameters, pointers, call results, composite literals and a
-// spread slice are not value parameters taking an existing value.
+// A copy boxed into an interface parameter is a copy too (copylocks reports
+// every argument).
 
-func notArgs(b *bytes.Buffer, h *holder) {
+type key struct{}
+
+func intoInterfaceParam(ctx context.Context, m *sync.Map, b *bytes.Buffer, r *bytes.Reader) {
+	m.Store(key{}, *b) // want `^\*b copies a bytes.Buffer,`
+	_ = context.WithValue(ctx, key{}, *r) // want `^\*r copies a bytes.Reader,`
+	printBuf(*b, "%d", 1) // want `^\*b copies a bytes.Buffer,`
+}
+
+// A print wrapper's value parameter is checked like any other.
+func printBuf(b bytes.Buffer, format string, args ...any) { // want `^b copies a bytes.Buffer,`
+	fmt.Printf(format, args...)
+}
+
+// A print call's operands are ptrstringer's: fmt only reads the copy.
+// Pointers, call results, composite literals and a spread slice are not
+// arguments taking an existing value.
+
+func notArgs(t *testing.T, b *bytes.Buffer, h *holder) {
 	fmt.Println(*b)
+	fmt.Printf("%v\n", *b)
+	t.Log(*b)
 	_ = consume(bytes.Buffer{})
 	_ = consume(fresh())
 	_ = consumeAll(make([]strings.Builder, 2)...)
@@ -41,8 +63,7 @@ func notArgs(b *bytes.Buffer, h *holder) {
 	usePtr(&h.buf)
 }
 
-// The same copy into an interface is reported when assigned (plan ruling 18
-// misses only the interface parameter above).
+// The same copy into an interface is reported when assigned.
 func intoInterface(b *bytes.Buffer) any {
 	var a any = *b // want `^\*b copies a bytes.Buffer,`
 	return a

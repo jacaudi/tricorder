@@ -189,6 +189,10 @@ suppressed.
   `<callee>` is `exprident.Print(call.Fun)`; `<sibling>` is the same text with its final `f`
   removed (`t.Errorf` → `t.Error`, `fmt.Fprintf` → `fmt.Fprint`). When `exprident.Print` returns
   `…` (longer than 40 runes), `<callee>` and `<sibling>` are the bare names (`Errorf`, `Error`).
+  **Amendment (2026-11-28, follow-up F5):** `<callee>` is `exprident.Callee(call.Fun)`, shared
+  with `ptrstringer`, `ctxerr` and `libloglevel`: a selector longer than 40 runes keeps its
+  selected name after `….` (`….Errorf`, sibling `….Error`), an identifier keeps its own name, and
+  an index expression is stripped first.
 - **Interplay:** gocritic `sprintfQuotedString` (Sprintf with `"%s"` only, `rules.go:486-501`);
   govet `printf` and SA1006 (non-constant format with no args, `printf.go:707-735`,
   `sa1006.go:52-89`; clause 3a takes only literals, so a constant identifier stays SA1006's); S1039
@@ -383,6 +387,11 @@ suppressed.
     (a definition, not a mention such as "tests inject a fake"; gate 2 S-7). The doc comment is
     the `TypeSpec`'s `Doc`, or the `GenDecl`'s when the declaration has one spec and the spec has
     none (as `go/doc` reads it).
+    **Erratum (2026-11-28, follow-up F4):** `go/doc` takes the `GenDecl`'s doc for a spec with
+    none whatever the spec count (go1.27 `go/doc/reader.go:374-377`, `readType`; each type of a
+    group gets a fake declaration carrying the group's doc, `:619-636`), and the code follows
+    `go/doc` (`internal/docident`). Read "when the declaration has one spec and the spec has none"
+    as "when the spec has none"; §5.9's "read as in §5.8" takes the same reading.
 - **Files:** production files only (the rule is about them).
 - **Reports at:** the type name.
 - **Message:** `exported <T> is a test double in a production package; move it to package <pkg>test, or to a _test.go file if only this package's tests use it (Google best practices: test doubles)`.

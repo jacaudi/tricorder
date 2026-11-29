@@ -2,12 +2,11 @@ package localiface
 
 import (
 	"fmt"
-	"go/token"
-	"path/filepath"
 	"regexp"
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modcheck/modchecktest"
 )
 
 // report runs localiface over the fixture module under testdata, with
@@ -16,10 +15,6 @@ import (
 // rule, and the rule packages never import one another.
 func report(t *testing.T, fixture string, disableSingleimpl bool) (*modcheck.Module, []modcheck.Finding) {
 	t.Helper()
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", fixture), nil)
-	if err != nil {
-		t.Fatalf("Load(%s): %v", fixture, err)
-	}
 	rules := []modcheck.Rule{
 		New(),
 		{Name: "singleimpl", Run: func(*modcheck.Module) []modcheck.Finding { return nil }},
@@ -28,22 +23,7 @@ func report(t *testing.T, fixture string, disableSingleimpl bool) (*modcheck.Mod
 	if disableSingleimpl {
 		disabled = []string{"singleimpl"}
 	}
-	findings, err := modcheck.Report(m, rules, disabled)
-	if err != nil {
-		t.Fatalf("Report: %v", err)
-	}
-	return m, findings
-}
-
-// at renders a position as file:line:col, the file relative to the module's
-// working directory.
-func at(t *testing.T, m *modcheck.Module, pos token.Position) string {
-	t.Helper()
-	rel, err := filepath.Rel(m.WorkDir, pos.Filename)
-	if err != nil {
-		t.Fatalf("relative path of %s: %v", pos.Filename, err)
-	}
-	return fmt.Sprintf("%s:%d:%d", filepath.ToSlash(rel), pos.Line, pos.Column)
+	return modchecktest.Report(t, fixture, rules, disabled...)
 }
 
 // The two messages of design §5.2, in full. They differ by the clause an
@@ -84,7 +64,7 @@ func TestReportsAnInterfaceUsedOnlyInsideItsPackage(t *testing.T) {
 	m, findings := report(t, "module", false)
 	got := map[string]modcheck.Finding{}
 	for _, f := range findings {
-		got[at(t, m, f.Pos)] = f
+		got[modchecktest.At(t, m, f.Pos)] = f
 	}
 	for _, tt := range tests {
 		f, ok := got[tt.pos]
@@ -124,7 +104,7 @@ func TestDefersToSingleimplWhileItIsEnabled(t *testing.T) {
 			m, findings := report(t, "deferral", tt.disableSingleimpl)
 			if tt.want == "" {
 				for _, f := range findings {
-					t.Errorf("unexpected finding %s: %s", at(t, m, f.Pos), f.Message)
+					t.Errorf("unexpected finding %s: %s", modchecktest.At(t, m, f.Pos), f.Message)
 				}
 				return
 			}
@@ -132,7 +112,7 @@ func TestDefersToSingleimplWhileItIsEnabled(t *testing.T) {
 				t.Fatalf("got %d findings, want 1", len(findings))
 			}
 			f := findings[0]
-			if got, want := at(t, m, f.Pos), "deferral.go:5:6"; got != want {
+			if got, want := modchecktest.At(t, m, f.Pos), "deferral.go:5:6"; got != want {
 				t.Errorf("finding at %s, want %s", got, want)
 			}
 			if !regexp.MustCompile(tt.want).MatchString(f.Message) {

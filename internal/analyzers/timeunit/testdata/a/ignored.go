@@ -6,9 +6,9 @@ import (
 	"ab"
 )
 
-// A name that ends in a unit word.
+// A name that ends in a unit word, a trailing underscore ending no word.
 
-func units(timeoutMS, delaySec, waitSeconds, ms, intervalSecs, pollMin, lagNsec, TIMEOUT_MS, retry_ms int) []time.Duration {
+func units(timeoutMS, delaySec, waitSeconds, ms, intervalSecs, pollMin, lagNsec, TIMEOUT_MS, retry_ms, min_ int) []time.Duration {
 	return []time.Duration{
 		time.Duration(timeoutMS) * time.Millisecond,
 		time.Duration(delaySec) * time.Second,
@@ -19,6 +19,7 @@ func units(timeoutMS, delaySec, waitSeconds, ms, intervalSecs, pollMin, lagNsec,
 		time.Duration(lagNsec) * time.Nanosecond,
 		time.Duration(TIMEOUT_MS) * time.Millisecond,
 		time.Duration(retry_ms) * time.Millisecond,
+		time.Duration(min_) * time.Minute,
 	}
 }
 

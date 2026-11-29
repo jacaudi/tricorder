@@ -151,3 +151,65 @@ type Generic[T any] struct{ v T }
 		})
 	}
 }
+
+func TestReceiverBase(t *testing.T) {
+	pkg := checkSource(t, `package p
+
+type T struct{}
+
+type A = T
+
+type P = *T
+
+func (T) Value()    {}
+func (*T) Pointer() {}
+func (A) Alias()    {}
+func (*A) AliasPtr() {}
+func (P) PtrAlias() {}
+
+type Box[E any] struct{ v E }
+
+func (*Box[E]) Generic() {}
+`)
+	recv := func(typeName, method string) types.Type {
+		obj, _, _ := types.LookupFieldOrMethod(types.NewPointer(pkg.Scope().Lookup(typeName).Type()), false, pkg, method)
+		fn, ok := obj.(*types.Func)
+		if !ok {
+			t.Fatalf("%s.%s not found", typeName, method)
+		}
+		return fn.Signature().Recv().Type()
+	}
+	tests := []struct {
+		name      string
+		typ       types.Type
+		wantBase  string
+		wantAlias string
+	}{
+		{name: "value", typ: recv("T", "Value"), wantBase: "T"},
+		{name: "pointer", typ: recv("T", "Pointer"), wantBase: "T"},
+		{name: "alias", typ: recv("T", "Alias"), wantBase: "T", wantAlias: "A"},
+		{name: "pointer_to_alias", typ: recv("T", "AliasPtr"), wantBase: "T", wantAlias: "A"},
+		{name: "alias_of_pointer", typ: recv("T", "PtrAlias"), wantBase: "T", wantAlias: "P"},
+		{name: "generic_origin", typ: recv("Box", "Generic"), wantBase: "Box"},
+		{name: "pointer_to_pointer", typ: types.NewPointer(types.NewPointer(pkg.Scope().Lookup("T").Type()))},
+		{name: "basic", typ: types.Typ[types.Int]},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			base, alias := ReceiverBase(tt.typ)
+			var gotBase, gotAlias string
+			if base != nil {
+				if base.Origin() != base {
+					t.Errorf("ReceiverBase(%s) = %s, want the generic origin", tt.typ, base)
+				}
+				gotBase = base.Obj().Name()
+			}
+			if alias != nil {
+				gotAlias = alias.Obj().Name()
+			}
+			if gotBase != tt.wantBase || gotAlias != tt.wantAlias {
+				t.Errorf("ReceiverBase(%s) = %q, %q, want %q, %q", tt.typ, gotBase, gotAlias, tt.wantBase, tt.wantAlias)
+			}
+		})
+	}
+}

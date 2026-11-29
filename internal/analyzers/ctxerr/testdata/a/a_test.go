@@ -38,4 +38,5 @@ func TestHelper(t *testing.T) {
 	helper(t, t.Context())
 	_ = tbHelper(t, t.Context())
 	_ = waitFor(t.Context())
+	go testStarted(t.Context(), &store{})
 }

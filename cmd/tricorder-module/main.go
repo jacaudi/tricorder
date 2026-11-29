@@ -54,8 +54,7 @@ func exitCode(err error) int {
 	if err == nil {
 		return 0
 	}
-	// AsType's first result is the matched error, not a dropped error return.
-	if _, ok := errors.AsType[usageError](err); ok { //nolint:errcheck // false positive: nothing is dropped
+	if _, ok := errors.AsType[usageError](err); ok {
 		return 2
 	}
 	return 1

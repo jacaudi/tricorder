@@ -3,6 +3,16 @@
 // that list, where a deferred unlock would release it (Uber: defer to clean
 // up; Effective Go: defer; Phase 5 design §7.1).
 //
+// runtime.Goexit and a call that stops a test (t.Fatal, t.FailNow, testify's
+// require) are exits too: Goexit runs only the deferred calls, so a lock
+// held there stays held and the next Lock blocks. os.Exit and log.Fatal are
+// not: they run no deferred call, so a defer would not help.
+//
+// A labeled Lock is checked too, and a select whose every clause unlocks
+// releases the lock. A re-Lock that restores a lock taken outside its list
+// (unlock before blocking, then Lock again) is not checked on its own: the
+// outer lock owns the exits after it.
+//
 // A short straight-line section, Lock … Unlock with no exit between, is not
 // reported (D180).
 //

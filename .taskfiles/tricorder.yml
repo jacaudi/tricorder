@@ -28,5 +28,6 @@ tasks:
       - git diff --exit-code -- internal/skills/use-modern-go docs/standards/modern-go-guidelines.md
       # git diff does not see a file that go generate created and nobody has added.
       - |
+        set -eu
         new=$(git ls-files --others --exclude-standard -- internal/skills/use-modern-go docs/standards)
         [ -z "${new}" ] || { echo "go generate made files that are not in git:" >&2; echo "${new}" >&2; exit 1; }

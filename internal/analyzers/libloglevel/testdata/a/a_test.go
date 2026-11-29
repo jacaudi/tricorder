@@ -9,6 +9,7 @@ import (
 // Tests are not library code (design D173).
 func TestLog(t *testing.T) {
 	slog.Log(t.Context(), slog.LevelError, "in a test")
+	slog.Error("in a test")
 	helper(t.Context())
 }
 

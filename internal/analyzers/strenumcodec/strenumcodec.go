@@ -109,12 +109,8 @@ func receiverType(pass *analysis.Pass, fd *ast.FuncDecl) *types.TypeName {
 	if recv == nil {
 		return nil
 	}
-	t := types.Unalias(recv.Type())
-	if ptr, ok := t.(*types.Pointer); ok {
-		t = types.Unalias(ptr.Elem())
-	}
-	named, ok := t.(*types.Named)
-	if !ok {
+	named, _ := typeident.ReceiverBase(recv.Type())
+	if named == nil {
 		return nil
 	}
 	return named.Obj()

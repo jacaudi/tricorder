@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // New returns the geninst rule.
@@ -165,11 +166,7 @@ func receiverBase(sig *types.Signature) *types.Named {
 	if recv == nil {
 		return nil
 	}
-	t := types.Unalias(recv.Type()) // T, *T or an alias of either (type P = *T)
-	if p, ok := t.(*types.Pointer); ok {
-		t = p.Elem()
-	}
-	named, _ := types.Unalias(t).(*types.Named)
+	named, _ := typeident.ReceiverBase(recv.Type())
 	return named
 }
 

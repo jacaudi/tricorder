@@ -8,4 +8,5 @@ import (
 
 func main() {
 	slog.Log(context.Background(), slog.LevelInfo, "generated")
+	slog.Info("generated")
 }

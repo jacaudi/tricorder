@@ -35,7 +35,7 @@ func TestStreamableHTTPSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("skills/list: %v", err)
 	}
-	if skills, _ := list["skills"].([]any); len(skills) != 1 {
+	if entries, _ := list["skills"].([]any); len(entries) != 1 {
 		t.Errorf("skills/list = %v, want one skill", list)
 	}
 	got, err := call(t, cs, "skills/get", rawParams{URI: "skill://pdf-processing/SKILL.md"})

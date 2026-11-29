@@ -5,10 +5,44 @@ tasks:
   ci:
     desc: All repo-level checks
     cmds:
+      - task: taskfile:check
+      - task: readme:check
       - task: actions
       - task: yaml
       - task: docker
       - task: helm
+
+  taskfile:check:
+    desc: Assert the taskfile contract (go-standards §2, D11)
+    cmds:
+      # git, not test -f: a case-insensitive file system (APFS) finds Taskfile.yml as taskfile.yml.
+      - |
+        set -eu
+        tracked=$(git ls-files)
+        has() { printf '%s\n' "${tracked}" | grep -qFx "$1"; }
+        fail=0
+        has taskfile.yml || { echo "taskfile.yml is not tracked; the contract's file is lowercase taskfile.yml" >&2; fail=1; }
+        for f in Taskfile.yml Taskfile.yaml taskfile.yaml Taskfile.dist.yml taskfile.dist.yml Taskfile.dist.yaml taskfile.dist.yaml; do
+          if has "${f}"; then echo "${f} is tracked; keep the one taskfile.yml" >&2; fail=1; fi
+        done
+        has .taskfiles/repo.yml || { echo ".taskfiles/repo.yml is not tracked" >&2; fail=1; }
+        if has go.mod && ! has .taskfiles/go.yml; then echo ".taskfiles/go.yml is not tracked" >&2; fail=1; fi
+        names=$(task --list-all --json | yq -p json -r '.tasks[].name')
+        for t in ci lint test build; do
+          printf '%s\n' "${names}" | grep -qFx "${t}" || { echo "taskfile.yml has no ${t} task" >&2; fail=1; }
+        done
+        [ "${fail}" = 0 ] || exit 1
+        echo "taskfile contract ok"
+
+  readme:check:
+    desc: README.md section order (go-standards §11.1), markdownlint MD043 only
+    vars:
+      MARKDOWNLINT_CLI2_VERSION: '0.24.2'
+    cmds:
+      - |
+        set -eu
+        command -v npx >/dev/null || { echo "npx not installed: install Node.js" >&2; exit 1; }
+        npx --yes 'markdownlint-cli2@{{.MARKDOWNLINT_CLI2_VERSION}}' --config .taskfiles/readme.markdownlint-cli2.cjs README.md
 
   actions:
     desc: Lint GitHub Actions workflows (only when they changed)

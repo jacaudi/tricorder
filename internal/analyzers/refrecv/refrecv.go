@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports a pointer receiver on a map, channel or function type.
@@ -76,17 +77,12 @@ func receiver(info *types.Info, fn *ast.FuncDecl) (*types.Var, *types.TypeName, 
 		return nil, nil, false
 	}
 	recv := method.Signature().Recv()
-	t := recv.Type() // T or *T, where T may be an alias of the named type
-	ptr, isPtr := t.(*types.Pointer)
-	if isPtr {
-		t = ptr.Elem()
-	}
-	t = types.Unalias(t)
-	named, ok := t.(*types.Named)
-	if !ok {
+	named, _ := typeident.ReceiverBase(recv.Type())
+	if named == nil {
 		return nil, nil, false
 	}
-	return recv, named.Obj(), isPtr // Obj is the origin's name for a generic T
+	_, isPtr := types.Unalias(recv.Type()).(*types.Pointer) // *T, or type P = *T
+	return recv, named.Obj(), isPtr
 }
 
 // refKind returns "map", "chan" or "func" when t's underlying type is one,

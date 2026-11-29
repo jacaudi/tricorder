@@ -58,6 +58,44 @@ func PkgFunc(info *types.Info, call *ast.CallExpr, path string) string {
 	return fn.Name()
 }
 
+// Spawner returns the function call invokes when that function runs its
+// function argument, the last, in a new goroutine: (*sync.WaitGroup).Go,
+// errgroup's (*Group).Go or TryGo, or time.AfterFunc. It reports false for
+// any other call, so a toolchain without WaitGroup.Go matches nothing.
+func Spawner(info *types.Info, call *ast.CallExpr) (*types.Func, bool) {
+	fn, ok := typeutil.Callee(info, call).(*types.Func)
+	if !ok {
+		return nil, false
+	}
+	switch fn.FullName() {
+	case
+		"(*sync.WaitGroup).Go",
+		"(*golang.org/x/sync/errgroup.Group).Go",
+		"(*golang.org/x/sync/errgroup.Group).TryGo",
+		"time.AfterFunc":
+		return fn, true
+	}
+	return nil, false
+}
+
+// FuncDecls maps each function and method declared with a body in files to
+// its declaration. A generic function is keyed by its origin.
+func FuncDecls(info *types.Info, files []*ast.File) map[*types.Func]*ast.FuncDecl {
+	decls := map[*types.Func]*ast.FuncDecl{}
+	for _, f := range files {
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil {
+				continue
+			}
+			if fn, ok := info.Defs[fd.Name].(*types.Func); ok {
+				decls[fn] = fd
+			}
+		}
+	}
+	return decls
+}
+
 // PredeclaredAt reports whether name, looked up at pos in sc, the innermost
 // scope holding pos (pkg.Scope().Innermost(pos)), denotes the predeclared
 // identifier name, so a suggestion that writes name there (new(x), clear(m))
@@ -117,6 +155,32 @@ func UsedAsValues(info *types.Info, files []*ast.File) map[types.Object]bool {
 		})
 	}
 	return used
+}
+
+// GoOnly returns the declared functions and methods whose every reference in
+// files names the function a go statement starts, keyed by Origin. A function
+// files never reference is not one: a caller elsewhere may wait for it.
+func GoOnly(info *types.Info, files []*ast.File) map[types.Object]bool {
+	started := map[*ast.Ident]bool{}
+	only := map[types.Object]bool{}
+	for _, f := range files {
+		// Preorder: a go statement is visited before the name it starts.
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.GoStmt:
+				if id := calleeName(n.Call.Fun); id != nil {
+					started[id] = true
+				}
+			case *ast.Ident:
+				if fn, ok := info.Uses[n].(*types.Func); ok {
+					all, seen := only[fn.Origin()]
+					only[fn.Origin()] = started[n] && (all || !seen)
+				}
+			}
+			return true
+		})
+	}
+	return only
 }
 
 // calleeName returns the identifier naming the called function in f(),

@@ -60,7 +60,7 @@ func check(pass *analysis.Pass, list []ast.Stmt, i int) {
 		return
 	}
 	made, ok := seed(info, list[i-1], s, elem, loop.X)
-	if !ok || !objident.PackageAt(pass.Pkg, loop.Pos(), "slices") || !objident.PackageAt(pass.Pkg, loop.Pos(), "maps") {
+	if !ok {
 		return
 	}
 	m := types.ExprString(ast.Unparen(loop.X))

@@ -104,12 +104,12 @@ func (s *service) applyChanged(ctx context.Context) { // want `^applyChanged tak
 	_ = s.tenants.AccountRecoveryStore().DeleteUnusedByUser(ctx, "id")
 }
 
-func longIndex(ctx context.Context, fns []func(context.Context) error, names []string) { // want `^longIndex takes a context and calls …, which can fail, but returns no error`
+func longIndex(ctx context.Context, fns []func(context.Context) error, names []string) { // want `^longIndex takes a context and calls fns, which can fail, but returns no error`
 	_ = fns[len(names)+len(names)+len(names)+len(names)](ctx)
 }
 
-// A call started with go has nowhere to return its error (D181), so it is
-// not reported; returning it would mean waiting for the goroutine.
+// A call started with go is not counted (D181): returning its error would
+// mean waiting for the goroutine.
 func start(ctx context.Context, s *store) {
 	go fetch(ctx, "a")
 	go s.Save(ctx)

@@ -9,4 +9,5 @@ import (
 
 func Run(ctx context.Context) {
 	slog.Log(ctx, slog.LevelInfo, "serving")
+	slog.Info("serving")
 }

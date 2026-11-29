@@ -555,6 +555,24 @@ match the operands, is skipped for clauses 2 and 3.
 - **Evidence:** 0/0/0; golangci-lint v2.14.0 `internal/go/cache/prog.go:206` (a real leak: returns
   `errCacheprogClosed` holding `c.mu`). Upstream: the planted `Pop` case (§10.1).
 
+**Amended by Phase 7d (E3; plan rulings 5 and 6 reversed):** a `select` with at least one clause,
+every clause of which has the unlock as a top-level statement, ends the checked range like an
+`if`/`else` or `switch` (exactly one clause runs); a labeled `Lock` is a lock statement. A re-`Lock`
+that restores a lock taken outside its list (the list's first unlock or lock of the receiver is an
+unlock: unlock before blocking, then lock again, as `sync/cond.go:70-72`) is not checked on its
+own. Ownership replaces ruling 3's "any earlier unlock": in a statement list holding the exit, the
+nearest earlier unlock or re-`Lock` decides; an unlock releases the lock, a re-`Lock` checked on its
+own owns the exit, and a restoring re-`Lock` leaves the outer lock owning it (`Unlock; <-ch; Lock;
+if … { return }` is reported at the outer `Lock`). Ruling 31's unlock-before-blocking false
+positive is gone.
+
+**Amended by Phase 7d (E4):** the exits also include `runtime.Goexit` and a call for which
+`testident.Stops` holds (`t.Fatal`, `t.FailNow`, testify's `require`), named by the call
+(`still held at the t.Fatalf on line <n>`): Goexit "runs all deferred calls before terminating the
+goroutine" (`runtime/panic.go:672-673`), so only a deferred unlock runs (`runtime/crash_test.go:143`,
+a package-level lock held after `t.Fatalf`, is a real latent hang). `os.Exit` and `log.Fatal` stay
+out: they run no deferred call.
+
 ### 7.2 `gofatal` (UP-62)
 
 - **Reports:** a call for which `testident.Stops` holds, directly in the body (not nested function
@@ -607,6 +625,18 @@ match the operands, is skipped for clauses 2 and 3.
 - **Reports at:** the copied expression (1–3); the parameter (4).
 - **Message:** `<expr> copies a <T>, whose methods use a pointer receiver; the copy shares or corrupts its buffer (a copied strings.Builder panics on use); use a pointer (Go code review comments: copying)`.
 - **Evidence:** 0/0/0; upstream `up058/up058.go:30` (`c := *b`, `bytes.Buffer`).
+
+**Amended by Phase 7d (E5; plan ruling 18 reversed):** item 2 covers interface parameters too
+(`m.Store(k, *b)`, `context.WithValue(ctx, k, *b)`), as govet `copylocks` checks every argument,
+except the interface operands of a call `printident.Split` classifies as a print call
+(`fmt.Println(*b)`): fmt only reads the copy, and `ptrstringer` owns printing (D176). `nocopy`
+requires `printf.Analyzer` (D169).
+
+**Amended by Phase 7d (E6):** item 3 also covers a range over a type parameter whose constraint's
+type terms are all slices, arrays or maps (`func each[S ~[]bytes.Buffer](s S)`): a type
+parameter's underlying type is its constraint interface (`go/types/typeparam.go:95-96`), so the
+terms are walked; an embedded interface term is not one, and a range-function term
+(`~func(func(int, bytes.Buffer) bool)`) stays out, as a plain range function does.
 
 ### 7.5 `sigchan` (EG-CC6b)
 
@@ -695,6 +725,17 @@ match the operands, is skipped for clauses 2 and 3.
   `bool`); cancellation clause not measured (the gate's rough syntactic count for the wider
   `Done`-or-`Err` reading was 1/1/9). Upstream `up055/up055.go:7` (`ctx.Err()`); incidental
   `up050/up050.go:20` (§10.2).
+
+**Amended by Phase 7d (E8; amends D181 under go-standards §13):** D181's "its error has nowhere to
+go when started with `go`" is superseded: §13 prescribes `errgroup` for goroutines whose work can
+fail, and errgroup's `Wait` returns the error. Both messages keep reporting such a function; when
+the package's non-test code references it at least once and only ever as the function a `go`
+statement starts (`objident.GoOnly`), the advice `return the error (…)` becomes `return the error
+and start <F> with Go on a zero-value errgroup.Group, whose Wait blocks until it returns, then
+returns its error (Google style: returning errors; go-standards §13)`. The zero value does not
+cancel on error, so the rewrite changes only the waiting, which the message names (D133/D135). Zero
+references (an exported function started from another package, diyddns `RetryLoop`) keep the plain
+advice. The goroutine-entry known false positive is dropped from the Doc.
 
 ## 8. Later slices (5c–5g): what is settled
 

@@ -16,16 +16,16 @@ import (
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
-// Analyzer reports slog Log and LogAttrs calls at a constant level of Info or
-// above in library code.
+// Analyzer reports slog logging at Info or above in library code.
 var Analyzer = &analysis.Analyzer{
 	Name: "libloglevel",
-	Doc: `reports library code that logs at Info or above through slog's Log or LogAttrs
+	Doc: `reports library code that logs at Info or above through slog
 
 slog.Log / slog.LogAttrs / (*slog.Logger).Log / LogAttrs at a constant level ≥
-slog.LevelInfo in library code: not package main, not in a cmd/ directory of
-its module (forbidigo's boundary for the same rule, wherever the repo is
-checked out), not _test.go
+slog.LevelInfo, and every use (a call, or a function or method value) of
+slog's and *slog.Logger's Info, Warn and Error and their Context forms, in
+library code: not package main, not in a cmd/ directory of its module
+(wherever the repo is checked out), not _test.go
 
 (go-standards §7)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libloglevel",
@@ -36,11 +36,25 @@ func run(pass *analysis.Pass) (any, error) {
 	if pass.Pkg.Name() == "main" || underCmd(pass) {
 		return nil, nil
 	}
+	report := func(e ast.Expr, level string) {
+		pass.Reportf(e.Pos(), "library code logs at %s via %s; return the error, or log at Debug, and let the caller decide (go-standards §7)", level, exprident.Callee(e))
+	}
 	for _, f := range scope.Files(pass, false) {
+		named := map[*ast.Ident]bool{} // a selector's Sel, already reported with it
 		ast.Inspect(f, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				if level, ok := infoLevel(pass.TypesInfo, call); ok {
-					pass.Reportf(call.Pos(), "library code logs at %s via %s; return the error, or log at Debug, and let the caller decide (go-standards §7)", level, exprident.Print(call.Fun))
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				if level, ok := infoLevel(pass.TypesInfo, n); ok {
+					report(n.Fun, level)
+				}
+			case *ast.SelectorExpr:
+				if level, ok := byName(pass.TypesInfo.Uses[n.Sel]); ok {
+					report(n, level)
+					named[n.Sel] = true
+				}
+			case *ast.Ident:
+				if level, ok := byName(pass.TypesInfo.Uses[n]); ok && !named[n] {
+					report(n, level)
 				}
 			}
 			return true
@@ -49,12 +63,28 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
+// byName returns the level obj logs at when obj is one of slog's Info, Warn
+// and Error functions or *slog.Logger methods, or its Context form: every
+// use, a call or a function or method value, as forbidigo matched them.
+func byName(obj types.Object) (string, bool) {
+	fn, ok := obj.(*types.Func)
+	if !ok {
+		return "", false
+	}
+	name, ok := strings.CutPrefix(fn.FullName(), "log/slog.")
+	if !ok {
+		name, ok = strings.CutPrefix(fn.FullName(), "(*log/slog.Logger).")
+	}
+	switch level := strings.TrimSuffix(name, "Context"); level {
+	case "Info", "Warn", "Error":
+		return level, ok
+	}
+	return "", false
+}
+
 // underCmd reports whether the package is in a cmd directory of its module:
 // a cmd segment in its import path below the module path, or anywhere in the
-// import path when the module is unknown. For a module at the repo root this
-// is forbidigo's (^|/)cmd/ exclusion for the same rule (GS-27), which
-// golangci-lint applies to repo-relative paths, wherever the repo is checked
-// out.
+// import path when the module is unknown, wherever the repo is checked out.
 func underCmd(pass *analysis.Pass) bool {
 	path := pass.Pkg.Path()
 	if m := pass.Module; m != nil {

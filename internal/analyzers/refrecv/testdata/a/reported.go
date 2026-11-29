@@ -71,3 +71,11 @@ func (r *registry) Lookup(k string) int { // want `^registry is a map type;`
 }
 
 func (r *registry) count(k string) int { return (*r)[k] }
+
+// A method declared through an alias of a pointer (type P = *T) has a
+// pointer receiver.
+type pm map[string]int
+
+type pmPtr = *pm
+
+func (m pmPtr) Get(k string) int { return (*m)[k] } // want `^pm is a map type;`

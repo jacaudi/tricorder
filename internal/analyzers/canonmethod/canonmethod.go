@@ -38,8 +38,8 @@ A method whose name and signature something else fixes is skipped, as for getter
 package (ifaceident.Local), so the violation is reported once, at the interface
 (D213); and a method of the same name and signature promoted from an embedded
 field, which the method overrides. A generic interface fixes a signature when
-its type parameters can be bound, each to one type, to the method's types. A
-method of an embedded interface is reported where it is declared, not where it
+its type parameters can be bound, each to one type that satisfies its
+constraint, to the method's types. A method of an embedded interface is reported where it is declared, not where it
 is embedded. govet stdmethods checks other names.
 
 Known false positive (D153): a std-style Close() or Flush() with no result in a

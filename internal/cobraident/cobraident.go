@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
@@ -45,7 +46,7 @@ func IsHandlerField(name string) bool { //nolint:tricorder // strenum: name is a
 // walking the outer body, function literals included, already covers it, so
 // a caller that walks every returned body sees each statement once.
 func Handlers(pass *analysis.Pass, files []*ast.File) []*ast.BlockStmt {
-	decls := FuncDecls(pass, files)
+	decls := objident.FuncDecls(pass.TypesInfo, files)
 	seen := map[*ast.BlockStmt]bool{}
 	var bodies []*ast.BlockStmt
 	for _, f := range files {
@@ -75,24 +76,6 @@ func outermost(bodies []*ast.BlockStmt) []*ast.BlockStmt {
 		}
 	}
 	return outer
-}
-
-// FuncDecls maps each function and method declared with a body in files to
-// its declaration. A generic function is keyed by its origin.
-func FuncDecls(pass *analysis.Pass, files []*ast.File) map[*types.Func]*ast.FuncDecl {
-	decls := map[*types.Func]*ast.FuncDecl{}
-	for _, f := range files {
-		for _, d := range f.Decls {
-			fd, ok := d.(*ast.FuncDecl)
-			if !ok || fd.Body == nil {
-				continue
-			}
-			if fn, ok := pass.TypesInfo.Defs[fd.Name].(*types.Func); ok {
-				decls[fn] = fd
-			}
-		}
-	}
-	return decls
 }
 
 // handlerValues returns the values n assigns to cobra.Command handler

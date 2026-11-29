@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -58,6 +59,13 @@ func TestErrgroup(t *testing.T) {
 	if err := g.Wait(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestAfterFunc(t *testing.T) {
+	timer := time.AfterFunc(time.Millisecond, func() {
+		t.Fatal("boom") // want `^t\.Fatal\("boom"\) inside a time\.AfterFunc goroutine does not stop the test; it ends only this goroutine`
+	})
+	defer timer.Stop()
 }
 
 // A WaitGroup reached through a field, a testing.TB and a *testing.B are

@@ -44,7 +44,7 @@ rule, config = `config/golangci.yml`, fleet = github-actions-align templates.
 | B2 iface `unexported` | 1 (Go-team practice) + 2 (§1); Fable CONFIRM w/ corrections | APPLY | S | config + RULES.md GS row + proposed §12 | add iface `_test.go` exclusion; §12/D240 carve-out: an interface in an exported signature is not a single-use export (§1 wins); churn 0/10/0 |
 | B3 canonical alias map | 3 → Fable CONFIRM (1) | no baseline map; per-project importas list when wanted | — | docs | only `pb` is GD-mandated (already in importas) |
 | B4 errcheck `errors.AsType` | 1 | APPLY | S | config + drop `//nolint` in `cmd/tricorder-module/main.go` | errcheck v1.30.0 excludes it by default (delete on the v2.15.0 bump) |
-| B5 indirect pins | 3 → Fable CONFIRM w/ corrections (2: Phase 1 §4.4) | assert all 7 requires exactly | S | `pins_test.go` | record why exact (stdlib-only test, no semver) |
+| B5 indirect pins | 3 → Fable CONFIRM w/ corrections (2: Phase 1 §4.4) | assert all 7 requires exactly | S | `pins_test.go` | record why exact (stdlib-only test, no semver). **Superseded** by the tricorder-mcp §4.4 amendment (2026-11-10): `TestGoModPins` checks every require against golangci-lint's committed `go.mod` with `x/mod/semver`; owner 2026-11-28 |
 | B6 fleet integration of tricorder-module | 2 (§8.5) | **ASK** | M | fleet template, jacaudi/renovate-config, consumer CI | bare `go run …@vX` not bumped by Renovate (verified); **repo is private** |
 
 ## C — naming/imports/docs (5dg-b) and tests/control flow (5dg-a)

@@ -48,7 +48,9 @@ protocol or another language's literal (log.Printf("SET x='%s'", v)); a
 wrapper sibling that formats differently from its f form; "%v" on a testing
 callee whose operand's text ends in \n; an unexported package-level format
 variable reassigned only in a _test.go file; suppress with //nolint:tricorder
-// printfstyle: <why>
+// printfstyle: <why>. Known miss: a call through a local func-literal wrapper
+(logf := func(format string, args ...any) {…}), which printf's Result cannot be
+asked about (it classifies *types.Func only)
 
 (Google style: use %q; Uber: format strings outside Printf; Google style:
 logging)`,
@@ -292,10 +294,7 @@ func (c *checker) nothing(call *ast.CallExpr, pc printident.Call) {
 	if !ok || !hasSibling(info, call, pc.Fn) {
 		return
 	}
-	callee := exprident.Print(ast.Unparen(call.Fun))
-	if callee == "…" {
-		callee = pc.Fn.Name()
-	}
+	callee := exprident.Callee(ast.Unparen(call.Fun))
 	sibling := strings.TrimSuffix(callee, "f")
 	_, lit := ast.Unparen(pc.Format).(*ast.BasicLit)
 	switch {

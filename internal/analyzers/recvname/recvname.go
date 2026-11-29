@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/canonident"
 	"github.com/jacaudi/tricorder/internal/nameident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports a receiver named me and a receiver that does not abbreviate its type.
@@ -110,21 +111,14 @@ func baseName(e ast.Expr) string {
 // and the name of that type when t is spelled through an alias, else "". An
 // alias may stand for a pointer (type P = *T), which is stripped too.
 func namedType(t types.Type) (types.Type, string) {
-	if ptr, ok := t.(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
-	alias, ok := t.(*types.Alias)
-	if !ok {
+	named, alias := typeident.ReceiverBase(t)
+	if named == nil {
 		return t, ""
 	}
-	t = types.Unalias(alias)
-	if ptr, ok := t.(*types.Pointer); ok { // type P = *T
-		t = types.Unalias(ptr.Elem())
+	if alias == nil {
+		return named, ""
 	}
-	if named, ok := t.(*types.Named); ok {
-		return t, named.Obj().Name()
-	}
-	return t, ""
+	return named, named.Obj().Name()
 }
 
 // abbreviates reports whether the first letter of name, ignoring case, is the

@@ -52,7 +52,7 @@ func printed(w io.Writer, t *testing.T, s ptrS, e ptrE, b both, v dep.Version) {
 	fmt.Println(box[int]{})      // want `^box\[int\]\{\} is a box\[int\] value, but String is declared on \*box\[int\]`
 	fmt.Printf("%d %s", 1, (s))  // want `^\(s\) is a ptrS value, but String is declared on \*ptrS, so fmt\.Printf prints it without calling String; pass &s \(Effective Go: printing\)$`
 	aVeryLongLoggerVariableNameForThisTest := log.Default()
-	aVeryLongLoggerVariableNameForThisTest.Println(s) // want `^s is a ptrS value, but String is declared on \*ptrS, so Println prints it`
+	aVeryLongLoggerVariableNameForThisTest.Println(s) // want `^s is a ptrS value, but String is declared on \*ptrS, so …\.Println prints it`
 }
 
 // Not reported: pointers, value methods, other verbs and %#v, non-constant
@@ -116,6 +116,14 @@ func notPrinted(s ptrS, ps *ptrS, format string, args []any, i stringer, m pmap,
 // the value without its method is how the method avoids recursing. Other
 // methods, and other types' values, are still reported.
 func (b *both) describe() string { return fmt.Sprint(*b) } // want `^\*b is a both value, but Error is declared on \*both, so fmt\.Sprint prints it without calling Error; pass b \(Effective Go: printing\)$`
+
+// Inside String of a type declared through an alias of its pointer
+// (type P = *T), printing the value is still how the method avoids recursing.
+type aliased struct{ n int }
+
+type aliasedPtr = *aliased
+
+func (p aliasedPtr) String() string { return fmt.Sprint(*p) }
 
 type wrapper struct{ s ptrS }
 

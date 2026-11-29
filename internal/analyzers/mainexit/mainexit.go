@@ -42,7 +42,7 @@ func run(pass *analysis.Pass) (any, error) {
 	if pass.Pkg.Name() != "main" {
 		return nil, nil
 	}
-	c := &checker{pass: pass, decls: cobraident.FuncDecls(pass, scope.Files(pass, false))}
+	c := &checker{pass: pass, decls: objident.FuncDecls(pass.TypesInfo, scope.Files(pass, false))}
 	fn, ok := pass.Pkg.Scope().Lookup("main").(*types.Func)
 	if !ok || c.decls[fn] == nil {
 		return nil, nil

@@ -580,3 +580,24 @@ func TestBaselineFlagsConfigLibrariesPlaintextAndSecrets(t *testing.T) {
 		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestBaselineExemptsMustGlobals checks the gochecknoglobals source:
+// exclusion (D6): a package var initialized by a Must* call is not reported;
+// an unexported must helper, a plain call and a must-prefixed name that is
+// not Must* stay reported.
+func TestBaselineExemptsMustGlobals(t *testing.T) {
+	out := lintDir(t, copyModule(t, "baseline"), repoPath(t, "config", "golangci.yml"), "--enable-only", "gochecknoglobals")
+	if out.exit != 1 {
+		t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	got := slices.DeleteFunc(ruleLines(out.report, ""), func(l string) bool { return !strings.Contains(l, " globals/") })
+	want := []string{
+		"gochecknoglobals globals/globals.go:21",
+		"gochecknoglobals globals/globals.go:25",
+		"gochecknoglobals globals/globals.go:27",
+		"gochecknoglobals globals/globals.go:31",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

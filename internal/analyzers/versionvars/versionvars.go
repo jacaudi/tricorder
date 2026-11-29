@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/pathident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -27,7 +28,7 @@ The variables are for -ldflags -X injection.
 }
 
 func run(pass *analysis.Pass) (any, error) {
-	if pass.Pkg.Name() != "main" || exempt(pass.Pkg.Path()) {
+	if pass.Pkg.Name() != "main" || pathident.Unreleased(pass.Pkg.Path()) {
 		return nil, nil
 	}
 	mainName, declared := scan(scope.Files(pass, false))
@@ -74,17 +75,4 @@ func scan(files []*ast.File) (*ast.Ident, map[string]bool) {
 		}
 	}
 	return mainName, declared
-}
-
-// exempt reports whether path, the module path included, has an element
-// examples, tools, hack or internal: example programs, generators and
-// helpers, not released binaries.
-func exempt(path string) bool {
-	for elem := range strings.SplitSeq(path, "/") {
-		switch elem {
-		case "examples", "tools", "hack", "internal":
-			return true
-		}
-	}
-	return false
 }

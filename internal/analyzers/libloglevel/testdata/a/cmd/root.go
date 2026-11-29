@@ -9,4 +9,5 @@ import (
 
 func Execute(ctx context.Context) {
 	slog.Log(ctx, slog.LevelInfo, "starting")
+	slog.Info("starting")
 }

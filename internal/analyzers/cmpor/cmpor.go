@@ -95,7 +95,7 @@ func match(pass *analysis.Pass, stmt ast.Stmt, escaped, written map[types.Object
 		return guard{}, false
 	}
 	x, d := ast.Unparen(cond.X), ast.Unparen(as.Rhs[0])
-	if !local(info, x, escaped) || !fallback(info, x, d, escaped, written) || !objident.PackageAt(pass.Pkg, ifs.Pos(), "cmp") {
+	if !local(info, x, escaped) || !fallback(info, x, d, escaped, written) {
 		return guard{}, false
 	}
 	return guard{x: x, d: d}, true

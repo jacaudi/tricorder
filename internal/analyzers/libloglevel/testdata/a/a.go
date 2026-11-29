@@ -20,6 +20,9 @@ func Levels(ctx context.Context, logger *slog.Logger) {
 	slog.Log(ctx, slog.LevelDebug, "debug")                         // Debug is allowed.
 	slog.Log(ctx, slog.LevelInfo-1, "below info")                   // Below Info is allowed.
 	logger.LogAttrs(ctx, slog.LevelDebug, "debug")                  // Debug is allowed.
+
+	aVeryLongLoggerVariableNameForThisTest := logger
+	aVeryLongLoggerVariableNameForThisTest.Log(ctx, slog.LevelWarn, "long") // want `^library code logs at Warn via …\.Log;`
 }
 
 type Service struct {
@@ -46,6 +49,6 @@ func Log(context.Context, slog.Level, string) {}
 func Others(ctx context.Context, l fakeLogger) {
 	l.Log(ctx, slog.LevelError, "a different Log method")
 	Log(ctx, slog.LevelError, "a different Log function")
-	slog.Info("forbidigo reports this one")
-	slog.Default().Error("and this one")
+	slog.Info("reported by name")        // want `^library code logs at Info via slog\.Info;`
+	slog.Default().Error("and this one") // want `^library code logs at Error via slog\.Default\(\)\.Error;`
 }

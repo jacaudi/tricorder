@@ -59,10 +59,7 @@ func run(pass *analysis.Pass) (any, error) {
 // named returns the type name of t or of the type t points to, or nil when
 // that is not a named type.
 func named(t types.Type) *types.TypeName {
-	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
-	if n, ok := types.Unalias(t).(*types.Named); ok {
+	if n, _ := typeident.ReceiverBase(t); n != nil {
 		return n.Obj()
 	}
 	return nil

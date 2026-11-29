@@ -57,7 +57,9 @@ Phase 2 retired `UNMAPPED`; `TestUpstreamStatusMatchesEvidence` rejects it.
 
 **Suppression.** Suppress a tricorder finding only with `//nolint:tricorder // <rule>: <why>`;
 `//nolint:<rule>` does not work. A repo can switch a rule off with `disable: [<rule>]` in the
-plugin settings.
+plugin settings, or exclude it by its text with `linters.exclusions.rules: [{linters: [tricorder],
+text: "^<rule>: "}]`; an unknown `disable` name fails the run with exit code 3 and lists the valid
+rules.
 
 A `tricorder-module` finding is suppressed with `//tricorder:ignore <rule>[,<rule>] // <why>`,
 trailing on the reported line or alone on the line above; `//nolint` never reaches that command,
@@ -88,7 +90,7 @@ overwrites them.
 | <a id="tr-appendclone"></a>TR-appendclone | reports a slice copy written with append; use slices.Clone or bytes.Clone | modern-go-guidelines Go 1.21; D132, D137; Phase 4 design §5.6 | tricorder `appendclone` | ENFORCED | P4 |
 | <a id="tr-assertreuse"></a>TR-assertreuse | reports a parent test's assert.New(t) or require.New(t) value used inside a t.Run subtest | samber/cc-skills-golang `testing SKILL.md:121`; go-standards §8.2; Phase 3 design §7.4 | tricorder `assertreuse` | ENFORCED | P3 |
 | <a id="tr-benchloop"></a>TR-benchloop | suggests b.Loop() for a benchmark loop over b.N | modern-go-guidelines Go 1.24; D7, D142; design §6.9; Phase 4 design §7.2 | tricorder `benchloop` | ENFORCED | P1 |
-| <a id="tr-blankimport"></a>TR-blankimport | reports a commented blank import in a library package | CRC#import-blank, GD#import-blank-import-_, EG#blank_import; D225; Phase 5dg addendum §5.24 | tricorder `blankimport` | ENFORCED | P5 |
+| <a id="tr-blankimport"></a>TR-blankimport | reports a commented blank import, or one revive skips, in a library package | CRC#import-blank, GD#import-blank-import-_, EG#blank_import; D225; Phase 5dg addendum §5.24; Phase 7 C7 | tricorder `blankimport` | ENFORCED | P5 |
 | <a id="tr-blankvar"></a>TR-blankvar | reports an interface assertion var _ I = v that builds a value, and a var _ = x, var _ T or _ = x placeholder that silences the compiler | U#verify-interface-compliance, Effective Go #blank_unused; D200; Phase 5c addendum §5.4 | tricorder `blankvar` | ENFORCED | P5 |
 | <a id="tr-boundarycopy"></a>TR-boundarycopy | reports a method that locks and returns a receiver slice or map field, or an exported method that stores a slice or map parameter in one; copy it | U#copy-slices-and-maps-at-boundaries; D153, D192; Phase 5c addendum §5.6 | tricorder `boundarycopy` | ENFORCED | P5 |
 | <a id="tr-buildererr"></a>TR-buildererr | reports a builder that returns an error mid-chain or whose Build drops the error it records | go-standards §5.2; Phase 3 design §8.4 | tricorder `buildererr` | ENFORCED | P3 |
@@ -97,7 +99,7 @@ overwrites them.
 | <a id="tr-chandir"></a>TR-chandir | reports a bidirectional channel parameter used in only one direction | go-standards §13; Google best practices #channel-direction; design §6.3 | tricorder `chandir` | ENFORCED | P1 |
 | <a id="tr-clearloop"></a>TR-clearloop | reports a loop that empties a map or zeroes a slice or array; use clear | modern-go-guidelines Go 1.21; D132, D144, D146; Phase 4 design §5.1 | tricorder `clearloop` | ENFORCED | P4 |
 | <a id="tr-cmddoc"></a>TR-cmddoc | reports a package main doc comment that does not start with the command name | CRC#package-comments, GD#package-comments, DC#package, DC#cmd; D158; Phase 5dg addendum §5.13 | tricorder `cmddoc` | ENFORCED | P5 |
-| <a id="tr-cmpor"></a>TR-cmpor | reports a zero-value default written as an if statement; use cmp.Or | modern-go-guidelines Go 1.22; D132, D138; Phase 4 design §6.1 | tricorder `cmpor` | ENFORCED | P4 |
+| <a id="tr-cmpor"></a>TR-cmpor | reports a zero-value default written as an if statement; use cmp.Or | modern-go-guidelines Go 1.22; D132, D138; Phase 4 design §6.1; Phase 7 D5 (reported when cmp is shadowed, as modernize does) | tricorder `cmpor` | ENFORCED | P4 |
 | <a id="tr-cobractx"></a>TR-cobractx | reports a cobra handler that calls context.Background or context.TODO instead of cmd.Context() | GD#contexts, GB#complex-command-line-interfaces; go-standards §6; Phase 3 design §6.5 | tricorder `cobractx` | ENFORCED | P3 |
 | <a id="tr-cobrahelp"></a>TR-cobrahelp | reports a cobra.Command with a malformed Short, or a runnable command without Long or Example | go-standards §6.2; D109; Phase 3 design §6.3 | tricorder `cobrahelp` | ENFORCED | P3 |
 | <a id="tr-cobraout"></a>TR-cobraout | reports a cobra handler that writes to os.Stdout or os.Stderr, and a root command run without SilenceUsage | go-standards §6, §6.3; D18, D104, D105; Phase 3 design §6.4 | tricorder `cobraout` | ENFORCED | P3 |
@@ -105,7 +107,7 @@ overwrites them.
 | <a id="tr-cobravar"></a>TR-cobravar | reports a package-level cobra.Command variable | go-standards §6; Phase 3 design §5.1 | tricorder `cobravar` | ENFORCED | P3 |
 | <a id="tr-constbytes"></a>TR-constbytes | reports a []byte conversion of a constant string in a loop whose result escapes; convert it once before the loop | U#avoid-repeated-string-to-byte-conversions; D200; Phase 5c addendum §5.3 | tricorder `constbytes` | ENFORCED | P5 |
 | <a id="tr-ctorname"></a>TR-ctorname | reports a New function whose name repeats the package name | EG#package-names, GD#repetitive-with-package; D205; Phase 5dg addendum §5.15 | tricorder `ctorname` | ENFORCED | P5 |
-| <a id="tr-ctxerr"></a>TR-ctxerr | reports a function that takes a context.Context, returns no error, and hides a cancellation or failure | GD#returning-errors; D153, D181; Phase 5 design §7.9 | tricorder `ctxerr` | ENFORCED | P5 |
+| <a id="tr-ctxerr"></a>TR-ctxerr | reports a function that takes a context.Context, returns no error, and hides a cancellation or failure | GD#returning-errors; go-standards §13; D153, D181; Phase 5 design §7.9; Phase 7 E8 | tricorder `ctxerr` | ENFORCED | P5 |
 | <a id="tr-ctxname"></a>TR-ctxname | reports a context.Context parameter not named ctx | go-standards §13; design §6.2 | tricorder `ctxname` | ENFORCED | P1 |
 | <a id="tr-ctxtype"></a>TR-ctxtype | reports an interface that includes context.Context, and a parameter of a custom context type | CRC#contexts, GD#custom-contexts; Phase 5 design §7.8 | tricorder `ctxtype` | ENFORCED | P5 |
 | <a id="tr-deletefunc"></a>TR-deletefunc | reports a map loop that deletes only the matching entries; use maps.DeleteFunc | modern-go-guidelines Go 1.21; D132; Phase 4 design §5.5 | tricorder `deletefunc` | ENFORCED | P4 |
@@ -122,7 +124,7 @@ overwrites them.
 | <a id="tr-fieldcompare"></a>TR-fieldcompare | reports a test that compares structs field by field or compares marshaled JSON bytes | TC#compare-full-structures, TC#compare-stable-results, GD#full-structure-comparisons; D226; Phase 5dg addendum §5.5 | tricorder `fieldcompare` | ENFORCED | P5 |
 | <a id="tr-flagname"></a>TR-flagname | reports a pflag flag whose name is not kebab-case or whose shorthand is longer than one ASCII character | go-standards §6; Phase 3 design §6.1 | tricorder `flagname` | ENFORCED | P3 |
 | <a id="tr-getter"></a>TR-getter | reports a function, method or interface method named with a Get prefix | EG#Getters, GD#getters, GB#naming-conventions; D161, D213; Phase 5dg addendum §5.19 | tricorder `getter` | ENFORCED | P5 |
-| <a id="tr-gofatal"></a>TR-gofatal | reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go or errgroup | GB#dont-call-tfatal-from-separate-goroutines; D170, D173; Phase 5 design §7.2 | tricorder `gofatal` | ENFORCED | P5 |
+| <a id="tr-gofatal"></a>TR-gofatal | reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go, errgroup or time.AfterFunc | GB#dont-call-tfatal-from-separate-goroutines; D170, D173; Phase 5 design §7.2 | tricorder `gofatal` | ENFORCED | P5 |
 | <a id="tr-golife"></a>TR-golife | reports a go statement whose goroutine has no way to stop or be waited for | CRC#goroutine-lifetimes, GD#goroutine-lifetimes, U#dont-fire-and-forget-goroutines; go-standards §13; D153, D170; Phase 5 design §7.3 | tricorder `golife` | ENFORCED | P5 |
 | <a id="tr-gotwant"></a>TR-gotwant | reports a test failure message that says expected or actual, or prints want before got | TC#got-before-want, GD#got-before-want, CRC#useful-test-failures; D168; Phase 5dg addendum §5.4 | tricorder `gotwant` | ENFORCED | P5 |
 | <a id="tr-httptimeout"></a>TR-httptimeout | reports an http.Client literal without a Timeout | go-standards §15.1; design §6.4 | tricorder `httptimeout` | ENFORCED | P1 |
@@ -132,22 +134,22 @@ overwrites them.
 | <a id="tr-inband"></a>TR-inband | reports -1 or "" returned under an error or ok guard instead of an error or ok result | CRC#in-band-errors, GD#in-band-errors; D153, D173, D184; Phase 5 design §6.9 | tricorder `inband` | ENFORCED | P5 |
 | <a id="tr-initstyle"></a>TR-initstyle | reports new([]T), new(T) or &T{} filled field by field, var x = v in a function, and x := T{} for a zero value | Effective Go #allocation_make, Effective Go #composite_literals, U#local-variable-declarations, GB#initialization, U#use-var-for-zero-value-structs, GB#declaring-variables-with-zero-values; D199; Phase 5c addendum §5.5 | tricorder `initstyle` | ENFORCED | P5 |
 | <a id="tr-integtag"></a>TR-integtag | reports an _integration_test.go file whose //go:build line does not require the integration tag | go-standards §8.1; Phase 3 design §7.1 | tricorder `integtag` | ENFORCED | P3 |
-| <a id="tr-libloglevel"></a>TR-libloglevel | reports library code that logs at Info or above through slog's Log or LogAttrs | go-standards §7; D173, D179; Phase 5 design §6.7 | tricorder `libloglevel` | ENFORCED | P5 |
+| <a id="tr-libloglevel"></a>TR-libloglevel | reports library code that logs at Info or above through slog | go-standards §7; D173, D179; Phase 5 design §6.7; Phase 7 D7 | tricorder `libloglevel` | ENFORCED | P5 |
 | <a id="tr-libpanic"></a>TR-libpanic | reports a panic in library code outside Must*, init and recovering functions | go-standards §4.5; D36, D79, D85, D87; Phase 3 design §5.6 | tricorder `libpanic` | ENFORCED | P3 |
-| <a id="tr-linebreak"></a>TR-linebreak | reports a function signature, if/for/switch header or case list broken across lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion; D218; Phase 5dg addendum §5.10 | tricorder `linebreak` | ENFORCED | P5 |
-| <a id="tr-lockdefer"></a>TR-lockdefer | reports a sync lock still held at an exit; defer the unlock | U#defer-to-clean-up, Effective Go #defer; D180; Phase 5 design §7.1 | tricorder `lockdefer` | ENFORCED | P5 |
+| <a id="tr-linebreak"></a>TR-linebreak | reports a function signature, if/for/switch header or case list broken across lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion; D218; Phase 5dg addendum §5.10; Phase 7 C8 | tricorder `linebreak` | ENFORCED | P5 |
+| <a id="tr-lockdefer"></a>TR-lockdefer | reports a sync lock still held at an exit; defer the unlock | U#defer-to-clean-up, Effective Go #defer; D180; Phase 5 design §7.1; Phase 7 E3, E4 | tricorder `lockdefer` | ENFORCED | P5 |
 | <a id="tr-logandreturn"></a>TR-logandreturn | reports an error that is logged and then returned in the same statement list | U#handle-errors-once, GB#logging-errors; samber/cc-skills-golang `error-handling ref :14`; D170; Phase 5 design §6.2 | tricorder `logandreturn` | ENFORCED | P5 |
 | <a id="tr-mainexit"></a>TR-mainexit | reports a func main that exits more than once, or exits every cobra Execute error with the same code | U#exit-once; go-standards §6.3; D159; Phase 5 design §6.6 | tricorder `mainexit` | ENFORCED | P5 |
 | <a id="tr-minmaxloop"></a>TR-minmaxloop | reports a loop that scans a slice for its largest or smallest element; use slices.Max or slices.Min | modern-go-guidelines Go 1.21; D132, D145; Phase 4 design §5.3 | tricorder `minmaxloop` | ENFORCED | P4 |
-| <a id="tr-mustcall"></a>TR-mustcall | reports a Must* call or a constant regexp compile inside a function body | GD#must-functions; go-standards §4.5, §5.4; D155, D156, D173, D178; Phase 5 design §6.5; D186; Phase 5a.1 addendum §4.1 | tricorder `mustcall` | ENFORCED | P5 |
+| <a id="tr-mustcall"></a>TR-mustcall | reports a Must* call or a constant regexp compile inside a function body, or a package-level Must* that reads files | GD#must-functions; go-standards §4.5, §5.4; Uber "Avoid init()"; D155, D156, D173, D178; Phase 5 design §6.5; D186; Phase 5a.1 addendum §4.1; Phase 7 D8 | tricorder `mustcall` | ENFORCED | P5 |
 | <a id="tr-mutexfield"></a>TR-mutexfield | reports a named struct field of type *sync.Mutex or *sync.RWMutex; use a value mutex | U#zero-value-mutexes-are-valid; Phase 5 design §7.7 | tricorder `mutexfield` | ENFORCED | P5 |
 | <a id="tr-namecase"></a>TR-namecase | reports a k-prefixed constant name and a DDoS, gRPC or iOS initialism in the wrong case | CRC#mixed-caps, GG#mixedcaps, GD#constant-names, CRC#initialisms, GD#initialisms; D165; Phase 5dg addendum §5.16 | tricorder `namecase` | ENFORCED | P5 |
 | <a id="tr-namerepeat"></a>TR-namerepeat | reports a method name that repeats its receiver type and a variable name that repeats its basic type | GB#avoid-repetition, GD#repetitive-with-type; D164, D224; Phase 5dg addendum §5.18 | tricorder `namerepeat` | ENFORCED | P5 |
 | <a id="tr-newval"></a>TR-newval | reports a variable declared only to take its address; use new(expr), &T{...} or new(T) | modern-go-guidelines Go 1.26; D143; design §6.7; Phase 4 design §7.3; EG#allocation_new, GB#vardeclzero (follow-up D2, D3) | tricorder `newval` | ENFORCED | P1 |
-| <a id="tr-nocopy"></a>TR-nocopy | reports a copy of a value, such as a bytes.Buffer or strings.Builder, whose methods use a pointer receiver | CRC#copying, GD#copying; D182; Phase 5 design §7.4 | tricorder `nocopy` | ENFORCED | P5 |
+| <a id="tr-nocopy"></a>TR-nocopy | reports a copy of a value, such as a bytes.Buffer or strings.Builder, whose methods use a pointer receiver | CRC#copying, GD#copying; D182; Phase 5 design §7.4; Phase 7 E5, E6 | tricorder `nocopy` | ENFORCED | P5 |
 | <a id="tr-nogoinctor"></a>TR-nogoinctor | reports a goroutine started in a library constructor or Build method | go-standards §13, §5.2; design §6.8 | tricorder `nogoinctor` | ENFORCED | P1 |
 | <a id="tr-omitzeronum"></a>TR-omitzeronum | reports a json omitempty tag on a bool or numeric field; use omitzero | modern-go-guidelines Go 1.24 | tricorder `omitzeronum` | ENFORCED | P7 |
-| <a id="tr-oncefunc"></a>TR-oncefunc | reports a sync.Once that only guards one function; use sync.OnceFunc, OnceValue or OnceValues | modern-go-guidelines Go 1.21; D132, D139; Phase 4 design §6.2 | tricorder `oncefunc` | ENFORCED | P4 |
+| <a id="tr-oncefunc"></a>TR-oncefunc | reports a sync.Once that only guards one function; use sync.OnceFunc, OnceValue or OnceValues | modern-go-guidelines Go 1.21; D132, D139; Phase 4 design §6.2; Phase 7 D5 (reported when sync is shadowed, as modernize does) | tricorder `oncefunc` | ENFORCED | P4 |
 | <a id="tr-optionstyle"></a>TR-optionstyle | reports an option constructor not named With…, taking a pointer to a non-struct, or taking no value | go-standards §5.1; D68, D121; Phase 3 design §8.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | <a id="tr-persistflag"></a>TR-persistflag | reports a persistent cobra flag other than json, verbose, config and log-format | go-standards §6, §7; D80; Phase 3 design §6.2 | tricorder `persistflag` | ENFORCED | P3 |
 | <a id="tr-pkgdocfile"></a>TR-pkgdocfile | reports a package doc comment in a file other than doc.go | go-standards §11.2; D157, D222; Phase 5dg addendum §5.12 | tricorder `pkgdocfile` | ENFORCED | P5 |
@@ -163,7 +165,7 @@ overwrites them.
 | <a id="tr-secretfield"></a>TR-secretfield | reports a Secret that bypasses redaction, and a secret-named plain config field | go-standards §15.2; D40, D60; Phase 3 design §5.5 | tricorder `secretfield` | ENFORCED | P3 |
 | <a id="tr-sigchan"></a>TR-sigchan | reports a chan bool whose values are never read; use chan struct{}, close or a context.Context | Effective Go #channels; go-standards §13; Phase 5 design §7.5 | tricorder `sigchan` | ENFORCED | P5 |
 | <a id="tr-sliceindex"></a>TR-sliceindex | reports a loop that returns the index of the first matching element, or -1; use slices.Index or slices.IndexFunc | modern-go-guidelines Go 1.21; D132, D146; Phase 4 design §5.2 | tricorder `sliceindex` | ENFORCED | P4 |
-| <a id="tr-sortedkeys"></a>TR-sortedkeys | reports a loop that collects map keys or values; use slices.Collect or slices.Sorted with maps.Keys or maps.Values | modern-go-guidelines Go 1.23; D132, D140; Phase 4 design §6.3 | tricorder `sortedkeys` | ENFORCED | P4 |
+| <a id="tr-sortedkeys"></a>TR-sortedkeys | reports a loop that collects map keys or values; use slices.Collect or slices.Sorted with maps.Keys or maps.Values | modern-go-guidelines Go 1.23; D132, D140; Phase 4 design §6.3; Phase 7 D5 (reported when slices or maps is shadowed, as modernize does) | tricorder `sortedkeys` | ENFORCED | P4 |
 | <a id="tr-sprintfbytes"></a>TR-sprintfbytes | suggests fmt.Appendf over []byte(fmt.Sprintf(...)) and append(b, fmt.Sprintf(...)...) | modern-go-guidelines Go 1.19; D7, D34, D141; design §6.10; Phase 4 design §7.1 | tricorder `sprintfbytes` | ENFORCED | P1 |
 | <a id="tr-srvtimeout"></a>TR-srvtimeout | reports an http.Server literal that does not set all four timeouts, or sets one to zero or less | go-standards §13.1; D83; Phase 3 design §5.4 | tricorder `srvtimeout` | ENFORCED | P3 |
 | <a id="tr-strenum"></a>TR-strenum | reports an exported function whose string parameter is compared with fixed strings | go-standards §4.1 | tricorder `strenum` | ENFORCED | P7 |
@@ -196,11 +198,15 @@ one-package analyzer cannot judge. It sees only the files the build configuratio
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
+| <a id="tm-cmdlayout"></a>TM-cmdlayout | reports a released binary's main package that is not at cmd/<binary>/ with func main in main.go | go-standards §2, §6; follow-up A2 | tricorder-module `cmdlayout` | ENFORCED | P7 |
+| <a id="tm-examplelayout"></a>TM-examplelayout | reports an example under examples/ that is not package main in the main module with a README | go-standards §2, §11.4; D24; follow-up A3 | tricorder-module `examplelayout` | ENFORCED | P7 |
 | <a id="tm-geninst"></a>TM-geninst | reports a generic declaration that the module instantiates with one type list only | GD#generics; D244; Phase 6 design §5.4 | tricorder-module `geninst` | ENFORCED | P6 |
 | <a id="tm-ifaceowner"></a>TM-ifaceowner | reports an exported interface declared beside its implementations that its package only returns | personal Go standards §12, CRC#interfaces; D242 | tricorder-module `ifaceowner` | ENFORCED | P7 |
 | <a id="tm-localiface"></a>TM-localiface | reports an exported interface that only its own package uses | GD#interfaces, GB#interface-ownership-and-visibility; D241, D242; Phase 6 design §5.2 | tricorder-module `localiface` | ENFORCED | P6 |
 | <a id="tm-modalias"></a>TM-modalias | reports an import path that different packages of the module rename differently | GD#import-renaming, GD#package-names; D243, D252; Phase 6 design §5.3 | tricorder-module `modalias` | ENFORCED | P6 |
 | <a id="tm-onemock"></a>TM-onemock | reports every import of a mock library in a module that imports two or more distinct mock libraries | personal Go standards §8.4 | tricorder-module `onemock` | ENFORCED | P7 |
+| <a id="tm-pkgdir"></a>TM-pkgdir | reports a package whose path in the module has a generic pkg element | go-standards §2; follow-up A1 | tricorder-module `pkgdir` | ENFORCED | P7 |
+| <a id="tm-pkgname"></a>TM-pkgname | reports a package of the module whose importers declare variables with its name | GB#shadowing, GD#package-names; D206; follow-up C1 | tricorder-module `pkgname` | ENFORCED | P7 |
 | <a id="tm-singleimpl"></a>TM-singleimpl | reports an exported interface that has exactly one implementation in the module | personal Go standards §12; D240, D242; Phase 6 design §5.1 | tricorder-module `singleimpl` | ENFORCED | P6 |
 
 <!-- END GENERATED: tm-table -->
@@ -214,7 +220,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
 | GS-1 | No local `replace` | go-standards §3 | gomoddirectives `replace-local:false` | ENFORCED | P1 (baseline) |
-| GS-2 | Package names: no underscores | go-standards §3 | staticcheck ST1003 | ENFORCED | P1 (baseline) |
+| GS-2 | Package names: no underscores | go-standards §3 | revive `package-naming` | ENFORCED | P1 (baseline) |
 | GS-3 | Package name carries the prefix (no stutter) | go-standards §3 | revive `exported` | ENFORCED | P1 (baseline) |
 | GS-4 | Named types instead of `string` params | go-standards §4.1 | tricorder `strenum` | ENFORCED | P7 |
 | GS-5 | iota enum implements Stringer | go-standards §4.2 | tricorder `enumstringer` | ENFORCED | P1 |
@@ -230,7 +236,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-15 | Options take values, not pointers | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | tricorder `chainlen` | ENFORCED | P7 |
 | GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect`, `kelseyhightower/envconfig`, `caarlos0/env` and both `mapstructure` modules outside tests and `cmd/`; `cli-config-in-cmd-only` bans viper (SR-13) | ENFORCED | P7 |
-| GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals (it accepts `version`, and `commit` and `date` in any package: D76, D129), gochecknoinits | ENFORCED | P1 (baseline) |
+| GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals (it accepts `version`, and `commit` and `date` in any package: D76, D129; a `Must*` initializer by a baseline `source:` exclusion: D6), gochecknoinits | ENFORCED | P1 (baseline) |
 | GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | tricorder `cobravar` | ENFORCED | P3 |
 | GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | tricorder `persistflag` (replaces the forbidigo pattern) — missing: persistent flag sets passed to helpers or stored in fields (not decidable per function) | PARTIAL | — |
 | GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | tricorder `flagname` | ENFORCED | P3 |
@@ -239,7 +245,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-24 | `--json` mode, 2-space indent, `message` field | go-standards §6.1 | — | NOT-STATIC | — |
 | GS-25 | No logrus/zerolog/echo/gin/mattn-sqlite/yaml.v*/gomock | go-standards §7, 9.3, 10 | depguard deny list | ENFORCED | P1 (baseline) |
 | GS-26 | No package-level loggers | go-standards §7 | sloglint `no-global:all`, gochecknoglobals | ENFORCED | P1 (baseline) |
-| GS-27 | Library code doesn't log at Info or above | go-standards §7 | forbidigo `^slog\.(Info\\|Warn\\|Error)(Context)?$` and `^slog\.Logger\.…`, with `cmd/` excluded; tricorder `libloglevel` (`Log`/`LogAttrs` at a constant level ≥ Info outside package `main`) | ENFORCED | P5 |
+| GS-27 | Library code doesn't log at Info or above | go-standards §7 | tricorder `libloglevel` (`Log`/`LogAttrs` at a constant level ≥ Info, and `Info`/`Warn`/`Error` by name, outside package `main` and `cmd/`; D7 moved forbidigo's two slog patterns here) | ENFORCED | P5 |
 | GS-28 | `*_integration_test.go` has `//go:build integration` | go-standards §8.1 | tricorder `integtag` | ENFORCED | P3 |
 | GS-29 | `t.TempDir`; never write to the repo from tests | go-standards §8.1 | usetesting (MkdirTemp, CreateTemp, Chdir); tricorder `testrelpath` — missing: computed relative paths (concatenations and other non-constant forms), the `os` writers it does not list (`os.Link`, `os.Truncate`, `os.Chmod`, `os.Chtimes`), `ioutil.WriteFile`, and a write before `t.Chdir` in the same function | PARTIAL | — |
 | GS-30 | Test file next to code, same package | go-standards §8.1 | tricorder `xtestfunc` (a test-only package in another directory, such as `tests/`, is not next to the code: not counted, not reported) | ENFORCED | P7 |
@@ -248,7 +254,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-33 | `//nolint` must name a linter and explain why | go-standards §8.5, 15 | nolintlint `require-explanation`/`require-specific` | ENFORCED | P1 (baseline) |
 | GS-34 | goleak in packages that start goroutines | go-standards §8.6 | goleak runs at test time; external test packages make it undecidable per package (D64) | NOT-STATIC | — |
 | GS-35 | `version`/`commit`/`date` vars in main | go-standards §9.2 | tricorder `versionvars` | ENFORCED | P3 |
-| GS-36 | No cgo (`import "C"`) | go-standards §9.3 | repo-structure checker (`go list -f '{{.CgoFiles}}'`) | NOT-STATIC | repo checker |
+| GS-36 | No cgo (`import "C"`) | go-standards §9.3; follow-up A10 | `.taskfiles/go.yml` `cgo:check`: `CGO_ENABLED=1 go list -deps` for linux and darwin, any non-standard package with cgo files, the module's or a dependency's, outside the per-repo `CGO_ALLOW` list (each entry with its `# why`); `go list -f '{{.CgoFiles}}'` alone misses cgo under `CGO_ENABLED=0`, in other-GOOS files and in dependencies | NOT-STATIC | taskfile `cgo:check` |
 | GS-37 | Every exported symbol has a doc comment | go-standards §11.2 | revive `exported`, godoclint `require-doc` | ENFORCED | P1 (baseline) |
 | GS-38 | Doc comment starts with the name | go-standards §11.2 | revive, ST1020/ST1021, godoclint `start-with-name` | ENFORCED | P1 (baseline) |
 | GS-39 | Package doc exists (in `doc.go`) | go-standards §11.2 | godoclint `require-pkg-doc` and `single-pkg-doc`, revive `package-comments`, tricorder `pkgdocfile` | ENFORCED | P5 |
@@ -288,7 +294,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-73 | `maps.Copy` / `maps.Clone` | modern-go-guidelines Go 1.21 | mapsloop | ENFORCED | P1 (baseline) |
 | GS-74 | `maps.DeleteFunc`, `sync.OnceFunc`/`OnceValue` | modern-go-guidelines Go 1.21 | tricorder `deletefunc`, `oncefunc` — missing: `sync.Once` struct fields (declined, D139: the rewrite breaks zero-value structs) | PARTIAL | — |
 | GS-75 | Range over int | modern-go-guidelines Go 1.22 | rangeint | ENFORCED | P1 (baseline) |
-| GS-76 | Loop-variable copy | modern-go-guidelines Go 1.22 | forvar, copyloopvar | ENFORCED | P1 (baseline) |
+| GS-76 | Loop-variable copy | modern-go-guidelines Go 1.22 | modernize `forvar` (copyloopvar is not enabled) | ENFORCED | P1 (baseline) |
 | GS-77 | `cmp.Or` | modern-go-guidelines Go 1.22 | tricorder `cmpor` — missing: package-level and pointer-reached variables (declined, D138: `cmp.Or` writes unconditionally) | PARTIAL | — |
 | GS-78 | `reflect.TypeFor` | modern-go-guidelines Go 1.22 | reflecttypefor | ENFORCED | P1 (baseline) |
 | GS-79 | `slices.Collect(maps.Keys)` / `slices.Sorted` | modern-go-guidelines Go 1.23 | tricorder `sortedkeys` — missing: `[]K{}` seeds (declined, D140: not nil-preserving) | PARTIAL | — |
@@ -297,10 +303,22 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-82 | `omitzero` | modern-go-guidelines Go 1.24 | modernize omitzero (time.Time and struct fields); tricorder `omitzeronum` (bool and numeric fields) | ENFORCED | P7 |
 | GS-83 | `b.Loop()` | modern-go-guidelines Go 1.24 | tricorder `benchloop` (the three `b.N` loop forms; `b.N` after the loop is allowed unless it bounds another loop) — missing: loops that call `StopTimer`/`StartTimer`/`ResetTimer` (declined, Phase 1 D7, golang/go#74967), and benchmarks that use `b.N` before the loop (declined, D142: setup sized by `b.N` changes meaning under `b.Loop`) | PARTIAL | — |
 | GS-84 | `SplitSeq` / `FieldsSeq` | modern-go-guidelines Go 1.24 | stringsseq | ENFORCED | P1 (baseline) |
-| GS-85 | `wg.Go` | modern-go-guidelines Go 1.25 | waitgroupgo, revive `use-waitgroup-go` | ENFORCED | P1 (baseline) |
+| GS-85 | `wg.Go` | modern-go-guidelines Go 1.25 | waitgroupgo, revive `use-waitgroup-go`; revive `forbidden-call-in-wg-go` (no `panic` or `wg.Done` in the function, as `WaitGroup.Go`'s doc requires; a WaitGroup variable named `wg` only) | ENFORCED | P1 (baseline) |
 | GS-86 | `new(expr)` | modern-go-guidelines Go 1.26 | tricorder `newval` (constant initializers at any distance; non-constant initializers whose `&x` is in the next statement, D143; composite-literal initializers as `&T{…}` and `var x T; &x` as `new(T)`, follow-up D2); modernize `newexpr` (`func f(x T) *T { return &x }` helpers only) | ENFORCED | P7 |
 | GS-87 | `errors.AsType` | modern-go-guidelines Go 1.26 | errorsastype | ENFORCED | P1 (baseline) |
 | GS-88 | `strings.CutLast` | modern-go-guidelines Go 1.27 | modernize `stringscut` (x/tools v0.50.0 via golangci-lint v2.14.0) | ENFORCED | P1 |
+| GS-89 | Exported functions and methods take and return no unexported interface (supports §1) | go-standards §1, §12 | iface `unexported` (parameters and results; `_test.go` files excluded), revive `unexported-return` (results) | ENFORCED | P7 (baseline) |
+| GS-90 | No generic `pkg/` directory: library code in named domain packages | go-standards §2 | tricorder-module `pkgdir` (a `pkg` element at any depth below the module path) | ENFORCED | P7 |
+| GS-91 | Each released binary at `cmd/<binary>/`, with `func main` in `main.go` | go-standards §2, §6 | tricorder-module `cmdlayout` (main packages outside `examples/`, `tools/`, `hack/` and `internal/`, the `versionvars` exemption) | ENFORCED | P7 |
+| GS-92 | `examples/<name>/` is `package main` inside the main module (no nested `go.mod`) with a README | go-standards §2, §11.4; D24 | tricorder-module `examplelayout`; compiling is `go test ./...` | ENFORCED | P7 |
+| GS-93 | Lowercase `taskfile.yml` plus `.taskfiles/`, with `ci`, `lint`, `test` and `build` tasks | go-standards §2; D11; follow-up A4 | `.taskfiles/repo.yml` `taskfile:check`: the file names from `git ls-files` (a case-insensitive file system finds `Taskfile.yml` as `taskfile.yml`), none of Task's other seven names, `.taskfiles/repo.yml` and, with a `go.mod`, `.taskfiles/go.yml`, and the four tasks in `task --list-all` | NOT-STATIC | taskfile `taskfile:check` |
+| GS-94 | `.golangci.yml` at the repo root | go-standards §8.5; follow-up A5 | `.taskfiles/go.yml` `lint`, `fmt` and `fmt:check` pass `-c .golangci.yml`: without it golangci-lint falls back to its defaults and passes; with it a missing file exits 3 | NOT-STATIC | taskfile `lint` (`-c`) |
+| GS-95 | README opens with the §11.1 sections, in order: hook, Quick Start, Prerequisites, Examples, Architecture, Installation, Contributing | go-standards §11.1, Appendix H; follow-up A6 (the owner's answer, 2026-11-09) | `.taskfiles/repo.yml` `readme:check`: markdownlint MD043 alone on `README.md`, lenient: headings match case-insensitively, other sections may sit between the required ones, `## Examples` is required only when `examples/` exists — missing: what each section says (judgement, not static) | NOT-STATIC | taskfile `readme:check` |
+| GS-96 | No committed `vendor/` directory | go-standards §10; follow-up A7 | `.taskfiles/go.yml` `vendor:check`: `git ls-files` at each tracked `go.mod` outside `testdata/` (the `.gitignore` entry does not stop `git add -f`) | NOT-STATIC | taskfile `vendor:check` |
+| GS-97 | `go.mod` and `go.sum` are tidy | go-standards §10; Go modules docs; follow-up A8 | `.taskfiles/go.yml` `tidy:check` runs `go mod tidy -diff`, which exits non-zero on any change (a bare `go mod tidy` would rewrite the files) | NOT-STATIC | taskfile `tidy:check` |
+| GS-98 | No known vulnerability in the dependencies | go-standards §15; Go security best practices; follow-up A9 | `.taskfiles/go.yml` `vuln` runs `govulncheck ./...` in text mode: with `-json`, `-format sarif` or `-format openvex` govulncheck exits 0 even when it finds vulnerabilities | NOT-STATIC | taskfile `vuln` |
+| GS-99 | Every binary cross-compiles to linux and darwin, amd64 and arm64 | go-standards §9.4; follow-up A11 | `.taskfiles/go.yml` `cross:check`: `CGO_ENABLED=0 go build ./...` per target (a cgo need that shows only at run time is GS-36's) | NOT-STATIC | taskfile `cross:check` |
+| GS-100 | Fuzz corpora under `testdata/fuzz/` are committed | go-standards §8.6; follow-up A12 | `.taskfiles/go.yml` `fuzz:check`: no fuzz test's `testdata/fuzz/<FuzzXxx>` is git-ignored, and no corpus file is left untracked (the directory exists only after a fuzz failure, so it is not required) — missing: "parsers get a Fuzz test" (judgement, not static) | NOT-STATIC | taskfile `fuzz:check` |
 
 ## samber-review additions
 
@@ -343,7 +361,7 @@ outdated (audit §4).
 | EG-C1 | Line comments are the norm | Effective Go #commentary | — | NOT-STATIC | — |
 | EG-C2 | Block comments to disable code | Effective Go #commentary | #9 | DECLINED | — |
 | EG-C3 | Doc comments precede top-level declarations | Effective Go #commentary | revive exported, godoclint, §11.2 | ENFORCED | P1 (baseline) |
-| EG-N1 | Lowercase single-word package names | Effective Go #package-names | ST1003 (`badpkg_name`, `mixedPkg`) | ENFORCED | P1 (baseline) |
+| EG-N1 | Lowercase single-word package names | Effective Go #package-names | revive `package-naming` (`badpkg_name`, `mixedPkg`) | ENFORCED | P1 (baseline) |
 | EG-N2 | Package name = directory | Effective Go #package-names | revive `package-directory-mismatch` (D37) | ENFORCED | P1 (baseline) |
 | EG-N3 | Short names; don't pre-worry about collisions | Effective Go #package-names | §3 | NOT-STATIC | — |
 | EG-N4 | No dot imports except tests | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`) | ENFORCED | P1 (baseline) |
@@ -354,7 +372,7 @@ outdated (audit §4).
 | EG-N9 | Setter `SetX` | Effective Go #Getters | Compatible with §5.1 | NOT-STATIC | — |
 | EG-N10 | One-method interface named with `-er` | Effective Go #interface-names | tricorder `ifacename` | ENFORCED | P5 |
 | EG-N11 | Canonical method names and signatures | Effective Go #interface-names | tricorder `canonmethod` | ENFORCED | P5 |
-| EG-N12 | MixedCaps | Effective Go #mixed-caps | revive var-naming, ST1003 (`names.go:41`) | ENFORCED | P1 (baseline) |
+| EG-N12 | MixedCaps | Effective Go #mixed-caps | revive var-naming (`names.go:41`) | ENFORCED | P1 (baseline) |
 | EG-S1 | No semicolons; one statement per line | Effective Go #semicolons | gofmt splits `a := 1; b := 2` | ENFORCED | P1 (baseline) |
 | EG-S2 | Brace on the same line | Effective Go #semicolons | Compiler + gofmt | ENFORCED | P1 (baseline) |
 | EG-CS1 | Multi-line if bodies | Effective Go #if | gofmt | ENFORCED | P1 (baseline) |
@@ -485,15 +503,15 @@ was mapped.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
-| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | staticcheck `ST1006`; revive `receiver-naming` (max-length 2); tricorder `recvname` | ENFORCED | P5 |
+| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | revive `receiver-naming` (max-length 2; covers staticcheck `ST1006`, which is off); tricorder `recvname` | ENFORCED | P5 |
 | UP-2 | Receiver name is the same across all methods of a type | CRC#receiver-names, GD#receiver-names, DC#func | staticcheck `ST1016`; revive `receiver-naming` | ENFORCED | P2 |
-| UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | revive `var-naming`; staticcheck `ST1003` | ENFORCED | P2 |
-| UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |
-| UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, IOS, GRPC); staticcheck `ST1003`; tricorder `namecase` | ENFORCED | P5 |
+| UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | revive `var-naming` | ENFORCED | P2 |
+| UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; tricorder `namecase` | ENFORCED | P5 |
+| UP-5 | Initialisms keep one case (URL, ID, HTTP, DB; DDoS, iOS and gRPC per GD's table); generated protobuf code is exempt | CRC#initialisms, GD#initialisms | revive `var-naming` (extra initialisms DB, IOS, GRPC, and staticcheck ST1003's AMQP, GID, RTP, SIP, TS); tricorder `namecase` | ENFORCED | P5 |
 | UP-6 | No `Get` prefix on getters (exception: HTTP GET) | EG#Getters, GD#getters, GB#naming-conventions | tricorder `getter` | ENFORCED | P5 |
 | UP-7 | One-method interfaces named with `-er` | EG#interface-names | tricorder `ifacename` | ENFORCED | P5 |
 | UP-8 | Canonical method names and signatures (`String` not `ToString`; `Read`/`Write`/`Close`/`Flush`/`String` only with canonical signatures) | EG#interface-names | tricorder `canonmethod` | ENFORCED | P5 |
-| UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | staticcheck `ST1003`; revive `package-naming` | ENFORCED | P2 |
+| UP-9 | Package name is lowercase letters/digits only: no `_`, no mixedCaps (`_test` excepted) | EG#package-names, GD#package-names, U#package-names | revive `package-naming` | ENFORCED | P2 |
 | UP-10 | No uninformative package names: util, utility, common, misc, helper, shared, lib, api, types, interfaces, model, testhelper | CRC#package-names, GD#package-names, GB#util-packages, U#package-names | revive `package-naming` (extra bad names) | ENFORCED | P2 |
 | UP-11 | Package name not plural | U#package-names | — (declined, D160: the standard library uses plural names) | DECLINED | — |
 | UP-12 | Package name equals the last import-path element (and the directory) | EG#package-names, U#import-aliasing | revive `package-directory-mismatch` | ENFORCED | P2 |
@@ -501,14 +519,14 @@ was mapped.
 | UP-14 | Method name doesn't repeat the receiver type; function name doesn't repeat param/result names | GB#avoid-repetition | tricorder `namerepeat` — missing: parameter and result names (D164) | PARTIAL | — |
 | UP-15 | Variable name doesn't repeat its type (`nameString`, `primaryProject *Project`) | GD#repetitive-with-type | tricorder `namerepeat` — missing: named types (D164) | PARTIAL | — |
 | UP-16 | Don't shadow predeclared identifiers (`len`, `error`, `new`, `string`, …) | U#avoid-using-built-in-names | gocritic `builtinShadow`, `builtinShadowDecl` | ENFORCED | P2 |
-| UP-17 | Local variables don't shadow imported package names (`url`, `path`); package names avoid common variable names | GB#shadowing, GD#package-names | revive `import-shadowing`, `package-naming` (user-defined-bad-names, D206); gocritic `importShadow` | ENFORCED | P5 |
+| UP-17 | Local variables don't shadow imported package names (`url`, `path`); package names avoid common variable names | GB#shadowing, GD#package-names | revive `import-shadowing`, `package-naming` (user-defined-bad-names, D206); tricorder-module `pkgname` (a package whose importers declare variables with its name, C1); gocritic `importShadow` (complementary, both kept: revive also checks range variables and func-literal parameters but skips call arguments such as `t.Run` bodies; gocritic reads package names from type information) | ENFORCED | P5 |
 | UP-18 | Error variables prefixed `Err`/`err`; error types end in `Error` | U#error-naming | errname; revive `error-naming`; staticcheck `ST1012` | ENFORCED | P2 |
 | UP-19 | Functions that stop the program on error are named `Must*`, and are called only at package init or in tests | GD#must-functions | tricorder `libpanic` (a panicking function is named `Must*`), `mustcall` (`Must*` called only at package init, in `main`, or in tests) | ENFORCED | P5 |
 | UP-20 | Printf-style wrappers have names ending in `f` | U#naming-printf-style-functions | tricorder `printfname` | ENFORCED | P5 |
 | UP-21 | Renamed-import local names follow package-name rules and are the same across files; proto imports use a `pb` suffix; collisions use a `pkg` suffix (`urlpkg`) | GD#import-renaming, GB#protocol-buffer-messages-and-stubs | revive `import-alias-naming`; importas (`pb` alias); tricorder `importalias`; tricorder-module `modalias` | ENFORCED | P6 |
 | UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | revive `redundant-import-alias`; tricorder `importalias` | ENFORCED | P5 |
 | UP-23 | Import groups separated by blank lines, stdlib first (Uber: 2 groups; Google: std / other / proto / side-effect) | CRC#imports, U#import-group-ordering, GD#import-grouping | goimports — missing: stdlib first when groups are already separated (declined: `gci`, C03, D50) | PARTIAL | — |
-| UP-24 | Blank imports only in `package main` or tests (exception: `embed` with `//go:embed`) | CRC#import-blank, GD#import-blank-import-_, EG#blank_import | revive `blank-imports`; tricorder `blankimport` | ENFORCED | P5 |
+| UP-24 | Blank imports only in `package main` or tests (exception: `embed` with `//go:embed`) | CRC#import-blank, GD#import-blank-import-_, EG#blank_import | revive `blank-imports` (the first of a group of blank imports); tricorder `blankimport` (a commented one, and the later members of a group, which revive skips: C7) | ENFORCED | P5 |
 | UP-25 | No dot imports | CRC#import-dot, EG#package-names, GD#import-dot-import- | revive `dot-imports`; staticcheck `ST1001` | ENFORCED | P2 |
 | UP-26 | Every exported top-level name has a doc comment | CRC#doc-comments, GD#doc-comments, DC (intro) | revive `exported`; godoclint | ENFORCED | P2 |
 | UP-27 | Doc comment begins with the symbol name, is a full sentence, and ends with a period | CRC#comment-sentences, GD#doc-comments, GD#comment-sentences, DC#type, DC#func | revive `exported`; staticcheck `ST1020`; godoclint; godot | ENFORCED | P2 |
@@ -546,7 +564,7 @@ was mapped.
 | UP-59 | Pointer receiver when the struct has a mutex or the method mutates it; no pointer receivers on map/func/chan types; don't mix pointer and value receivers | CRC#receiver-type, GD#receiver-type | govet `copylocks`; staticcheck `SA4005`; recvcheck; tricorder `refrecv` (map, chan and func types) | ENFORCED | P5 |
 | UP-60 | No goroutines in `init()` | U#no-goroutines-in-init | gochecknoinits (C13) | ENFORCED | P2 |
 | UP-61 | Every goroutine has an obvious exit and a way to wait (WaitGroup, done chan, ctx); prefer synchronous APIs | CRC#goroutine-lifetimes, GD#goroutine-lifetimes, U#dont-fire-and-forget-goroutines, CRC#synchronous-functions | tricorder `golife`, `nogoinctor` ("prefer synchronous APIs" is not static) | ENFORCED | P5 |
-| UP-62 | No `t.Fatal`/`FailNow` from spawned goroutines | GB#dont-call-tfatal-from-separate-goroutines | govet `testinggoroutine`; staticcheck `SA2002`; tricorder `gofatal` (`wg.Go`/`errgroup.Go`/`TryGo` literals) | ENFORCED | P5 |
+| UP-62 | No `t.Fatal`/`FailNow` from spawned goroutines | GB#dont-call-tfatal-from-separate-goroutines | govet `testinggoroutine`; staticcheck `SA2002`; tricorder `gofatal` (`wg.Go`/`errgroup.Go`/`TryGo`/`time.AfterFunc` literals) | ENFORCED | P5 |
 | UP-63 | Specify channel direction on parameters | GB#channel-direction | tricorder `chandir` | ENFORCED | P2 |
 | UP-64 | Typed atomics instead of raw `atomic.AddInt32`-style calls on plain ints | U#use-gouberorgatomic | modernize `atomictypes`; forbidigo (raw atomic functions) | ENFORCED | P2 |
 | UP-65 | `defer` for cleanup (Unlock, Close) | U#defer-to-clean-up | tricorder `lockdefer` (a lock held at an exit or past its block) — missing: straight-line `Lock`…`Unlock` with no exit between (declined, D180); `Close` follows D38 | PARTIAL | — |
@@ -582,7 +600,7 @@ was mapped.
 | UP-95 | Reduce variable scope (if-init) without adding nesting | U#reduce-scope-of-variables | tricorder `ifassign` — missing: non-error variables (D209) | PARTIAL | — |
 | UP-96 | Raw strings to avoid escaping; backticks for multi-line constants | U#use-raw-string-literals-to-avoid-escaping, GB#constant-strings | tricorder `rawstring` | ENFORCED | P5 |
 | UP-97 | No Yoda conditions (constant on the left) | GD#conditionals-and-loops | gocritic `yodaStyleExpr`; staticcheck `ST1017`; tricorder `yodaconst` | ENFORCED | P5 |
-| UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | tricorder `linebreak` | ENFORCED | P5 |
+| UP-98 | Don't line-break `if` conditions, function signatures or `switch`/`case` lines | GD#conditionals-and-loops, GD#function-formatting, GD#indentation-confusion | tricorder `linebreak` (a header broken inside a call's arguments too, since Phase 7 C8; before it this row was PARTIAL) | ENFORCED | P5 |
 | UP-99 | No redundant unlabeled `break` at the end of a `switch` case | GD#switch-and-break | staticcheck `S1023` | ENFORCED | P2 |
 | UP-100 | Naked returns only in short funcs; don't name results just for naked returns or when the name repeats the type | CRC#named-result-parameters, CRC#naked-returns, GD#named-result-parameters | nakedret; tricorder `resultname`; "named only for naked returns" is intent (`bare-return`, D37) | ENFORCED | P5 |
 | UP-101 | Naked bool arguments are unclear (see conflicts for the fix) | U#avoid-naked-parameters | — (C07) | DECLINED | — |

@@ -15,6 +15,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/nameident"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports a method name that repeats its receiver type and a basic-typed name that repeats its type.
@@ -114,18 +115,12 @@ func checkMethod(pass *analysis.Pass, fn *ast.FuncDecl) {
 // then, when that is an alias, the name of the defined type it stands for. An
 // alias may stand for a pointer (type P = *T).
 func receiverNames(t types.Type) []string {
-	if ptr, ok := t.(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
+	named, alias := typeident.ReceiverBase(t)
 	var names []string
-	if alias, ok := t.(*types.Alias); ok {
+	if alias != nil {
 		names = append(names, alias.Obj().Name())
-		t = types.Unalias(alias)
-		if ptr, ok := t.(*types.Pointer); ok {
-			t = ptr.Elem()
-		}
 	}
-	if named, ok := types.Unalias(t).(*types.Named); ok {
+	if named != nil {
 		names = append(names, named.Obj().Name())
 	}
 	return names

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/constident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/varident"
 )
 
@@ -19,7 +20,7 @@ const silenceUsage = "SilenceUsage"
 // checkSilence reports each Execute call on a command whose construction
 // can be followed and never sets SilenceUsage to true.
 func checkSilence(pass *analysis.Pass, files []*ast.File) {
-	decls := cobraident.FuncDecls(pass, files)
+	decls := objident.FuncDecls(pass.TypesInfo, files)
 	for _, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

@@ -5,25 +5,25 @@ import (
 	"go/types"
 
 	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
 
 // Analyzer reports a call that stops the test, made directly in a function
-// literal run by sync.WaitGroup.Go or errgroup's Go or TryGo.
+// literal run by sync.WaitGroup.Go, errgroup's Go or TryGo, or time.AfterFunc.
 var Analyzer = &analysis.Analyzer{
 	Name: "gofatal",
-	Doc: `reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go or errgroup
+	Doc: `reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go, errgroup or time.AfterFunc
 
 A call that stops the test (FailNow, Fatal, Fatalf, SkipNow, Skip or Skipf on
 a testing type; any testify require function or method except require.New and
 the require.TestingT methods other than FailNow, which do not stop the test
 (narrows design §5.0 and plan ruling 9); assert.FailNow / FailNowf) directly
-in the body of a function literal passed to (*sync.WaitGroup).Go or errgroup's
-Go / TryGo, not inside a nested function literal; go statements are left to
+in the body of a function literal passed to (*sync.WaitGroup).Go, errgroup's
+Go / TryGo, or time.AfterFunc, not inside a nested function literal; go statements are left to
 govet testinggoroutine and SA2002; _test.go files included
 
 The call ends only that goroutine, not the test.
@@ -37,15 +37,15 @@ func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
-			if !ok || len(call.Args) != 1 {
+			if !ok || len(call.Args) == 0 {
 				return true
 			}
-			lit, ok := ast.Unparen(call.Args[0]).(*ast.FuncLit)
+			fn, ok := objident.Spawner(pass.TypesInfo, call)
 			if !ok {
 				return true
 			}
-			if what, ok := spawner(pass.TypesInfo, call); ok {
-				check(pass, lit.Body, what)
+			if lit, ok := ast.Unparen(call.Args[len(call.Args)-1]).(*ast.FuncLit); ok {
+				check(pass, lit.Body, label(fn))
 			}
 			return true
 		})
@@ -53,24 +53,17 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// spawner names, with its article, the method call invokes when that method
-// runs its function argument in a new goroutine: (*sync.WaitGroup).Go, or
-// errgroup's (*Group).Go or TryGo. It reports false for any other call, so a
-// toolchain without WaitGroup.Go matches nothing.
-func spawner(info *types.Info, call *ast.CallExpr) (string, bool) {
-	fn, ok := typeutil.Callee(info, call).(*types.Func)
-	if !ok {
-		return "", false
-	}
+// label names, with its article, the spawner fn in the message.
+func label(fn *types.Func) string {
 	switch fn.FullName() {
 	case "(*sync.WaitGroup).Go":
-		return "a wg.Go", true
+		return "a wg.Go"
 	case "(*golang.org/x/sync/errgroup.Group).Go":
-		return "an errgroup.Go", true
+		return "an errgroup.Go"
 	case "(*golang.org/x/sync/errgroup.Group).TryGo":
-		return "an errgroup.TryGo", true
+		return "an errgroup.TryGo"
 	}
-	return "", false
+	return "a " + fn.Pkg().Name() + "." + fn.Name() // time.AfterFunc
 }
 
 // check reports each call in body, the body of a function literal run in a

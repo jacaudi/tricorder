@@ -2,37 +2,17 @@ package geninst
 
 import (
 	"fmt"
-	"go/token"
-	"path/filepath"
 	"regexp"
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modcheck/modchecktest"
 )
 
 // report runs geninst over the fixture module under testdata.
 func report(t *testing.T, fixture string) (*modcheck.Module, []modcheck.Finding) {
 	t.Helper()
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", fixture), nil)
-	if err != nil {
-		t.Fatalf("Load(%s): %v", fixture, err)
-	}
-	findings, err := modcheck.Report(m, []modcheck.Rule{New()}, nil)
-	if err != nil {
-		t.Fatalf("Report: %v", err)
-	}
-	return m, findings
-}
-
-// at renders a position as file:line:col, the file relative to the module's
-// working directory.
-func at(t *testing.T, m *modcheck.Module, pos token.Position) string {
-	t.Helper()
-	rel, err := filepath.Rel(m.WorkDir, pos.Filename)
-	if err != nil {
-		t.Fatalf("relative path of %s: %v", pos.Filename, err)
-	}
-	return fmt.Sprintf("%s:%d:%d", filepath.ToSlash(rel), pos.Line, pos.Column)
+	return modchecktest.Report(t, fixture, []modcheck.Rule{New()})
 }
 
 // message is design §5.4's message as an anchored regexp. what is "func last",
@@ -58,7 +38,7 @@ func check(t *testing.T, fixture string, tests []want) {
 	m, findings := report(t, fixture)
 	got := map[string]modcheck.Finding{}
 	for _, f := range findings {
-		got[at(t, m, f.Pos)] = f
+		got[modchecktest.At(t, m, f.Pos)] = f
 	}
 	for _, tt := range tests {
 		f, ok := got[tt.pos]

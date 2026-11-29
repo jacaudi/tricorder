@@ -10,6 +10,9 @@ vars:
   # bin/custom-gcl command sets GOLANGCI_LINT_CACHE itself: a task env: loses to a value
   # already exported in the shell.
   GCL_CACHE: '{{.ROOT_DIR}}/bin/gcl-cache'
+  # tricorder-module and cgo:check judge the files the plugin judges (D247): run.build-tags, read with yq.
+  BUILD_TAGS:
+    sh: yq -r '(.run."build-tags" // []) | join(",")' '{{.ROOT_DIR}}/.golangci.yml'
 
 tasks:
   ci:
@@ -17,6 +20,10 @@ tasks:
     cmds:
       - task: fmt:check
       - task: tidy:check
+      - task: vendor:check
+      - task: cgo:check
+      - task: cross:check
+      - task: fuzz:check
       - task: lint
       - task: vuln
       - task: test
@@ -55,26 +62,94 @@ tasks:
     desc: golangci-lint with the tricorder plugin, then tricorder-module
     deps: [gcl:build]
     cmds:
-      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run
-      # Same tags as config/golangci.yml run.build-tags; internal/repo/taskfile_test.go keeps them equal.
-      - go run ./cmd/tricorder-module --tags integration,e2e
+      # -c: without it a missing .golangci.yml falls back to the defaults and passes (§8.5).
+      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run -c .golangci.yml
+      - go run ./cmd/tricorder-module --tags '{{.BUILD_TAGS}}'
 
   fmt:
     desc: Format Go sources
     deps: [gcl:build]
     cmds:
-      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl fmt
+      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl fmt -c .golangci.yml
 
   fmt:check:
     desc: Fail if sources are unformatted
     deps: [gcl:build]
     cmds:
-      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl fmt --diff
+      - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl fmt --diff -c .golangci.yml
 
   tidy:check:
     desc: Fail if go.mod/go.sum are not tidy
     cmds:
       - go mod tidy -diff   # -diff exits non-zero; a bare `tidy` MUTATES go.mod in CI
+
+  vendor:check:
+    desc: Fail on a committed vendor/ directory at a module root (go-standards §10)
+    cmds:
+      - |
+        set -eu
+        fail=0
+        # its own assignment, so set -e fails the task when git fails
+        mods=$(git ls-files -- go.mod '*/go.mod')
+        for mod in ${mods}; do
+          case "${mod}" in testdata/* | */testdata/*) continue ;; esac
+          d=$(dirname "${mod}")
+          if [ -n "$(git ls-files -- "${d}/vendor")" ]; then
+            echo "${d}/vendor is committed; use Go modules (go-standards §10)" >&2; fail=1
+          fi
+        done
+        [ "${fail}" = 0 ] || exit 1
+        echo "no committed vendor/"
+
+  cgo:check:
+    desc: Fail on cgo in the module or its dependencies, for linux and darwin, outside CGO_ALLOW (go-standards §9.3)
+    vars:
+      # Import paths allowed to use cgo, one per line, each with a `# why` comment: §9.3 asks for the
+      # justification. CGO_ENABLED=1 because with cgo off go list drops cgo-only packages and files.
+      CGO_ALLOW: ''
+    env:
+      CGO_ALLOW: '{{.CGO_ALLOW}}' # through the environment: a comment may hold a quote
+    cmds:
+      - |
+        set -euo pipefail
+        found=$(for os in linux darwin; do
+          CGO_ENABLED=1 GOOS="${os}" go list -e -deps -tags '{{.BUILD_TAGS}}' \
+            -f '{{`{{if and (not .Standard) .CgoFiles}}{{.ImportPath}} {{.CgoFiles}}{{end}}`}}' ./...
+        done | sort -u)
+        allow=$(printf '%s\n' "${CGO_ALLOW}" | sed 's/#.*//' | tr -s ' \t' '\n')
+        bad=$(printf '%s\n' "${found}" | while read -r pkg files; do
+          [ -z "${pkg}" ] || printf '%s\n' "${allow}" | grep -qFx "${pkg}" || echo "${pkg} ${files}"
+        done)
+        [ -z "${bad}" ] || { echo "cgo outside CGO_ALLOW; use a pure-Go alternative (go-standards §9.3):" >&2; echo "${bad}" >&2; exit 1; }
+        echo "no cgo"
+
+  cross:check:
+    desc: Build ./... for linux and darwin, amd64 and arm64, with cgo off (go-standards §9.4)
+    cmds:
+      # CGO_ENABLED=0 explicitly: cgo defaults on for the native target and off for the others.
+      - |
+        set -eu
+        for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+          echo "go build ./... for ${t}"
+          CGO_ENABLED=0 GOOS="${t%/*}" GOARCH="${t#*/}" go build ./...
+        done
+
+  fuzz:check:
+    desc: Fail if git ignores a fuzz test's corpus or leaves corpus files untracked (go-standards §8.6)
+    cmds:
+      # testdata/fuzz/<FuzzXxx> exists only after a fuzz failure, so it is not required to exist.
+      - |
+        set -euo pipefail
+        # git grep exits 1 when no file has a fuzz test; any other failure still fails.
+        ignored=$({ git grep -E -o '^func Fuzz[A-Za-z0-9_]*\(' -- '*_test.go' ':(exclude,glob)**/testdata/**' || [ "$?" = 1 ]; } \
+          | sed -E 's/^(.*):func (Fuzz[A-Za-z0-9_]*)\($/\1 \2/' | while read -r file name; do
+            c="$(dirname "${file}")/testdata/fuzz/${name}"
+            if git check-ignore -q "${c}/x"; then echo "${c}"; fi
+          done)
+        [ -z "${ignored}" ] || { echo "git ignores these fuzz corpora; CI must replay them (go-standards §8.6):" >&2; echo "${ignored}" >&2; exit 1; }
+        untracked=$(git ls-files --others --exclude-standard -- ':(glob)**/testdata/fuzz/**')
+        [ -z "${untracked}" ] || { echo "commit these fuzz corpus files (go-standards §8.6):" >&2; echo "${untracked}" >&2; exit 1; }
+        echo "fuzz corpora tracked"
 
   vuln:
     desc: Scan dependencies for known vulnerabilities

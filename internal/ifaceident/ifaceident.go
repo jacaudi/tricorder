@@ -13,7 +13,7 @@ import (
 // counts, so a method of an interface it embeds matches too, wherever that
 // interface is declared. For a generic interface, fn matches when the
 // interface's type parameters can be bound to fn's types, each to one type
-// (see unify).
+// that satisfies its constraint (see unify and instantiates).
 func Foreign(pkg *types.Package, fn *types.Func) bool {
 	if fn.Signature().Recv() == nil {
 		return false
@@ -116,12 +116,9 @@ func matched(sc *types.Scope, fn *types.Func, exportedOnly bool) iter.Seq[*types
 			if !ok {
 				continue
 			}
-			var tparams *types.TypeParamList
-			if named, ok := obj.Type().(*types.Named); ok {
-				tparams = named.TypeParams()
-			}
+			generic, _ := obj.Type().(*types.Named)
 			for m := range iface.Methods() {
-				if m.Name() == fn.Name() && sameSignature(m.Type(), fn.Type(), tparams) {
+				if m.Name() == fn.Name() && sameSignature(m.Type(), fn.Type(), generic) {
 					if !yield(m) {
 						return
 					}
@@ -133,15 +130,15 @@ func matched(sc *types.Scope, fn *types.Func, exportedOnly bool) iter.Seq[*types
 }
 
 // sameSignature reports whether the interface method type want has fn's type
-// got, receivers ignored. tparams are the type parameters of the interface
-// that declares want, if it is generic.
-func sameSignature(want, got types.Type, tparams *types.TypeParamList) bool {
-	if tparams.Len() == 0 {
+// got, receivers ignored. iface is the named interface that declares want, or
+// nil.
+func sameSignature(want, got types.Type, iface *types.Named) bool {
+	if iface == nil || iface.TypeParams().Len() == 0 {
 		// Identical ignores receivers.
 		return types.Identical(want, got)
 	}
-	b := binder{params: tparams, bound: make(map[*types.TypeParam]types.Type)}
-	return b.unify(want, got)
+	b := binder{params: iface.TypeParams(), bound: make(map[*types.TypeParam]types.Type)}
+	return b.unify(want, got) && b.instantiates(iface)
 }
 
 // binder unifies an interface method's signature with an implementer's, binding
@@ -149,6 +146,22 @@ func sameSignature(want, got types.Type, tparams *types.TypeParamList) bool {
 type binder struct {
 	params *types.TypeParamList
 	bound  map[*types.TypeParam]types.Type
+}
+
+// instantiates reports whether iface instantiates with the bound types: each
+// satisfies its parameter's constraint (Go spec: Instantiations). With a
+// parameter left unbound, there is nothing to check, and the match stands.
+func (b binder) instantiates(iface *types.Named) bool {
+	args := make([]types.Type, b.params.Len())
+	for i := range args {
+		arg, ok := b.bound[b.params.At(i)]
+		if !ok {
+			return true
+		}
+		args[i] = arg
+	}
+	_, err := types.Instantiate(nil, iface, args, true)
+	return err == nil
 }
 
 // unify reports whether got is want with each of the interface's type

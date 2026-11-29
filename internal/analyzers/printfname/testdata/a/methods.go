@@ -69,3 +69,15 @@ type derived struct{ base }
 func (derived) Out(format string, args ...any) {
 	fmt.Printf(format, args...)
 }
+
+// A generic interface fixes only the types that satisfy its constraint:
+// Sink[int] does not instantiate, so intSink's wrapper is its own.
+type Sink[T fmt.Stringer] interface {
+	Put(v T, format string, args ...any)
+}
+
+type intSink struct{}
+
+func (intSink) Put(v int, format string, args ...any) { // want `^Put is a printf wrapper; end its name with f \(Uber: naming printf style functions\)$`
+	fmt.Printf(format, args...)
+}

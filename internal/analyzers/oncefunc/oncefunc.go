@@ -129,9 +129,6 @@ func (c *checker) check(ftype *ast.FuncType, body *ast.BlockStmt, wrapper string
 			return
 		}
 	}
-	if !objident.PackageAt(c.pass.Pkg, call.Pos(), "sync") {
-		return
-	}
 	use := "sync.OnceFunc(func() { … })"
 	switch len(results) {
 	case 1:

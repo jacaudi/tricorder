@@ -43,10 +43,10 @@ func (m *Module) LocalOnly(iface *types.TypeName) bool {
 // when it occurs anywhere inside one of those types: as a parameter, result,
 // field, element, key, type argument, embedded interface or constraint.
 func inExportedAPI(iface *types.TypeName) bool {
-	scope := iface.Pkg().Scope()
-	for _, name := range scope.Names() {
+	pkgScope := iface.Pkg().Scope()
+	for _, name := range pkgScope.Names() {
 		var exposed []types.Type
-		switch obj := scope.Lookup(name).(type) {
+		switch obj := pkgScope.Lookup(name).(type) {
 		case *types.Func, *types.Var:
 			if obj.Exported() {
 				exposed = []types.Type{obj.Type()}

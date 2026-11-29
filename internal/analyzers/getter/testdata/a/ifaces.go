@@ -67,6 +67,16 @@ type tally[T any] struct{ n T }
 
 func (tally[T]) GetCount() int { return 0 }
 
+// A generic interface fixes only the types that satisfy its constraint:
+// Keeper[int] does not instantiate, so intKeeper's method is its own.
+type Keeper[T ~string] interface {
+	GetKept() T // want `^GetKept has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+}
+
+type intKeeper struct{}
+
+func (intKeeper) GetKept() int { return 0 } // want `^GetKept has a Get prefix; name it after what it returns \(Effective Go: getters; Google style: getters\)$`
+
 // A local interface type is a named declaration as well.
 func local() {
 	type scoped interface {

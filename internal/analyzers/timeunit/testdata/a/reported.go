@@ -106,8 +106,8 @@ type Seconds int
 type Policy struct {
 	Retry Count // want `^Retry holds a duration as Count with no unit in its name; use time\.Duration, or at an external boundary name the unit \(RetryMs, RetrySec\) \(Uber: use time to handle time\)$`
 	// Only the field's name is checked, not its type's, so Wait is reported
-	// though Seconds names the unit: a known false positive (§5.7's literal
-	// reading).
+	// though Seconds names the unit, on purpose (follow-up F12): a
+	// time.Duration inside, the unit in the field's name at a boundary.
 	Wait Seconds // want `^Wait holds a duration as Seconds with no unit in its name`
 }
 

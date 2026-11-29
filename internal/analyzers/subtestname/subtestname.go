@@ -31,7 +31,7 @@ that is not printable (unicode.IsPrint) → one diagnostic per such string, at
 the constant, naming the first of space, slash, non-printing character that it
 contains, once per named constant; checks _test.go files only. A copy of the
 row variable (tt := tt) is not resolved: names read through it are not
-checked. The test runner prints spaces as underscores, so write the
+checked; modernize forvar (GS-76) removes such copies. The test runner prints spaces as underscores, so write the
 underscores.
 
 (Google style: subtest names)`,

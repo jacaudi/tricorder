@@ -11,3 +11,16 @@ func IsMajorVersion(elem string) bool {
 	}
 	return strings.Trim(elem[1:], "0123456789") == ""
 }
+
+// Unreleased reports whether path, the module path included, has an element
+// examples, tools, hack or internal: example programs, generators and helpers,
+// whose main packages are not released binaries (go-standards §2, §9.2).
+func Unreleased(path string) bool {
+	for elem := range strings.SplitSeq(path, "/") {
+		switch elem {
+		case "examples", "tools", "hack", "internal":
+			return true
+		}
+	}
+	return false
+}

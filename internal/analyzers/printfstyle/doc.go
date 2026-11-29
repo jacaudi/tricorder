@@ -20,4 +20,8 @@
 //   - "%v" on a testing callee whose operand's text ends in a newline;
 //   - an unexported package-level format variable reassigned only in a
 //     _test.go file, which the non-test pass cannot see.
+//
+// Known miss: a call through a local func-literal wrapper, as in
+// logf := func(format string, args ...any) {…}; printf's Result classifies
+// functions (*types.Func) only, so it cannot be asked about the variable.
 package printfstyle

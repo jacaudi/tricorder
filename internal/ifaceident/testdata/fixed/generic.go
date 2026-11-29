@@ -119,3 +119,34 @@ func (bothMixed) Both(x int, b Box[string]) {} // want `^not fixed$`
 type shortStore struct{}
 
 func (shortStore) GetByID(id string) User { return User{} } // want `^not fixed$`
+
+// A bound type must satisfy its parameter's constraint, or the interface does
+// not instantiate with it (Go spec: Instantiations). A parameter the method
+// leaves unbound keeps the match.
+type text interface {
+	String() string // want `^not fixed$`
+}
+
+type Labeler[T text] interface {
+	Label(v T) // want `^not fixed$`
+}
+
+type label struct{}
+
+func (label) String() string { return "" } // want `^fixed$`
+
+type labelLabeler struct{}
+
+func (labelLabeler) Label(v label) {} // want `^fixed$`
+
+type intLabeler struct{}
+
+func (intLabeler) Label(v int) {} // want `^not fixed$`
+
+type Putter[K text, V any] interface {
+	Put(k K) // want `^not fixed$`
+}
+
+type intPutter struct{}
+
+func (intPutter) Put(k int) {} // want `^fixed$`

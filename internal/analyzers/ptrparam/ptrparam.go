@@ -51,6 +51,9 @@ func run(pass *analysis.Pass) (any, error) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.FuncDecl:
+				// Not ifaceident.Fixed: its extra override clause guards renames, which
+				// still compile through the promoted method; a retyped override does not
+				// compile, so an overriding method is reported like any other (C4).
 				fn, ok := info.Defs[n.Name].(*types.Func)
 				if ok && n.Body != nil && !asValue[fn] && !ifaceident.Foreign(pass.Pkg, fn) && !ifaceident.Local(pass.Pkg, fn) {
 					check(pass, fn.Signature(), n.Type, n.Body)

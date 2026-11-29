@@ -1,13 +1,16 @@
 package nocopy
 
 import (
+	"errors"
 	"go/ast"
 	"go/token"
 	"go/types"
 
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/passes/printf"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/printident"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -20,23 +23,30 @@ Copy of an existing bytes.Buffer, bytes.Reader, strings.Builder,
 strings.Reader, bufio.Reader, bufio.Writer, bufio.Scanner or hash/maphash.Hash
 value, or of a struct or array holding one by value (recursively): an
 identifier, selector, index expression or dereference on the right of =, := or
-a var initializer, or passed to a non-interface parameter; a range value
-variable over a slice, array or map of one; a function, method or
-function-literal parameter, or value receiver, of such a type. Not reported:
-return x, composite literals, call results, a copy passed to an interface
-parameter (fmt.Println(*b), plan ruling 18; var a any = *b is reported), and
-types holding a sync.Locker or noCopy (govet copylocks reports them)
+a var initializer, or passed as a call argument, to an interface parameter
+too (m.Store(k, *b)); a range value variable over a slice, array or map of
+one, or over a type parameter whose type terms all are (S ~[]bytes.Buffer);
+a function, method or function-literal parameter, or value receiver, of such
+a type. Not reported: return x, composite literals, call results, a print
+call's interface operand (fmt.Println(*b): fmt only reads it, and ptrstringer
+owns printing), and types holding a sync.Locker or noCopy (govet copylocks
+reports them)
 
 Use a pointer instead of copying.
 
 (Go code review comments: copying)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nocopy",
-	Run: run,
+	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nocopy",
+	Requires: []*analysis.Analyzer{printf.Analyzer},
+	Run:      run,
 }
 
 func run(pass *analysis.Pass) (any, error) {
+	res, ok := pass.ResultOf[printf.Analyzer].(*printf.Result)
+	if !ok {
+		return nil, errors.New("printf analyzer result missing")
+	}
 	nullary := types.NewSignatureType(nil, nil, nil, nil, nil, false)
-	c := checker{pass, types.NewInterfaceType([]*types.Func{
+	c := checker{pass, res, types.NewInterfaceType([]*types.Func{
 		types.NewFunc(token.NoPos, nil, "Lock", nullary),
 		types.NewFunc(token.NoPos, nil, "Unlock", nullary),
 	}, nil).Complete()}
@@ -67,6 +77,7 @@ func run(pass *analysis.Pass) (any, error) {
 
 type checker struct {
 	pass   *analysis.Pass
+	res    *printf.Result
 	locker *types.Interface // sync.Locker's methods, as copylocks declares them
 }
 
@@ -79,15 +90,18 @@ func (c checker) values(exprs []ast.Expr) {
 }
 
 // args reports each argument of call that copies an existing value into a
-// value parameter. An interface parameter is not one, and a conversion to a
-// type other than a function type has no signature.
+// parameter, an interface one included (copylocks reports every argument). A
+// print call's interface operands are skipped: ptrstringer owns printing, and
+// fmt only reads the copy. A conversion to a type other than a function type
+// has no signature.
 func (c checker) args(call *ast.CallExpr) {
 	sig, ok := c.pass.TypesInfo.TypeOf(call.Fun).Underlying().(*types.Signature)
 	if !ok {
 		return
 	}
+	_, printing := printident.Split(c.pass.TypesInfo, c.res, call)
 	for i, arg := range call.Args {
-		if p := param(sig, i); p != nil && !types.IsInterface(p) {
+		if p := param(sig, i); p != nil && (!printing || !types.IsInterface(p)) {
 			c.existing(arg)
 		}
 	}
@@ -138,10 +152,44 @@ func (c checker) rangeValue(r *ast.RangeStmt) {
 		return
 	}
 	info := c.pass.TypesInfo
-	switch info.TypeOf(r.X).Underlying().(type) {
-	case *types.Slice, *types.Array, *types.Map:
+	if container(info.TypeOf(r.X)) {
 		c.report(r.Value, exprident.Print(r.Value), info.TypeOf(r.Value))
 	}
+}
+
+// container reports whether t is a slice, array or map, or a type parameter
+// whose constraint's type terms all are (one that can be ranged has some).
+// go/types exports no core-type helper, so the terms are walked here; an
+// embedded interface such as comparable is not one (a miss, never a false
+// positive).
+func container(t types.Type) bool {
+	tp, ok := t.(*types.TypeParam)
+	if !ok {
+		switch t.Underlying().(type) {
+		case *types.Slice, *types.Array, *types.Map:
+			return true
+		}
+		return false
+	}
+	iface, ok := tp.Underlying().(*types.Interface)
+	if !ok {
+		return false
+	}
+	for et := range iface.EmbeddedTypes() {
+		u, ok := et.(*types.Union)
+		if !ok {
+			if !container(et) {
+				return false
+			}
+			continue
+		}
+		for term := range u.Terms() {
+			if !container(term.Type()) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // params reports each parameter, or receiver, in fields: at its name, or at

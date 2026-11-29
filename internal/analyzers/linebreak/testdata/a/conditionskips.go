@@ -60,14 +60,20 @@ func conditionSkips(a, b int, p pair, xs []int) error {
 b` {
 		return nil
 	}
-	// A break inside a call's arguments is the call's, as at a call site.
-	if slices.Equal(xs,
+	// A break inside a call's arguments is the header's (C8, D218): move the
+	// call above the statement.
+	if slices.Equal(xs, // want `^if condition is broken across lines; keep it on one line, extracting locals if it is long \(Google style: conditionals and loops\)$`
 		[]int{1}) {
 		return nil
 	}
-	for _, v := range slices.Repeat([]int{1},
+	for _, v := range slices.Repeat([]int{1}, // want `^for condition is broken across lines;`
 		2) {
 		_ = v
+	}
+	if err := run( // want `^if condition is broken across lines;`
+		func() error { return nil },
+	); err != nil {
+		return err
 	}
 	// A break inside an interface or struct type literal is the literal's.
 	var v any = p

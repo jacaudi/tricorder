@@ -26,3 +26,12 @@ func Kind(n int) string {
 		return "other"
 	}
 }
+
+// Either reports whether either is positive.
+func Either(a, b int) bool {
+	if max(a,
+		b) > 0 { // UP-98: if condition broken inside a call's arguments
+		return true
+	}
+	return false
+}

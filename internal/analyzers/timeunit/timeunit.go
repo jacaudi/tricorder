@@ -7,11 +7,11 @@ import (
 	"go/types"
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/types/typeutil"
 
+	"github.com/jacaudi/tricorder/internal/nameident"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -24,10 +24,10 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports an integer or float with no unit in its name that is scaled into a time.Duration or passed to time.Unix
 
 Integer or float field, parameter, variable or named constant (not
-time.Duration) whose name's last camel-case word is not a unit of time (ms,
-Sec, minutes …; a run of capitals is one word, as in timeoutMS, or the part
-after its last underscore, as in TIMEOUT_MS), converted with time.Duration(x)
-and scaled by a constant (time.Duration(x) * time.Second, time.Duration(x *
+time.Duration) whose name's last word is not a unit of time (ms, Sec,
+minutes …; words split at case changes and underscores, a run of capitals
+being one word, as in timeoutMS and TIMEOUT_MS), converted with
+time.Duration(x) and scaled by a constant (time.Duration(x) * time.Second, time.Duration(x *
 c); period message) or passed first to time.Unix, time.UnixMilli or
 time.UnixMicro (instant message, naming the Sec, Ms or Us suffix) →
 time.Duration or time.Time, or the unit in the name at an external boundary.
@@ -37,13 +37,15 @@ per package at its first conversion, naming the declaration; constants of
 other packages, declarations of other modules, and every other package when
 the module path is unknown are skipped. Constants of a const block that uses
 iota, loop variables and variables assigned from a time.Time's Unix* methods
-(revive epoch-naming) are skipped; _test.go files included. Known false
+(revive epoch-naming) are skipped; _test.go files included. A field of a
+defined type whose name carries the unit (type Seconds int) is reported on
+purpose: inside the program the value should be a time.Duration, and at an
+external boundary the field's own name carries the unit (Uber). Known false
 positives (D153): a wire or SQL field whose name is fixed elsewhere; a count
-used as a scale (time.Duration(attempt) * time.Second); a field of a defined
-type whose name carries the unit (type Seconds int), since only the
-declaration's own name is checked; a field declared in a generated file of
-another package; suppress with //nolint:tricorder // timeunit: <why>, for
-another package's declaration at each converting package's conversion
+used as a scale (time.Duration(attempt) * time.Second); a field declared in a
+generated file of another package; suppress with //nolint:tricorder //
+timeunit: <why>, for another package's declaration at each converting
+package's conversion
 
 (Uber: use time to handle time)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-timeunit",
@@ -347,10 +349,14 @@ func epoch(info *types.Info, e ast.Expr) bool {
 	return false
 }
 
-// hasUnit reports whether name's last word, compared without case, names a
-// unit of time.
+// hasUnit reports whether name's last word (nameident.Words), compared
+// without case, names a unit of time.
 func hasUnit(name string) bool {
-	switch strings.ToLower(lastWord(name)) {
+	words := nameident.Words(name)
+	if len(words) == 0 {
+		return false
+	}
+	switch strings.ToLower(words[len(words)-1]) {
 	case
 		"ns", "nano", "nanos", "nanosecond", "nanoseconds", "nsec",
 		"us", "micro", "micros", "microsecond", "microseconds", "usec",
@@ -361,27 +367,4 @@ func hasUnit(name string) bool {
 		return true
 	}
 	return false
-}
-
-// lastWord returns name's last camel-case word, after its last underscore: a
-// trailing run of capitals (timeoutMS), or a trailing lowercase run with the
-// capital before it (timeoutSec). A one-word name is its own last word.
-func lastWord(name string) string {
-	if i := strings.LastIndexByte(name, '_'); i >= 0 && i < len(name)-1 {
-		name = name[i+1:]
-	}
-	rs := []rune(name)
-	i := len(rs)
-	for i > 0 && !unicode.IsUpper(rs[i-1]) {
-		i--
-	}
-	switch {
-	case i == len(rs): // a trailing run of capitals
-		for i > 0 && unicode.IsUpper(rs[i-1]) {
-			i--
-		}
-	case i > 0: // the capital that starts the lowercase run
-		i--
-	}
-	return string(rs[i:])
 }

@@ -24,6 +24,26 @@ func Print(e ast.Expr) string {
 	return src
 }
 
+// Callee returns fun, a call's callee, as a message names it: Print's text,
+// or, when that is too long, the selected name after "…." (….Println), an
+// identifier's own name, or the callee with its index expression stripped.
+func Callee(fun ast.Expr) string {
+	if s := Print(fun); s != "…" {
+		return s
+	}
+	switch f := ast.Unparen(fun).(type) {
+	case *ast.IndexExpr:
+		return Callee(f.X)
+	case *ast.IndexListExpr:
+		return Callee(f.X)
+	case *ast.SelectorExpr:
+		return "…." + f.Sel.Name
+	case *ast.Ident:
+		return f.Name
+	}
+	return "…"
+}
+
 // Same reports whether a and b are the same effect-free expression: the same
 // syntax, with every identifier resolving to the same object. Parentheses are
 // ignored. It accepts identifiers denoting a variable, a function or nil;

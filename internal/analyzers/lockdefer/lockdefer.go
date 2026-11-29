@@ -15,6 +15,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
+	"github.com/jacaudi/tricorder/internal/testident"
 )
 
 // Analyzer reports a lock still held at an exit or past its statement list.
@@ -23,14 +24,23 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a sync lock still held at an exit; defer the unlock
 
 Lock / RLock of a sync.Mutex, sync.RWMutex or sync.Locker on an effect-free
-receiver (a lock reached through a call is skipped) still held at a return,
-goto, panic or a break / continue that leaves the checked statements, with no
-unlock before it in its own or an enclosing statement list, or past the end of
-its statement list with no later unlock, deferred unlock (defer x.Unlock() or
-a deferred closure that calls it), if/else chain ending in else or switch with
-default that unlocks in every branch; in a loop the advice is a function or
-closure that defers the unlock. Straight-line Lock…Unlock with no exit between
-is not reported (D180). Known false positive (design §7.1): a lock handed to
+receiver (a lock reached through a call is skipped), labeled or not, still
+held at a return, goto, panic, runtime.Goexit, test-stopping call (t.Fatal,
+t.FailNow, require.NoError: they call Goexit, which runs only deferred calls)
+or a break / continue that leaves the checked statements (os.Exit and
+log.Fatal are not exits: no deferred call runs), or past the end of its
+statement list with no later unlock,
+deferred unlock (defer x.Unlock() or a deferred closure that calls it),
+if/else chain ending in else, switch with default or select that unlocks in
+every branch; in a loop the advice is a function or closure that defers the
+unlock. In a statement list holding the exit, the nearest earlier unlock or
+re-Lock decides: an unlock releases the lock, and a re-Lock checked on its
+own owns the exit. A re-Lock that restores a lock
+taken outside its list (unlock before blocking, then Lock again: the list's
+first unlock or Lock of the receiver is an unlock) is not checked on its own;
+the outer lock owns the exits after it. A Lock after a deferred unlock of the
+same receiver in its list is not checked: that defer releases it. Straight-line Lock…Unlock with no exit
+between is not reported (D180). Known false positive (design §7.1): a lock handed to
 another function to release, such as a delegating func (w *wrap) Lock() {
 w.mu.Lock() } or a helper that returns the locked value; suppress with
 //nolint:tricorder // lockdefer: <why>
@@ -44,7 +54,7 @@ func run(pass *analysis.Pass) (any, error) {
 	for _, f := range scope.Files(pass, true) {
 		stmtident.Lists(f, func(list []ast.Stmt) {
 			for i, stmt := range list {
-				if l, ok := lockStmt(pass.TypesInfo, stmt); ok {
+				if l, ok := lockStmt(pass.TypesInfo, stmt); ok && !l.restores(pass.TypesInfo, list[:i]) && !l.deferredBefore(pass.TypesInfo, list[:i]) {
 					check(pass, f, l, list[i+1:])
 				}
 			}
@@ -63,9 +73,12 @@ type lock struct {
 
 // lockStmt returns the lock stmt takes when stmt is an expression statement
 // calling (*sync.Mutex).Lock, (*sync.RWMutex).Lock or RLock, or
-// sync.Locker.Lock on an effect-free receiver. A lock reached through a call
-// is skipped: its unlock can't be matched.
+// sync.Locker.Lock on an effect-free receiver, labeled or not. A lock reached
+// through a call is skipped: its unlock can't be matched.
 func lockStmt(info *types.Info, stmt ast.Stmt) (lock, bool) {
+	if ls, ok := stmt.(*ast.LabeledStmt); ok {
+		return lockStmt(info, ls.Stmt)
+	}
 	es, ok := stmt.(*ast.ExprStmt)
 	if !ok {
 		return lock{}, false
@@ -173,9 +186,39 @@ func (l lock) isUnlock(info *types.Info, e ast.Expr) bool {
 	return ok && isFunc && fn.Name() == l.unlock && exprident.Same(info, sel.X, l.x)
 }
 
-// releases reports whether stmt is an if/else chain ending in else, or a
-// switch or type switch with a default clause, every branch of which has the
-// unlock as a top-level statement.
+// relocks reports whether stmt is a lock statement taking l again: the same
+// receiver, released by the same unlock method.
+func (l lock) relocks(info *types.Info, stmt ast.Stmt) bool {
+	m, ok := lockStmt(info, stmt)
+	return ok && m.unlock == l.unlock && exprident.Same(info, m.x, l.x)
+}
+
+// restores reports whether l, after the statements before in its list,
+// restores a lock taken outside the list: the first of them that unlocks or
+// locks its receiver is an unlock (unlock before blocking, then lock again).
+// The outer lock owns what follows, so l is not checked on its own.
+func (l lock) restores(info *types.Info, before []ast.Stmt) bool {
+	for _, s := range before {
+		if l.unlocks(info, s) {
+			return true
+		}
+		if l.relocks(info, s) {
+			return false
+		}
+	}
+	return false
+}
+
+// deferredBefore reports whether a statement before l in its list defers its
+// unlock: that defer releases l at return, and a second one would unlock twice.
+func (l lock) deferredBefore(info *types.Info, before []ast.Stmt) bool {
+	return slices.ContainsFunc(before, func(s ast.Stmt) bool { return l.defers(info, s) })
+}
+
+// releases reports whether stmt is an if/else chain ending in else, a switch
+// or type switch with a default clause, or a select with a clause, every
+// branch of which has the unlock as a top-level statement. A select runs
+// exactly one clause.
 func (l lock) releases(info *types.Info, stmt ast.Stmt) bool {
 	unlocked := func(list []ast.Stmt) bool {
 		return slices.ContainsFunc(list, func(s ast.Stmt) bool { return l.unlocks(info, s) })
@@ -196,6 +239,13 @@ func (l lock) releases(info *types.Info, stmt ast.Stmt) bool {
 		return everyClause(s.Body, unlocked)
 	case *ast.TypeSwitchStmt:
 		return everyClause(s.Body, unlocked)
+	case *ast.SelectStmt:
+		for _, c := range s.Body.List {
+			if list, _ := stmtident.Body(c); !unlocked(list) {
+				return false
+			}
+		}
+		return len(s.Body.List) > 0
 	}
 	return false
 }
@@ -249,6 +299,11 @@ func exitKind(info *types.Info, n ast.Node, stack []ast.Node) (string, bool) {
 	case *ast.ReturnStmt:
 		return "return", true
 	case *ast.CallExpr:
+		// Goexit, and a test stop through it, run only the deferred calls. A
+		// process exit (os.Exit, log.Fatal) runs none, so a defer would not help.
+		if testident.Stops(info, n) || objident.PkgFunc(info, n, "runtime") == "Goexit" {
+			return exprident.Print(n.Fun), true
+		}
 		return "panic", objident.Builtin(info, n, "panic")
 	case *ast.BranchStmt:
 		if n.Tok == token.GOTO {
@@ -279,19 +334,26 @@ func targetInside(info *types.Info, branch *ast.BranchStmt, stack []ast.Node) bo
 	})
 }
 
-// unlockedBefore reports whether an unlock precedes the exit n in a
-// statement list that holds it: its innermost one, or any enclosing one
-// inside the checked statement (stack never enters a function literal). An
-// unlock there runs on every path to n, so this narrows design §7.1's "its
-// own innermost statement list" (plan-level ruling 3): the inner return in
-// if err != nil { mu.Unlock(); if x { return a }; return b } holds no lock.
+// unlockedBefore reports whether l does not own the exit n: in the innermost
+// statement list holding n (inside the checked statement; stack never enters
+// a function literal) that has an earlier unlock or re-lock of l, the nearest
+// one decides. An unlock releases the lock on every path to n, which narrows
+// design §7.1's "its own innermost statement list" (plan-level ruling 3): the
+// inner return in if err != nil { mu.Unlock(); if x { return a }; return b }
+// holds no lock. A re-lock checked on its own owns n; one that restores l
+// (restores) leaves l holding the lock, so l owns n.
 func (l lock) unlockedBefore(info *types.Info, n ast.Node, stack []ast.Node) bool {
 	child := n
 	for _, parent := range slices.Backward(stack) {
 		if list, ok := stmtident.Body(parent); ok {
 			i := slices.IndexFunc(list, func(s ast.Stmt) bool { return s == child })
-			if i > 0 && slices.ContainsFunc(list[:i], func(s ast.Stmt) bool { return l.unlocks(info, s) }) {
-				return true
+			for j, s := range slices.Backward(list[:max(i, 0)]) {
+				if l.unlocks(info, s) {
+					return true
+				}
+				if l.relocks(info, s) {
+					return !l.restores(info, list[:j])
+				}
 			}
 		}
 		child = parent

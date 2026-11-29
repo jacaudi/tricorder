@@ -2,11 +2,16 @@ package main
 
 import (
 	"regexp"
+	"text/template"
 
 	"a"
 )
 
+// A package main reads its files at startup, which is its place to fail.
+var mainTmpl = template.Must(template.ParseFiles("page.tmpl"))
+
 func main() {
+	_ = mainTmpl
 	_ = a.MustParse("1")
 	_ = regexp.MustCompile("x+")
 	func() { _ = a.MustParse("2") }()

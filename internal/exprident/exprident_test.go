@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/constant"
+	"go/parser"
 	"go/types"
 	"path/filepath"
 	"testing"
@@ -116,4 +117,33 @@ func verdict(ok bool, word string) string {
 
 func TestJudgements(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "a"), reportJudgements, "./...")
+}
+
+func TestCallee(t *testing.T) {
+	long := "aVeryLongReceiverVariableNameForThisTest"
+	tests := []struct {
+		fun  string
+		want string
+	}{
+		{fun: "fmt.Println", want: "fmt.Println"},
+		{fun: "(logger.Log)", want: "(logger.Log)"},
+		{fun: long + ".Println", want: "….Println"},
+		{fun: "(" + long + ".Println)", want: "….Println"},
+		{fun: long + "AndMore", want: long + "AndMore"},
+		{fun: "pkg.Do[" + long + "]", want: "pkg.Do"},
+		{fun: long + ".Do[int, string]", want: "….Do"},
+		{fun: "fns[len(names)+len(names)+len(names)+len(names)]", want: "fns"},
+		{fun: "handler(" + long + ")", want: "…"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			fun, err := parser.ParseExpr(tt.fun)
+			if err != nil {
+				t.Fatalf("parse %s: %v", tt.fun, err)
+			}
+			if got := Callee(fun); got != tt.want {
+				t.Errorf("Callee(%s) = %q, want %q", tt.fun, got, tt.want)
+			}
+		})
+	}
 }

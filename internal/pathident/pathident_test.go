@@ -36,3 +36,24 @@ func TestIsMajorVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestUnreleased(t *testing.T) {
+	tests := []struct {
+		path string
+		want bool
+	}{
+		{"example.com/m/cmd/tool", false},
+		{"example.com/m/examples/demo", true},
+		{"example.com/m/tools/gen", true},
+		{"example.com/m/hack/x", true},
+		{"example.com/m/internal/gen/x", true},
+		{"example.com/tools/m/cmd/tool", true}, // the module path counts too
+		{"example.com/m/internalx/tool", false},
+		{"example.com/m/example/tool", false},
+	}
+	for _, tt := range tests {
+		if got := Unreleased(tt.path); got != tt.want {
+			t.Errorf("Unreleased(%q) = %t, want %t", tt.path, got, tt.want)
+		}
+	}
+}

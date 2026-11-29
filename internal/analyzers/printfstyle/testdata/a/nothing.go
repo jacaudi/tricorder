@@ -60,7 +60,7 @@ func nothing(w io.Writer, t *testing.T, l logger, o outer, x int, err error) {
 	const verb = "%v"
 	fmt.Printf(verb, x) // want `^fmt\.Printf formats one operand with "%v"; call fmt\.Print\(x\) instead`
 	aVeryLongLoggerVariableNameForThisTest := l
-	aVeryLongLoggerVariableNameForThisTest.Infof("ready") // want `^Infof has nothing to format; call Info instead`
+	aVeryLongLoggerVariableNameForThisTest.Infof("ready") // want `^…\.Infof has nothing to format; call …\.Info instead`
 }
 
 // Not reported: Errorf, Sprintf, callees without a qualifying sibling, a

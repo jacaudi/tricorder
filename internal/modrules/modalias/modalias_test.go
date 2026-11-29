@@ -2,38 +2,18 @@ package modalias
 
 import (
 	"fmt"
-	"go/token"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modcheck/modchecktest"
 )
 
 // report runs modalias over the fixture module under testdata.
 func report(t *testing.T) (*modcheck.Module, []modcheck.Finding) {
 	t.Helper()
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", "module"), nil)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	findings, err := modcheck.Report(m, []modcheck.Rule{New()}, nil)
-	if err != nil {
-		t.Fatalf("Report: %v", err)
-	}
-	return m, findings
-}
-
-// at renders a position as file:line:col, the file relative to the module's
-// working directory.
-func at(t *testing.T, m *modcheck.Module, pos token.Position) string {
-	t.Helper()
-	rel, err := filepath.Rel(m.WorkDir, pos.Filename)
-	if err != nil {
-		t.Fatalf("relative path of %s: %v", pos.Filename, err)
-	}
-	return fmt.Sprintf("%s:%d:%d", filepath.ToSlash(rel), pos.Line, pos.Column)
+	return modchecktest.Report(t, "module", []modcheck.Rule{New()})
 }
 
 // message is design §5.3's message as an anchored regexp. lib is the library's
@@ -155,7 +135,7 @@ func TestReportsAPathRenamedDifferentlyAcrossThePackages(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			i := slices.IndexFunc(findings, func(f modcheck.Finding) bool {
-				return at(t, m, f.Pos) == tt.pos && regexp.MustCompile(tt.message).MatchString(f.Message)
+				return modchecktest.At(t, m, f.Pos) == tt.pos && regexp.MustCompile(tt.message).MatchString(f.Message)
 			})
 			if i < 0 {
 				t.Fatalf("no finding at %s matching %s", tt.pos, tt.message)
@@ -167,7 +147,7 @@ func TestReportsAPathRenamedDifferentlyAcrossThePackages(t *testing.T) {
 			}
 			var rel []related
 			for _, r := range f.Related {
-				rel = append(rel, related{at(t, m, r.Pos), r.Message})
+				rel = append(rel, related{modchecktest.At(t, m, r.Pos), r.Message})
 			}
 			var wantRel []related
 			for _, r := range tt.related {
@@ -180,7 +160,7 @@ func TestReportsAPathRenamedDifferentlyAcrossThePackages(t *testing.T) {
 	}
 	for i, f := range findings {
 		if !used[i] {
-			t.Errorf("unexpected finding %s: %s", at(t, m, f.Pos), f.Message)
+			t.Errorf("unexpected finding %s: %s", modchecktest.At(t, m, f.Pos), f.Message)
 		}
 	}
 }

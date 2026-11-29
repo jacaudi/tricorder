@@ -19,7 +19,7 @@ These preferences apply to greenfield work:
 | Concern | Standard | Notes |
 |---------|----------|-------|
 | **CLI** | Cobra | All CLI tools |
-| **Logging (small)** | `log/slog` | Simple services, CLI tools; use `charmbracelet/log` as slog handler for styled CLI output |
+| **Logging (small)** | `log/slog` | Simple services, CLI tools; use `charm.land/log/v2` as slog handler for styled CLI output |
 | **Logging (large)** | Zap | Exception, not a default: only with a benchmark showing slog is the bottleneck (§7) |
 | **Config** | Viper | `viper.New()` instance, file + env, `SetDefault` for every key (§10) |
 | **Linting** | golangci-lint + go-tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
@@ -33,7 +33,7 @@ These preferences apply to greenfield work:
 |---------|----------|-------|
 | **HTTP (SDKs)** | stdlib `net/http` only | Zero deps — consumers inject `*http.Client` |
 | **HTTP (services)** | [Huma](https://huma.rocks/) | Code-first OpenAPI 3.1; use `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) when route groups or layered middleware are needed; built-in Scalar renderer |
-| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `scalar-go` for non-Huma services |
+| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/scalar/scalar-go` for non-Huma services |
 
 **HTTP decision tree:**
 - Writing an SDK or library others import → stdlib `net/http` only, no router deps
@@ -47,9 +47,9 @@ These preferences apply to greenfield work:
 
 | Concern | Standard | Notes |
 |---------|----------|-------|
-| **Framework** | [Bubble Tea](https://github.com/charmbracelet/bubbletea) | Elm-architecture TUI framework |
-| **Components** | [Bubbles](https://github.com/charmbracelet/bubbles) | Inputs, spinners, progress bars for Bubble Tea |
-| **Styling** | [Lip Gloss](https://github.com/charmbracelet/lipgloss) | Terminal styling and layout; works standalone for CLIs or with Bubble Tea for TUIs |
+| **Framework** | [Bubble Tea](https://github.com/charmbracelet/bubbletea) (`charm.land/bubbletea/v2`) | Elm-architecture TUI framework |
+| **Components** | [Bubbles](https://github.com/charmbracelet/bubbles) (`charm.land/bubbles/v2`) | Inputs, spinners, progress bars for Bubble Tea |
+| **Styling** | [Lip Gloss](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgloss/v2`) | Terminal styling and layout; works standalone for CLIs or with Bubble Tea for TUIs |
 
 ---
 
@@ -293,7 +293,7 @@ _, err := eks.NewCluster("my-cluster").
 - **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly.
 - **No `init()` functions** (gochecknoinits, everywhere including `cmd/`). Validate configuration in `run()` at startup (§15.3), build lookup tables with pure `var x = f()` expressions, and wire flags through Cobra. Effective Go treats `init` as normal for verifying program state; this standard does not, because `init` runs on import, inside tests, and hides failures. **The single exception** is a golangci-lint module plugin's registration, which golangci-lint only triggers by blank-importing the package: exactly one `init()` containing only `register.Plugin(...)`, with `//nolint:gochecknoinits // module plugins register only via package init`.
 - **Make the zero value useful.** Design types so `var t T` is ready to use (like `sync.Mutex` or `bytes.Buffer`) or clearly invalid, never subtly wrong.
-- **Fail fast on fixed inputs.** A constructor that can fail returns `(T, error)`, whatever its inputs. When the inputs are fixed at build time (constants, `//go:embed` data), also offer, or call, a `Must*` form at package initialization (a package-level `var`), in `main`, or in a test, so a bad input stops the program at startup and fails `go test` (tricorder `mustcall`; Google style: Must functions). Outside `cmd/`, a package-level `var` built this way, other than `regexp.MustCompile`, carries `//nolint:gochecknoglobals // built once at startup`. If validation is expensive, name it `Validate()` and let callers invoke it.
+- **Fail fast on fixed inputs.** A constructor that can fail returns `(T, error)`, whatever its inputs. When the inputs are fixed at build time (constants, `//go:embed` data), also offer, or call, a `Must*` form at package initialization (a package-level `var`), in `main`, or in a test, so a bad input stops the program at startup and fails `go test` (tricorder `mustcall`; Google style: Must functions). A package-level `var` built this way needs no `//nolint:gochecknoglobals`: the baseline excludes a `Must*` initializer, which runs once at package initialization. Its inputs never read files there, since an importer's tests run in another working directory; embed them and parse them with `template.ParseFS` (tricorder `mustcall`). If validation is expensive, name it `Validate()` and let callers invoke it.
 
 ---
 
@@ -411,7 +411,7 @@ Integration tests (tagged `//go:build integration`) hit real services. Unit test
 - `task lint` builds the binary when its inputs change and runs `bin/custom-gcl run`. CI fails on lint violations.
 - Disable linters intentionally, with a comment, not by omitting them. A tricorder rule can be switched off per repo with `disable: [<rule>]` in its settings.
 - No `//nolint` without a specific linter and a justifying comment (nolintlint). Tricorder rules are suppressed only as `//nolint:tricorder // <rule>: <why>`; `//nolint:<rule>` does not work.
-- **`tricorder-module`** is go-tricorder's second command, for rules that need the whole module (an exported interface with one implementation, an interface only its own package uses, an import path renamed differently across packages, a generic instantiated with one type-argument list only, mixed mock libraries, an interface declared beside its implementations). A golangci-lint plugin sees one package at a time, so these cannot run in `bin/custom-gcl`. Run it from the module root with the same tags as `run.build-tags`; it exits 0 with no findings, 1 with findings or a failure, and 2 on a usage error. go-tricorder's own `lint` task runs it after `bin/custom-gcl run`; wiring it into the fleet's taskfile is fleet integration's work.
+- **`tricorder-module`** is go-tricorder's second command, for rules that need the whole module (an exported interface with one implementation, an interface only its own package uses, an import path renamed differently across packages, a generic instantiated with one type-argument list only, mixed mock libraries, an interface declared beside its implementations, a package under a generic `pkg/` directory, a released binary's main package outside `cmd/<binary>/main.go`, an example under `examples/` that is not `package main` in the main module with a `README.md`, a package whose importers declare variables with its name). A golangci-lint plugin sees one package at a time, so these cannot run in `bin/custom-gcl`. Run it from the module root with the same tags as `run.build-tags`; it exits 0 with no findings, 1 with findings or a failure, and 2 on a usage error. go-tricorder's own `lint` task runs it after `bin/custom-gcl run`; wiring it into the fleet's taskfile is fleet integration's work.
 - Suppress a `tricorder-module` finding only as `//tricorder:ignore <rule> // <why>`, trailing on the reported line or alone on the line above it; the reason is required, and `//nolint` does not reach this command. gofmt moves a directive that follows doc text onto its own paragraph, with a `//` line between, so write it that way:
 
 ```go
@@ -506,21 +506,72 @@ All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwi
 - **No vendored directories** in committed code. Use Go modules.
 - **Pin major versions** in `go.mod`. Update intentionally via Renovate/Dependabot, not on a whim.
 
-Dependencies blessed for projects (use these before introducing alternatives):
+Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
 
-| Need | Choice |
-|---|---|
-| CLI | `github.com/spf13/cobra` |
-| Config | `github.com/spf13/viper` (file + env; see below) |
-| Logging | `log/slog` (stdlib); `go.uber.org/zap` for high-throughput (see §7) |
-| Testing | `github.com/stretchr/testify` (optional) |
-| Linting | `github.com/golangci/golangci-lint` |
-| YAML | `sigs.k8s.io/yaml` (k8s-compatible) |
-| SQLite | `modernc.org/sqlite` |
-| HTTP client | stdlib `net/http` |
-| HTTP services | `github.com/danielgtaylor/huma/v2` with `humago` (stdlib) or `humachi` (chi) adapter — all services produce an OpenAPI 3.1 spec |
-| API docs renderer | [Scalar](https://scalar.com/) (dark theme) — built in to Huma; use `scalar-go` for non-Huma services |
-| K8s client | `k8s.io/client-go` |
+**Allowed libraries.** Use these before introducing alternatives.
+
+| Library | What it does | Where | Latest release (checked 2026-11-28) | Status |
+|---|---|---|---|---|
+| `github.com/spf13/cobra` | CLI commands, flags, help | `cmd/` and tests | v1.10.2 · 2025-12-04 | Steady |
+| `github.com/spf13/viper` | Config: file + env + defaults | `cmd/` and tests | v1.21.0 · 2025-09-08 | Slowing (last commit 2026-01-12) |
+| `github.com/go-viper/mapstructure/v2` | Decode hooks for the Viper pattern | `cmd/` and tests | v2.5.0 · 2026-01-12 | Steady |
+| `github.com/spf13/pflag` | POSIX flags (under cobra) | `cmd/`, `examples/` and tests | v1.1.0 · 2026-11-06 | Active |
+| `log/slog` (stdlib) | Structured logging, the default | everywhere | Go release | Active |
+| `go.uber.org/zap` | High-throughput logging; only with a benchmark (§7) | exception | v1.28.0 · 2026-04-28 | Active |
+| `charm.land/log/v2` | Styled slog handler for CLIs | CLIs | v2.0.1 · 2026-09-03 | Active |
+| `github.com/danielgtaylor/huma/v2` | HTTP services, OpenAPI 3.1 | services | v2.41.0 · 2026-11-17 | Active |
+| `github.com/go-chi/chi/v5` | Router, only under Huma (`humachi`) | services | v5.5.0 · 2026-10-14 | Active |
+| `net/http` (stdlib) | HTTP client; SDKs use nothing else | everywhere | Go release | Active |
+| `github.com/scalar/scalar-go` | API docs renderer outside Huma | services | v0.7.0 · 2026-11-25 | Active |
+| `sigs.k8s.io/yaml` | YAML via JSON tags | everywhere | v1.6.0 · 2025-07-24 | Steady (Kubernetes SIG) |
+| `go.yaml.in/yaml/v3` | YAML Node API (positions, comments, key order) | Node API only (#7) | v4.0.0 · 2026-11-04 (repo) | Active |
+| `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.63.0 · 2026-11-22 | Active |
+| `k8s.io/client-go` | Kubernetes API client | operators | v0.37.3 · 2026-11-25 | Active |
+| `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-19 | Active |
+| `go.uber.org/goleak` | Goroutine leak checks (required where goroutines start, §8.6) | tests | v1.3.0 · 2023-10-24 | Steady (commits 2026-09) |
+| `golang.org/x/sync` (errgroup) | Fallible fan-out (§13) | everywhere | v0.25.0 · 2026-10-15 | Active (Go team) |
+| `golang.org/x/*` (others) | Near-stdlib; import on purpose | everywhere, except the Banned rows | e.g. x/crypto v0.59.0 · 2026-11-11 | Active (Go team) |
+| `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2` | TUI framework, widgets, styling | TUIs | v2.2.0 / v2.2.2 / v2.1.1 · Nov 2026 | Active |
+| `github.com/caarlos0/env/v11` | Env-tag struct config | `cmd/` and tests | v11.4.2 · 2026-11-03 | Active |
+| golangci-lint + go-tricorder | Linting | dev tool | v2.15.0 · 2026-10-16 | Active |
+| Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.54.0 · 2026-10-01 | Active |
+
+**Banned libraries.** depguard in `config/golangci.yml` denies these; a row marked planned is not in the config yet.
+
+| Library | What it does | Why banned / use instead | Latest release (checked 2026-11-28) | Status |
+|---|---|---|---|---|
+| `github.com/sirupsen/logrus` | Structured logging | `log/slog` (§7) | v1.10.2 · 2026-08-25 | Maintenance |
+| `github.com/rs/zerolog` | Zero-alloc JSON logging | `log/slog` (§7) | v1.35.1 · 2026-04-20 | Active |
+| `log` (stdlib) | Unstructured logging | `log/slog` (D37) | Go release | Active |
+| `github.com/labstack/echo` | Web framework | Huma (§10) | v5.4.7 · 2026-11-20 | Active |
+| `github.com/gin-gonic/gin` | Web framework | Huma (§10) | v1.12.0 · 2026-02-28 | Active |
+| `github.com/gofiber/fiber` | fasthttp web framework, not `net/http` | Huma (§10) | v3.7.0 · 2026-11-09 | Active |
+| `github.com/swaggo/*` | OpenAPI from comments | Huma generates OpenAPI | v2.0.0-rc6 · 2026-09-13 | Active (v2 still RC) |
+| `github.com/mattn/go-sqlite3` | SQLite via cgo | `modernc.org/sqlite` (§9.3) | v1.14.53 · 2026-11-05 | Active |
+| `gopkg.in/yaml` | YAML | `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` for the Node API | last commit 2025-04-01 | Archived |
+| `github.com/golang/mock` | Generated mocks | hand-written fakes (§8.4) | v1.6.0 · 2021-06-11 | Archived |
+| `go.uber.org/mock` | Generated mocks (golang/mock fork) | hand-written fakes (§8.4) | v0.6.0 · 2025-08-18 | Active |
+| `go.uber.org/dig` | Reflection DI container | manual constructors (§16) | v1.19.0 · 2025-05-13 | Slowing |
+| `go.uber.org/fx` | Application framework on dig | manual constructors (§16) | v1.24.0 · 2025-05-13 | Steady |
+| `github.com/samber/lo` | Lodash-style generics | stdlib `slices`/`maps` | v1.53.0 · 2026-03-02 | Active |
+| `github.com/samber/mo` | Monads (Option, Result) | `(T, error)` | v1.17.0 · 2026-06-02 | Active |
+| `github.com/samber/ro` | Reactive streams | iterators, channels | v0.4.1 · 2026-08-23 | Active |
+| `github.com/samber/oops` | Rich errors | `fmt.Errorf` with `%w` | v1.23.2 · 2026-09-14 | Active |
+| `github.com/pkg/errors` | Stack-trace error wrapping | `fmt.Errorf` `%w`, `errors.Is`/`As` | v0.9.1 · 2020-01-14 | Maintenance |
+| `github.com/hashicorp/go-multierror` | Combine errors | `errors.Join` (its README agrees) | v1.1.1 · 2021-03-11 | Maintenance |
+| `go.uber.org/multierr` | Combine errors | `errors.Join` | v1.11.0 · 2023-03-29 | Slowing (last commit 2024-04) |
+| `go.uber.org/automaxprocs` | Sets GOMAXPROCS from the cgroup | the runtime does it since Go 1.25 | v1.6.0 · 2024-09-23 | Superseded |
+| `golang.org/x/crypto/sha3`, `golang.org/x/crypto/hkdf`, `golang.org/x/crypto/pbkdf2` | Crypto primitives | stdlib since Go 1.24 | x/crypto v0.59.0 | Superseded |
+| `math/rand` (v1) | Pseudo-random numbers | `math/rand/v2` | Go release | Superseded (Go 1.22) |
+| `reflect` | Runtime reflection | banned outside `cmd/` and tests (§5.4) | Go release | Scope ban |
+| `github.com/kelseyhightower/envconfig` | Env-tag struct config | banned outside `cmd/` and tests (§5.4) | v1.4.0 · 2019-05-24 | Slowing (dormant) |
+| `github.com/caarlos0/env` | Env-tag struct config | banned outside `cmd/` and tests (§5.4) | v11.4.2 · 2026-11-03 | Active (scope ban) |
+| `github.com/go-viper/mapstructure` | Map → struct decoding | banned outside `cmd/` and tests (§5.4) | v2.5.0 · 2026-01-12 | Steady (scope ban) |
+| `github.com/mitchellh/mapstructure` | Map → struct decoding | banned outside `cmd/` and tests; use the go-viper fork | last commit 2024-06 | Archived |
+| `github.com/spf13/viper`, `github.com/spf13/cobra` | Config, CLI | banned outside `cmd/` and tests (§6) | see Allowed | Scope ban |
+| `flag`, `github.com/spf13/pflag` | Flags | banned outside `cmd/`, `examples/` and tests (GD#flags) | see Allowed | Scope ban |
+| `github.com/goccy/go-yaml` | YAML | one YAML library (H4, planned) | v1.19.2 · 2026-01-08 | Active |
+| `github.com/cockroachdb/errors` | pkg/errors superset with Sentry | `fmt.Errorf` `%w` (H4, planned) | v1.14.0 · 2026-06-18 | Active |
 
 **Viper pattern (file + env).** Use a viper instance in `cmd/`, created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
 
@@ -621,7 +672,7 @@ CLAUDE.md is **agent-facing** and may be more verbose than the README. Keep it a
 - **Accept interfaces, return structs.** Functions accept the narrowest interface they need and return concrete types. This keeps call sites flexible and return values discoverable. **Carve-out:** returning a *standard-library* interface (`hash.Hash32`, `io.Reader`, `cipher.Block`) from a constructor is fine when the concrete type exists only to implement it (Effective Go #generality); `ireturn` allows `stdlib`. Google style also allows a project interface as a result for encapsulation and for the command, chaining, factory and strategy patterns; mark each such constructor `//nolint:ireturn // <pattern>`.
 - **Embedding** an exported type in an exported struct makes every promoted method permanent public API. Prefer a named field unless the promotion is the point (Effective Go allows it; Uber discourages it).
 - A compile-time assertion `var _ I = (*T)(nil)` is allowed but not required; add one only when nothing else in the package checks the conversion.
-- **Do not export an interface if only one implementation exists within the same module.** Extract the interface when a second consumer appears, not before.
+- **Do not export an interface if only one implementation exists within the same module.** Extract the interface when a second consumer appears, not before. **Carve-out:** an interface in an exported function's or method's signature is not a single-use export: it is part of the API, so export it (§1 wins: `go doc` cannot show an unexported parameter type). iface `unexported` reports the unexported form.
 
 ---
 
@@ -992,6 +1043,10 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-06 | go-tricorder Phase 5dg: Appendix F subtest names without spaces (Appendix F) | go-tricorder Phase 5dg addendum D228 |
 | 2026-11-08 | go-tricorder Phase 6: the `tricorder-module` command and its `//tricorder:ignore` directive (§8.5) | go-tricorder Phase 6 design D232, D238 |
 | 2026-11-09 | go-tricorder finish-16: the §8.5 module-rule list grew by `onemock` and `ifaceowner`; the §13.1 `ListenAndServe` line carries `//nolint:forbidigo` with its reason (plaintext opt-out, §15); this repository's copy of the standards became canonical | go-tricorder finish-16 spec, roadmap Maintenance |
+| 2026-11-28 | go-tricorder Phase 7a: an interface in an exported signature is not a single-use export (§12, §1 wins); iface `unexported` enforces it | go-tricorder follow-up B2 (decisions 2026-11-09) |
+| 2026-11-28 | go-tricorder Phase 7e: the §8.5 module-rule list grew by `pkgdir`, `cmdlayout`, `examplelayout` and `pkgname` | go-tricorder follow-ups A1, A2, A3, C1 (decisions 2026-11-09) |
+| 2026-11-28 | go-tricorder Phase 7c: a `Must*`-initialized package `var` needs no `//nolint:gochecknoglobals`, and its inputs never read files (§5.4) | go-tricorder follow-ups D6, D8 (decisions 2026-11-09) |
+| 2026-11-28 | §10's blessed-dependency table becomes the Allowed and Banned libraries tables, each library with where it may be used (the depguard `files:` scopes: `cmd/`, `examples/` for flags, and tests), its latest release and maintenance status; the toolchain tables name the v2 `charm.land/...` import paths and `github.com/scalar/scalar-go` | the owner (2026-11-28); go-tricorder `TestBannedTableCoversDepguard` keeps the Banned table and depguard in step |
 
 ---
 ---

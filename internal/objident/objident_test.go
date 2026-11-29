@@ -180,6 +180,34 @@ func TestUsedAsValues(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "values"), reportValues, "./...")
 }
 
+// reportGoOnly reports, at every function declaration, whether GoOnly finds
+// it referenced only as the function a go statement starts.
+var reportGoOnly = &analysis.Analyzer{
+	Name: "reportgoonly",
+	Doc:  "reports what GoOnly finds for each function declaration",
+	Run: func(pass *analysis.Pass) (any, error) {
+		only := GoOnly(pass.TypesInfo, pass.Files)
+		for _, f := range pass.Files {
+			for _, decl := range f.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok {
+					continue
+				}
+				if only[pass.TypesInfo.Defs[fn.Name]] {
+					pass.Reportf(fn.Name.Pos(), "go only")
+				} else {
+					pass.Reportf(fn.Name.Pos(), "referenced otherwise")
+				}
+			}
+		}
+		return nil, nil
+	},
+}
+
+func TestGoOnly(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "goonly"), reportGoOnly, "./...")
+}
+
 // reportConsts reports, at every call of probe, the constant Const finds for
 // its argument, or none.
 var reportConsts = &analysis.Analyzer{

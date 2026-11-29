@@ -35,7 +35,7 @@ func exitCode(err error) int {
 	if err == nil {
 		return 0
 	}
-	if _, ok := errors.AsType[usageError](err); ok { //nolint:errcheck // false positive: AsType's second result is a bool
+	if _, ok := errors.AsType[usageError](err); ok {
 		return 2
 	}
 	return 1

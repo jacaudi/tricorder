@@ -25,6 +25,27 @@ func IsOrPtr(t types.Type, path, name string) bool {
 	return Is(t, path, name)
 }
 
+// ReceiverBase returns the receiver base type of a receiver of type t, as
+// its generic origin, and the alias t is spelled through, if any. t is T, *T,
+// or an alias of either (type P = *T); a pointer is stripped once. The base is
+// nil when that leaves no named type.
+func ReceiverBase(t types.Type) (*types.Named, *types.Alias) {
+	ptr, stripped := t.(*types.Pointer)
+	if stripped {
+		t = ptr.Elem()
+	}
+	alias, _ := t.(*types.Alias)
+	t = types.Unalias(t)
+	if ptr, ok := t.(*types.Pointer); ok && !stripped {
+		t = types.Unalias(ptr.Elem())
+	}
+	named, ok := t.(*types.Named)
+	if !ok {
+		return nil, alias
+	}
+	return named.Origin(), alias
+}
+
 // IsContext reports whether t, after unaliasing, is context.Context. A
 // defined type over it is not.
 func IsContext(t types.Type) bool { return Is(t, "context", "Context") }

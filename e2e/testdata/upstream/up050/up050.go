@@ -1,5 +1,5 @@
 // Up050 plants exits that skip pending defers (UP-50).
-package main
+package main //tricorder:ignore cmdlayout // incidental, not UP-50 evidence
 
 import (
 	"context"

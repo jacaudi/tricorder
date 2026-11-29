@@ -9,8 +9,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/types/typeutil"
 
-	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/ctorident"
+	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -37,7 +37,7 @@ forever; goroutines nogoinctor reports are left to it; _test.go files included
 const advice = "pass it a context.Context or a done channel, and wait for it with sync.WaitGroup or errgroup (go-standards §13)"
 
 func run(pass *analysis.Pass) (any, error) {
-	decls := cobraident.FuncDecls(pass, pass.Files)
+	decls := objident.FuncDecls(pass.TypesInfo, pass.Files)
 	ctorFiles := scope.Files(pass, false) // the files nogoinctor checks
 	for _, f := range scope.Files(pass, true) {
 		inCtorFile := slices.Contains(ctorFiles, f)

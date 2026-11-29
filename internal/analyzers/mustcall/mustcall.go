@@ -2,6 +2,7 @@ package mustcall
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"slices"
 
@@ -17,10 +18,11 @@ import (
 )
 
 // Analyzer reports Must* calls and constant regexp compiles inside function
-// bodies other than init, main in package main and Must* functions.
+// bodies other than init, main in package main and Must* functions, and a
+// package-level Must* initializer that reads files outside package main.
 var Analyzer = &analysis.Analyzer{
 	Name: "mustcall",
-	Doc: `reports a Must* call or a constant regexp compile inside a function body
+	Doc: `reports a Must* call or a constant regexp compile inside a function body, or a package-level Must* that reads files
 
 Must* call, or regexp compile of a constant pattern, inside a function body
 other than init, main in package main and Must* functions; four messages: a
@@ -30,8 +32,11 @@ of them), a chain that reads files (ParseFiles, ParseGlob) is told to embed
 them or return the error, a compiled-in text/template or html/template Must to
 move to a package-level var that callers only read or Execute, and any other
 Must* to move to a package-level var unless it reads files or the environment
-or its function changes the result. Not checked in _test.go files, which are
-an allowed place
+or its function changes the result. Outside package main, a Must* call in a
+package-level var initializer whose fixed inputs read files is also reported:
+it runs at package initialization, in the importer's working directory (Uber
+style: Avoid init()); a function literal there is not walked. Not checked in
+_test.go files, which are an allowed place
 
 Call Must* at package initialization, in main or in tests.
 
@@ -49,6 +54,10 @@ func run(pass *analysis.Pass) (any, error) {
 	c := &checker{pass: pass, embedded: embeddedVars(pass)}
 	for _, f := range scope.Files(pass, false) {
 		for _, decl := range f.Decls {
+			if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR && pass.Pkg.Name() != "main" {
+				c.checkVars(gen)
+				continue
+			}
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil || allowed(pass, fn) {
 				continue
@@ -73,6 +82,34 @@ func allowed(pass *analysis.Pass, fn *ast.FuncDecl) bool {
 		return true
 	}
 	return fn.Recv == nil && (name == "init" || name == "main" && pass.Pkg.Name() == "main")
+}
+
+// checkVars reports a Must* call in a package-level var initializer whose
+// fixed inputs read files (D8): it runs at package initialization, in the
+// importer's working directory (Uber style: Avoid init()). A function literal
+// runs only when called, so its body is not walked.
+func (c *checker) checkVars(gen *ast.GenDecl) {
+	info := c.pass.TypesInfo
+	for _, spec := range gen.Specs {
+		vs, ok := spec.(*ast.ValueSpec)
+		if !ok {
+			continue
+		}
+		for _, v := range vs.Values {
+			ast.Inspect(v, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					_, lit := n.(*ast.FuncLit)
+					return !lit
+				}
+				callee, ok := typeutil.Callee(info, call).(*types.Func)
+				if in := inputs(info, call); ok && panicident.IsMust(callee.Name()) && c.allFixed(in) && readsFiles(info, in) {
+					c.pass.Reportf(call.Pos(), "%s reads files relative to the working directory at package initialization; embed them with //go:embed and parse them with template.ParseFS (go-standards §5.4)", exprident.Print(call))
+				}
+				return true
+			})
+		}
+	}
 }
 
 // check reports call, inside the function named fn, when it compiles a

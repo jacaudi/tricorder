@@ -2,12 +2,11 @@ package ifaceowner
 
 import (
 	"fmt"
-	"go/token"
-	"path/filepath"
 	"regexp"
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modcheck/modchecktest"
 )
 
 // report runs ifaceowner over the fixture module under testdata, with the rules
@@ -16,31 +15,12 @@ import (
 // rule, and the rule packages never import one another.
 func report(t *testing.T, fixture string, disabled ...string) (*modcheck.Module, []modcheck.Finding) {
 	t.Helper()
-	m, err := modcheck.Load(t.Context(), filepath.Join("testdata", fixture), nil)
-	if err != nil {
-		t.Fatalf("Load(%s): %v", fixture, err)
-	}
 	rules := []modcheck.Rule{
 		New(),
 		{Name: "localiface", Run: func(*modcheck.Module) []modcheck.Finding { return nil }},
 		{Name: "singleimpl", Run: func(*modcheck.Module) []modcheck.Finding { return nil }},
 	}
-	findings, err := modcheck.Report(m, rules, disabled)
-	if err != nil {
-		t.Fatalf("Report: %v", err)
-	}
-	return m, findings
-}
-
-// at renders a position as file:line:col, the file relative to the module's
-// working directory.
-func at(t *testing.T, m *modcheck.Module, pos token.Position) string {
-	t.Helper()
-	rel, err := filepath.Rel(m.WorkDir, pos.Filename)
-	if err != nil {
-		t.Fatalf("relative path of %s: %v", pos.Filename, err)
-	}
-	return fmt.Sprintf("%s:%d:%d", filepath.ToSlash(rel), pos.Line, pos.Column)
+	return modchecktest.Report(t, fixture, rules, disabled...)
 }
 
 // message is the finding's message as an anchored regexp.
@@ -84,11 +64,11 @@ func TestReportsAProducerSideInterface(t *testing.T) {
 		}
 		f := findings[i]
 		if i >= len(tests) {
-			t.Errorf("unexpected finding %s: %s", at(t, m, f.Pos), f.Message)
+			t.Errorf("unexpected finding %s: %s", modchecktest.At(t, m, f.Pos), f.Message)
 			continue
 		}
 		w := tests[i]
-		if got := at(t, m, f.Pos); got != w.pos {
+		if got := modchecktest.At(t, m, f.Pos); got != w.pos {
 			t.Errorf("finding %d at %s, want %s (%s)", i, got, w.pos, w.name)
 		}
 		if f.Rule != "ifaceowner" {
@@ -122,7 +102,7 @@ func TestDefersToSingleimpl(t *testing.T) {
 				t.Errorf("got %d findings, want %d", len(findings), tt.want)
 			}
 			for _, f := range findings {
-				if got := at(t, m, f.Pos); got != "deferral.go:5:6" {
+				if got := modchecktest.At(t, m, f.Pos); got != "deferral.go:5:6" {
 					t.Errorf("finding at %s, want deferral.go:5:6", got)
 				}
 			}
@@ -150,7 +130,7 @@ func TestDefersToLocaliface(t *testing.T) {
 				t.Errorf("got %d findings, want %d", len(findings), tt.want)
 			}
 			for _, f := range findings {
-				if got := at(t, m, f.Pos); got != "unexp.go:6:6" {
+				if got := modchecktest.At(t, m, f.Pos); got != "unexp.go:6:6" {
 					t.Errorf("finding at %s, want unexp.go:6:6", got)
 				}
 			}

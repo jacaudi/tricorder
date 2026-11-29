@@ -6,3 +6,6 @@ type Group struct{}
 
 // Go mirrors errgroup.Group.Go.
 func (g *Group) Go(f func() error) {}
+
+// TryGo mirrors errgroup.Group.TryGo.
+func (g *Group) TryGo(f func() error) bool { return true }

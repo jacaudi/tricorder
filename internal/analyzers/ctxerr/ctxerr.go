@@ -1,6 +1,7 @@
 package ctxerr
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 
@@ -27,11 +28,15 @@ whose body, outside function literals, reads ctx.Err() or context.Cause
 takes a context.Context and returns error last (swallows message, naming the
 callee); skips methods whose name and signature match a method of an exported
 interface in a directly imported package (a slog.Handler's Enabled) and
-functions with a parameter that can stop a test (*testing.T, testing.TB);
+functions with a parameter that can stop a test (*testing.T, testing.TB); a
+method that satisfies an interface its consumer declares, in a package this one
+does not import, is reported on purpose: change the consumer's interface too;
 ctx.Done() alone, ctx.Value and logger calls are not reported; the call a go
-statement starts is not counted (calls in its arguments are); _test.go files
-included. Known false positives (D153): a goroutine entry function only ever
-started with go (diyddns RetryLoop, runPruner); a function that returns its
+statement starts is not counted (calls in its arguments are); a function that
+the package's non-test code references, and only ever as the function a go
+statement starts, is told to start with Go on a zero-value errgroup.Group,
+whose Wait blocks until it returns (go-standards §13; amends D181); _test.go
+files included. Known false positives (D153): a function that returns its
 error inside a result struct (diyddns sendAdvisory's Delivery{Err}); a
 function that inspects cancellation (diyddns causeOf, runStream,
 storeRejection; plan ruling 29) or reads ctx.Err() only to choose a log
@@ -46,13 +51,14 @@ Return the error.
 }
 
 func run(pass *analysis.Pass) (any, error) {
+	goOnly := objident.GoOnly(pass.TypesInfo, scope.Files(pass, false))
 	for _, f := range scope.Files(pass, true) {
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil || !inScope(pass, fn) {
 				continue
 			}
-			check(pass, fn)
+			check(pass, fn, goOnly[pass.TypesInfo.Defs[fn.Name]])
 		}
 	}
 	return nil, nil
@@ -77,9 +83,11 @@ func inScope(pass *analysis.Pass, fn *ast.FuncDecl) bool {
 // check reports fn when its body, outside function literals, reads a
 // context's Err or calls a context-taking function that can fail. Reading
 // Err takes precedence; otherwise the first such call is named. The call a go
-// statement starts is not one: its error has nowhere to go (D181), and
-// returning it would mean waiting for the goroutine.
-func check(pass *analysis.Pass, fn *ast.FuncDecl) {
+// statement starts is not one: returning its error would mean waiting for
+// the goroutine (D181). When the package's non-test code only ever starts fn
+// with go, the advice names errgroup, which gives that error somewhere to go
+// (go-standards §13; amends D181).
+func check(pass *analysis.Pass, fn *ast.FuncDecl, goOnly bool) {
 	info := pass.TypesInfo
 	cancelled := false
 	var failing ast.Expr      // the callee of the first call that can fail
@@ -99,22 +107,16 @@ func check(pass *analysis.Pass, fn *ast.FuncDecl) {
 		}
 		return !cancelled
 	})
+	advice := "return the error (Google style: returning errors)"
+	if goOnly {
+		advice = fmt.Sprintf("return the error and start %s with Go on a zero-value errgroup.Group, whose Wait blocks until it returns, then returns its error (Google style: returning errors; go-standards §13)", fn.Name.Name)
+	}
 	switch {
 	case cancelled:
-		pass.Reportf(fn.Name.Pos(), "%s reads ctx.Err() but returns no error, so the caller can't tell a cancelled run from a finished one; return the error (Google style: returning errors)", fn.Name.Name)
+		pass.Reportf(fn.Name.Pos(), "%s reads ctx.Err() but returns no error, so the caller can't tell a cancelled run from a finished one; %s", fn.Name.Name, advice)
 	case failing != nil:
-		pass.Reportf(fn.Name.Pos(), "%s takes a context and calls %s, which can fail, but returns no error; return the error (Google style: returning errors)", fn.Name.Name, callee(failing))
+		pass.Reportf(fn.Name.Pos(), "%s takes a context and calls %s, which can fail, but returns no error; %s", fn.Name.Name, exprident.Callee(failing), advice)
 	}
-}
-
-// callee prints fun, a failing call's callee; a selector too long for
-// exprident.Print keeps its method or field name: ….DeleteUnusedByUser.
-func callee(fun ast.Expr) string {
-	s := exprident.Print(fun)
-	if sel, ok := ast.Unparen(fun).(*ast.SelectorExpr); ok && s == "…" {
-		return "…." + sel.Sel.Name
-	}
-	return s
 }
 
 // readsErr reports whether call is context.Cause or the Err method of

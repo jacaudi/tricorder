@@ -12,6 +12,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/printident"
 	"github.com/jacaudi/tricorder/internal/scope"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // Analyzer reports a value printed with fmt whose String or Error method is
@@ -57,7 +58,7 @@ func run(pass *analysis.Pass) (any, error) {
 				}
 				if pc, ok := printident.Split(info, res, call); ok {
 					for _, op := range printed(info, pc) {
-						check(pass, call, pc.Fn, op, own)
+						check(pass, call, op, own)
 					}
 				}
 				return true
@@ -84,15 +85,8 @@ func ownType(info *types.Info, decl ast.Decl) *types.Named {
 	if !ok {
 		return nil
 	}
-	t := obj.Signature().Recv().Type()
-	if ptr, ok := t.(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
-	named, ok := types.Unalias(t).(*types.Named)
-	if !ok {
-		return nil
-	}
-	return named.Origin()
+	named, _ := typeident.ReceiverBase(obj.Signature().Recv().Type())
+	return named
 }
 
 // printed returns the operands of pc that fmt prints through a String or
@@ -126,11 +120,11 @@ func printed(info *types.Info, pc printident.Call) []ast.Expr {
 	return ops
 }
 
-// check reports op, an operand fn prints through its String or Error
+// check reports op, an operand call prints through its String or Error
 // method, when its type T is named, not a pointer, interface, map, chan or
 // func type, and not own, and only *T's method set has that method, with no
 // Format method on T or *T.
-func check(pass *analysis.Pass, call *ast.CallExpr, fn *types.Func, op ast.Expr, own *types.Named) {
+func check(pass *analysis.Pass, call *ast.CallExpr, op ast.Expr, own *types.Named) {
 	info := pass.TypesInfo
 	named, ok := types.Unalias(info.TypeOf(op)).(*types.Named)
 	if !ok || named.Origin() == own {
@@ -145,10 +139,7 @@ func check(pass *analysis.Pass, call *ast.CallExpr, fn *types.Func, op ast.Expr,
 	if method == "" || printident.TextMethod(named) != "" || types.NewMethodSet(ptr).Lookup(nil, "Format") != nil {
 		return
 	}
-	callee := exprident.Print(ast.Unparen(call.Fun))
-	if callee == "…" {
-		callee = fn.Name()
-	}
+	callee := exprident.Callee(ast.Unparen(call.Fun))
 	fix := "pass a pointer to it"
 	x := ast.Unparen(op)
 	if star, ok := x.(*ast.StarExpr); ok {

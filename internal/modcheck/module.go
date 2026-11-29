@@ -8,6 +8,7 @@ import (
 	"go/types"
 	"iter"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -58,6 +59,40 @@ func (m *Module) Defs() iter.Seq2[*packages.Package, types.Object] {
 			}
 		}
 	}
+}
+
+// Plain iterates the module's plain packages, without test variants and
+// external test packages, in ID order.
+func (m *Module) Plain() iter.Seq[*packages.Package] {
+	return func(yield func(*packages.Package) bool) {
+		for _, p := range m.Pkgs {
+			if !variant(p) && !yield(p) {
+				return
+			}
+		}
+	}
+}
+
+// RelPath returns the import path of a module package relative to the module
+// path, slash-separated; "" for the package at the module root.
+func (m *Module) RelPath(pkgPath string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(pkgPath, m.Path), "/")
+}
+
+// Clause returns where a finding about the package p as a whole goes: the
+// package clause of its doc.go, the file §11.2 puts the package doc in, else
+// of its first non-generated file. ok is false when every file is generated.
+func (m *Module) Clause(p *packages.Package) (pos token.Position, ok bool) {
+	for _, f := range p.Syntax {
+		name := m.Fset.File(f.FileStart).Name()
+		if m.generated[name] {
+			continue
+		}
+		if !ok || filepath.Base(name) == "doc.go" {
+			pos, ok = m.Fset.Position(f.Package), true
+		}
+	}
+	return pos, ok
 }
 
 // Key returns D236's identity of a declaration: its file:line:col from
