@@ -2,6 +2,9 @@
 name: tricorder-lint
 description: Run the tricorder lint on Go code, read what a finding says and fix it. Use after editing Go code in a repo that uses tricorder, before committing, and whenever a lint finding names a tricorder rule such as ctxname or singleimpl or cites a go-standards section.
 compatibility: Needs a Go toolchain and bin/custom-gcl, the golangci-lint custom build of tricorder (golangci-lint custom).
+license: MIT
+metadata:
+  version: "0.7.0" # x-release-please-version
 ---
 
 # tricorder-lint

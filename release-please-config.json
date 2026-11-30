@@ -6,7 +6,9 @@
       "bump-minor-pre-major": true,
       "extra-files": [
         { "type": "generic", "path": "config/custom-gcl.yml" },
-        { "type": "generic", "path": "README.md" }
+        { "type": "generic", "path": "README.md" },
+        { "type": "generic", "path": "internal/skills/tricorder-lint/SKILL.md" },
+        { "type": "generic", "path": "internal/skills/go-standards/SKILL.md" }
       ]
     }
   }

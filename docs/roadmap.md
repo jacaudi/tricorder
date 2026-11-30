@@ -480,9 +480,11 @@ ruled by jacaudi; one line each, with the reason.
   creates the tag and GitHub release through the API, so release tags are unsigned (accepted). The
   PR writes `CHANGELOG.md`, `.release-please-manifest.json` and the plugin `version:` in
   `config/custom-gcl.yml`, the line marked `x-release-please-version` (the generic updater;
-  `TestConsumerPluginPinAnnotated` keeps the marker on that line alone), and README.md's pins, each
+  `TestConsumerPluginPinAnnotated` keeps the marker on that line alone), README.md's pins, each
   in an `x-release-please-start-version` block or behind an inline marker (`TestReadmePinsAnnotated`
-  fails on an unmarked pin). `bump-minor-pre-major`
+  fails on an unmarked pin), and the `metadata.version` line of the `tricorder-lint` and
+  `go-standards` SKILL.md files, marked `x-release-please-version` (`TestSkillVersionsFollowRelease`
+  holds it to the manifest). `bump-minor-pre-major`
   makes a breaking change before v1.0.0 bump the minor version, so v1.0.0 stays a deliberate
   `Release-As` commit. The workflow uses a GitHub App token when the `APP_ID` and `APP_PRIVATE_KEY`
   secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.

@@ -60,6 +60,10 @@ that exceeds the extension's limits (512 files, 16 MiB). It also refuses a front
 `description`, `license`, `compatibility`, `allowed-tools`, every `metadata` value and every key must
 read as the string written, so quote a plain `yes`, `0755` or `1.0` (the Agent Skills specification
 defines those fields as strings; the repository's own skill test builds the same catalog, so it applies the same rules).
+`tricorder-lint` and `go-standards` carry `license: MIT` and `metadata.version`, the tricorder release
+they describe without the leading `v` (`X.Y.Z`; a tagged binary reports its tag, `vX.Y.Z`, as
+`serverInfo.version`), which release-please sets; `use-modern-go` stays JetBrains' skill without
+either field (its license is its bundled `LICENSE`).
 
 **Scripts.** `use-modern-go` ships `scripts/`. They are served and listed in the manifest with their
 digests like any other file: `.sh` as `text/x-shellscript`, `.ps1` and `VERSION` as `text/plain`,

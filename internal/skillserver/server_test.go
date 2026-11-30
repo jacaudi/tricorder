@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -347,6 +348,37 @@ func TestEmbeddedSkillsAreServedCompletely(t *testing.T) {
 		data := append([]byte(got.Text), got.Blob...) // one of the two is empty
 		if !bytes.Equal(data, want) {
 			t.Errorf("%s: resources/read returned %d bytes that differ from the %d embedded", uri, len(data), len(want))
+		}
+	}
+}
+
+// TestEmbeddedSkillsCarryTheReleaseVersion is #1's proof: skills/get returns our skills
+// with license MIT and metadata.version at the release .release-please-manifest.json holds.
+func TestEmbeddedSkillsCarryTheReleaseVersion(t *testing.T) {
+	data, err := os.ReadFile("../../.release-please-manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest map[string]string
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("parse .release-please-manifest.json: %v", err)
+	}
+	cs := newClient(t, newTestServer(t, skills.FS))
+	for _, uri := range []string{"skill://tricorder-lint/SKILL.md", "skill://go-standards/SKILL.md"} {
+		got, err := call(t, cs, "skills/get", rawParams{URI: uri})
+		if err != nil {
+			t.Errorf("skills/get %s: %v", uri, err)
+			continue
+		}
+		skill, _ := got["skill"].(map[string]any)
+		fm, _ := skill["frontmatter"].(map[string]any)
+		meta, _ := fm["metadata"].(map[string]any)
+		t.Logf("%s: license %v, metadata.version %v", uri, fm["license"], meta["version"])
+		if fm["license"] != "MIT" {
+			t.Errorf("%s: license = %v, want MIT", uri, fm["license"])
+		}
+		if meta["version"] != manifest["."] {
+			t.Errorf("%s: metadata.version = %v, want the release %s", uri, meta["version"], manifest["."])
 		}
 	}
 }
