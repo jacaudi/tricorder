@@ -35,7 +35,7 @@ tasks:
         echo "taskfile contract ok"
 
   readme:check:
-    desc: README.md section order (go-standards §11.1), markdownlint MD043 only
+    desc: README.md section order (README standard §3), markdownlint MD043 only
     vars:
       MARKDOWNLINT_CLI2_VERSION: '0.24.2'
     cmds:
