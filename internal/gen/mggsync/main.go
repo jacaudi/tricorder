@@ -153,7 +153,7 @@ func swap(tmp, skill string) error {
 func provenance(pluginVersion, cliVersion string, copied []string) string {
 	return "# Provenance\n\n" +
 		"This directory is a copy of the `use-modern-go` skill of JetBrains' `go-modern-guidelines`\n" +
-		"plugin, vendored so go-tricorder serves it beside its own skills (Apache-2.0 §4).\n\n" +
+		"plugin, vendored so tricorder serves it beside its own skills (Apache-2.0 §4).\n\n" +
 		"- Upstream: https://github.com/JetBrains/go-modern-guidelines, `plugin/skills/use-modern-go/`\n" +
 		"- Plugin version: " + pluginVersion + "\n" +
 		"- CLI version (`scripts/VERSION`): " + cliVersion + "\n" +

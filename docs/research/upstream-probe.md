@@ -1,7 +1,7 @@
 # Upstream catalogue probe (Phase 2 design evidence)
 
 > **Provenance:** produced 2026-09-28 during the Phase 2 design (D44) and revised after design
-> gate 1. go-tricorder was at `049b913`, with `bin/custom-gcl` (golangci-lint v2.14.0 plus
+> gate 1. tricorder was at `049b913`, with `bin/custom-gcl` (golangci-lint v2.14.0 plus
 > tricorder) and Go 1.27.1. Linter sources were read at the versions v2.14.0 pins: revive
 > v1.17.0, go-critic v0.15.0, staticcheck v0.8.1, x/tools v0.50.0.
 >
@@ -41,7 +41,7 @@
   golangci-lint v2.14.0 setting, tested it as an overlay on a copy of `config/golangci.yml`,
   and counted extra fixture findings.
 - **Churn.** Each candidate ran read-only on `~/src/github/stormglass` (439 findings under
-  the baseline) and on go-tricorder (0). The counts are new findings against those baselines.
+  the baseline) and on tricorder (0). The counts are new findings against those baselines.
 
 ## Path sensitivity
 
@@ -269,7 +269,7 @@ the Task 3 table is complete). UP-2, UP-9 and UP-111 change only in "Enforced by
 
 ## Candidates tested
 
-| Candidate | Rows | stormglass | go-tricorder | Outcome |
+| Candidate | Rows | stormglass | tricorder | Outcome |
 |---|---|---|---|---|
 | revive `receiver-naming {max-length: 2}` | UP-1 | +0 | +0 | enabled (D48) |
 | revive `var-naming [[], [DB, DDOS, IOS, GRPC]]` | UP-5 | +0 | +0 | enabled (D48); `DDOS` removed by D56 (its fix hint contradicts GD's `DDoS`) |
@@ -308,7 +308,7 @@ the Task 3 table is complete). UP-2, UP-9 and UP-111 change only in "Enforced by
 **Final Phase 2 config:**
 - stormglass: 439 → 470 (+31). godot 13, enforce-slice-style 9, epoch-naming 5,
   embeddedstructfieldcheck 2, import-alias-naming 2.
-- go-tricorder: +0.
+- tricorder: +0.
 
 ## Findings the design records without a new decision
 

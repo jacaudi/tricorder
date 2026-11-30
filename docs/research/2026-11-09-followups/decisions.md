@@ -127,5 +127,5 @@ B1b with B6 for the fleet template.
 ## jacaudi's answers (2026-11-09)
 
 - **A6:** enforce, lenient — markdownlint MD043, case-insensitive, other sections allowed between the required ones, `## Examples` only when `examples/` exists; rewrite the 4 READMEs.
-- **B6:** defer fleet integration (access question and template change both "not yet"); tricorder-module keeps running only in go-tricorder.
+- **B6:** defer fleet integration (access question and template change both "not yet"); tricorder-module keeps running only in tricorder.
 - **D9:** keep "not reported"; the D171 local workaround stays; nothing filed.

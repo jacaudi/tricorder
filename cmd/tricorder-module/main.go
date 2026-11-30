@@ -111,7 +111,7 @@ func newRootCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   modcheck.ToolName,
-		Short: "Check a Go module against go-tricorder's module-wide rules",
+		Short: "Check a Go module against tricorder's module-wide rules",
 		Long: `tricorder-module loads the whole Go module in the working directory, test files
 and test variants included, and runs the module-wide rules over it: the checks a
 one-package linter cannot make, such as counting an interface's implementations

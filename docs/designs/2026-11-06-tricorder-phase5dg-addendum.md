@@ -1,4 +1,4 @@
-# go-tricorder Phase 5, slices 5d–5g: tests, naming, imports and docs, declarations — Design addendum
+# tricorder Phase 5, slices 5d–5g: tests, naming, imports and docs, declarations — Design addendum
 
 **Date:** 2026-11-06
 **Status:** Revised after the builder check (4 questions) and design gate 1 (4 blocking, 10
@@ -174,7 +174,7 @@ that no other enabled linter or rule fires on it; any line a new rule adds to an
 `current` case goes into `current/expected.txt`, never behind a suppression (5c's rule; gate 1
 S6: `recvname` fires on `current/buildererr.go:8, 13`, and `cmddoc`'s case must be a `package
 main` with no version variables, or `versionvars` fires). **Evidence** names the golden lines the rule adds in
-`e2e/testdata/upstream` (§6.2). **Self** is the go-tricorder code the rule's commit fixes so
+`e2e/testdata/upstream` (§6.2). **Self** is the tricorder code the rule's commit fixes so
 self-lint stays at 0 (D184).
 
 ### Slice 5dg-a: function bodies
@@ -645,13 +645,13 @@ analyzer, registers it in `All()`, adds its `e2e/testdata/current/<rule>.go` cas
 `current/expected.txt` line, its fixture amendment (§6.1) and golden lines (§6.2), its RULES.md
 cells (§7) and its self fixes (§5 **Self**). A helper lands in the task of its first consumer.
 
-**Slice 5dg-a** (branch `feat/go-tricorder-phase5dg-a`): A1 `subtestname` + `testident.TableOf` +
+**Slice 5dg-a** (branch `feat/tricorder-phase5dg-a`): A1 `subtestname` + `testident.TableOf` +
 Appendix F (D228); A2 `tablerow`; A3 `fatalloop` extension (`Kind: rewrite`); A4 `gotwant`;
 A5 `fieldcompare`; A6 `emptyslice`; A7 `ifassign`; A8 `rawstring`; A9 `yodaconst`;
 A10 `linebreak`; A11 `resultname`; A12 closing: roadmap (5dg-a done, links; rows open become 24),
 the Phase 5 design's §8.2/§8.5 pointer already present, local merge, tag `v0.3.0`.
 
-**Slice 5dg-b** (branch `feat/go-tricorder-phase5dg-b`, forked from `main` after 5dg-a merges):
+**Slice 5dg-b** (branch `feat/tricorder-phase5dg-b`, forked from `main` after 5dg-a merges):
 B1 `docident.Of` extraction (`Kind: refactor`: `analyzers/typealias/typealias.go`,
 `analyzers/testdouble/testdouble.go`); B2 `pkgdocfile` + `docident.PackageDocs` + D222's e2e change; B3 `cmddoc` + the
 D158 snippet; B4 `docphrase`; B5 `examplefile`; B6 `blankimport`; B7 `importalias`; B8 UP-17
@@ -679,8 +679,8 @@ Phase 5 design §15 with D202, copied into each slice's handoff and briefing, wi
   run never pushes and opens no PR. After a slice's handoff, jacaudi may ask in a later attended
   message for `main` and its tag to be pushed.
 - **Direct push to base branch:** never during the run.
-- **Branch / worktree:** `feat/go-tricorder-phase5dg-a` (then `-b`) at
-  `.worktrees/feat/go-tricorder-phase5dg-a` (then `-b`) in the main checkout.
+- **Branch / worktree:** `feat/tricorder-phase5dg-a` (then `-b`) at
+  `.worktrees/feat/tricorder-phase5dg-a` (then `-b`) in the main checkout.
 - **Sanctioned test command:** `task ci`. **Environment:** host toolchain; no `.devcontainer/`.
 - **New dependencies:** none.
 - **Outside the worktree:** read-only `git archive` copies of the D58 corpora at

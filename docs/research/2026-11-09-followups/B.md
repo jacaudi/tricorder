@@ -21,16 +21,16 @@ Run 2026-11-09 against `main` at `d44891f` (`v0.5.0`). Scratch: `/tmp/p6-followu
 - Verdict: APPLY (single-sourced in the taskfile; the command keeps its flag)
 - Evidence:
   - Engineering principles, DRY tier A: "config values … unify on sight (two copies is enough)", and "Generate, don't hand-sync, when two representations must stay parallel".
-  - go-tricorder holds the value twice today: `.taskfiles/go.yml:55` (`--tags integration,e2e`) and `config/golangci.yml:16-18`. A hand-sync guard keeps them equal (`taskfile_test.go` `TestModuleTagsMatchBuildTags`).
+  - tricorder holds the value twice today: `.taskfiles/go.yml:55` (`--tags integration,e2e`) and `config/golangci.yml:16-18`. A hand-sync guard keeps them equal (`taskfile_test.go` `TestModuleTagsMatchBuildTags`).
   - Every fleet repo gets another copy at B6: `docs/proposed/go-standards.md` §8.5 says "Run it from the module root with the same tags as `run.build-tags`".
   - Wrong tags produce false findings, not an error (design §12, "build configuration").
 - What to do:
   - In `.taskfiles/go.yml`, add `vars: BUILD_TAGS: {sh: "yq -r '(.run.\"build-tags\" // []) | join(\",\")' .golangci.yml"}` and change the lint command to `go run ./cmd/tricorder-module --tags '{{.BUILD_TAGS}}'`. go-standards §9.2 already uses `sh:` vars in the same way.
   - Delete `TestModuleTagsMatchBuildTags`, `TestTagParsersReadBothFiles` and their regexes; nothing is left for them to guard. This replaces D247's guard test with derivation.
   - The fleet template takes the same form with B6.
-  - Size S. Lands in go-tricorder `.taskfiles/go.yml` and `taskfile_test.go`, plus README / proposed §8.5 wording.
+  - Size S. Lands in tricorder `.taskfiles/go.yml` and `taskfile_test.go`, plus README / proposed §8.5 wording.
   - Verified:
-    - The yq expression prints `integration,e2e` (go-tricorder, through its `.golangci.yml` symlink), `smoke,browser` (diyddns) and an empty string (stormglass).
+    - The yq expression prints `integration,e2e` (tricorder, through its `.golangci.yml` symlink), `smoke,browser` (diyddns) and an empty string (stormglass).
     - `tricorder-module --tags ''` loads and runs (stormglass: exit 1, the known D243 pair).
     - yq is already a `task ci` dependency (`scripts/floor-check.sh:11`) and ships on GitHub's ubuntu-24.04 runner (runner-images `Ubuntu2404-Readme.md`: "yq 4.54.1").
   - Not chosen: having the command read `.golangci.yml` itself.
@@ -145,11 +145,11 @@ Run 2026-11-09 against `main` at `d44891f` (`v0.5.0`). Scratch: `/tmp/p6-followu
 - Verdict: DROP→RESEARCHED (needs re-verification)
 - Evidence:
   - No published standard prescribes this test.
-  - The personal standards and engineering principles do not state the rule. It lives in go-tricorder's Phase 1 design §4.4: "Indirect requires … are fine only at versions ≤ golangci-lint v2.14.0's … The pin test asserts the direct-require count."
+  - The personal standards and engineering principles do not state the rule. It lives in tricorder's Phase 1 design §4.4: "Indirect requires … are fine only at versions ≤ golangci-lint v2.14.0's … The pin test asserts the direct-require count."
   - **The hazard comes from the Go modules reference** (go.dev/ref/mod):
     - MVS: "tracking the highest required version of each module"
     - graph pruning: the graph "includes only the _immediate_ requirements for each module dependency that specifies `go 1.17` or higher", and those include `// indirect` lines.
-  - `golangci-lint custom` runs `go get <plugin>@<version>` then `go mod tidy` (`pkg/commands/internal/builder.go:133,167`, v2.14.0). So every require line in go-tricorder's `go.mod` can raise the host's version.
+  - `golangci-lint custom` runs `go get <plugin>@<version>` then `go mod tidy` (`pkg/commands/internal/builder.go:133,167`, v2.14.0). So every require line in tricorder's `go.mod` can raise the host's version.
   - **The item is too narrow.** `directRequires` skips indirect lines (`pins_test.go:56`), so `x/mod v0.41.0` and `x/sync v0.23.0` are unasserted too. All seven requires currently equal golangci-lint v2.14.0's (`go.mod:72,126,127,153,154,156,201`).
 - What to do (replacement): extend `TestGoModPins` to assert every require line, direct and indirect, as exact `module version` pairs, against constants that mirror golangci-lint v2.14.0's `go.mod`.
   - The seven: `x/tools`, `plugin-module-register`, `cobra`, `pflag`, `mousetrap`, `x/mod`, `x/sync`.
@@ -164,7 +164,7 @@ Run 2026-11-09 against `main` at `d44891f` (`v0.5.0`). Scratch: `/tmp/p6-followu
 - Step: 2 (the Renovate question is settled by a run)
 - Verdict: ASK
 - Evidence:
-  - **Step 2.** go-standards §8.5: "golangci-lint with the go-tricorder plugin is the standard linter for all projects … CI fails on lint violations". §2: `task ci` runs everything CI runs. GS-43 (§12 "Do not export an interface if only one implementation exists within the same module") is enforced only by tricorder-module (TM-singleimpl); today that happens only in go-tricorder.
+  - **Step 2.** go-standards §8.5: "golangci-lint with the go-tricorder plugin is the standard linter for all projects … CI fails on lint violations". §2: `task ci` runs everything CI runs. GS-43 (§12 "Do not export an interface if only one implementation exists within the same module") is enforced only by tricorder-module (TM-singleimpl); today that happens only in tricorder.
   - **Renovate, verified by run** (44.7.1, `--platform=local`, `github>jacaudi/renovate-config:base` and `:go` resolved):
     - A bare `go run golang.org/x/vuln/cmd/govulncheck@v1.1.0` in `taskfile.yml` or `.taskfiles/go.yml` is **not extracted**. The only package files found are `go.mod` and `.github/renovate.json`.
     - The gomod manager matches only `/(^|/)go\.mod$/` (Renovate docs). No Taskfile manager is listed. jacaudi's `go.json` has one custom manager, for `go-version:` in workflows.
@@ -193,7 +193,7 @@ Run 2026-11-09 against `main` at `d44891f` (`v0.5.0`). Scratch: `/tmp/p6-followu
 | ID | Step | Verdict | Size | Lands in |
 |---|---|---|---|---|
 | B1a | 3 | DROP→RESEARCHED | – | none (keep `--disable`) |
-| B1b | 2 | APPLY | S | go-tricorder `.taskfiles/go.yml`, `taskfile_test.go`; fleet template with B6 |
+| B1b | 2 | APPLY | S | tricorder `.taskfiles/go.yml`, `taskfile_test.go`; fleet template with B6 |
 | B2 | 2 | APPLY | S | baseline config; RULES.md GS row; `docs/proposed` §12 |
 | B3 | 3 | DROP→RESEARCHED | – | none (per-repo importas if wanted) |
 | B4 | 1 | APPLY | S | baseline config; `cmd/tricorder-module/main.go` |

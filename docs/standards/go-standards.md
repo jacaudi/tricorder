@@ -22,7 +22,7 @@ These preferences apply to greenfield work:
 | **Logging (small)** | `log/slog` | Simple services, CLI tools; use `charm.land/log/v2` as slog handler for styled CLI output |
 | **Logging (large)** | Zap | Exception, not a default: only with a benchmark showing slog is the bottleneck (§7) |
 | **Config** | Viper | `viper.New()` instance, file + env, `SetDefault` for every key (§10) |
-| **Linting** | golangci-lint + go-tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
+| **Linting** | golangci-lint + tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
 | **Build** | Task (`taskfile.yml`, lowercase) | github-actions-align contract: `task ci` runs everything CI runs; `build`, `test`, `lint` |
 | **Testing** | stdlib `testing` | Table-driven tests preferred |
 | **Errors** | `fmt.Errorf("%w", err)` | stdlib wrapping |
@@ -410,13 +410,13 @@ Integration tests (tagged `//go:build integration`) hit real services. Unit test
 
 ### 8.5 Linting
 
-**`golangci-lint` with the go-tricorder plugin** is the standard linter for all projects. Every project includes `.golangci.yml` (copied from go-tricorder's `config/golangci.yml`, a superset of the github-actions-align fleet floor) and `.custom-gcl.yml` (copied from `config/custom-gcl.yml`).
+**`golangci-lint` with the tricorder plugin** is the standard linter for all projects. Every project includes `.golangci.yml` (copied from tricorder's `config/golangci.yml`, a superset of the github-actions-align fleet floor) and `.custom-gcl.yml` (copied from `config/custom-gcl.yml`).
 
 - `golangci-lint custom` builds `bin/custom-gcl`, golangci-lint with the tricorder analyzers. The stock binary cannot load this config (`plugin "tricorder" not found`); point editors at `bin/custom-gcl` too.
 - `task lint` builds the binary when its inputs change and runs `bin/custom-gcl run`. CI fails on lint violations.
 - Disable linters intentionally, with a comment, not by omitting them. A tricorder rule can be switched off per repo with `disable: [<rule>]` in its settings.
 - No `//nolint` without a specific linter and a justifying comment (nolintlint). Tricorder rules are suppressed only as `//nolint:tricorder // <rule>: <why>`; `//nolint:<rule>` does not work.
-- **`tricorder-module`** is go-tricorder's second command, for rules that need the whole module (an exported interface with one implementation, an interface only its own package uses, an import path renamed differently across packages, a generic instantiated with one type-argument list only, mixed mock libraries, an interface declared beside its implementations, a package under a generic `pkg/` directory, a released binary's main package outside `cmd/<binary>/main.go`, an example under `examples/` that is not `package main` in the main module with a `README.md`, a package whose importers declare variables with its name). A golangci-lint plugin sees one package at a time, so these cannot run in `bin/custom-gcl`. Run it from the module root with the same tags as `run.build-tags`; it exits 0 with no findings, 1 with findings or a failure, and 2 on a usage error. go-tricorder's own `lint` task runs it after `bin/custom-gcl run`; wiring it into the fleet's taskfile is fleet integration's work.
+- **`tricorder-module`** is tricorder's second command, for rules that need the whole module (an exported interface with one implementation, an interface only its own package uses, an import path renamed differently across packages, a generic instantiated with one type-argument list only, mixed mock libraries, an interface declared beside its implementations, a package under a generic `pkg/` directory, a released binary's main package outside `cmd/<binary>/main.go`, an example under `examples/` that is not `package main` in the main module with a `README.md`, a package whose importers declare variables with its name). A golangci-lint plugin sees one package at a time, so these cannot run in `bin/custom-gcl`. Run it from the module root with the same tags as `run.build-tags`; it exits 0 with no findings, 1 with findings or a failure, and 2 on a usage error. tricorder's own `lint` task runs it after `bin/custom-gcl run`; wiring it into the fleet's taskfile is fleet integration's work.
 - Suppress a `tricorder-module` finding only as `//tricorder:ignore <rule> // <why>`, trailing on the reported line or alone on the line above it; the reason is required, and `//nolint` does not reach this command. gofmt moves a directive that follows doc text onto its own paragraph, with a `//` line between, so write it that way:
 
 ```go
@@ -428,7 +428,7 @@ type Reader interface{ Read() Row }
 
 **`dupl` ignores identifiers, so for twin files, the suppression scope is the file.** It compares token shape: two files that implement the same API for different nouns are reported over their whole length, and a shared helper does not narrow the report while the public types stay separate per noun.
 
-**Twins by design.** Suppress `dupl` once per twin, alone on the line before `package`, with a reason that names the twin file and its guard test. The guard is a twin-lock test that fails when the files drift: it swaps the nouns and their a/an article, lets gofmt redo the alignment, and compares. Shape that matches only by coincidence (different endpoints) gets a reason that says so, `by coincidence`, and no guard. tricorder `nolintdupl` reports a `//nolint:dupl` anywhere else, or one whose reason names neither another `.go` file of the package nor `by coincidence`. The twin-lock test is copied, not imported (compiled in go-tricorder's `docs/standards/snippets/twin`):
+**Twins by design.** Suppress `dupl` once per twin, alone on the line before `package`, with a reason that names the twin file and its guard test. The guard is a twin-lock test that fails when the files drift: it swaps the nouns and their a/an article, lets gofmt redo the alignment, and compares. Shape that matches only by coincidence (different endpoints) gets a reason that says so, `by coincidence`, and no guard. tricorder `nolintdupl` reports a `//nolint:dupl` anywhere else, or one whose reason names neither another `.go` file of the package nor `by coincidence`. The twin-lock test is copied, not imported (compiled in tricorder's `docs/standards/snippets/twin`):
 
 ```go
 // denylist.go
@@ -602,7 +602,7 @@ Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **A
 | `golang.org/x/*` (others) | Near-stdlib; import on purpose | everywhere, except the Banned rows | e.g. x/crypto v0.59.0 · 2026-11-11 | Active (Go team) |
 | `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2` | TUI framework, widgets, styling | TUIs | v2.2.0 / v2.2.2 / v2.1.1 · Nov 2026 | Active |
 | `github.com/caarlos0/env/v11` | Env-tag struct config | `cmd/` and tests | v11.4.2 · 2026-11-03 | Active |
-| golangci-lint + go-tricorder | Linting | dev tool | v2.15.0 · 2026-10-16 | Active |
+| golangci-lint + tricorder | Linting | dev tool | v2.15.0 · 2026-10-16 | Active |
 | Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.54.0 · 2026-10-01 | Active |
 
 **Banned libraries.** depguard in `config/golangci.yml` denies these; a row marked planned is not in the config yet.
@@ -837,7 +837,7 @@ Signal received
   7. Exit
 ```
 
-Reference implementation (stdlib only; compiled and lint-checked in go-tricorder's `docs/standards/snippets/cmd/server`). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
+Reference implementation (stdlib only; compiled and lint-checked in tricorder's `docs/standards/snippets/cmd/server`). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
 
 ```go
 // Set at build time with -ldflags -X (§9.2).
@@ -1112,7 +1112,7 @@ TLS 1.3 is the floor (tricorder `tlsfloor`). A legacy endpoint that genuinely ne
 - Wait with `select` on `ctx.Done()` and a timer, never `time.Sleep`, so cancellation ends the loop.
 - Drain (`io.Copy(io.Discard, resp.Body)`) and close the previous body before retrying, so the connection goes back to the pool.
 
-**One request helper (SDKs).** An SDK's methods send requests through one unexported helper that builds the request, sends it, decodes the response and wraps any error once with the operation. A method body is: validate the request, build the path, one helper call. Grouping the request fields keeps the helper within revive's `argument-limit` (tricorder `reqboiler` reports a package where 3 or more functions build and send a request inline; compiled in go-tricorder's `docs/standards/snippets/sdk`):
+**One request helper (SDKs).** An SDK's methods send requests through one unexported helper that builds the request, sends it, decodes the response and wraps any error once with the operation. A method body is: validate the request, build the path, one helper call. Grouping the request fields keeps the helper within revive's `argument-limit` (tricorder `reqboiler` reports a package where 3 or more functions build and send a request inline; compiled in tricorder's `docs/standards/snippets/sdk`):
 
 ```go
 // apiRequest is one call to the API.
@@ -1226,24 +1226,24 @@ These are real inconsistencies that may exist across projects. The standards abo
 |---|---|---|
 | 2026-05-11 | Initial draft | — |
 | 2026-05-11 | Review: split string/iota enums (§4.2-4.3), add zap carve-out (§7), add test doubles and linting (§8.4-8.5), expand deps table (§10), add interfaces (§12), concurrency (§13), security (§14), clarify constructor error returns (§5.3), add README prerequisites (§11.1) | — |
-| 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
-| 2026-10-16 | go-tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | go-tricorder Phase 5 design D155, D159 |
+| 2026-09-27 | tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | tricorder design D11–D40 |
+| 2026-10-16 | tricorder Phase 5: fail fast on fixed inputs (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2 (§6.3) | tricorder Phase 5 design D155, D159 |
 | 2026-11-28 | A single-package library sits at the module root (§2); a required input with no sane default, such as a credential, is a positional constructor parameter before the options (§5.1) | nextdns v1.0.0 design §8 (owner decisions OD-1, OD-3) |
-| 2026-10-18 | go-tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder Phase 5c addendum D197 |
-| 2026-11-06 | go-tricorder Phase 5dg: Appendix F subtest names without spaces (Appendix F) | go-tricorder Phase 5dg addendum D228 |
-| 2026-11-08 | go-tricorder Phase 6: the `tricorder-module` command and its `//tricorder:ignore` directive (§8.5) | go-tricorder Phase 6 design D232, D238 |
-| 2026-11-09 | go-tricorder finish-16: the §8.5 module-rule list grew by `onemock` and `ifaceowner`; the §13.1 `ListenAndServe` line carries `//nolint:forbidigo` with its reason (plaintext opt-out, §15); this repository's copy of the standards became canonical | go-tricorder finish-16 spec, roadmap Maintenance |
-| 2026-11-28 | go-tricorder Phase 7a: an interface in an exported signature is not a single-use export (§12, §1 wins); iface `unexported` enforces it | go-tricorder follow-up B2 (decisions 2026-11-09) |
-| 2026-11-28 | go-tricorder Phase 7e: the §8.5 module-rule list grew by `pkgdir`, `cmdlayout`, `examplelayout` and `pkgname` | go-tricorder follow-ups A1, A2, A3, C1 (decisions 2026-11-09) |
-| 2026-11-28 | go-tricorder Phase 7c: a `Must*`-initialized package `var` needs no `//nolint:gochecknoglobals`, and its inputs never read files (§5.4) | go-tricorder follow-ups D6, D8 (decisions 2026-11-09) |
-| 2026-11-28 | §10's blessed-dependency table becomes the Allowed and Banned libraries tables, each library with where it may be used (the depguard `files:` scopes: `cmd/`, `examples/` for flags, and tests), its latest release and maintenance status; the toolchain tables name the v2 `charm.land/...` import paths and `github.com/scalar/scalar-go` | the owner (2026-11-28); go-tricorder `TestBannedTableCoversDepguard` keeps the Banned table and depguard in step |
+| 2026-10-18 | tricorder Phase 5c: interface-return exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | tricorder Phase 5c addendum D197 |
+| 2026-11-06 | tricorder Phase 5dg: Appendix F subtest names without spaces (Appendix F) | tricorder Phase 5dg addendum D228 |
+| 2026-11-08 | tricorder Phase 6: the `tricorder-module` command and its `//tricorder:ignore` directive (§8.5) | tricorder Phase 6 design D232, D238 |
+| 2026-11-09 | tricorder finish-16: the §8.5 module-rule list grew by `onemock` and `ifaceowner`; the §13.1 `ListenAndServe` line carries `//nolint:forbidigo` with its reason (plaintext opt-out, §15); this repository's copy of the standards became canonical | tricorder finish-16 spec, roadmap Maintenance |
+| 2026-11-28 | tricorder Phase 7a: an interface in an exported signature is not a single-use export (§12, §1 wins); iface `unexported` enforces it | tricorder follow-up B2 (decisions 2026-11-09) |
+| 2026-11-28 | tricorder Phase 7e: the §8.5 module-rule list grew by `pkgdir`, `cmdlayout`, `examplelayout` and `pkgname` | tricorder follow-ups A1, A2, A3, C1 (decisions 2026-11-09) |
+| 2026-11-28 | tricorder Phase 7c: a `Must*`-initialized package `var` needs no `//nolint:gochecknoglobals`, and its inputs never read files (§5.4) | tricorder follow-ups D6, D8 (decisions 2026-11-09) |
+| 2026-11-28 | §10's blessed-dependency table becomes the Allowed and Banned libraries tables, each library with where it may be used (the depguard `files:` scopes: `cmd/`, `examples/` for flags, and tests), its latest release and maintenance status; the toolchain tables name the v2 `charm.land/...` import paths and `github.com/scalar/scalar-go` | the owner (2026-11-28); tricorder `TestBannedTableCoversDepguard` keeps the Banned table and depguard in step |
 | 2026-11-29 | An outbound retry policy: idempotent methods only, 429 and 503 for any method, `Retry-After` clamped, backoff with jitter, a context-aware wait, the body drained first (§15.1, a review item) | home-ops review (2026-11-28) §4 item 2, adopted by the owner |
 | 2026-11-29 | Secret hygiene: prefer a mounted `<NAME>_FILE` to an env var, `os.Unsetenv` an env secret once read (after `Unmarshal` in the §10 Viper pattern), and the verified limit that `/proc/self/environ` keeps it (§15.3, §10) | home-ops review (2026-11-28) §4 item 3a, adopted by the owner |
 | 2026-11-29 | A dependency-checking `/readyz` caches its result for a short TTL, collapses concurrent probes with `singleflight`, and returns a generic body, logging the cause (§13.2) | home-ops review (2026-11-28) §4 item 5, adopted by the owner |
 | 2026-11-29 | The SR-16 text: `testing/synctest` (§8.6); `go mod verify` and a `go generate` drift check in `task ci`, and `sql.Null[T]` (§10); `os.Root`/`OpenInRoot` for gosec G304/G703, and `http.CrossOriginProtection` (§15) | samber review (2026-11-28) §4 item 3, adopted by the owner |
 | 2026-11-29 | A "Databases" block in §10: why parameterized queries, `*Context` calls, closed rows and `errors.Is(err, sql.ErrNoRows)`; `defer tx.Rollback()` right after `BeginTx`; pool sizing; no agent-designed schemas | samber review (2026-11-28) §4 item 4, adopted by the owner; `txrollback` decided in issue #9 (2026-11-29) |
 | 2026-11-29 | §4.5 notes that Go canon is split on recovering server panics, with both sides; the no-recover rule stays (D20, D36) | home-ops review (2026-11-28) §5, note approved by the owner |
-| 2026-11-29 | Every repository has a `LICENSE` file at its root (§11.1) | samber review (2026-11-28) §4 item 3, adopted by the owner; go-tricorder's own is MIT (issue #10, 2026-11-29) |
+| 2026-11-29 | Every repository has a `LICENSE` file at its root (§11.1) | samber review (2026-11-28) §4 item 3, adopted by the owner; tricorder's own is MIT (issue #10, 2026-11-29) |
 | 2026-11-29 | §7 defines library code as code another module can import; a binary's `internal/` packages are application code, and tricorder's `application` setting exempts them from `libloglevel` | home-ops review (2026-11-28) §4 item 1 (H1), option A chosen by the owner (2026-11-28) |
 | 2026-11-29 | tricorder `secretfield` recognises a config struct by `env`, `envconfig` and `koanf` tags as well as `mapstructure` (§15.2) | home-ops review (2026-11-28) §4 item 3b, adopted by the owner |
 | 2026-11-29 | §10 Databases: tricorder `txrollback` enforces the deferred `Rollback`, for any `Begin*` result with `Commit` and `Rollback` methods | samber review (2026-11-28) proposal 6; owner decision on issue #9 (2026-11-29) |

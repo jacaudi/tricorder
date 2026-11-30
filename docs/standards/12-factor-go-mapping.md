@@ -96,7 +96,7 @@ func LoadConfig() (*Config, error) {
 
 ## Quick Reference: Disposability Pattern
 
-The reference implementation is go-standards §13.1 (compiled and lint-checked in go-tricorder's
+The reference implementation is go-standards §13.1 (compiled and lint-checked in tricorder's
 `docs/standards/snippets/cmd/server`). Its essentials:
 
 - `signal.NotifyContext` for SIGINT/SIGTERM, and `stop()` right after the first signal so a

@@ -1,4 +1,4 @@
-# go-tricorder: speed and over-engineering review (2026-11-05)
+# tricorder: speed and over-engineering review (2026-11-05)
 
 Reviewer: Fable 5.1, senior-reviewer brief from jacaudi. Read-only on `main` at `add7c9e` and the
 5c worktree at `7c33780`. Skills applied: `sr-eng-core`, `ponytail:ponytail-audit`,
@@ -36,7 +36,7 @@ for 5c is two analyzers plus one revive rule enabled in `config/golangci.yml`.
 
 ## 2. Measurements
 
-All paths relative to `~/src/github/go-tricorder` unless stated.
+All paths relative to `~/src/github/tricorder` unless stated.
 
 ### 2.1 Bytes: documentation versus code
 
@@ -46,7 +46,7 @@ All paths relative to `~/src/github/go-tricorder` unless stated.
 | `_test.go` | 93,180 | 3,191 LOC | same with `-name '*_test.go'` |
 | Test fixtures (`testdata/`) | 552,498 | 686 files | `find . -path '*/testdata/*' -type f -not -path './.worktrees/*' \| xargs wc -c` |
 | `docs/plans/` (main, 11 plans) | 2,287,219 | — | `wc -c docs/plans/*.md` |
-| 5c plan (worktree) | 398,725 | 10,731 lines | `wc -c .worktrees/feat/go-tricorder-phase5c/docs/plans/2026-10-18-*.md` |
+| 5c plan (worktree) | 398,725 | 10,731 lines | `wc -c .worktrees/feat/tricorder-phase5c/docs/plans/2026-10-18-*.md` |
 | `docs/designs/` (7 docs) | 450,459 | — | `wc -c docs/designs/*.md` |
 | `docs/research/` | 823,982 | of which `sources/` 574,992 in 9 files | `find docs/research -type f \| xargs wc -c`; `git ls-files docs/research/sources \| xargs wc -c` |
 | `docs/proposed/` | 103,631 | `go-standards.md` 74,483 | `find docs/proposed -type f \| xargs wc -c` |
@@ -140,7 +140,7 @@ callers. This is below the threshold where extraction costs anything.
 ### 2.5 CI wall time (5c worktree, host toolchain)
 
 ```
-cd .worktrees/feat/go-tricorder-phase5c && time task ci
+cd .worktrees/feat/tricorder-phase5c && time task ci
 ...
 task: [e2e] go test -tags e2e -count=1 ./e2e/...
 ok  	github.com/jacaudi/tricorder/e2e	12.834s
@@ -154,7 +154,7 @@ build adds ~13 s per the README.
 
 ### 2.6 What the 5c plan is made of
 
-`.worktrees/feat/go-tricorder-phase5c/docs/plans/2026-10-18-tricorder-phase5c-implementation.md`:
+`.worktrees/feat/tricorder-phase5c/docs/plans/2026-10-18-tricorder-phase5c-implementation.md`:
 10,731 lines; **7,465 inside code fences (70%)**; 201 ```` ```go ```` blocks; 78 `# raw output`
 blocks; 94 steps in a fixed 9-step cycle per task (write failing tests · run fail · implement ·
 run pass · churn · e2e goldens · RULES row · gate · commit); 750 lines of preamble before Task 1
@@ -457,7 +457,7 @@ awk '/^Create `analyzers\/[a-z]+\/[a-z]+\.go`/ … count fenced lines …' plan
 # linters
 go version -m bin/custom-gcl | grep -E 'revive|x/tools'; awk '/revive:/{f=1} f&&/- name:/{print $3}' config/golangci.yml
 # CI
-cd .worktrees/feat/go-tricorder-phase5c && time task ci     # 1:21.94 total, exit 0
+cd .worktrees/feat/tricorder-phase5c && time task ci     # 1:21.94 total, exit 0
 # duplication
 diff ~/.config/reference/go-standards.md docs/proposed/go-standards.md | wc -l   # 0
 ```

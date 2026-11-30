@@ -12,7 +12,7 @@ Base: main@d44891f, go1.27.3, x/tools v0.50.0, golangci-lint v2.14.0 (`bin/custo
   - method.md: prefer enabling an existing linter.
   - Probe (custom-gcl, this rule alone):
     - A positive control is reported: `panic` and `defer wg.Done()` inside `wg.Go`.
-    - Corpora 0/0/0; go-tricorder self-lint 0; e2e upstream fixtures 0, so no golden change.
+    - Corpora 0/0/0; tricorder self-lint 0; e2e upstream fixtures 0, so no golden change.
   - Limits, from source and probe:
     - It matches only an identifier literally named `wg` (`rule/forbidden_call_in_wg_go.go:64`, `IsPkgDotName(call.Fun, "wg", "Go")`). `s.wg.Go(func(){panic(…)})` and `group.Go(…)` were not reported.
     - It walks only FuncDecl bodies.

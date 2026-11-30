@@ -1,12 +1,12 @@
 ---
 name: tricorder-lint
-description: Run the go-tricorder lint on Go code, read what a finding says and fix it. Use after editing Go code in a repo that uses go-tricorder, before committing, and whenever a lint finding names a tricorder rule such as ctxname or singleimpl or cites a go-standards section.
-compatibility: Needs a Go toolchain and bin/custom-gcl, the golangci-lint custom build of go-tricorder (golangci-lint custom).
+description: Run the tricorder lint on Go code, read what a finding says and fix it. Use after editing Go code in a repo that uses tricorder, before committing, and whenever a lint finding names a tricorder rule such as ctxname or singleimpl or cites a go-standards section.
+compatibility: Needs a Go toolchain and bin/custom-gcl, the golangci-lint custom build of tricorder (golangci-lint custom).
 ---
 
 # tricorder-lint
 
-go-tricorder is a golangci-lint v2 plugin, `tricorder`, plus a baseline config (`.golangci.yml`).
+tricorder is a golangci-lint v2 plugin, `tricorder`, plus a baseline config (`.golangci.yml`).
 It scans Go code for drift from the personal Go standards, modern Go idioms and the upstream
 idiomatic-Go canon. A second command, `tricorder-module`, runs the rules that need the whole
 module (an interface with one implementation, for example).
@@ -26,12 +26,12 @@ go run github.com/jacaudi/tricorder/cmd/tricorder-module@<ver> --tags <run.build
 
 - Lint only through `bin/custom-gcl`. The stock `golangci-lint` fails with
   `plugin "tricorder" not found`.
-- `<ver>` is the go-tricorder version the repo's taskfile pins; `<run.build-tags>` is `run.build-tags`
+- `<ver>` is the tricorder version the repo's taskfile pins; `<run.build-tags>` is `run.build-tags`
   in `.golangci.yml`, comma-separated. The command takes no arguments, runs from the module root, and
   exits 0 with no findings, 1 with findings or a failure, 2 on a usage error. If the taskfile's lint task
   does not already run it, run it by hand.
-- When the plugin changed (a new `version:` in `.custom-gcl.yml`; in go-tricorder itself, an edit to
-  its analyzers), rebuild first: `golangci-lint custom` (go-tricorder: `task go:gcl:build --force`).
+- When the plugin changed (a new `version:` in `.custom-gcl.yml`; in tricorder itself, an edit to
+  its analyzers), rebuild first: `golangci-lint custom` (tricorder: `task go:gcl:build --force`).
 - Report the result line you saw (`0 issues.`), not "lint is clean".
 
 ## Read a finding

@@ -1,7 +1,7 @@
 # Provenance
 
 This directory is a copy of the `use-modern-go` skill of JetBrains' `go-modern-guidelines`
-plugin, vendored so go-tricorder serves it beside its own skills (Apache-2.0 §4).
+plugin, vendored so tricorder serves it beside its own skills (Apache-2.0 §4).
 
 - Upstream: https://github.com/JetBrains/go-modern-guidelines, `plugin/skills/use-modern-go/`
 - Plugin version: 1.1.1

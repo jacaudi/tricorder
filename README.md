@@ -1,4 +1,4 @@
-# go-tricorder
+# tricorder
 
 A [golangci-lint](https://golangci-lint.run) v2 plugin, a baseline lint config and a whole-module
 checker that report drift from personal Go standards, modern Go idioms and the upstream Go canon.
@@ -9,8 +9,8 @@ In the repository you want to lint:
 
 <!-- x-release-please-start-version -->
 ```bash
-cp <go-tricorder>/config/custom-gcl.yml .custom-gcl.yml
-cp <go-tricorder>/config/golangci.yml .golangci.yml   # then set goimports local-prefixes to your module
+cp <tricorder>/config/custom-gcl.yml .custom-gcl.yml
+cp <tricorder>/config/golangci.yml .golangci.yml   # then set goimports local-prefixes to your module
 golangci-lint custom                                   # builds bin/custom-gcl
 bin/custom-gcl run ./...
 go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0 --tags <the repo's run.build-tags>
@@ -31,7 +31,7 @@ suppress or disable one.
 - Go 1.26 or later.
 - golangci-lint v2 on `PATH`. `golangci-lint custom` clones golangci-lint v2.14.0 over the network on
   every build.
-- To work on go-tricorder itself: [Task](https://taskfile.dev) 3.x, yq v4, govulncheck, yamllint,
+- To work on tricorder itself: [Task](https://taskfile.dev) 3.x, yq v4, govulncheck, yamllint,
   Node.js (`npx`), and the network.
 
 ## Architecture
@@ -61,7 +61,7 @@ Run `tricorder-module` from the module root with the repo's `run.build-tags`, be
 files the build selects. `--help` lists its flags; it exits 0 with no findings, 1 with findings or a
 failure, and 2 on a usage error.
 
-Build go-tricorder's own binaries into `bin/` with `task build`.
+Build tricorder's own binaries into `bin/` with `task build`.
 
 ## Contributing
 

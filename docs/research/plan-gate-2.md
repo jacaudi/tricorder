@@ -1,6 +1,6 @@
 > **Provenance:** plan gate #2 (sr-eng-review) on the plan @ 1097e79, 2026-09-28; it replayed all 17 tasks (305 actions) in a fresh clone. Scratchpad paths were throwaway.
 
-## Plan gate review, pass 2: go-tricorder Phase 1 plan @ 1097e79
+## Plan gate review, pass 2: tricorder Phase 1 plan @ 1097e79
 
 **Verdict: 2 Blocking.** Under feature-workflow SKILL.md:186, a second Blocking pass halts the run. Both fixes are one-line text changes and neither reopens a settled decision.
 

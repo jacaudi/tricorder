@@ -109,7 +109,7 @@ func HTTPHandler(srv *mcp.Server, logger *slog.Logger) http.Handler {
 // "Pointer from Server Instructions").
 func (c *catalog) instructions() string {
 	var b strings.Builder
-	b.WriteString("go-tricorder's Agent Skills. Read the SKILL.md of the skill you need; the files it links are served beside it.")
+	b.WriteString("tricorder's Agent Skills. Read the SKILL.md of the skill you need; the files it links are served beside it.")
 	for _, s := range c.skills {
 		fmt.Fprintf(&b, "\n- %s: %s", s.URI, s.Frontmatter["description"])
 	}

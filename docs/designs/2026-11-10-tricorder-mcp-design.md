@@ -4,7 +4,7 @@ Decided by jacaudi, 2026-11-10. It amends Phase 1 §4.4 and Phase 6 D250 (below)
 
 ## What ships
 
-- **`internal/skills/`**: three Agent Skills, the source of truth for go-tricorder's guidance:
+- **`internal/skills/`**: three Agent Skills, the source of truth for tricorder's guidance:
   `tricorder-lint` and `go-standards` (hand-written `SKILL.md`; `references/` are byte-for-byte copies of
   `RULES.md` and `docs/standards/*.md`, kept current by `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`) and
   `use-modern-go` (JetBrains' skill, unmodified; `references/` generated, see below). Package `skills`

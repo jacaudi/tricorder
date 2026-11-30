@@ -1,4 +1,4 @@
-# go-tricorder Phase 5, slice 5a.1: `mustcall` and `errstrcmp` follow-ups — Design addendum
+# tricorder Phase 5, slice 5a.1: `mustcall` and `errstrcmp` follow-ups — Design addendum
 
 **Date:** 2026-10-16
 **Status:** Approved by jacaudi 2026-10-16 ("approve 2, 3.1–3.3 and the follow-up branch"), after the
@@ -133,7 +133,7 @@ comparator only orders errors by text and now gets two diagnostics; suppress wit
 `//nolint:tricorder // errstrcmp: <why>`.
 
 **Evidence and churn:** a grep of the three corpora finds no `EqualErrorf`/`ErrorContainsf` and no
-`EqualFold`/`Compare` whose second argument is error text, and go-tricorder's only `EqualFold`
+`EqualFold`/`Compare` whose second argument is error text, and tricorder's only `EqualFold`
 (`analyzers/errstring/errstring.go:97`) is not error text. Predicted: churn unchanged at
 22/64/27 (tests included), self-lint 0, upstream golden 235 lines and `current/expected.txt`
 unchanged. The builder confirms with the churn script and `-update`; a changed count is listed hit
@@ -182,7 +182,7 @@ Phase 5a.1 addendum §4.2`; **UP-43** Enforced-by note names the `…f` assertio
 Phase 5 design §15 is copied verbatim into the plan header with `<x>` = `a1`; that copy binds, and
 this summary does not: integration (a) merge locally into `main`, then remove the worktree; base
 `main`; no remote, no push, no PR; ownership moot; direct push to base never; branch
-`feat/go-tricorder-phase5a1` at `.worktrees/feat/go-tricorder-phase5a1`; sanctioned test command
+`feat/tricorder-phase5a1` at `.worktrees/feat/tricorder-phase5a1`; sanctioned test command
 `task ci`; host toolchain; no new dependencies; corpora read-only; `~/.config/reference/` and
 `~/.claude/` never written; nothing filed upstream; network for `golangci-lint custom`, modules and
 `govulncheck`; commit signing with the unsigned fallback and a re-sign before the merge; boundaries

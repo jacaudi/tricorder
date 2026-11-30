@@ -54,7 +54,7 @@ behaviour (D55).
 - Counts and task-boundary invariant simulation.
 - `config verify`, `floor:check` and yamllint on all configs.
 - YAML regex escaping.
-- go-tricorder self-lint.
+- tricorder self-lint.
 - stormglass batch-A churn (+32 with the three dropped `string-format` entries; +31 without).
 - D52's nested-module necessity.
 - typeident semantics, including a nil type.

@@ -1,6 +1,6 @@
 # Group A: repo-structure checker (A1–A12)
 
-Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp/p6-followups/A/gt`) and the corpora in `/tmp/go-tricorder-5dg/corpora/`. Tool versions: go1.27.3, stock golangci-lint v2.15.0, Task v3.54.0. The probe modules are in `/tmp/p6-followups/A/`: `cgoprobe`, `cgogroup`, `exprobe`, `pkgprobe`, `caseprobe`, and a copy of `fleet-cli`.
+Checked on 2026-11-09 against tricorder `main` at d44891f (extracted to `/tmp/p6-followups/A/gt`) and the corpora in `/tmp/tricorder-5dg/corpora/`. Tool versions: go1.27.3, stock golangci-lint v2.15.0, Task v3.54.0. The probe modules are in `/tmp/p6-followups/A/`: `cgoprobe`, `cgogroup`, `exprobe`, `pkgprobe`, `caseprobe`, and a copy of `fleet-cli`.
 
 ## Cross-cutting
 
@@ -18,7 +18,7 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
      - D234 already expects this: "D234's layout lets its checks join `tricorder-module` later as new rule packages".
      - `//tricorder:ignore <rule> // <why>` gives the justification §2 asks for.
      - A2 can share `versionvars`' exemption list instead of copying it into shell (DRY tier A: one path contract).
-   - **A4, A5, A7, A10, A11, A12 as tasks in the fleet `.taskfiles/` templates and in go-tricorder's own copy.** These checks are about files, git and the toolchain.
+   - **A4, A5, A7, A10, A11, A12 as tasks in the fleet `.taskfiles/` templates and in tricorder's own copy.** These checks are about files, git and the toolchain.
    - A1–A3 reach the fleet only after B6 wires tricorder-module in.
 5. **RULES.md coverage.** Only GS-36 names the repo checker; SR-7 names "taskfile `test`". A1–A9, A11 and A12 have no row. Each check that ships should add a GS row in the same commit, as RULES.md's maintenance rule requires.
 
@@ -58,7 +58,7 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
 - **Existing coverage:**
   - Nothing enforces the location.
   - `versionvars` already decides which `package main` is a released binary. Its `exempt` function (`analyzers/versionvars/versionvars.go:79-90`) skips the path elements `examples`, `tools`, `hack` and `internal`.
-  - Sample: fleet-cli's only binary is a root `main.go` (`go list` shows `example.com/fleet-cli [main.go]`). go-tricorder, stormglass and diyddns conform.
+  - Sample: fleet-cli's only binary is a root `main.go` (`go list` shows `example.com/fleet-cli [main.go]`). tricorder, stormglass and diyddns conform.
 - **What to do:**
   - Add a tricorder-module rule, for example `cmdlayout`.
   - It reports a non-test `package main` that is not exempt and either:
@@ -66,7 +66,7 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
     - has no `main.go` that declares `func main`.
   - The finding sits at the package clause.
   - Move `exempt` into a shared internal helper that both rules use. Note that it matches the module path as well (`exempt(pass.Pkg.Path())`).
-  - Recommendation: treat any directory whose parent is named `cmd` as valid. go-tricorder's `docs/proposed/snippets/cmd/server` then passes. A strict "module-root `cmd/`" reading would report it.
+  - Recommendation: treat any directory whose parent is named `cmd` as valid. tricorder's `docs/proposed/snippets/cmd/server` then passes. A strict "module-root `cmd/`" reading would report it.
   - For fleet-cli: run `git mv main.go cmd/fleet-cli/main.go` and update its build path, or add a justified directive.
   - Size M.
   - Lands in: tricorder-module, plus a helper shared with versionvars.
@@ -113,12 +113,12 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
   - Add a task to `.taskfiles/repo.yml`, run from `repo:ci`. It checks three things:
     1. `git ls-files --error-unmatch taskfile.yml` succeeds, and none of Task's other seven file names is tracked at the root. Use git, not `test -f`:
        - On this Mac's APFS, `test -f taskfile.yml` is true when the file is `Taskfile.yml`.
-       - Task's JSON reports go-tricorder's `taskfile.yml` as `Taskfile.yml`.
+       - Task's JSON reports tricorder's `taskfile.yml` as `Taskfile.yml`.
     2. `.taskfiles/repo.yml` is tracked, and `.taskfiles/go.yml` is tracked when there is a `go.mod`.
     3. `task --list-all --json | jq` lists `ci`, `lint`, `test` and `build`.
   - fleet-cli adopts the contract (one repo of churn).
   - Size S.
-  - Lands in: the fleet template `.taskfiles/repo.yml` and go-tricorder's copy.
+  - Lands in: the fleet template `.taskfiles/repo.yml` and tricorder's copy.
 - **Unverified:** that jq ships on ubuntu-latest. I inferred it from `ci-build.yml` calling `jq`.
 
 ### A5: `.golangci.yml` at the repo root
@@ -131,12 +131,12 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
   - Its config search climbs to `/` and `$HOME` (`-v` shows "Config search paths: [./ … /tmp / ~]").
   - With `-c .golangci.yml`, a missing file exits 3: "can't read viper config: open .golangci.yml: no such file or directory".
   - `.custom-gcl.yml` is already enforced: without it, `golangci-lint custom` exits 3 with "configuration file not found".
-  - All four sample repos have a root `.golangci.yml`; go-tricorder's is a symlink.
+  - All four sample repos have a root `.golangci.yml`; tricorder's is a symlink.
 - **What to do:**
-  - Add `-c .golangci.yml` to `lint`, `fmt` and `fmt:check` in the fleet `.taskfiles/go.yml` and in go-tricorder's copy. No checker code is needed.
+  - Add `-c .golangci.yml` to `lint`, `fmt` and `fmt:check` in the fleet `.taskfiles/go.yml` and in tricorder's copy. No checker code is needed.
   - Checking that the file *is* the tricorder baseline belongs to fleet integration (D12). The yq approach in `floor-check.sh` could serve later.
   - Size S.
-  - Lands in: the fleet template and go-tricorder's `.taskfiles/go.yml`.
+  - Lands in: the fleet template and tricorder's `.taskfiles/go.yml`.
 - **Unverified:** the flag on `bin/custom-gcl`. I tested only the stock v2.15.0 binary.
 
 ### A6: README section order (§11.1)
@@ -149,7 +149,7 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
   - No Go team or Go linter source prescribes README sections.
   - An existing tool does this: markdownlint MD043 (`doc/md043.md`): "This rule is triggered when the headings in a file do not match the array of headings passed to the rule". `match_case` defaults to false, and `*` means "zero or more unspecified headings".
   - Sample: 0 of 4 READMEs follow §11.1.
-    - go-tricorder: Quick start / Suppress or disable a rule / tricorder-module / Development
+    - tricorder: Quick start / Suppress or disable a rule / tricorder-module / Development
     - stormglass: What it does / Features / Quick start / How it works / Documentation / Credits
     - fleet-cli: Install / Commands / Documentation / Module path / Container image
     - diyddns: Table of Contents / What It Does / Quick Start / How It Works / Development / Documentation / Credits / License
@@ -202,7 +202,7 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
   - `go help mod tidy`: "The -diff flag causes tidy not to modify go.mod or go.sum but instead print the necessary changes as a unified diff. It exits with a non-zero code if the diff is not empty."
   - go-standards §10:494.
 - **Existing coverage:** full wherever the template is installed.
-  - The template's `tidy:check` task runs `go mod tidy -diff` in `go:ci`. go-tricorder runs it, as do stormglass (line 32) and diyddns (line 51).
+  - The template's `tidy:check` task runs `go mod tidy -diff` in `go:ci`. tricorder runs it, as do stormglass (line 32) and diyddns (line 51).
   - fleet-cli has no tidy check at all; A4 fixes that.
 - **What to do:**
   - Build nothing, and don't re-run tidy from the checker (one runner).
@@ -269,7 +269,7 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
   - `go help build`: build "discards the resulting object, serving only as a check that the packages can be built."
 - **Existing coverage:**
   - None for Go code. The template's `ci-build.yml` builds images only, for `linux/amd64,linux/arm64`, and only in service repos.
-  - Cost on go-tricorder: 1–2 s per target, and about 1 s total for all four with a warm cache. All exited 0.
+  - Cost on tricorder: 1–2 s per target, and about 1 s total for all four with a warm cache. All exited 0.
 - **What to do:**
   - Add a task to the fleet `.taskfiles/go.yml` in `go:ci`: `for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do CGO_ENABLED=0 GOOS=${t%/*} GOARCH=${t#*/} go build ./... || exit 1; done`.
   - Set `CGO_ENABLED=0` explicitly, because cgo defaults on for the native target and off for the others.

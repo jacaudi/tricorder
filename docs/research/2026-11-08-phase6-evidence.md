@@ -1,4 +1,4 @@
-# go-tricorder Phase 6, module-wide rules: evidence pack
+# tricorder Phase 6, module-wide rules: evidence pack
 
 **Date:** 2026-11-08, against `phase6-design` at `baaeef8`.
 **Use:** input to the Phase 6 brainstorm and design. Nothing here is a decision. It answers canon,
@@ -32,7 +32,7 @@ auto-fixes), D172 (message form), D173 (test files checked by default), D176 (in
   `out/<corpus>.base-iface-tricorder.txt`: the baseline with `--enable-only iface,ireturn,tricorder`
   over each corpus, to see which probe hits the shipped linters already report.
 
-**Corpora:** `/tmp/go-tricorder-5dg/corpora/{stormglass,fleet-cli,diyddns}`, re-extracted
+**Corpora:** `/tmp/tricorder-5dg/corpora/{stormglass,fleet-cli,diyddns}`, re-extracted
 from `aef62c4`, `b06d236` and `0d476ac` with `git archive` and compared with `diff -rq`: 0
 differences. The corpora were only read.
 
@@ -70,7 +70,7 @@ says, not diagnostics.
 No row has a full bundled cover, so no ENABLE outcome. No DECLINE is recommended.
 
 **The finding that matters most:** under the canon-consistent shapes, all four rows cost the three
-corpora and go-tricorder almost nothing (one UP-21 path, in stormglass, with tests counted). The
+corpora and tricorder almost nothing (one UP-21 path, in stormglass, with tests counted). The
 corpora's interfaces are consumer-side interfaces with test fakes, which is the pattern Go Code
 Review Comments recommends. The shapes that *would* produce churn (3/1/15 for GS-43, 3/1/16 for
 UP-74) would contradict that canon, the personal Go standards' own §8.4, and a shipped iface
@@ -263,7 +263,7 @@ Precedence is D5: personal standards, then the Go team, then Google, then Uber.
   real uses. Within one module, the uses are countable. Exported generics in an importable
   package are not: other modules may instantiate them.
 - **Evidence** (probe; generic funcs and types declared in production files, distinct concrete
-  type-argument lists over the module, tests included): 3/0/0 declared, self 0 (go-tricorder's
+  type-argument lists over the module, tests included): 3/0/0 declared, self 0 (tricorder's
   generics are all under `testdata/`, outside `./...`). Bucketed 0 / 1 / ≥2: 0/0/0, 0/0/0,
   3/0/0. The three are stormglass `httpserver.deref` (2), `postgres.drainChannel` (5) and
   `sqlite.execBatch` (6), all unexported. Exported generics in importable packages: 0/0/0.
@@ -421,7 +421,7 @@ Precedence is D5: personal standards, then the Go team, then Google, then Uber.
   `go list -deps`). Go's structural typing means implementations need no import of the interface.
   Analysis facts flow only from a dependency to its importers, so no per-package fact can link
   those two pairs. This bears on GS-43's mechanism and is passed on without a recommendation.
-- **Zero self churn.** go-tricorder has no exported interface outside `testdata/`, no generics
+- **Zero self churn.** tricorder has no exported interface outside `testdata/`, no generics
   outside `testdata/`, and no inconsistent alias. D184 (self stays at 0) costs nothing here.
 - **The corpora all follow §12 already.** Every exported interface in the three corpora is under
   `internal/`, and every singly-implemented one has fakes. That is why Q2 and Q3 decide churn

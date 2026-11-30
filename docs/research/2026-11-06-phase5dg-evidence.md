@@ -1,4 +1,4 @@
-# go-tricorder Phase 5, slices 5d–5g: evidence pack
+# tricorder Phase 5, slices 5d–5g: evidence pack
 
 **Date:** 2026-11-06, against `main` at `99243cc` (branch `phase5dg-design`).
 **Use:** input to the combined 5d–5g brainstorm and design addendum (lean delivery plan, step 5).
@@ -6,11 +6,11 @@ Nothing here is a decision. Settled points are not reopened: D154 (no auto-fixes
 form), D173 (test files checked by default), D54 (revive `string-format` off), D177 (UP-11, UP-91
 DECLINED; UP-93 Phase `—`), and D157, D158, D161, D164–D168.
 
-**Scratch (not shipped):** `/tmp/go-tricorder-5dg/`
+**Scratch (not shipped):** `/tmp/tricorder-5dg/`
 - `corpora/{stormglass,fleet-cli,diyddns}`: `git archive` copies at `aef62c4`, `b06d236`, `0d476ac`.
   Each was re-extracted into `verify/` and compared with `diff -rq`: 0 differences.
 - `probe/main.go`: a type-checked go/packages probe, one emitter per candidate shape. It runs over
-  each corpus, over go-tricorder itself ("self", this worktree) and over the fixture module.
+  each corpus, over tricorder itself ("self", this worktree) and over the fixture module.
   On the fixtures it fires on every planted evidence line (`fixtures.probe.tsv`). Its word splitter
   had a digit bug (`s3Dest` came out as one word). That bug is fixed, and every count below is
   from the fixed probe (`agg.out`).
@@ -22,7 +22,7 @@ DECLINED; UP-93 Phase `—`), and D157, D158, D161, D164–D168.
   enables only revive (all rules, plus the baseline's arguments), gocritic (all), staticcheck (all),
   govet (baseline set) and the row's own plausible linters. The run command is the same for every
   row:
-  `cd /tmp/go-tricorder-5dg/<ROW> && GOLANGCI_LINT_CACHE=$(mktemp -d) ~/src/github/go-tricorder/bin/custom-gcl run -c lint.yml ./...`
+  `cd /tmp/tricorder-5dg/<ROW> && GOLANGCI_LINT_CACHE=$(mktemp -d) ~/src/github/tricorder/bin/custom-gcl run -c lint.yml ./...`
 - `base.yml` (`config/golangci.yml` as it stands) and `cand.yml`, produced by `patch.py`. `cand.yml`
   is the baseline plus godox, nonamedreturns, wastedassign, noinlineerr, varnamelen, predeclared,
   whitespace (multi-if, multi-func), testpackage, paralleltest, tparallel, nestif, asciicheck,
@@ -592,7 +592,7 @@ interplay rule. UP-20 is the one exception (Q10).
    - constant names, spaces / slash / non-printing: 18/15/108, 1/0/0, 0;
    - table-resolved names, spaces / slash: 28/108/86, 0/7/3;
    - self 32 (table, spaces).
-   D167's "about 350" is now about 375 corpus renames. go-tricorder renames 32 (D184).
+   D167's "about 350" is now about 375 corpus renames. tricorder renames 32 (D184).
 4. **Recommendation: CUSTOM `subtestname`**, on the `testident` table resolver. The 5d addendum also
    writes D167's Appendix F fix: go-standards Appendix F names its rows "empty base and
    override", etc.
@@ -965,7 +965,7 @@ interplay rule. UP-20 is the one exception (Q10).
 
 ## 7. Found along the way (not open questions)
 
-- **Self churn the slices must absorb (D184 keeps go-tricorder at 0).** Each count holds under the
+- **Self churn the slices must absorb (D184 keeps tricorder at 0).** Each count holds under the
   shape §2 recommends:
   - `subtestname` 32;
   - `fatalloop` extension 3;

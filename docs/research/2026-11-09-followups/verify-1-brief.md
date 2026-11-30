@@ -13,7 +13,7 @@ practice, or (2) specified by a custom standard (personal Go standards `~/.confi
 engineering principles `~/.claude/rules/engineering-principles.md`). Community trend is direction only.
 Do not trust the summaries below; verify each cited fact.
 
-Project: go-tricorder (`<repo>`, `main` at d44891f), a golangci-lint
+Project: tricorder (`<repo>`, `main` at d44891f), a golangci-lint
 v2 plugin plus baseline config plus the `tricorder-module` command. Goal: full enforcement of personal Go
 standards plus industry best practice; zero corpus hits is not a reason to drop a rule. Decisions D1–D252
 live in `docs/designs/*.md`; D153: known false positives are documented and suppressed with
@@ -40,7 +40,7 @@ Replacement objective: keep the broad exemption dropped (D153 nolint route); opt
 function whose returned value is the `ctx.Err()` / `context.Cause(ctx)` value itself or computed from it.
 Sources cited: Google style decisions (contexts tip: "A function that takes a context.Context argument should
 usually return an error so that the caller can determine if the context was cancelled while the function was
-running"); `analyzers/ctxerr` Doc; corpora `/tmp/go-tricorder-5dg/corpora/{fleet-cli,diyddns}`
+running"); `analyzers/ctxerr` Doc; corpora `/tmp/tricorder-5dg/corpora/{fleet-cli,diyddns}`
 (fleet-cli `internal/forgejo/metadata.go:82-91`, diyddns `notify/worker.go:245-246`, `feed/hub.go:69`, `auth/hmac.go:43`).
 
 ## E8 — `ctxerr`: functions only ever started with `go`

@@ -1,4 +1,4 @@
-# go-tricorder's own tasks; included with flatten: true, so they run as `task e2e` etc.
+# tricorder's own tasks; included with flatten: true, so they run as `task e2e` etc.
 version: '3'
 
 tasks:

@@ -1,6 +1,6 @@
 # Group C: naming/imports/docs (5dg-b) and tests/control flow (5dg-a)
 
-Run 2026-11-09 against `main` at `d44891f` (scratch copy `/tmp/p6-followups/C/src`). Corpora were copied to `/tmp/p6-followups/C/corpora`. Counts are `sg/hc/dd`; `p`/`t` split production and tests. The style-guide quotes come from the 2026-11-06 copies in `/tmp/go-tricorder-5dg/src/`, and the anchors exist in the matching `.html` files. The C8 quotes were re-checked on the live page on 2026-11-09.
+Run 2026-11-09 against `main` at `d44891f` (scratch copy `/tmp/p6-followups/C/src`). Corpora were copied to `/tmp/p6-followups/C/corpora`. Counts are `sg/hc/dd`; `p`/`t` split production and tests. The style-guide quotes come from the 2026-11-06 copies in `/tmp/tricorder-5dg/src/`, and the anchors exist in the matching `.html` files. The C8 quotes were re-checked on the live page on 2026-11-09.
 
 ### C1: Data-driven `pkgname`
 - Objective: report a module package whose name its importers shadow (the D206 follow-up).

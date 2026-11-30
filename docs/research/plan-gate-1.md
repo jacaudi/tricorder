@@ -1,6 +1,6 @@
 > **Provenance:** plan gate #1 (sr-eng-review) on docs/plans/2026-09-27-tricorder-implementation.md @ 7cb7410, 2026-09-27; it simulated every task in a fresh git copy. Scratchpad paths were throwaway.
 
-## Plan gate review: go-tricorder Phase 1 implementation plan
+## Plan gate review: tricorder Phase 1 implementation plan
 
 The plan doesn't pass the gate yet. I found 3 Blocking issues. Two of them stop an unattended run: it halts at Task 3, and `task ci` stays red at Task 17.
 
@@ -159,8 +159,8 @@ Checked in the fresh scratch sim, which matched the prototype everywhere except 
 - Beyond B1 and B2, nothing in the real worktree differs from the prototype in a way that breaks anything; `docs/research` passes yamllint.
 
 Useful paths:
-- Plan: `~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase1/docs/plans/2026-09-27-tricorder-implementation.md`
-- Design: `~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase1/docs/designs/2026-09-27-tricorder-design.md`
+- Plan: `~/src/github/tricorder/.worktrees/feat/tricorder-phase1/docs/plans/2026-09-27-tricorder-implementation.md`
+- Design: `~/src/github/tricorder/.worktrees/feat/tricorder-phase1/docs/designs/2026-09-27-tricorder-design.md`
 - Scratch folder `/tmp/claude-501/-tmp-spike-go-lint/22482401-cfad-4f66-bc41-bf9df9229df1/scratchpad/plangate/` (all paths below are inside it):
   - `sim/`: the simulated worktree
   - `pt/`: plan files extracted per task

@@ -1,4 +1,4 @@
-# go-tricorder Phase 4: modern-idiom gaps — Design
+# tricorder Phase 4: modern-idiom gaps — Design
 
 **Date:** 2026-10-14
 **Status:** Draft, revised after design gate 1 (4 blocking, 11 significant findings, all addressed in place). Decisions D131–D151 were made with jacaudi in the brainstorming
@@ -83,7 +83,7 @@ written, unless the row says otherwise.
 | D146 | Loop spellings kept | `clearloop` and `sliceindex` match `range s`, `range len(s)` and the three-clause loop; `reverseloop` matches the two-index loop and the half-length loop, including `range len(s)/2` | Default. On go1.22+ files rangeint also reports the three-clause spellings, at a different column; both reports stand, because the final answer is `clear` or `Index`, not `range len`. gocritic `sliceClear` (enabled in `config/golangci.yml`) also reports `clearloop`'s three-clause slice-zeroing spelling; the advice is compatible, because `clear(s)` satisfies all three reports |
 | D147 | Statuses (§9) | D67 and D74 apply. A row whose only unreported shapes are ones this design declines (D137–D140, D142, D144, D145) is PARTIAL, Phase `—`, with the declined shape named. A row with a planned but unscheduled clause is PARTIAL, Phase `unscheduled` | Default. D67: "A clause that is declined or not decidable leaves a row PARTIAL" |
 | D148 | `gcl:build` freshness | `.taskfiles/go.yml`'s `gcl:build` gains a `status:` check that the binary's Go version equals `go env GOVERSION` (§8). It lands as **task 4a-1**, not in 4b | jacaudi ("add parked to the phase 4 brainstorm"). Placement is Default; it was described to jacaudi as part of 4b, and it moves first because every later task in both runs builds through it. Root cause, 2026-10-13: after `brew upgrade go` (1.27.1 → 1.27.2), the stale binary silently dropped two type-aware revive findings, which broke the e2e golden. Task 3.53.1 behaviour verified in a scratch Taskfile: with both `sources` and `status`, the task is up to date only when both pass |
-| D149 | Churn corpora | D58 unchanged: stormglass `aef62c4`, fleet-cli `b06d236`, diyddns `0d476ac`, and go-tricorder itself. The golangci-lint and x/ module figures in this design are design evidence only; runs do not re-measure them | Default. The three corpora are already fairly modern (loop rules: 0 hits), so the wider sample is what showed precision |
+| D149 | Churn corpora | D58 unchanged: stormglass `aef62c4`, fleet-cli `b06d236`, diyddns `0d476ac`, and tricorder itself. The golangci-lint and x/ module figures in this design are design evidence only; runs do not re-measure them | Default. The three corpora are already fairly modern (loop rules: 0 hits), so the wider sample is what showed precision |
 | D150 | Overlap with upstream | Re-checked as the roadmap requires, against x/tools v0.50.0 (the golangci-lint v2.14.0 pin), staticcheck v0.8.1, go-critic v0.15.0 and revive v1.17.0. None of the nine new rules is in `modernize.Suite`, and no enabled linter reports their shapes. Notes: modernize `appendclipped` and `fmtappendf` exist but are outside the suite; `slicessort` and revive `use-slices-sort` fire on the sort line `sortedkeys` also covers; prealloc flags `sortedkeys`' nil seeds; go-critic `badSyncOnceFunc` is complementary | Default. Roadmap Phase 4: "re-check that the current x/tools modernize suite (at the golangci-lint pin) hasn't added it" |
 | D151 | Test files | All nine new rules check `_test.go` files (except `oncefunc`; see the §6.2 amendment), as `newval` and `sprintfbytes` do | Default. The idioms apply equally in tests. prealloc is excluded in `_test.go`, so there `sortedkeys` is the only report on a nil seed |
 
@@ -91,7 +91,7 @@ written, unless the row says otherwise.
 
 Each slice is one plan and one run. Tasks run serially (SDD), and every task ends with `task ci`
 green and one commit (D73). The churn column is the prototype's measured figure (stormglass /
-fleet-cli / diyddns / go-tricorder); the builder measures the real figure (§10.2). The golden column
+fleet-cli / diyddns / tricorder); the builder measures the real figure (§10.2). The golden column
 is the expected upstream golden size after the task. The prototypes found **no** finding on
 `e2e/testdata/upstream`, so the golden stays at 223 lines throughout. A different count means
 some line is neither evidence nor a §9.2 suppression, and the builder investigates it; it never
@@ -606,7 +606,7 @@ any distance, with the literal fix as it is.
 ## 9. RULES.md
 
 ### 9.1 Upstream evidence and incidental lines (D66)
-No Phase 4 rule produced a finding on `e2e/testdata/upstream` or on go-tricorder itself when the
+No Phase 4 rule produced a finding on `e2e/testdata/upstream` or on tricorder itself when the
 four prototype multicheckers (`cmd/proto`, which analyze `_test.go` files too) ran over
 `./...` in each, on 2026-10-14; this is a go/analysis run, not a golangci-lint run, so the builder
 still confirms it with `-update`, so no golden line is expected and §9.2 is empty. Any unpredicted
@@ -671,8 +671,8 @@ Phase 3 §11.1 applies unchanged, with these notes:
   rules stay silent there. For example, `benchloop`'s case is a benchmark whose `b.N` loop is
   followed by `_ = b.N`.
 - **Upstream golden:** run with `-update`; the line count must stay 223 (§4).
-- **Self-lint:** go-tricorder stays at 0 findings. The prototypes found no self-hit; any self-hit
-  the builder finds is rewritten in go-tricorder's code in the same commit, never suppressed.
+- **Self-lint:** tricorder stays at 0 findings. The prototypes found no self-hit; any self-hit
+  the builder finds is rewritten in tricorder's code in the same commit, never suppressed.
 - **Helpers** (tasks 4a-2, 4a-3): analysistest probe tests per §5.0.
 
 ### 10.2 Churn measurement (D58, D149)
@@ -700,7 +700,7 @@ later attended message (D72).
 
 **4a-8 adds, after the existing bullets:**
 
-- **`slices.Clone` / `bytes.Clone` (Go 1.21).** go-tricorder's `appendclone` reports
+- **`slices.Clone` / `bytes.Clone` (Go 1.21).** tricorder's `appendclone` reports
   `append(s[:0:0], s...)` and `append([]T(nil), s...)`, without a fix. The second differs for an
   empty non-nil `s`: `Clone` returns an empty non-nil slice, the append returns nil.
   `append([]T{}, s...)` is not reported: it returns a non-nil empty slice for a nil `s`, which is
@@ -738,7 +738,7 @@ later attended message (D72).
   it there (for `b.ReportMetric`) is fine."
 - `fmt.Appendf` gains, after "without a fix.": "`Appendf(nil, …)` returns nil, not an empty slice,
   when the output is empty."
-- `new(expr)` becomes: "go-tricorder's `newval` reports `x := <constant>; ... &x`, and
+- `new(expr)` becomes: "tricorder's `newval` reports `x := <constant>; ... &x`, and
   `x := <value>` immediately followed by the one statement that takes `&x`. It auto-fixes literal
   cases only."
 
@@ -779,7 +779,7 @@ with the slice letter. Proposed (Phase 3 §14's contract, updated):
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot for
   option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase4<x>` at `.worktrees/feat/go-tricorder-phase4<x>`.
+- **Branch / worktree:** `feat/tricorder-phase4<x>` at `.worktrees/feat/tricorder-phase4<x>`.
 - **Sanctioned test command:** `task ci`.
 - **Sanctioned environment:** host toolchain (Go 1.27.2, task 3.53.1, git 2.50.1). There is no
   `.devcontainer/`.

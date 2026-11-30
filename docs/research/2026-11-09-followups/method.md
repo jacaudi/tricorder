@@ -8,7 +8,7 @@ Never write `~/.config/reference/` or `~/.claude/`. File nothing upstream.
 
 ## The project
 
-go-tricorder is a golangci-lint v2 module plugin (`tricorder`, one go/analysis analyzer per rule in
+tricorder is a golangci-lint v2 module plugin (`tricorder`, one go/analysis analyzer per rule in
 `analyzers/<rule>/`, registered in `tricorder.go`'s `All()`), a baseline config (`config/golangci.yml`),
 and since v0.5.0 a separate whole-module command `cmd/tricorder-module` (`internal/modcheck`,
 `internal/modrules/<rule>`). Its goal (jacaudi): **full programmatic enforcement of his personal Go
@@ -23,7 +23,7 @@ text and neighbours), the design docs in `docs/designs/` that an item cites (D-n
 Personal Go standards: `~/.config/reference/go-standards.md` (read-only; proposed edits live in
 `docs/proposed/go-standards.md`). Engineering principles: `~/.claude/rules/engineering-principles.md`
 (DRY tier A/B, KISS, YAGNI, Patchbay, SOLID, 12-Factor). Corpora for evidence (read-only copies; copy
-before running anything): `/tmp/go-tricorder-5dg/corpora/{stormglass,fleet-cli,diyddns}`.
+before running anything): `/tmp/tricorder-5dg/corpora/{stormglass,fleet-cli,diyddns}`.
 Library docs: use Context7 (`mcp__agentgateway__context7_*`) or primary-source pages; never answer
 from memory.
 

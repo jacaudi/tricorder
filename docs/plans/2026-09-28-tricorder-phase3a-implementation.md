@@ -1,4 +1,4 @@
-# go-tricorder Phase 3, slice 3a: enums, security, panics — Implementation Plan
+# tricorder Phase 3, slice 3a: enums, security, panics — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
@@ -14,7 +14,7 @@ go-standards text they need, and the RULES.md rows that prove them.
   `cobrarune` switches to it.
 - **Text (design §10, D72).** One script applies every slice-3a wording change to
   `docs/proposed/`, the snippets, RULES.md, the README, the Phase 1 design and one forbidigo
-  message. It runs before the analyzers, so go-tricorder's own lint stays at 0.
+  message. It runs before the analyzers, so tricorder's own lint stays at 0.
 - **Analyzers (design §5).** Each is one `analyzers/<rule>/` package plus one line in `All()`
   (Phase 1 §4.1). Each lands with:
   - its analysistest data;
@@ -47,7 +47,7 @@ go-standards text they need, and the RULES.md rows that prove them.
 >   every builder, critic and re-review dispatch.
 > - For Task 10, also paste **Slice done criteria**.
 > - At the handoff, show jacaudi the D72 go-standards diff: run
->   `rtk proxy git -C ~/src/github/go-tricorder diff main...feat/go-tricorder-phase3a -- docs/proposed`
+>   `rtk proxy git -C ~/src/github/tricorder diff main...feat/tricorder-phase3a -- docs/proposed`
 >   before the merge.
 
 **Run contract:** (verbatim from the design, §14, with `<x>` = `a`; agreed with jacaudi 2026-09-28)
@@ -56,7 +56,7 @@ go-standards text they need, and the RULES.md rows that prove them.
 - **Remote / forge:** none. `git remote get-url origin` prints "No such remote 'origin'", so there is no push and no PR.
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot for option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase3a` at `.worktrees/feat/go-tricorder-phase3a`.
+- **Branch / worktree:** `feat/tricorder-phase3a` at `.worktrees/feat/tricorder-phase3a`.
 - **Sanctioned test command:** `task ci`. The detector's first match is `task test`; `ci` is the full gate, as in Phase 2.
 - **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.53.1, git 2.50.1). There is no `.devcontainer/`.
 - **New dependencies:** none in the root module. Test-only: `e2e/testdata/current/go.mod` gains `github.com/stretchr/testify v1.12.1` in slice 3c (§11.1).
@@ -69,11 +69,11 @@ go-standards text they need, and the RULES.md rows that prove them.
 
 These apply to every task. The per-task briefs repeat none of them, so read this section first.
 
-- **Worktree.** `WT` is `~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a`.
+- **Worktree.** `WT` is `~/src/github/tricorder/.worktrees/feat/tricorder-phase3a`.
   - Every relative path in this plan is relative to `$WT`.
   - When you create or edit a file with an editing tool, give it the absolute path under `$WT`.
   - Write only inside `$WT`. The one exception is the scratch directory
-    `/tmp/go-tricorder-phase3a/`, for the two edit scripts, the churn script and the
+    `/tmp/tricorder-phase3a/`, for the two edit scripts, the churn script and the
     churn copies.
 - **How every shell command is written.** Your shell does not start in `$WT`, and shell state
   (the directory, variables) does not survive between separate commands.
@@ -128,9 +128,9 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 - **Done.** Every task ends with `task ci` passing: `fmt:check`, `tidy:check`, `lint`, `vuln`,
   `test`, `floor:check` and `e2e`.
 - **Churn (design D58, §11.2).** The run contract's "session scratchpad" for this run is the
-  fixed directory `/tmp/go-tricorder-phase3a/churn/`, because a builder has no access to
+  fixed directory `/tmp/tricorder-phase3a/churn/`, because a builder has no access to
   the brainstorming session's scratchpad path.
-  - Churn is measured only with `/tmp/go-tricorder-phase3a/churn.sh`, whose content is
+  - Churn is measured only with `/tmp/tricorder-phase3a/churn.sh`, whose content is
     below. Before each use, write the file with an editing tool (overwrite if present); it is the
     same file every time.
   - It lints `git archive` copies at pinned commits, so the corpus repos are only ever read.
@@ -145,7 +145,7 @@ set -euo pipefail
 wt=$1
 rule=$2
 linter=${3:-tricorder}
-root=/tmp/go-tricorder-phase3a/churn
+root=/tmp/tricorder-phase3a/churn
 mkdir -p "$root"
 for spec in stormglass:github/stormglass:aef62c4 fleet-cli:gitlab/fleet-cli:b06d236 diyddns:github/diyddns:0d476ac; do
 	name=${spec%%:*}
@@ -178,7 +178,7 @@ done
   - A fresh dispatch of a task starts with this check:
     ```bash
     # raw output
-    cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+    cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
     rtk proxy git status --porcelain
     ```
     Expected: no output. If it prints anything, report BLOCKED with that output. Never discard
@@ -438,7 +438,7 @@ var VarA, VarB Status = 0, 1
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./internal/enumident/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -541,7 +541,7 @@ func isIota(pass *analysis.Pass, e ast.Expr) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./internal/enumident/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/internal/enumident`.
@@ -610,7 +610,7 @@ func hasString(tn *types.TypeName) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/enumstringer/ ./internal/enumident/
 rtk proxy task ci
 ```
@@ -622,7 +622,7 @@ Expected: both packages print `ok`, and `task ci` exits 0: its last line contain
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add internal/enumident analyzers/enumstringer/enumstringer.go
 rtk proxy git commit -m "refactor(enumident): extract enumstringer's D30 iota enum detection" -m "Phase 3 design D65: enumtext needs the same detection, so it moves to internal/enumident. enumstringer's behaviour is unchanged." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -800,7 +800,7 @@ func notCobra() {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./internal/cobraident/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -952,7 +952,7 @@ func handlerBody(pass *analysis.Pass, decls map[*types.Func]*ast.FuncDecl, v ast
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./internal/cobraident/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/internal/cobraident`.
@@ -1030,7 +1030,7 @@ func checkAssign(pass *analysis.Pass, as *ast.AssignStmt) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/cobrarune/ ./internal/cobraident/
 rtk proxy task ci
 ```
@@ -1041,7 +1041,7 @@ Expected: both packages print `ok`, and `task ci` exits 0, with no `task: Failed
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add internal/cobraident analyzers/cobrarune/cobrarune.go
 rtk proxy git commit -m "refactor(cobraident): single-source the cobra command type and handler fields" -m "Phase 3 design D65: cobravar, persistflag, cobrahelp, cobraout and cobractx need the same cobra.Command identity, and cobraout/cobractx need its handler bodies. cobrarune now calls cobraident.IsCommand; its behaviour is unchanged." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -1066,7 +1066,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 **Interfaces:**
 - Consumes: nothing.
 - Produces: the enum text pairs on `ValidationIssueType`, `health.State` and the
-  `LifecycleStatus` stub. Task 5's `enumtext` depends on them, so that go-tricorder's own lint
+  `LifecycleStatus` stub. Task 5's `enumtext` depends on them, so that tricorder's own lint
   stays at 0.
 
 **Test note:** the observable behaviour this task adds is the snippets' new `MarshalText` and
@@ -1154,7 +1154,7 @@ func TestSnippetEnumsRejectBadText(t *testing.T) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 -run 'TestSnippetEnums' .
 ```
 Expected: `FAIL`. The output contains
@@ -1162,7 +1162,7 @@ Expected: `FAIL`. The output contains
 This is the int wire format that §4.2 forbids.
 
 - [ ] **Step 3: Write the edit script.** With an editing tool, create
-`/tmp/go-tricorder-phase3a/task3_edits.py` with exactly this content:
+`/tmp/tricorder-phase3a/task3_edits.py` with exactly this content:
 
 ```python
 """Phase 3 slice 3a, Task 3: apply the design §10 text edits exactly once each.
@@ -1457,8 +1457,8 @@ print(f"task3 edits applied to {len(staged)} files")
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy uvx python /tmp/go-tricorder-phase3a/task3_edits.py
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy uvx python /tmp/tricorder-phase3a/task3_edits.py
 rtk proxy git diff --stat
 ```
 Expected: `task3 edits applied to 9 files`, then a stat listing exactly these 9 files:
@@ -1476,7 +1476,7 @@ in that case.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 -run 'TestSnippet' .
 rtk proxy task ci
 ```
@@ -1487,7 +1487,7 @@ Expected: `ok  	github.com/jacaudi/tricorder`, then `task ci` exits 0, and its o
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add snippetenums_test.go README.md RULES.md config/golangci.yml docs/designs/2026-09-27-tricorder-design.md docs/proposed
 rtk proxy git commit -m "docs(standards): slice-3a go-standards text, snippets and rows" -m "Phase 3 design §10: TextMarshaler enums (§4.2, Appendices A and B, §13 health; snippetenums_test.go proves the snippets), string enums (§4.3), libpanic (§4.5), srvtimeout (§13.1), secretfield and G117 (§15.2), and the Viper BindStruct pattern (§10, 12-factor mapping, forbidigo message). RULES.md header, GS-27/GS-34/GS-49; README and Phase 1 design list the new internal packages (D65)." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -1596,7 +1596,7 @@ var testCmd = &cobra.Command{Use: "test"}
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/cobravar/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -1664,7 +1664,7 @@ func run(pass *analysis.Pass) (any, error) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/cobravar/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/cobravar`.
@@ -1725,7 +1725,7 @@ tlsfloor: net.go:10
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -1733,7 +1733,7 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `214 e2e/testdata/upstream/expected.txt`. `cobravar` fires on no upstream fixture,
@@ -1745,8 +1745,8 @@ the Global Constraints' failure rule.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy bash /tmp/go-tricorder-phase3a/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a cobravar
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy bash /tmp/tricorder-phase3a/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a cobravar
 ```
 Expected: three lines ending `cobravar=0`, for stormglass, fleet-cli and diyddns.
 
@@ -1755,7 +1755,7 @@ Expected: three lines ending `cobravar=0`, for stormglass, fleet-cli and diyddns
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add analyzers/cobravar tricorder.go e2e/testdata/current/cobravar.go e2e/testdata/current/expected.txt RULES.md
 rtk proxy git commit -m "feat(cobravar): report package-level cobra.Command vars" -m "Phase 3 design §5.1; GS-19 now ENFORCED. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -1927,7 +1927,7 @@ func main() { fmt.Println(Fast, Safe) }
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/enumtext/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -2045,7 +2045,7 @@ func isError(t types.Type) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/enumtext/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/enumtext`.
@@ -2129,7 +2129,7 @@ type Color int //nolint:tricorder // enumtext: incidental, not UP-77 evidence
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -2137,11 +2137,11 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `214 e2e/testdata/upstream/expected.txt`. The only upstream hit, `up077.go:5`, is
-suppressed. go-tricorder's own lint stays at 0, because Task 3 added the pair to every exported
+suppressed. tricorder's own lint stays at 0, because Task 3 added the pair to every exported
 iota enum in `docs/proposed/snippets`.
 
 - [ ] **Step 7: Measure churn.** Write the churn script (Global Constraints), then:
@@ -2149,8 +2149,8 @@ iota enum in `docs/proposed/snippets`.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy bash /tmp/go-tricorder-phase3a/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a enumtext
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy bash /tmp/tricorder-phase3a/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a enumtext
 ```
 Expected: `stormglass … enumtext=0`, `fleet-cli … enumtext=3`, `diyddns … enumtext=4`.
 
@@ -2159,7 +2159,7 @@ Expected: `stormglass … enumtext=0`, `fleet-cli … enumtext=3`, `diyddns … 
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add analyzers/enumtext tricorder.go e2e/testdata/current/enumtext.go e2e/testdata/current/expected.txt RULES.md e2e/testdata/upstream/up077/up077.go
 rtk proxy git commit -m "feat(enumtext): report exported iota enums without MarshalText/UnmarshalText" -m "Phase 3 design §5.2, D62, D78, D86 (package main skipped); GS-6 now PARTIAL (unexported enums). up077's hit is suppressed as incidental (design §9.2). Churn: stormglass 0, fleet-cli 3, diyddns 4." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -2288,7 +2288,7 @@ func (r Region) MarshalJSON() ([]byte, error) { return []byte(`"region"`), nil }
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/strenumcodec/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -2427,7 +2427,7 @@ func receiverType(pass *analysis.Pass, fd *ast.FuncDecl) *types.TypeName {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/strenumcodec/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/strenumcodec`.
@@ -2498,7 +2498,7 @@ tlsfloor: net.go:10
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -2506,7 +2506,7 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `214 e2e/testdata/upstream/expected.txt`.
@@ -2516,8 +2516,8 @@ Expected: `214 e2e/testdata/upstream/expected.txt`.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy bash /tmp/go-tricorder-phase3a/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a strenumcodec
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy bash /tmp/tricorder-phase3a/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a strenumcodec
 ```
 Expected: three lines ending `strenumcodec=0`.
 
@@ -2526,7 +2526,7 @@ Expected: three lines ending `strenumcodec=0`.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add analyzers/strenumcodec tricorder.go e2e/testdata/current/strenumcodec.go e2e/testdata/current/expected.txt RULES.md
 rtk proxy git commit -m "feat(strenumcodec): report custom JSON/text codecs on string enums" -m "Phase 3 design §5.3, D71; GS-8 now ENFORCED. Churn: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -2645,7 +2645,7 @@ func testServer() *http.Server { return &http.Server{} }
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/srvtimeout/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -2738,7 +2738,7 @@ func check(pass *analysis.Pass, lit *ast.CompositeLit) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/srvtimeout/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/srvtimeout`.
@@ -2817,7 +2817,7 @@ tlsfloor: net.go:10
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -2825,7 +2825,7 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `214 e2e/testdata/upstream/expected.txt`.
@@ -2835,8 +2835,8 @@ Expected: `214 e2e/testdata/upstream/expected.txt`.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy bash /tmp/go-tricorder-phase3a/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a srvtimeout
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy bash /tmp/tricorder-phase3a/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a srvtimeout
 ```
 Expected: `stormglass … srvtimeout=0`, `fleet-cli … srvtimeout=0`, `diyddns … srvtimeout=1`.
 
@@ -2845,7 +2845,7 @@ Expected: `stormglass … srvtimeout=0`, `fleet-cli … srvtimeout=0`, `diyddns 
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add analyzers/srvtimeout tricorder.go e2e/testdata/current/srvtimeout.go e2e/testdata/current/expected.txt RULES.md
 rtk proxy git commit -m "feat(srvtimeout): report http.Server literals without all four timeouts" -m "Phase 3 design §5.4, D83; GS-52 now ENFORCED, SR-4 PARTIAL (MaxHeaderBytes). Churn: stormglass 0, fleet-cli 0, diyddns 1." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -3027,7 +3027,7 @@ type TestConfig struct {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/secretfield/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -3361,7 +3361,7 @@ func looksSecret(name string) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/secretfield/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/secretfield`.
@@ -3422,7 +3422,7 @@ tlsfloor: net.go:10
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -3430,7 +3430,7 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
 Expected: `214 e2e/testdata/upstream/expected.txt`.
@@ -3440,8 +3440,8 @@ Expected: `214 e2e/testdata/upstream/expected.txt`.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy bash /tmp/go-tricorder-phase3a/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a secretfield
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy bash /tmp/tricorder-phase3a/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a secretfield
 ```
 Expected: `stormglass … secretfield=0`, `fleet-cli … secretfield=0`, `diyddns … secretfield=2`
 (diyddns `SecretKey` and `ClientSecret`).
@@ -3451,7 +3451,7 @@ Expected: `stormglass … secretfield=0`, `fleet-cli … secretfield=0`, `diyddn
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add analyzers/secretfield tricorder.go e2e/testdata/current/secretfield.go e2e/testdata/current/expected.txt RULES.md
 rtk proxy git commit -m "feat(secretfield): report Secret redaction bypasses and plain secret config fields" -m "Phase 3 design §5.5, D40, D60: unexported Secret fields without Format/LogValue, %p on a string Secret, and secret-named string/[]byte fields in mapstructure config structs. Churn: stormglass 0, fleet-cli 0, diyddns 2." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -3641,7 +3641,7 @@ func Fail() { panic("fake failure") } // want `panic in library code`
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/libpanic/
 ```
 Expected: a failure whose output contains `no non-test Go files` and `FAIL`.
@@ -3754,7 +3754,7 @@ func isBuiltin(pass *analysis.Pass, call *ast.CallExpr, name string) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy go test -count=1 ./analyzers/libpanic/
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/libpanic`.
@@ -3855,7 +3855,7 @@ tlsfloor: net.go:10
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task go:gcl:build
 rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 ```
@@ -3864,7 +3864,7 @@ Expected: the last line starts with `ok  	github.com/jacaudi/tricorder/e2e`, and
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git diff --unified=0 e2e/testdata/upstream/expected.txt
 rtk proxy wc -l e2e/testdata/upstream/expected.txt
 ```
@@ -3880,7 +3880,7 @@ Expected:
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line. `TestUpstreamStatusMatchesEvidence` passes: UP-19 (PARTIAL) and
@@ -3891,8 +3891,8 @@ UP-47 (ENFORCED) now have golden lines.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy bash /tmp/go-tricorder-phase3a/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a libpanic
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy bash /tmp/tricorder-phase3a/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a libpanic
 ```
 Expected: `stormglass … libpanic=0`, `fleet-cli … libpanic=1`, `diyddns … libpanic=3`.
 
@@ -3901,7 +3901,7 @@ Expected: `stormglass … libpanic=0`, `fleet-cli … libpanic=1`, `diyddns … 
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add analyzers/libpanic tricorder.go e2e/testdata/current/libpanic.go e2e/testdata/current/expected.txt RULES.md e2e/testdata/upstream/up039/up039.go e2e/testdata/upstream/expected.txt
 rtk proxy git commit -m "feat(libpanic): report panics in library code" -m "Phase 3 design §5.6, D79, D85, D87: Must*, init and recovering functions are exempt. UP-47 and EG-ER6 now ENFORCED, UP-19 PARTIAL; the upstream golden gains 3 lines (214 -> 217), and up039's hit is suppressed as incidental (design §9.2). Churn: stormglass 0, fleet-cli 1, diyddns 3 (two in the test-support package internal/oidc/oidctest, kept per D87)." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -3927,7 +3927,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 The proof is the script's all-or-nothing guard and `task ci`.
 
 - [ ] **Step 1: Write the edit script.** With an editing tool, create
-`/tmp/go-tricorder-phase3a/task10_edits.py` with exactly this content:
+`/tmp/tricorder-phase3a/task10_edits.py` with exactly this content:
 
 ```python
 """Phase 3 slice 3a, Task 10: roadmap and README closing edits.
@@ -4024,8 +4024,8 @@ print(f"task10 edits applied to {len(staged)} files")
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy uvx python /tmp/go-tricorder-phase3a/task10_edits.py
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
+rtk proxy uvx python /tmp/tricorder-phase3a/task10_edits.py
 rtk proxy git diff --stat
 ```
 Expected: `task10 edits applied to 2 files`, and a stat listing `README.md` and
@@ -4036,7 +4036,7 @@ Expected: `task10 edits applied to 2 files`, and a stat listing `README.md` and
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -4046,7 +4046,7 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
 rtk proxy git add docs/roadmap.md README.md
 rtk proxy git commit -m "docs(roadmap): mark Phase 3 slice 3a done" -m "Slice 3a status and links; viperdefault declined (D59); Phase 5 gains GS-27 and GS-49, and UP-19 keeps only its call-site clause. README: sixteen rules." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -4065,21 +4065,21 @@ checkout during finishing (run contract (a)).
 1. **Gate.**
    ```bash
    # raw output
-   cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+   cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
    rtk proxy task ci
    ```
    Expected: exit 0, and no `task: Failed to run task` line.
 2. **Unit tests.**
    ```bash
    # raw output
-   cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+   cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
    rtk proxy go test -count=1 ./analyzers/... ./internal/...
    ```
    Expected: every line starts with `ok  ` or `?   `, and none with `FAIL`.
 3. **e2e, three times in a row, and the golden size.**
    ```bash
    # raw output
-   cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+   cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
    rtk proxy go test -tags e2e -count=1 ./e2e
    rtk proxy go test -tags e2e -count=1 ./e2e
    rtk proxy go test -tags e2e -count=1 ./e2e
@@ -4090,7 +4090,7 @@ checkout during finishing (run contract (a)).
 4. **RULES.md rows** (design §9, slice 3a).
    ```bash
    # raw output
-   cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+   cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
    rtk proxy grep -cE '^[|] <a id=.tr-(cobravar|enumtext|libpanic|secretfield|srvtimeout|strenumcodec).></a>' RULES.md
    rtk proxy grep -cE '^[|] (GS-(6|8|19|52)|SR-4|EG-ER6|UP-(19|47)) [|].*tricorder `(cobravar|enumtext|strenumcodec|srvtimeout|libpanic)`' RULES.md
    rtk proxy grep -cE '^[|] GS-(27|34|49) [|].*[|] (PARTIAL [|] P5|NOT-STATIC [|] —|GAP [|] P5) [|]' RULES.md
@@ -4099,7 +4099,7 @@ checkout during finishing (run contract (a)).
 5. **Config.**
    ```bash
    # raw output
-   cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
+   cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase3a
    rtk proxy bin/custom-gcl config verify -c config/golangci.yml
    rtk proxy task floor:check
    ```

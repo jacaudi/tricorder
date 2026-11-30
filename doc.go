@@ -1,4 +1,4 @@
-// Package tricorder is go-tricorder's module root. It holds no library code and is
+// Package tricorder is tricorder's module root. It holds no library code and is
 // the only Go file here. The golangci-lint plugin is package plugin; cmd/ holds the
 // two commands, tricorder-module (the whole-module checks) and tricorder-mcp (the MCP
 // server for the skills); everything else is under internal/: the analyzers, the

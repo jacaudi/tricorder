@@ -1,4 +1,4 @@
-# go-tricorder: Roadmap
+# tricorder: Roadmap
 
 The multi-phase plan for codifying personal Go standards, modern Go and idiomatic Go into a lint
 setup. Every phase reuses the Phase 1 architecture
@@ -167,7 +167,7 @@ transcribed plan (D204) and tagged `v0.5.0`.
   with the `//tricorder:ignore` directive, `Write` for text, JSON and SARIF) and one package per
   rule under `internal/modrules/`, listed by `modrules.All()`: `singleimpl` (GS-43), `localiface`
   (UP-74), `modalias` (UP-21, the module-wide clause) and `geninst` (UP-82). cobra is a direct
-  dependency (D250). go-tricorder's own `lint` task runs the command (D247). The upstream golden
+  dependency (D250). tricorder's own `lint` task runs the command (D247). The upstream golden
   has 321 lines; RULES.md has a `TM-` table and no row is GAP, PARTIAL or NOT-STATIC `P6`.
 - The consumer install path is `go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0`
   from the module root; `config/custom-gcl.yml` now pins the current release.
@@ -217,7 +217,7 @@ Kept off the list because existing linters cover them: test helpers calling `t.H
 ([`research/2026-11-09-followups/decisions.md`](research/2026-11-09-followups/decisions.md), group A,
 evidence in `A.md`). Every check has a go-standards section behind it (step 2) or Go-team practice
 (step 1); none was dropped. Package-shaped checks become `tricorder-module` rules (D234 left room for
-them); file, git and toolchain checks become tasks in go-tricorder's own `.taskfiles/`, and reach the
+them); file, git and toolchain checks become tasks in tricorder's own `.taskfiles/`, and reach the
 fleet templates with fleet integration. Slice 7e below builds them.
 - **`tricorder-module` rules:** no `pkg/` path element (`pkgdir`, §2); every released binary at
   `cmd/<bin>/` with a `main.go` (`cmdlayout`, §2 and §6, sharing `versionvars`' exemption list);
@@ -232,14 +232,14 @@ fleet templates with fleet integration. Slice 7e below builds them.
   nor left untracked (§8.6; the directory exists only after a fuzz failure).
 - **README section order (§11.1, jacaudi 2026-11-09):** markdownlint MD043 on `README.md`, lenient:
   case-insensitive, other sections allowed between the required ones, `## Examples` required only
-  when `examples/` exists. No sampled README complies today; go-tricorder's is rewritten in 7e, the
+  when `examples/` exists. No sampled README complies today; tricorder's is rewritten in 7e, the
   fleet's with fleet integration.
 - **Already enforced:** `go mod tidy -diff` (`tidy:check`) and `govulncheck` (`vuln`); they gain
   RULES.md GS rows only.
 
 ### Fleet integration
 
-**Deferred by jacaudi (2026-11-09, follow-up B6).** `tricorder-module` runs only in go-tricorder for
+**Deferred by jacaudi (2026-11-09, follow-up B6).** `tricorder-module` runs only in tricorder for
 now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
 - **Access:** `github.com/jacaudi/tricorder` is a private repository, so consumers' `golangci-lint
   custom` (the plugin) and `go run …/cmd/tricorder-module@vX` need `GOPRIVATE` and a read credential
@@ -255,11 +255,11 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade
   once the pin moves to v2.15.0. A `path:` plugin still hits the subdirectory defect D171 works
   around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
-- **`templates/taskfiles/go.yml`:** adopt go-tricorder's D25 deviation (`lint` through `gcl:build`
+- **`templates/taskfiles/go.yml`:** adopt tricorder's D25 deviation (`lint` through `gcl:build`
   and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder-module`
   line with the tags derived from `run.build-tags` (B1b), and the repo-structure tasks (slice 7e).
   Its `build` task should set `CGO_ENABLED=0` (§9.3).
-- **`templates/lint/.golangci.yml`:** replace it with, or generate it from, go-tricorder's
+- **`templates/lint/.golangci.yml`:** replace it with, or generate it from, tricorder's
   `config/golangci.yml`, so the fleet has one baseline and not two (D12). Add
   `templates/.custom-gcl.yml`.
 - **`templates/actions/setup/action.yml`:** align its golangci-lint pin (2.12.2) with tricorder's,
@@ -269,7 +269,7 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   while feature-workflow keeps it in `.git/info/exclude`. Reconcile the template.
 - **READMEs:** stormglass, fleet-cli and diyddns rewritten to §11.1's order (A6).
 - **Decide:** whether CI builds the custom binary per repo (about 13 s cold and 7 s warm locally) or
-  downloads a prebuilt `custom-gcl` released by go-tricorder (faster, but adds a release pipeline).
+  downloads a prebuilt `custom-gcl` released by tricorder (faster, but adds a release pipeline).
 
 ### Standards-vs-canon conflicts
 
@@ -381,11 +381,11 @@ and 7d); 7e is independent.
     cross-package e2e fixture (F3) and Sprintf-like wrappers (F6); `timeunit` module-path fact for
     nested modules (F9); `blankvar` side-effect clause (F10) and file-qualified zero values (F11);
     the deferred 5c fixtures (F7) and `ptrparam`'s generic-interface fixture (F8).
-- **7e — repo-structure checks in go-tricorder.** Done 2026-11-28, `762cf24..6d1b50e` on
+- **7e — repo-structure checks in tricorder.** Done 2026-11-28, `762cf24..6d1b50e` on
   `feat/phase7`. The repo-structure checker section above:
   `pkgdir`, `cmdlayout`, `examplelayout` and `pkgname` (C1, importer-shadowed package names) as
   `tricorder-module` rules; the taskfile, vendor, cgo, cross-compile, fuzz-corpus and README-order
-  tasks; go-tricorder's README rewritten to §11.1.
+  tasks; tricorder's README rewritten to §11.1.
   - `versionvars`' exemption is `pathident.Unreleased`, shared with `cmdlayout`; the module-rule
     tests share `internal/modcheck/modchecktest` (the extraction trigger, now met). Self hits fixed:
     two locals renamed for `pkgname`. Golden +2: `cmdlayout` on the `up028/mainform` and `up050`
@@ -501,7 +501,7 @@ ruled by jacaudi; one line each, with the reason.
   row from the title. `TestDocTitlesAreOneSentence` rejects a title that runs past one sentence.
   Before writing an idiom rule, check that the x/tools modernize suite at the golangci-lint pin
   has not added it; if it has, mark the row ENFORCED instead.
-- **Enabling a linter setting (churn rule):** run it on go-tricorder and one fleet repo first and
+- **Enabling a linter setting (churn rule):** run it on tricorder and one fleet repo first and
   record the new finding counts. A setting with more than 20 new findings in the fleet repo ships
   in its own clearly labelled commit (a Phase 2 user decision; D47 names the fleet repo).
 - **Upstream golden:** after a golangci-lint bump or a config change, run
