@@ -248,8 +248,8 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   Use an annotated `TRICORDER_VERSION` var plus a taskfile regex custom manager in
   jacaudi/renovate-config. The fleet's existing `# renovate:` annotations are not extracted under
   the shared presets either.
-- **Release:** published. `v0.1.0`–`v0.5.0` are on origin (`v0.5.0` pushed 2026-11-09). The live
-  consumer test of `config/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
+- **Release:** published. `v0.1.0`–`v0.7.0` were tagged by hand; later releases come from
+  release-please (see Maintenance, "Releasing"). The live consumer test of `config/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
   still to run.
 - **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned plugin
   (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade
@@ -457,8 +457,10 @@ ruled by jacaudi; one line each, with the reason.
 - **The standards are canonical in this repository** (`docs/standards/`, jacaudi 2026-11-09):
   `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
   `snippets/`. Edit them here, in the same commit as the rule or config change that follows from
-  the edit. `~/.config/reference/` holds an installed copy for tools outside the repo; refresh it
-  with `cp docs/standards/*.md ~/.config/reference/` after a standards change.
+  the edit. This is the only copy (jacaudi 2026-11-29, #32): tools outside the repo read it from
+  GitHub, or through the `go-standards` skill that `cmd/tricorder-mcp` serves. Do not install a copy
+  in `~/.config/reference/`: the agent image re-syncs that directory at every start, so a local copy
+  is lost at the next restart.
 - **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds byte-for-byte
   copies of `RULES.md` and `docs/standards/*.md`. After editing a source, run
   `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
@@ -472,7 +474,20 @@ ruled by jacaudi; one line each, with the reason.
 - **tricorder-mcp:** `cmd/tricorder-mcp` is in the main module, so `task ci` covers it. Bump
   `github.com/modelcontextprotocol/go-sdk` deliberately: re-run the Inspector check in
   `docs/mcp-server.md`, and `TestGoModPins` must stay green (no require newer than golangci-lint's).
-- **Bumping golangci-lint:** update `config/custom-gcl.yml`, `.custom-gcl.yml`, the `go.mod`
+- **Releasing (jacaudi 2026-11-29, #31):** releases come from release-please PRs, never a hand-cut
+  tag. On each push to `main`, `.github/workflows/release.yml` opens or updates a release PR from the
+  Conventional Commits since the last release; nothing is tagged until that PR is merged. Merging it
+  creates the tag and GitHub release through the API, so release tags are unsigned (accepted). The
+  PR writes `CHANGELOG.md`, `.release-please-manifest.json` and the plugin `version:` in
+  `config/custom-gcl.yml`, the line marked `x-release-please-version` (the generic updater;
+  `TestConsumerPluginPinAnnotated` keeps the marker on that line alone), and README.md's pins, each
+  in an `x-release-please-start-version` block or behind an inline marker (`TestReadmePinsAnnotated`
+  fails on an unmarked pin). `bump-minor-pre-major`
+  makes a breaking change before v1.0.0 bump the minor version, so v1.0.0 stays a deliberate
+  `Release-As` commit. The workflow uses a GitHub App token when the `APP_ID` and `APP_PRIVATE_KEY`
+  secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.
+- **Bumping golangci-lint:** update the top-level `version:` of `config/custom-gcl.yml` by hand
+  (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, the `go.mod`
   `x/tools` pin, the `golangciVersion` constant in `internal/repo/pins_test.go` and the copy of
   golangci-lint's own `go.mod` at `internal/repo/testdata/golangci-lint-<version>.go.mod` together. Fetch
   the copy with `gh api -H 'Accept: application/vnd.github.raw' 'repos/golangci/golangci-lint/contents/go.mod?ref=<version>' > internal/repo/testdata/golangci-lint-<version>.go.mod`

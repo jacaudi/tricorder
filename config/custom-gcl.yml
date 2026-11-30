@@ -1,10 +1,10 @@
 # Consumer template: copy to .custom-gcl.yml, then `golangci-lint custom` builds bin/custom-gcl.
-# The plugin `version:` is the current go-tricorder release; bump it to a newer tag to upgrade.
-# Keep the golangci-lint `version:` below in step with go-tricorder's pins.
+# The plugin `version:` is the current go-tricorder release; each release-please release PR sets it.
+# The top-level golangci-lint `version:` is bumped by hand, in step with go-tricorder's pins.
 version: v2.14.0
 name: custom-gcl
 destination: ./bin
 plugins:
   - module: github.com/jacaudi/tricorder
     import: github.com/jacaudi/tricorder/plugin
-    version: v0.5.0
+    version: v0.5.0 # x-release-please-version

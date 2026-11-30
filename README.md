@@ -7,6 +7,7 @@ checker that report drift from personal Go standards, modern Go idioms and the u
 
 In the repository you want to lint:
 
+<!-- x-release-please-start-version -->
 ```bash
 cp <go-tricorder>/config/custom-gcl.yml .custom-gcl.yml
 cp <go-tricorder>/config/golangci.yml .golangci.yml   # then set goimports local-prefixes to your module
@@ -14,6 +15,7 @@ golangci-lint custom                                   # builds bin/custom-gcl
 bin/custom-gcl run ./...
 go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0 --tags <the repo's run.build-tags>
 ```
+<!-- x-release-please-end -->
 
 A finding names its rule:
 
@@ -51,7 +53,7 @@ implementation" run in `tricorder-module` instead. The skills and the server are
 
 ## Installation
 
-`config/custom-gcl.yml` pins the release, `v0.5.0`. To upgrade, change its `version:` line and the
+`config/custom-gcl.yml` pins the release, `v0.5.0`. <!-- x-release-please-version --> To upgrade, change its `version:` line and the
 `@vX` of your `tricorder-module` line together. Point your editor's golangci-lint at `bin/custom-gcl`:
 the stock binary fails with `plugin "tricorder" not found`.
 

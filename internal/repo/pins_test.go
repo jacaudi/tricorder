@@ -52,6 +52,50 @@ func TestConsumerTemplateImportsPlugin(t *testing.T) {
 	}
 }
 
+// TestConsumerPluginPinAnnotated holds the release-please contract (#31): its generic
+// updater rewrites the semver on every line that carries the x-release-please-version
+// marker, so the marker sits on the plugin's indented version: line and nowhere else. The
+// top-level version: is the golangci-lint pin, which release-please must not touch.
+func TestConsumerPluginPinAnnotated(t *testing.T) {
+	text := readFile(t, "config/custom-gcl.yml")
+	want := regexp.MustCompile(`(?m)^ +version: v\d+\.\d+\.\d+ # x-release-please-version$`)
+	if n := strings.Count(text, "x-release-please"); n != 1 || !want.MatchString(text) {
+		t.Errorf("config/custom-gcl.yml has %d x-release-please markers, want exactly one, on the plugin's version: line (%s)", n, want)
+	}
+}
+
+// TestReadmePinsAnnotated holds the same contract for README.md: every go-tricorder
+// release pin, any vX.Y.Z but golangciVersion, sits on a line release-please's generic
+// updater rewrites (an inline x-release-please-version marker, or inside an
+// x-release-please-start-version block, its end line included), alone on that line,
+// since the updater replaces only a line's first semver; golangciVersion sits on no such line.
+func TestReadmePinsAnnotated(t *testing.T) {
+	semverRE := regexp.MustCompile(`v\d+\.\d+\.\d+`)
+	inBlock := false
+	for i, line := range strings.Split(readFile(t, "README.md"), "\n") {
+		if strings.Contains(line, "x-release-please-start-version") {
+			inBlock = true
+			continue
+		}
+		updated := inBlock || strings.Contains(line, "x-release-please-version")
+		if strings.Contains(line, "x-release-please-end") {
+			inBlock = false
+		}
+		pins := semverRE.FindAllString(line, -1)
+		for _, pin := range pins {
+			switch {
+			case pin == golangciVersion && updated:
+				t.Errorf("README.md:%d: golangci-lint %s is inside a release-please marker", i+1, pin)
+			case pin != golangciVersion && !updated:
+				t.Errorf("README.md:%d: pin %s carries no release-please marker", i+1, pin)
+			}
+		}
+		if updated && len(pins) > 1 {
+			t.Errorf("README.md:%d: %d semvers on one marked line; release-please rewrites only the first", i+1, len(pins))
+		}
+	}
+}
+
 // parseGoMod parses a go.mod, failing the test if it does not.
 func parseGoMod(t *testing.T, name, text string) *modfile.File {
 	t.Helper()
