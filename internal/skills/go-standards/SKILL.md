@@ -11,7 +11,8 @@ metadata:
 The standards behind tricorder's lint rules. A finding that cites `go-standards §N` means
 section N of [references/go-standards.md](references/go-standards.md). The file is long, so read only
 the section: each one is a file under `references/sections/`, linked from the table below
-(`§8.5` is in [references/sections/8.md](references/sections/8.md)).
+(`§8.5` is in [references/sections/8.md](references/sections/8.md); §10's subsections each have their
+own file: `§10.2` is in [references/sections/10.2.md](references/sections/10.2.md)).
 
 Existing projects follow their own established libraries and patterns; the toolchain table is for
 greenfield work.
@@ -30,7 +31,7 @@ greenfield work.
 | [7](references/sections/7.md) | Logging with `slog`: levels, no logging from libraries | adding a log line |
 | [8](references/sections/8.md) | Testing: conventions (8.1), assertions, tested examples, test doubles, linting (8.5), leaks and fuzzing | writing a test or silencing a lint finding |
 | [9](references/sections/9.md) | Build and release: SemVer, version injection, cgo and `-race` (9.3), cross-compilation | tagging, building, or running tests with the race detector |
-| [10](references/sections/10.md) | Dependencies: standard library first, justify each, pin | adding a dependency |
+| [10](references/sections/10.md), [10.1](references/sections/10.1.md), [10.2](references/sections/10.2.md), [10.3](references/sections/10.3.md), [10.4](references/sections/10.4.md), [10.5](references/sections/10.5.md) | Dependencies: standard library first, justify each, pin; allowed (10.1) and banned (10.2) libraries, the Viper pattern (10.3), databases (10.4), the HTTP decision tree (10.5) | adding a dependency, configuring with Viper, or writing database code |
 | [11](references/sections/11.md) | Documentation: README, godoc, CLAUDE.md, examples | writing docs or doc comments |
 | [12](references/sections/12.md) | Interfaces: declare at the consumer, keep small, none for a single implementation | adding an interface |
 | [13](references/sections/13.md) | Concurrency: context, goroutine ownership, errgroup, graceful shutdown (13.1), health state (13.2) | starting a goroutine or writing `main` |

@@ -574,9 +574,15 @@ All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwi
 - **No vendored directories** in committed code. Use Go modules.
 - **Pin major versions** in `go.mod`. Update intentionally via Renovate/Dependabot, not on a whim.
 
+`golang.org/x/*` packages (`x/sync`, `x/text`, `x/crypto`, etc.) are treated as near-stdlib. They do not require the same justification bar as third-party dependencies, but should still be imported intentionally — not speculatively.
+
+Subsections: [10.1 Allowed libraries](#101-allowed-libraries), [10.2 Banned libraries](#102-banned-libraries), [10.3 Viper pattern](#103-viper-pattern-file--env), [10.4 Databases](#104-databases), [10.5 HTTP decision tree](#105-http-decision-tree).
+
+### 10.1 Allowed libraries
+
 Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
 
-**Allowed libraries.** Use these before introducing alternatives.
+Use these before introducing alternatives.
 
 | Library | What it does | Where | Latest release (checked 2026-11-28) | Status |
 |---|---|---|---|---|
@@ -605,7 +611,9 @@ Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **A
 | golangci-lint + tricorder | Linting | dev tool | v2.15.0 · 2026-10-16 | Active |
 | Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.54.0 · 2026-10-01 | Active |
 
-**Banned libraries.** depguard in `config/golangci.yml` denies these; a row marked planned is not in the config yet.
+### 10.2 Banned libraries
+
+depguard in `config/golangci.yml` denies these; a row marked planned is not in the config yet. The Status key is in [§10.1](#101-allowed-libraries).
 
 | Library | What it does | Why banned / use instead | Latest release (checked 2026-11-28) | Status |
 |---|---|---|---|---|
@@ -643,7 +651,9 @@ Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **A
 | `github.com/goccy/go-yaml` | YAML | one YAML library (H4) | v1.19.2 · 2026-01-08 | Active |
 | `github.com/cockroachdb/errors` | pkg/errors superset with Sentry | `fmt.Errorf` `%w` (H4) | v1.14.0 · 2026-06-18 | Active |
 
-**Viper pattern (file + env).** Use a viper instance in `cmd/`, created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
+### 10.3 Viper pattern (file + env)
+
+Use a viper instance in `cmd/`, created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
 
 ```go
 // ExperimentalBindStruct makes Unmarshal read every struct key from the environment, even
@@ -682,7 +692,9 @@ return &cfg, cfg.Validate() // report every problem at once with errors.Join (§
 
 Precedence is flags, then environment, then the config file, then defaults.
 
-**Databases.** The linters enforce the first four rules; the reasons are here.
+### 10.4 Databases
+
+The linters enforce the first four rules; the reasons are here.
 
 - **Parameterized queries only** (gosec G201/G202): `tx.ExecContext(ctx, "UPDATE users SET name = $1 WHERE id = $2", name, id)`. A query built with `fmt.Sprintf` or `+` is SQL injection.
 - **`*Context` calls** (noctx): `QueryContext`, `ExecContext`, `BeginTx`, so a cancelled request stops its query.
@@ -723,9 +735,7 @@ Precedence is flags, then environment, then the config file, then defaults.
 - **Agents do not design schemas.** A person writes or approves each schema and migration; an agent implements against it (samber/cc-skills-golang `golang-database`).
 - A nullable column scans into `sql.Null[T]` (Go 1.22), which replaces the per-type `sql.NullString`, `sql.NullInt64` family.
 
-`golang.org/x/*` packages (`x/sync`, `x/text`, `x/crypto`, etc.) are treated as near-stdlib. They do not require the same justification bar as third-party dependencies, but should still be imported intentionally — not speculatively.
-
-**HTTP decision tree:**
+### 10.5 HTTP decision tree
 
 - Writing a service with simple routing → Huma + `humago` adapter (stdlib).
 - Writing a service with complex routing/middleware → Huma + `humachi` adapter (chi).
@@ -1256,6 +1266,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-29 | §8.5: `dupl` ignores identifiers, so for twin files, the suppression scope is the file; twins by design suppress it once, on the line before `package`, naming the twin and a twin-lock test (compiled in `docs/standards/snippets/twin`), or say `by coincidence` (tricorder `nolintdupl`) | nextdns v1.0.0 build; issue #5 |
 | 2026-11-30 | §15.1: an SDK's methods send requests through one unexported helper that builds, sends, decodes and wraps the error once with the operation; a method body validates, builds the path and makes one helper call (compiled in `docs/standards/snippets/sdk`; tricorder `reqboiler`) | nextdns v1.0.0 build; issue #6 |
 | 2026-11-30 | §13: no `context.AfterFunc` in a library constructor either, even with `stop` kept, since `stop` does not wait for `f` (tricorder `nogoinctor`; `gofatal` also reports a `t.Fatal` in its callback) | owner decision on issue #22 (2026-11-30) |
+| 2026-11-30 | §10's parts become subsections 10.1–10.5 (allowed and banned libraries, the Viper pattern, databases, the HTTP decision tree) and the `golang.org/x/*` paragraph moves to the section's start, and §10's intro lists them; no rule changes | tricorder #8: the go-standards skill serves each subsection as its own file |
 
 ---
 ---
