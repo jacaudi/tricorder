@@ -7,7 +7,7 @@ source, and [`tricorder-mcp`](mcp-server.md) is the only thing that serves it.
 | Skill | What it carries |
 |---|---|
 | [`tricorder-lint`](../internal/skills/tricorder-lint/SKILL.md) | How to run the lint, read a finding, fix it, and suppress one with a reason; `references/RULES.md` |
-| [`go-standards`](../internal/skills/go-standards/SKILL.md) | An index of go-standards §1–§17; `references/` holds the standards and their two companions |
+| [`go-standards`](../internal/skills/go-standards/SKILL.md) | An index of go-standards §1–§17, plus the lines that supersede conflicting samber/cc-skills-golang skills; `references/` holds the standards and their two companions |
 | [`use-modern-go`](../internal/skills/use-modern-go/SKILL.md) | JetBrains' Modern Go Guidelines skill, unmodified, with its `scripts/` wrapper; `references/` holds `guidelines.md`, the index of every guideline with the Go version it applies from, and one file per guideline |
 
 The files under `internal/skills/{tricorder-lint,go-standards}/references/` are byte-for-byte copies
