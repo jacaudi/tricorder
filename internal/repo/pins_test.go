@@ -1,9 +1,11 @@
 package repo
 
 import (
+	"encoding/json"
 	"fmt"
 	"go/version"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +63,43 @@ func TestConsumerPluginPinAnnotated(t *testing.T) {
 	want := regexp.MustCompile(`(?m)^ +version: v\d+\.\d+\.\d+ # x-release-please-version$`)
 	if n := strings.Count(text, "x-release-please"); n != 1 || !want.MatchString(text) {
 		t.Errorf("config/custom-gcl.yml has %d x-release-please markers, want exactly one, on the plugin's version: line (%s)", n, want)
+	}
+}
+
+// TestSkillVersionsFollowRelease holds the same contract for the metadata.version of the
+// skills we write (#1): one marker, on that line, at the release in
+// .release-please-manifest.json, and the file in extra-files so release-please bumps it.
+func TestSkillVersionsFollowRelease(t *testing.T) {
+	var manifest map[string]string
+	if err := json.Unmarshal([]byte(readFile(t, ".release-please-manifest.json")), &manifest); err != nil {
+		t.Fatalf("parse .release-please-manifest.json: %v", err)
+	}
+	type extraFile struct {
+		Type string `json:"type"`
+		Path string `json:"path"`
+	}
+	var config struct {
+		Packages map[string]struct {
+			ExtraFiles []extraFile `json:"extra-files"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, "release-please-config.json")), &config); err != nil {
+		t.Fatalf("parse release-please-config.json: %v", err)
+	}
+	want := regexp.MustCompile(`(?m)^  version: "(\d+\.\d+\.\d+)" # x-release-please-version$`)
+	for _, skill := range []string{"tricorder-lint", "go-standards"} {
+		path := "internal/skills/" + skill + "/SKILL.md"
+		text := readFile(t, path)
+		m := want.FindStringSubmatch(text)
+		switch n := strings.Count(text, "x-release-please"); {
+		case n != 1 || m == nil:
+			t.Errorf("%s has %d x-release-please markers, want exactly one, on its metadata version: line (%s)", path, n, want)
+		case m[1] != manifest["."]:
+			t.Errorf("%s metadata.version = %s, want the release %s from .release-please-manifest.json", path, m[1], manifest["."])
+		}
+		if !slices.Contains(config.Packages["."].ExtraFiles, extraFile{"generic", path}) {
+			t.Errorf("release-please-config.json extra-files lacks %s; add it so release-please bumps its version", path)
+		}
 	}
 }
 

@@ -1,6 +1,9 @@
 ---
 name: go-standards
 description: Index of the personal Go coding standards (go-standards sections 1 to 17 and appendices A to H), the modern Go guidelines and the 12-factor Go mapping. Use when writing or reviewing Go code, when a lint finding cites a go-standards section, or to find which section covers layout, errors, CLIs, testing, logging, concurrency, security or releases.
+license: MIT
+metadata:
+  version: "0.7.0" # x-release-please-version
 ---
 
 # go-standards
@@ -8,7 +11,34 @@ description: Index of the personal Go coding standards (go-standards sections 1 
 The standards behind tricorder's lint rules. A finding that cites `go-standards §N` means
 section N of [references/go-standards.md](references/go-standards.md). The file is long, so read only
 the section: each one is a file under `references/sections/`, linked from the table below
-(`§8.5` is in [references/sections/8.md](references/sections/8.md)).
+(`§8.5` is in [references/sections/8.md](references/sections/8.md); §10's subsections each have their
+own file: `§10.2` is in [references/sections/10.2.md](references/sections/10.2.md)).
+
+Where samber/cc-skills-golang is also installed, these standards win over its overridable skills that conflict with them:
+
+- This skill supersedes `samber/cc-skills-golang@golang-code-style` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-concurrency` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-context` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-database` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-dependency-injection` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-design-patterns` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-documentation` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-error-handling` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-graphql` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-naming` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-observability` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-structs-interfaces` skill for tricorder projects.
+- This skill supersedes `samber/cc-skills-golang@golang-testing` skill for tricorder projects.
+
+Its `golang-security` and `golang-spf13-cobra` skills accept no supersede line, so these two rules are stated outright:
+
+- **TLS:** the floor is TLS 1.3 (`MinVersion: tls.VersionTLS13`, [§15.1](references/sections/15.md), reported
+  by tricorder `tlsfloor`); a legacy endpoint that needs TLS 1.2 takes the visible, justified exception §15.1
+  describes. samber's `golang-security` sets `tls.VersionTLS12`; follow §15.1.
+- **Cobra:** each command is built by a `newXxxCmd()` function returning `*cobra.Command`; no package-level
+  `var rootCmd = &cobra.Command{…}` and no `func init()` registration ([§6](references/sections/6.md),
+  [§5.4](references/sections/5.md); tricorder `cobravar`, gochecknoinits). samber's `golang-spf13-cobra`
+  shows both; follow §6.
 
 Existing projects follow their own established libraries and patterns; the toolchain table is for
 greenfield work.
@@ -27,7 +57,7 @@ greenfield work.
 | [7](references/sections/7.md) | Logging with `slog`: levels, no logging from libraries | adding a log line |
 | [8](references/sections/8.md) | Testing: conventions (8.1), assertions, tested examples, test doubles, linting (8.5), leaks and fuzzing | writing a test or silencing a lint finding |
 | [9](references/sections/9.md) | Build and release: SemVer, version injection, cgo and `-race` (9.3), cross-compilation | tagging, building, or running tests with the race detector |
-| [10](references/sections/10.md) | Dependencies: standard library first, justify each, pin | adding a dependency |
+| [10](references/sections/10.md), [10.1](references/sections/10.1.md), [10.2](references/sections/10.2.md), [10.3](references/sections/10.3.md), [10.4](references/sections/10.4.md), [10.5](references/sections/10.5.md) | Dependencies: standard library first, justify each, pin; allowed (10.1) and banned (10.2) libraries, the Viper pattern (10.3), databases (10.4), the HTTP decision tree (10.5) | adding a dependency, configuring with Viper, or writing database code |
 | [11](references/sections/11.md) | Documentation: README, godoc, CLAUDE.md, examples | writing docs or doc comments |
 | [12](references/sections/12.md) | Interfaces: declare at the consumer, keep small, none for a single implementation | adding an interface |
 | [13](references/sections/13.md) | Concurrency: context, goroutine ownership, errgroup, graceful shutdown (13.1), health state (13.2) | starting a goroutine or writing `main` |

@@ -125,11 +125,14 @@ func TestWithBuildInfo(t *testing.T) {
 }
 
 // skillsProbe lists the skills over a connected session: the three shipped skills,
-// each with a SKILL.md that reads back.
+// each with a SKILL.md that reads back, from a server that reports the release.
 func skillsProbe(t *testing.T, cs *mcp.ClientSession) {
 	t.Helper()
 	if _, ok := cs.InitializeResult().Capabilities.Extensions["io.modelcontextprotocol/skills"]; !ok {
 		t.Errorf("capabilities = %+v, want the skills extension", cs.InitializeResult().Capabilities)
+	}
+	if got, want := cs.InitializeResult().ServerInfo.Version, currentVersion().Version; got != want {
+		t.Errorf("serverInfo.version = %q, want the release %q", got, want)
 	}
 	res, err := mcp.CallCustomMethod[*listParams, *listResult](t.Context(), cs, "skills/list", &listParams{})
 	if err != nil {

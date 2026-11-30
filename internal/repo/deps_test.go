@@ -12,7 +12,7 @@ var codeSpan = regexp.MustCompile("`([^`]+)`")
 
 // TestBannedTableCoversDepguard checks that every pkg: of a depguard deny list
 // in config/golangci.yml has a row in the Banned libraries table of
-// go-standards §10, and every row not marked planned has a pkg:, so the table
+// go-standards §10.2, and every row not marked planned has a pkg:, so the table
 // and the config cannot drift.
 func TestBannedTableCoversDepguard(t *testing.T) {
 	var cfg struct {
@@ -58,9 +58,9 @@ func TestBannedTableCoversDepguard(t *testing.T) {
 // its row is marked planned.
 func bannedLibraries(t *testing.T, doc string) map[string]bool {
 	t.Helper()
-	_, table, ok := strings.Cut(doc, "**Banned libraries.**")
+	_, table, ok := strings.Cut(doc, "\n### 10.2 Banned libraries\n")
 	if !ok {
-		t.Fatalf("%s has no **Banned libraries.** table", standardsDoc)
+		t.Fatalf("%s has no ### 10.2 Banned libraries heading", standardsDoc)
 	}
 	banned := map[string]bool{}
 	inTable := false

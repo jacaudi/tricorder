@@ -145,10 +145,20 @@ func splitIsCurrent(t *testing.T, want map[string]string, dir string) bool {
 // sectionHeading matches a numbered section or an appendix of go-standards.
 var sectionHeading = regexp.MustCompile(`^## (?:(\d+)\.|Appendix ([A-Z]):)`)
 
+// subsectionHeading matches a numbered ### heading of go-standards: ### 10.3 → 10.3, 10.
+var subsectionHeading = regexp.MustCompile(`^### ((\d+)\.\d+) `)
+
+// splitSections are the sections whose ### <n>.<m> subsections each get a file, as the
+// Agent Skills spec, references/, says: "Keep individual reference files focused. Agents
+// load these on demand, so smaller files mean less use of context".
+var splitSections = []string{"10"}
+
 // standardsSections cuts the standards into one file per ## heading outside code
 // fences, each running to the next # or ## heading: <n>.md for section n,
 // appendix-<x>.md for an appendix, and the heading's words joined by hyphens
-// otherwise. The text before the first ## heading and under a # heading is not in any.
+// otherwise. A section of splitSections also ends at its first ### <n>.<m> heading,
+// and each subsection is <n>.<m>.md, running to the next #, ## or ### <n>.<m> heading.
+// The text before the first ## heading and under a # heading is not in any.
 // A #anchor link to another file's heading is rewritten to that file (sectionLinks).
 func standardsSections(doc string) map[string]string {
 	files := map[string]string{}
@@ -157,18 +167,23 @@ func standardsSections(doc string) map[string]string {
 	fenced := false
 	for line := range strings.Lines(doc) {
 		heading, isSection := strings.CutPrefix(line, "## ")
+		sub := subsectionHeading.FindStringSubmatch(line)
+		isSplit := len(sub) > 2 && slices.Contains(splitSections, sub[2])
 		switch {
 		case strings.HasPrefix(line, "```"):
 			fenced = !fenced
 		case fenced:
-		case isSection, strings.HasPrefix(line, "# "):
+		case isSection, isSplit, strings.HasPrefix(line, "# "):
 			if name != "" {
 				files[name] = text.String()
 			}
 			text.Reset()
 			name = ""
-			if isSection {
+			switch {
+			case isSection:
 				name = sectionFile(line, heading)
+			case isSplit:
+				name = sub[1] + ".md"
 			}
 		}
 		text.WriteString(line)
@@ -230,10 +245,12 @@ func sectionFile(line, heading string) string {
 var heading = regexp.MustCompile(`^#{1,6} +(.*?)\s*$`)
 
 // headingSlugs returns the GitHub anchors of text's headings outside code fences,
-// in order: the heading lowercased, without punctuation, spaces made hyphens.
-// shortcut: a repeated heading's -1 suffix is not modelled; add it if a link needs it.
+// in order: the heading lowercased, without punctuation, spaces made hyphens, and a
+// slug already taken suffixed -1, -2, … as github-slugger does (index.js:36-44 at
+// 3461c4350868329c8530904d170358bca1d31448): ## A, ## A, ## A-1 → a, a-1, a-1-1.
 func headingSlugs(text string) []string {
 	var slugs []string
+	occurrences := map[string]int{}
 	fenced := false
 	for line := range strings.Lines(text) {
 		if strings.HasPrefix(line, "```") {
@@ -249,6 +266,12 @@ func headingSlugs(text string) []string {
 				}
 				return -1
 			}, strings.ToLower(m[1]))
+			original := slug
+			for _, taken := occurrences[slug]; taken; _, taken = occurrences[slug] {
+				occurrences[original]++
+				slug = fmt.Sprintf("%s-%d", original, occurrences[original])
+			}
+			occurrences[slug] = 0
 			slugs = append(slugs, slug)
 		}
 	}
@@ -278,15 +301,38 @@ func ruleRows(doc string) map[string]string {
 func TestStandardsSections(t *testing.T) {
 	doc := "# Title\n\nIntro.\n\n---\n\n## My Toolchain Preferences\n\nPick [A](#appendix-a-iota-enum-reference), [C](#81-conventions).\n\n" +
 		"## 8. Testing\n\n### 8.1 Conventions\n\n```markdown\n# not a title\n## not a section\n```\n\n" +
+		"## 10. Dependencies\n\nSee [B](#102-banned).\n\n### 10.1 Allowed\n\nKey.\n\n### 10.2 Banned\n\nKey in [§10.1](#101-allowed); [§10](#10-dependencies).\n\n" +
 		"# Appendices\n\nThese.\n\n## Appendix A: Iota Enum Reference\n\nEnum.\n"
 	got := standardsSections(doc)
 	want := map[string]string{
 		"my-toolchain-preferences.md": "## My Toolchain Preferences\n\nPick [A](appendix-a.md), [C](8.md#81-conventions).\n\n",
 		"8.md":                        "## 8. Testing\n\n### 8.1 Conventions\n\n```markdown\n# not a title\n## not a section\n```\n\n",
+		"10.md":                       "## 10. Dependencies\n\nSee [B](10.2.md).\n\n",
+		"10.1.md":                     "### 10.1 Allowed\n\nKey.\n\n",
+		"10.2.md":                     "### 10.2 Banned\n\nKey in [§10.1](10.1.md); [§10](10.md).\n\n",
 		"appendix-a.md":               "## Appendix A: Iota Enum Reference\n\nEnum.\n",
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("standardsSections() = %q, want %q", got, want)
+	}
+}
+
+func TestHeadingSlugs(t *testing.T) {
+	tests := []struct {
+		name, text string
+		want       []string
+	}{
+		{"plain", "# Go Standards\n\n## 8.1 Conventions: `go test`\n", []string{"go-standards", "81-conventions-go-test"}},
+		{"repeated", "## A\n\n## A\n", []string{"a", "a-1"}},
+		{"literal-collision", "## A\n## A\n## A-1\n## A\n", []string{"a", "a-1", "a-1-1", "a-2"}},
+		{"fenced", "## A\n```markdown\n## A\n```\n## A\n", []string{"a", "a-1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := headingSlugs(tt.text); !slices.Equal(got, tt.want) {
+				t.Errorf("headingSlugs(%q) = %q, want %q", tt.text, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -407,6 +453,7 @@ func TestMarkdownLinksResolve(t *testing.T) {
 		dir := filepath.Dir(name)
 		if rest, ok := strings.CutPrefix(name, skillsDir+"/"); ok {
 			// Agent Skills spec, "File references": "use relative paths from the skill root".
+			// MCP ext-skills, "Relative References": "A client resolves a relative reference against the skill's root".
 			// GitHub resolves from the file's own directory, so such a link may render broken there.
 			skill, _, _ := strings.Cut(rest, "/")
 			dir = skillsDir + "/" + skill
