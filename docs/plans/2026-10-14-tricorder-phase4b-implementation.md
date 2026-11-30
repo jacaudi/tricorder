@@ -1,4 +1,4 @@
-# go-tricorder Phase 4, slice 4b: the remaining idioms and the Phase 1 forms — Implementation Plan
+# tricorder Phase 4, slice 4b: the remaining idioms and the Phase 1 forms — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
@@ -28,7 +28,7 @@ analyzers (`cmpor`, `oncefunc`, `sortedkeys`). It also writes the RULES.md rows,
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.53.1, jq.
 
-**Spec:** docs/designs/2026-10-14-go-tricorder-phase4-design.md
+**Spec:** docs/designs/2026-10-14-tricorder-phase4-design.md
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
 > 2. `superpowers:subagent-driven-development` — one builder per task (batched where SDD says so), a fresh critic per task
@@ -55,7 +55,7 @@ analyzers (`cmpor`, `oncefunc`, `sortedkeys`). It also writes the RULES.md rows,
 >   it could not verify; (2) vet the branch against KISS, DRY, SOLID, YAGNI and Patchbay with the
 >   `ponytail:ponytail` skill loaded, with a verdict per principle.
 > - At the handoff, show jacaudi the D72 text diff: run
->   `rtk proxy git -C ~/src/github/go-tricorder diff main...feat/go-tricorder-phase4b -- docs/proposed`
+>   `rtk proxy git -C ~/src/github/tricorder diff main...feat/tricorder-phase4b -- docs/proposed`
 >   before the merge.
 
 **Run contract:** (verbatim from the design, §14, with `<x>` = `b`; approved by jacaudi 2026-10-14)
@@ -64,7 +64,7 @@ analyzers (`cmpor`, `oncefunc`, `sortedkeys`). It also writes the RULES.md rows,
 - **Remote / forge:** none (`git remote get-url origin` prints "No such remote 'origin'"), so there is no push and no PR.
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot for option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase4b` at `.worktrees/feat/go-tricorder-phase4b`.
+- **Branch / worktree:** `feat/tricorder-phase4b` at `.worktrees/feat/tricorder-phase4b`.
 - **Sanctioned test command:** `task ci`.
 - **Sanctioned environment:** host toolchain (Go 1.27.2, task 3.53.1, git 2.50.1). There is no `.devcontainer/`.
 - **New dependencies:** none.
@@ -77,11 +77,11 @@ analyzers (`cmpor`, `oncefunc`, `sortedkeys`). It also writes the RULES.md rows,
 
 These apply to every task. The per-task briefs repeat none of them, so read this section first.
 
-- **Worktree.** `WT` is `~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b`.
+- **Worktree.** `WT` is `~/src/github/tricorder/.worktrees/feat/tricorder-phase4b`.
   - Every relative path in this plan is relative to `$WT`.
   - When you create or edit a file with an editing tool, give it the absolute path under `$WT`.
   - Write only inside `$WT`. The one exception is the scratch directory
-    `/tmp/go-tricorder-phase4b/`, for the churn script, the churn copies and reports, and
+    `/tmp/tricorder-phase4b/`, for the churn script, the churn copies and reports, and
     the fresh lint caches.
 - **How every shell command is written.** Your shell does not start in `$WT`, and shell state
   (the directory, variables) does not survive between separate commands.
@@ -150,19 +150,19 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 - **Done.** Every task ends with `task ci` passing: `fmt:check`, `tidy:check`, `lint`, `vuln`,
   `test`, `floor:check` and `e2e`. Tasks 1–6 also run the self-lint once more on a fresh cache,
   and so does a fix round that changes Go code:
-  `rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"`,
+  `rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"`,
   which must print `0 issues.`. Each block that runs it starts with
-  `rtk proxy mkdir -p /tmp/go-tricorder-phase4b`, so the cache directory can always be made.
+  `rtk proxy mkdir -p /tmp/tricorder-phase4b`, so the cache directory can always be made.
 - **Churn (design D58, D149, §10.2).** The run contract's "session scratchpad" for this run is the
-  fixed directory `/tmp/go-tricorder-phase4b/`, because a builder has no access to
+  fixed directory `/tmp/tricorder-phase4b/`, because a builder has no access to
   the planning session's scratchpad path.
-  - Churn is measured only with `/tmp/go-tricorder-phase4b/churn.sh`, whose content is
+  - Churn is measured only with `/tmp/tricorder-phase4b/churn.sh`, whose content is
     below. Before each use, write the file with an editing tool (overwrite if present); it is the
     same file every time.
   - It takes the worktree, a report directory and one or more rules, and prints one line per
     corpus: `<corpus> total=<n> <rule>=<n> …`.
   - It lints `git archive` copies at pinned commits, made under
-    `/tmp/go-tricorder-phase4b/corpora/` on first use, so the corpus repos are only ever read.
+    `/tmp/tricorder-phase4b/corpora/` on first use, so the corpus repos are only ever read.
   - Compare only the per-rule counts with the task's `Expected:`, never the totals.
   - Run one churn at a time: two runs with the same report directory clobber each other.
 
@@ -171,13 +171,13 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 # churn.sh WT OUT RULE [RULE...] prints, for each Phase 4 churn corpus (design D58,
 # D149), the total findings and the count of each named tricorder rule, linting a
 # read-only copy made with git archive at the pinned commit under
-# /tmp/go-tricorder-phase4b/corpora. OUT is a directory for the JSON
+# /tmp/tricorder-phase4b/corpora. OUT is a directory for the JSON
 # reports, so runs with different OUT directories do not clobber each other.
 set -euo pipefail
 wt=$1
 outdir=$2
 shift 2
-root=/tmp/go-tricorder-phase4b/corpora
+root=/tmp/tricorder-phase4b/corpora
 mkdir -p "$outdir" "$root"
 for spec in stormglass:github/stormglass:aef62c4 fleet-cli:gitlab/fleet-cli:b06d236 diyddns:github/diyddns:0d476ac; do
 	name=${spec%%:*}
@@ -213,8 +213,8 @@ done
   - A fresh dispatch of a task starts with this check. Run:
     ```bash
     # raw output
-    cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-    rtk proxy mkdir -p /tmp/go-tricorder-phase4b
+    cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+    rtk proxy mkdir -p /tmp/tricorder-phase4b
     rtk proxy git status --porcelain
     ```
     Expected: no output. If `git status` prints anything, report BLOCKED with that output. Never
@@ -259,7 +259,7 @@ done
 | `e2e/testdata/current/gated.go`, `gated_test.go`, `e2e/testdata/go118/` copies | 1–3 | The appended case for each fix, copied byte for byte (design §10.1) |
 | `e2e/testdata/current/<rule>.go`, `e2e/testdata/current/expected.txt` | 1–6 | The `current/` fixtures and golden lines |
 | `RULES.md` | 1–6 | TR rows and the §9.3 cells |
-| `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md`, `docs/designs/2026-10-14-go-tricorder-phase4-design.md` | 7 | Slice-4b text (design §11, §12) and the carried slice-4a notes |
+| `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-tricorder-design.md`, `docs/designs/2026-10-14-tricorder-phase4-design.md` | 7 | Slice-4b text (design §11, §12) and the carried slice-4a notes |
 
 ## Plan-level rulings
 
@@ -343,7 +343,7 @@ a rewrite that changes behaviour), except the three marked **widening**: R2, R4 
     instantiation or with only some of its type arguments (`g2[int]`, which `new` cannot infer), so `newval` never suggests `new(g)` for a generic `g`. `cmpor` folds
     (`x := cmp.Or(a, …)`) only when `a` contains no call or every fallback is a constant: the
     spec leaves a variable read unordered against a call (D143's provable standard).
-15. **Plan file name.** This plan is `docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`;
+15. **Plan file name.** This plan is `docs/plans/2026-10-14-tricorder-phase4b-implementation.md`;
     Task 7's roadmap text links it by that name.
 
 ## Review Focus
@@ -503,7 +503,7 @@ func sprintf(format string, args ...any) string { return fmt.Sprintf(format, arg
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./analyzers/sprintfbytes
 ```
 Expected: `--- FAIL: TestSprintfbytes` and `FAIL	github.com/jacaudi/tricorder/analyzers/sprintfbytes`; the failures are 8 diagnostic mismatches (missing spread diagnostics and the old form-2 message).
@@ -562,7 +562,7 @@ func sprintCall(pass *analysis.Pass, e ast.Expr) (string, bool) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./analyzers/sprintfbytes
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/sprintfbytes` (one line per package).
@@ -686,7 +686,7 @@ func renderAll(format string, args []any) []byte {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task go:gcl:build
 rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 rtk proxy git diff --unified=0 e2e/testdata/upstream/expected.txt
@@ -700,7 +700,7 @@ Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then no diff output, then `22
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -708,9 +708,9 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy mkdir -p /tmp/go-tricorder-phase4b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy mkdir -p /tmp/tricorder-phase4b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.`
 
@@ -719,8 +719,8 @@ Expected: `0 issues.`
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy bash /tmp/go-tricorder-phase4b/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b /tmp/go-tricorder-phase4b/churn-out sprintfbytes
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy bash /tmp/tricorder-phase4b/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b /tmp/tricorder-phase4b/churn-out sprintfbytes
 ```
 Expected: `stormglass … sprintfbytes=0`, `fleet-cli … sprintfbytes=0`, `diyddns … sprintfbytes=0` (design §4.2: delta 0/0/0; main is also 0/0/0).
 
@@ -729,7 +729,7 @@ Expected: `stormglass … sprintfbytes=0`, `fleet-cli … sprintfbytes=0`, `diyd
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy git add RULES.md analyzers/sprintfbytes analyzers/sprintfbytes/sprintfbytes.go e2e/testdata/current/expected.txt e2e/testdata/current/gated.go e2e/testdata/go118/gated.go
 rtk proxy git commit -m "fix(sprintfbytes): report spread calls and name the nil result of form 2" -m "Phase 4 design §7.1, D141: a fmt.Sprint* call with a spread final argument (fmt.Sprintf(format, args...)) is reported like any other call, in both forms; fmt.Append, Appendf and Appendln take the same ...any, so the suggested call compiles unchanged. Only the call.Ellipsis skip in sprintCall goes; the go1.19 gate, the Write skip (D34) and the qualified-call rule (D106) are unchanged, and a named variadic wrapper is still not reported. Form 2's message now says that Append*(nil, ...) returns nil, not an empty slice, when the output is empty, the one way it differs from []byte(fmt.Sprint*(...)); form 1 is identical and its message is unchanged." -m "RULES.md: GS-63 becomes ENFORCED, and TR-sprintfbytes cites D141 and Phase 4 design §7.1. The current/ fixture appends a spread case at the end of gated.go (sprintfbytes: gated.go:15), copied byte for byte to go118/. The upstream golden stays at 223 lines. Churn delta against main: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -991,7 +991,7 @@ func BenchmarkRenderTotal(b *testing.B) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./analyzers/benchloop
 ```
 Expected: `--- FAIL: TestBenchloop` and `FAIL	github.com/jacaudi/tricorder/analyzers/benchloop`; exactly the 5 new positives fail as missing diagnostics.
@@ -1096,7 +1096,7 @@ func mentionsBN(pass *analysis.Pass, b types.Object, nodes ...ast.Node) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./analyzers/benchloop
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/benchloop` (one line per package).
@@ -1181,7 +1181,7 @@ versionvars: cmd/tool/main.go:3
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task go:gcl:build
 rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 rtk proxy git diff --unified=0 e2e/testdata/upstream/expected.txt
@@ -1195,7 +1195,7 @@ Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then no diff output, then `22
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -1203,9 +1203,9 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy mkdir -p /tmp/go-tricorder-phase4b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy mkdir -p /tmp/tricorder-phase4b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.`
 
@@ -1214,8 +1214,8 @@ Expected: `0 issues.`
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy bash /tmp/go-tricorder-phase4b/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b /tmp/go-tricorder-phase4b/churn-out benchloop
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy bash /tmp/tricorder-phase4b/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b /tmp/tricorder-phase4b/churn-out benchloop
 ```
 Expected: `stormglass … benchloop=0`, `fleet-cli … benchloop=0`, `diyddns … benchloop=0` (design §4.2: delta 0/0/0).
 
@@ -1224,7 +1224,7 @@ Expected: `stormglass … benchloop=0`, `fleet-cli … benchloop=0`, `diyddns �
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy git add RULES.md analyzers/benchloop analyzers/benchloop/benchloop.go e2e/testdata/current/expected.txt e2e/testdata/current/gated_test.go e2e/testdata/go118/gated_test.go
 rtk proxy git commit -m "fix(benchloop): allow b.N after the loop unless it bounds another loop" -m "Phase 4 design §7.2, D142: condition 2, \"b.N appears exactly once in the whole benchmark function\", is replaced by three parts, searched through function literals too. 2a: the loop's own header b.N is the only b.N inside the loop (under b.Loop it is 0 there). 2b: no b.N appears before the loop (before the first Loop call it is not the iteration count, so setup sized by it changes meaning). 2c: a b.N after the loop is not in the init, condition or post of a for statement or the expression of a range statement (Loop stops the timer when it returns false, so that loop would run unmeasured). Any other b.N after the loop is allowed: once Loop returns false, b.N holds the total iteration count (go doc testing.B.Loop; a probe printed before=1 inside=0 after=2000). Conditions 1, 3, 4 and 5 and the message are unchanged." -m "BenchmarkReportsN flips from not reported to reported. New fixtures cover b.ReportMetric and b.Cleanup after the loop, n := b.N and a b.N in a later loop's body (reported), and b.N before the loop (also in a deferred literal), inside the body or a literal in it, and in a later loop's init, condition, post or range expression, also inside a literal (not reported)." -m "RULES.md: GS-83 stays PARTIAL with Phase — and names both declined shapes; TR-benchloop cites D142 and Phase 4 design §7.2. The current/ fixture appends a benchmark whose b.N loop is followed by _ = b.N at the end of gated_test.go (benchloop: gated_test.go:12), copied byte for byte to go118/. The upstream golden stays at 223 lines. Churn delta against main: stormglass 0, fleet-cli 0, diyddns 0." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -2434,7 +2434,7 @@ func f() {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./internal/objident ./analyzers/newval ./analyzers/clearloop
 ```
 Expected: `internal/objident/objident_test.go:…: undefined: PredeclaredAt` and `FAIL	github.com/jacaudi/tricorder/internal/objident [build failed]`; `--- FAIL: TestNewval` and `FAIL	github.com/jacaudi/tricorder/analyzers/newval`; `ok  	github.com/jacaudi/tricorder/analyzers/clearloop` (its tests are unchanged; Step 3 only moves its shadowed-`clear` check onto the new helper).
@@ -3042,7 +3042,7 @@ func PredeclaredAt(sc *types.Scope, pos token.Pos, name string) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./internal/objident ./analyzers/newval ./analyzers/clearloop
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/internal/objident`, `ok  	github.com/jacaudi/tricorder/analyzers/newval`, `ok  	github.com/jacaudi/tricorder/analyzers/clearloop` (one line per package).
@@ -3182,7 +3182,7 @@ func label(n int) *string {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task go:gcl:build
 rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 rtk proxy git diff --unified=0 e2e/testdata/upstream/expected.txt
@@ -3196,7 +3196,7 @@ Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then no diff output, then `22
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -3204,9 +3204,9 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy mkdir -p /tmp/go-tricorder-phase4b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy mkdir -p /tmp/tricorder-phase4b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.`
 
@@ -3215,8 +3215,8 @@ Expected: `0 issues.`
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy bash /tmp/go-tricorder-phase4b/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b /tmp/go-tricorder-phase4b/churn-out newval
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy bash /tmp/tricorder-phase4b/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b /tmp/tricorder-phase4b/churn-out newval
 ```
 Expected: `stormglass … newval=0`, `fleet-cli … newval=4`, `diyddns … newval=9` (design §4.2: delta 0/+1/+1 over main's 0/3/8; the new sites are fleet-cli `internal/expiry/expiry_test.go:136` and diyddns `internal/server/feed/snapshot.go:65`).
 
@@ -3225,7 +3225,7 @@ Expected: `stormglass … newval=0`, `fleet-cli … newval=4`, `diyddns … newv
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy git add RULES.md analyzers/clearloop/clearloop.go analyzers/newval analyzers/newval/doc.go analyzers/newval/newval.go e2e/testdata/current/expected.txt e2e/testdata/current/gated.go e2e/testdata/go118/gated.go internal/objident internal/objident/objident.go internal/objident/objident_test.go
 rtk proxy git commit -m "feat(newval): report non-constant initializers whose &x is in the next statement" -m "Phase 4 design §7.3, D143. Declarations: x := e, var x = e and, for a non-constant e of exactly x's type whose top level is a call, identifier, selector, index or instantiation, dereference, type assertion or slice expression, and which is not nil or a generic function left to type inference, var x T = e (a comparison or shift could be untyped, so new(e) would not be *T; new(g) of a generic g, or new(g[int]) of a g with two type parameters, does not compile, probed). newval's own ownType helper holds this test. Composite-literal and &T{...} initializers and var x T = <constant> are not reported. The constant path is unchanged and now covers var x = <constant>, at any distance; a var declaration never gets the fix (D132)." -m "A non-constant e is reported only under condition 6. (a) The &x is in the very next statement S2 of the same block, which is an expression statement, a return, an = or := assignment to plain identifiers, or a var declaration. (b) S2 reaches the &x only through call arguments, composite-literal elements, key-value values, &T{} and parentheses. (c) A call-free e (conversions, len and cap allowed) tolerates variable reads in S2 but no other call or receive. (d) An e with a call or receive tolerates only constants, types, nil and package-level functions elsewhere in S2, so a method callee (a receiver read), a function variable, a builtin or any variable read rejects it. No call on the path may be a builtin: unsafe.Sizeof(new(*p)) never evaluates *p, so x := *p; return unsafe.Sizeof(&x) would lose its nil-pointer panic (probed). In the message only, an initializer over 80 characters or spanning lines is shown as new(...)." -m "objident.PredeclaredAt single-sources the \"predeclared name is the builtin at pos\" lookup that newval (new) and clearloop (clear) each carried; clearloop now calls it, unchanged in behaviour. It takes the innermost scope at pos, which newval already holds for its identifier checks, and a nil scope finds nothing ((*types.Scope).LookupParent is nil-safe)." -m "RULES.md: TR-newval's Rule cell is rewritten and cites D143 and Phase 4 design §7.3; GS-86 and EG-D2 stay PARTIAL with Phase unscheduled, missing composite-literal initializers and var x T; &x. The current/ fixture appends s := fmt.Sprint(n); return &s at the end of gated.go (newval: gated.go:20), copied byte for byte to go118/. The upstream golden stays at 223 lines. Churn delta against main: stormglass 0, fleet-cli +1 (internal/expiry/expiry_test.go:136), diyddns +1 (internal/server/feed/snapshot.go:65), both true positives." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -4168,7 +4168,7 @@ func param(cmp int) int {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./internal/exprident ./internal/objident ./analyzers/newval ./analyzers/cmpor
 ```
 Expected: `undefined: OwnType` and `undefined: CallFree` (`internal/exprident`), `undefined: PackageAt` (`internal/objident`), `no non-test Go files` (for `analyzers/cmpor`), and three `[build failed]` lines; `ok  	github.com/jacaudi/tricorder/analyzers/newval`.
@@ -4745,7 +4745,7 @@ package cmpor
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./internal/exprident ./internal/objident ./analyzers/newval ./analyzers/cmpor
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/internal/exprident`, `ok  	github.com/jacaudi/tricorder/internal/objident`, `ok  	github.com/jacaudi/tricorder/analyzers/newval`, `ok  	github.com/jacaudi/tricorder/analyzers/cmpor` (one line per package).
@@ -4877,7 +4877,7 @@ with
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task go:gcl:build
 rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 rtk proxy git diff --unified=0 e2e/testdata/upstream/expected.txt
@@ -4891,7 +4891,7 @@ Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then no diff output, then `22
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -4899,9 +4899,9 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy mkdir -p /tmp/go-tricorder-phase4b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy mkdir -p /tmp/tricorder-phase4b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.`
 
@@ -4910,8 +4910,8 @@ Expected: `0 issues.`
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy bash /tmp/go-tricorder-phase4b/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b /tmp/go-tricorder-phase4b/churn-out cmpor
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy bash /tmp/tricorder-phase4b/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b /tmp/tricorder-phase4b/churn-out cmpor
 ```
 Expected: `stormglass … cmpor=4`, `fleet-cli … cmpor=2`, `diyddns … cmpor=5` (design §4.2 says 4/2/4; plan ruling R2 explains diyddns `store/sessions.go:62`).
 
@@ -4920,7 +4920,7 @@ Expected: `stormglass … cmpor=4`, `fleet-cli … cmpor=2`, `diyddns … cmpor=
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy git add RULES.md analyzers/cmpor analyzers/cmpor/cmpor.go analyzers/cmpor/cmpor_test.go analyzers/cmpor/doc.go analyzers/newval/newval.go e2e/testdata/current/cmpor.go e2e/testdata/current/expected.txt internal/exprident internal/exprident/doc.go internal/exprident/exprident.go internal/exprident/exprident_test.go internal/objident internal/objident/doc.go internal/objident/objident.go internal/objident/objident_test.go tricorder.go
 rtk proxy git commit -m "feat(cmpor): report zero-value defaults that cmp.Or replaces" -m "Phase 4 design §6.1, D132, D134, D138: if x == <zero> { x = d }, with no init and no else and a body of exactly that one assignment, is reported at the if with x = cmp.Or(x, d), and a run of such ifs on the same x in one statement list is reported once, at the first, with every fallback in order. The zero is written as a literal of x's own type (\"\", 0, 0.0, 0x0, false) or is nil; a named constant, a conversion, and an interface compared with 0, false or \"\" (whose zero is nil, so cmp.Or would keep an interface holding 0) are not zeros. x is comparable, not error and not a type parameter, and is a local variable or parameter, or a field chain rooted in one that dereferences no pointer (exprident.Direct); a package-level or qualified variable is skipped, as is a local that a function literal captures or whose address, or a part's, is taken explicitly or implicitly (a pointer-receiver call), because cmp.Or writes x even when it is set and another goroutine may be reading it (probed with -race). d is a constant expression or a Direct reference other than x, of a type identical to x's; a float or complex x needs a constant d, because when x and a variable d are both zero the if leaves x as d, which may be -0.0, where cmp.Or returns +0.0 (probed). When the statement before the first if is x := a declaring x and a has a type of its own, the message folds it: x := cmp.Or(a, d), with a over 40 characters printed as an ellipsis; a constant, comparison or shift initializer is not folded, since cmp.Or infers its type from its arguments (cmp.Or(0, 2.0) is a float64, cmp.Or(1<<s, 'a') a rune; probed). An initializer that runs a call or receive is folded only when every fallback is a constant: the spec leaves a variable read unordered against a call, so cmp.Or(f(), d) may read d before f writes it. Nothing is reported where cmp written at the if would not mean the standard library's cmp: a local cmp, or an import of another package named cmp." -m "Three helpers land with this first consumer. exprident.OwnType is newval's ownType moved unchanged (a non-constant, non-nil call, identifier, selector, index or instantiation, dereference, type assertion or slice expression that is not a generic function left to type inference), which newval now calls (DRY tier A: one rule, \"this expression's type does not come from its context\", in two places). exprident.CallFree is newval's callFree moved unchanged (no call, receive or function literal, other than conversions, len and cap): the spec's evaluation-order rule that newval's condition 6 and cmpor's fold both apply. objident.PackageAt reports whether a suggestion that writes a standard package name at a position means that package. All three have analysistest probes." -m "The current/ fixture adds cmpor.go:5. RULES.md gains TR-cmpor, and GS-77 becomes PARTIAL with Phase —. The upstream golden stays at 223. Churn: stormglass 4, fleet-cli 2, diyddns 5; the design expected 4/2/4, and the fifth, store/sessions.go:62, guards a field of a value parameter, which §6.1 condition 3 reports." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -5790,7 +5790,7 @@ func typeParams[TB testing.TB, F failNow, E errorf, A any](tb TB, f F, e E, a A)
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./internal/testident ./analyzers/oncefunc
 ```
 Expected: `internal/testident/testident_test.go:…: undefined: CanStop` with `FAIL	github.com/jacaudi/tricorder/internal/testident [build failed]`, and `no non-test Go files` with `[build failed]` (for `analyzers/oncefunc`).
@@ -6121,7 +6121,7 @@ func (c *checker) memoized(results *ast.FieldList, stmt ast.Stmt, lit ast.Expr, 
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./internal/testident ./analyzers/oncefunc
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/internal/testident`, `ok  	github.com/jacaudi/tricorder/analyzers/oncefunc` (one line per package).
@@ -6259,7 +6259,7 @@ with
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task go:gcl:build
 rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 rtk proxy git diff --unified=0 e2e/testdata/upstream/expected.txt
@@ -6273,7 +6273,7 @@ Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then no diff output, then `22
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -6281,9 +6281,9 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy mkdir -p /tmp/go-tricorder-phase4b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy mkdir -p /tmp/tricorder-phase4b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.`
 
@@ -6292,8 +6292,8 @@ Expected: `0 issues.`
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy bash /tmp/go-tricorder-phase4b/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b /tmp/go-tricorder-phase4b/churn-out oncefunc
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy bash /tmp/tricorder-phase4b/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b /tmp/tricorder-phase4b/churn-out oncefunc
 ```
 Expected: `stormglass … oncefunc=0`, `fleet-cli … oncefunc=0`, `diyddns … oncefunc=0` (design §4.2).
 
@@ -6302,7 +6302,7 @@ Expected: `stormglass … oncefunc=0`, `fleet-cli … oncefunc=0`, `diyddns … 
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy git add RULES.md analyzers/oncefunc analyzers/oncefunc/doc.go analyzers/oncefunc/oncefunc.go analyzers/oncefunc/oncefunc_test.go e2e/testdata/current/expected.txt e2e/testdata/current/oncefunc.go internal/testident internal/testident/doc.go internal/testident/testident.go internal/testident/testident_test.go tricorder.go
 rtk proxy git commit -m "feat(oncefunc): report a sync.Once that only guards one function" -m "Phase 4 design §6.2, D132, D134, D139: a wrapper with no parameters, no named results and one or two statements, whose first statement is once.Do(func() { ... }), is reported at the Do call. The wrapper is a package-level function without a receiver whose once is an unexported package-level variable, or a function literal that is assigned, declared or returned (not run at once, started or passed on) whose once is a local of the enclosing function. once is declared as var once sync.Once with no value, so never a field, a pointer, an embedded Once, a parameter (a Once passed in may already have run) or a := variable, and it is referenced nowhere else in the package. A second statement return v or return v, e asks for variables of the same kind, of exactly the corresponding result types, declared with no value and referenced only in the Do literal and that return. One statement suggests sync.OnceFunc, return v sync.OnceValue and return v, e sync.OnceValues, with the result types printed as written; the message names the one difference, that the Once functions re-panic on every call after a panic where Once.Do returns silently (probed). A literal that a loop or an enclosing function literal can evaluate more than once per once (or per result variable) is skipped: those closures share the one Once, where a sync.OnceFunc per evaluation would run the function once per closure (probed: 1 run against 3). A named function passed to Do, a method, three results, a bare return and an exported Once or result variable are ignored. Nothing is reported where sync written at the Do call would not mean the standard library's sync (objident.PackageAt). _test.go files are not checked (jacaudi's 2026-10-15 ruling after plan gate 2, superseding D151 for oncefunc): a test can stop inside a Do literal in ways no type shows, such as a closure that calls t.Skip, require.New(t) made outside the literal, or a suite's s.Require(). Elsewhere a Do literal that can call runtime.Goexit is skipped, because the Once functions turn it into panic(nil): one that calls runtime.Goexit, or in which any expression, a call result included, has a type that can stop a test (the new testident.CanStop: *testing.T, *testing.B, *testing.F, testing.TB, or an interface or type parameter whose method set has FailNow, SkipNow, Fatal or Skip, as require.TestingT and a type parameter constrained by testing.TB do). init, main in package main and a generic wrapper, which shares its Once across instantiations, are not replaceable by a package-level variable and are skipped too." -m "The current/ fixture adds oncefunc.go:12. RULES.md gains TR-oncefunc, noting that _test.go files and a Do literal that can stop a test are not reported, and that \"referenced nowhere else in the package\" sees test files only under golangci-lint's run.tests: true (the default and this repo's config), and GS-74 becomes PARTIAL with Phase —, missing the declined struct-field shape. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 0, diyddns 0, as the design expected." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -6883,7 +6883,7 @@ func localMaps(m map[string]int) []string {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./analyzers/sortedkeys
 ```
 Expected: `no non-test Go files` and `[build failed]` (for `analyzers/sortedkeys`).
@@ -7122,7 +7122,7 @@ func ascending(info *types.Info, e ast.Expr, s *types.Var) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy go test -count=1 ./analyzers/sortedkeys
 ```
 Expected: `ok  	github.com/jacaudi/tricorder/analyzers/sortedkeys` (one line per package).
@@ -7260,7 +7260,7 @@ with
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task go:gcl:build
 rtk proxy go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 rtk proxy git diff --unified=0 e2e/testdata/upstream/expected.txt
@@ -7274,7 +7274,7 @@ Expected: `ok  	github.com/jacaudi/tricorder/e2e`, then no diff output, then `22
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -7282,9 +7282,9 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Then run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy mkdir -p /tmp/go-tricorder-phase4b
-rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/go-tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy mkdir -p /tmp/tricorder-phase4b
+rtk proxy sh -c "GOLANGCI_LINT_CACHE=$(mktemp -d /tmp/tricorder-phase4b/lint-cache.XXXXXX) bin/custom-gcl run"
 ```
 Expected: `0 issues.`
 
@@ -7293,8 +7293,8 @@ Expected: `0 issues.`
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy bash /tmp/go-tricorder-phase4b/churn.sh ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b /tmp/go-tricorder-phase4b/churn-out sortedkeys
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy bash /tmp/tricorder-phase4b/churn.sh ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b /tmp/tricorder-phase4b/churn-out sortedkeys
 ```
 Expected: `stormglass … sortedkeys=0`, `fleet-cli … sortedkeys=2`, `diyddns … sortedkeys=0` (design §4.2; the fleet-cli sites are `internal/creds/pat.go:52` and `renew.go:81`, both `make` seeds).
 
@@ -7303,7 +7303,7 @@ Expected: `stormglass … sortedkeys=0`, `fleet-cli … sortedkeys=2`, `diyddns 
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy git add RULES.md analyzers/sortedkeys analyzers/sortedkeys/doc.go analyzers/sortedkeys/sortedkeys.go analyzers/sortedkeys/sortedkeys_test.go e2e/testdata/current/expected.txt e2e/testdata/current/sortedkeys.go tricorder.go
 rtk proxy git commit -m "feat(sortedkeys): report loops that collect map keys or values" -m "Phase 4 design §6.3, D132, D134, D140: for k := range m { s = append(s, k) }, or the value form for _, v := range m { s = append(s, v) }, over a map (not a type parameter), immediately preceded in the same statement list by a seed of s, is reported at the for keyword. Seeds are var s []K, s := []K(nil), s := make([]K, 0) and s := make([]K, 0, len(m)), with the length written as the literal 0 and m the same effect-free expression as the ranged map (exprident.Same); s's type is an unnamed slice whose element is identical to the loop variable's type. When the next statement is sort.Strings(s), sort.Ints(s), sort.Float64s(s), slices.Sort(s) or sort.Slice(s, func(i, j int) bool { return s[i] < s[j] }), the message suggests slices.Sorted(maps.Keys(m)); otherwise, including any other sort, slices.Collect. The value form says values and maps.Values. A make seed's message adds that the suggestion returns nil rather than an empty slice for an empty map (probed); float keys are reported, since slices.Sorted orders NaNs first as sort.Float64s does (probed). Ignored, each pinned by a fixture: []K{} seeds (D140), other lengths and capacities, a named constant length, var s = []K(nil), grouped var declarations, := seeds declaring more than one name, named slice types, element types that convert, extra or different body statements, both loop variables, for k, _ := range m, the = forms, a statement between the seed and the loop, slices and channels, a ranged map that names s (the rewrite would read s before declaring it), and a local slices or maps at the loop (objident.PackageAt)." -m "The current/ fixture adds sortedkeys.go:8. RULES.md gains TR-sortedkeys, and GS-79 becomes PARTIAL with Phase —, missing the declined []K{} seeds. The upstream golden stays at 223. Churn: stormglass 0, fleet-cli 2 (internal/creds/pat.go:52, renew.go:81, both make seeds sorted with sort.Strings), diyddns 0, as the design expected." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
@@ -7318,7 +7318,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 7: Slice-4b closing: local deltas, Phase 4 done, README and amendment notes (design §11, §12)
 
 **Files:**
-- Modify: `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md`, `docs/designs/2026-10-14-go-tricorder-phase4-design.md`, `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`
+- Modify: `README.md`, `docs/designs/2026-09-27-tricorder-design.md`, `docs/designs/2026-10-14-tricorder-phase4-design.md`, `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`
 
 Test note: documentation only, no behaviour. The proof is Step 2's checks and `task ci` (whose `docs` snippet tests and `floor:check` still pass).
 
@@ -7345,7 +7345,7 @@ Replacement 2 of 4. Replace
   also without a fix.
 - **`time.Tick` (Go 1.23).** Unreferenced tickers are only collected when the main module's
   `go.mod` says `go 1.23` or later.
-- **`new(expr)` (Go 1.26).** go-tricorder's `newval` reports `x := <constant>; ... &x` and
+- **`new(expr)` (Go 1.26).** tricorder's `newval` reports `x := <constant>; ... &x` and
   auto-fixes literal cases.
 ```
 
@@ -7356,7 +7356,7 @@ with
   empty.
 - **`time.Tick` (Go 1.23).** Unreferenced tickers are only collected when the main module's
   `go.mod` says `go 1.23` or later.
-- **`new(expr)` (Go 1.26).** go-tricorder's `newval` reports `x := <constant>; ... &x`, and
+- **`new(expr)` (Go 1.26).** tricorder's `newval` reports `x := <constant>; ... &x`, and
   `x := <value>` immediately followed by the one statement that takes `&x`. It auto-fixes literal
   cases only.
 ```
@@ -7427,7 +7427,7 @@ with
 
 ```markdown
   `appendclone`; their `modern-go-guidelines` local deltas.
-- **Slice 4b done** (`docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`): the
+- **Slice 4b done** (`docs/plans/2026-10-14-tricorder-phase4b-implementation.md`): the
   Phase 1 forms (`sprintfbytes` spread calls and the form-2 nil note, D141; `benchloop` with
   `b.N` after the loop, D142; `newval` non-constant initializers, D143); the analyzers `cmpor`,
   `oncefunc` and `sortedkeys`; `exprident.OwnType` and `CallFree`, `objident.PackageAt` and
@@ -7479,18 +7479,18 @@ Follow-ups (unscheduled):
 Replacement 1 of 1. Replace
 
 ```markdown
-The thirty-six tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
+The thirty-six tricorder rules are listed in `RULES.md` under "tricorder analyzers". golangci-lint
 reports all of them as the linter `tricorder`, with the rule ID as a message prefix:
 ```
 
 with
 
 ```markdown
-The thirty-nine tricorder rules are listed in `RULES.md` under "go-tricorder analyzers".
+The thirty-nine tricorder rules are listed in `RULES.md` under "tricorder analyzers".
 golangci-lint reports all of them as the linter `tricorder`, with the rule ID as a message prefix:
 ```
 
-4. In `docs/designs/2026-09-27-go-tricorder-design.md` (design §12: amendment notes on §6.7, §6.9 and §6.10), make these 3 replacements, in this order. Each "Replace" text appears exactly once in the file.
+4. In `docs/designs/2026-09-27-tricorder-design.md` (design §12: amendment notes on §6.7, §6.9 and §6.10), make these 3 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
 Replacement 1 of 3. Replace
 
@@ -7505,7 +7505,7 @@ with
 
 **Amended by Phase 4 D143:** a non-constant initializer whose `&x` is in the very next statement
 is now reported, so "never reported" above holds only outside condition 6, and `var x = e` and
-`var x T = e` are no longer ignored (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.3).
+`var x T = e` are no longer ignored (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.3).
 
 ### 6.8 `nogoinctor` (§13: no goroutines in library constructors; gate S2)
 ```
@@ -7523,7 +7523,7 @@ with
 
 **Amended by Phase 4 D142:** condition 2 is replaced by a three-part condition that allows a
 `b.N` after the loop unless it bounds another loop
-(`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.2).
+(`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.2).
 
 ### 6.10 `sprintfbytes` (modern Go 1.19: `fmt.Appendf`; D7, D32)
 ```
@@ -7544,11 +7544,11 @@ with
 
 **Amended by Phase 4 D141:** a call with a spread final argument (`args...`) is reported like
 any other, and form 2's message adds that `Append*(nil, …)` returns nil, not an empty slice,
-when the output is empty (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.1).
+when the output is empty (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.1).
 
 ```
 
-5. In `docs/designs/2026-10-14-go-tricorder-phase4-design.md` (amendment notes: the carried slice-4a note on §5.2's known false positives, D138's `sessions.go:62` miscount, and the plan-gate changes to §6.2 and §7.3), make these 4 replacements, in this order. Each "Replace" text appears exactly once in the file.
+5. In `docs/designs/2026-10-14-tricorder-phase4-design.md` (amendment notes: the carried slice-4a note on §5.2's known false positives, D138's `sessions.go:62` miscount, and the plan-gate changes to §6.2 and §7.3), make these 4 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
 Replacement 1 of 4. Replace
 
@@ -7628,7 +7628,7 @@ with
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy grep -c 'The thirty-nine tricorder rules' README.md
 rtk proxy sh -c "grep -cE '^\t\t[a-z]+\.Analyzer,$' tricorder.go"
 rtk proxy sh -c "grep -E '\| (GAP|PARTIAL) \| P4' RULES.md | cut -d'|' -f2"
@@ -7640,7 +7640,7 @@ Expected: `1`; then `39` (the README count matches `All()`); then no output (des
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 ```
 Expected: `task ci` exits 0, and its output contains no `task: Failed to run task` line.
@@ -7650,8 +7650,8 @@ Expected: `task ci` exits 0, and its output contains no `task: Failed to run tas
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy git add docs/proposed/modern-go-guidelines.md docs/roadmap.md README.md docs/designs/2026-09-27-go-tricorder-design.md docs/designs/2026-10-14-go-tricorder-phase4-design.md
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
+rtk proxy git add docs/proposed/modern-go-guidelines.md docs/roadmap.md README.md docs/designs/2026-09-27-tricorder-design.md docs/designs/2026-10-14-tricorder-phase4-design.md
 rtk proxy git commit -m "docs: slice-4b local deltas, Phase 4 done, README and amendment notes" -m "Phase 4 design §11 and §12: docs/proposed/modern-go-guidelines.md gains the three slice-4b local deltas (sync.OnceFunc, OnceValue and OnceValues; cmp.Or; slices.Collect and slices.Sorted with maps.Keys) and amends the b.Loop, fmt.Appendf and new(expr) bullets; the clear bullet now reads \"An array loop is not reported; write clear(a[:]).\" and the maps.DeleteFunc bullet is wrapped. The roadmap marks slice 4b and Phase 4 done (2026-10-15), replaces the stale Phase 1 forms bullet, and adds a Follow-ups (unscheduled) sub-list: clear(a[:]) for arrays; newval's composite-literal and var x T; &x forms; the two newval misses found in slice 4b (a keyed composite inside a non-constant initializer, and declarations in case and select bodies); D132's fix candidates; and objident.PackageAt for the five slice-4a rules that name slices, maps or bytes (sliceindex, minmaxloop, reverseloop, deletefunc, appendclone). The README counts thirty-nine rules, wrapped to 100 columns. The Phase 1 design's §6.7, §6.9 and §6.10 gain amendment notes for D143, D142 and D141, and the Phase 4 design's §5.2 known false positive gains a note that it also applies to for i := range s with s[i] in the condition, and to a call in the condition that mutates s; §6.1 notes that D138's skip list misfiles diyddns store/sessions.go:62 (a value parameter, reported per condition 3; churn 4/2/5) and the fold's call-order condition; §6.2 notes that oncefunc does not check _test.go files (jacaudi's 2026-10-15 ruling after plan gate 2, superseding D151 for oncefunc) and the runtime.Goexit, init, main and generic-wrapper ignores; §7.3 notes the generic-function exclusion. The oncefunc local delta notes that nothing is reported in _test.go files, nor for a Do literal that can stop a test, because the Once functions turn runtime.Goexit into a panic. No RULES.md row is left GAP or PARTIAL with Phase P4. No finding changes." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
@@ -7670,7 +7670,7 @@ handoff.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase4b
 rtk proxy task ci
 rtk proxy go test -count=1 ./analyzers/... ./internal/...
 rtk proxy go test -tags e2e -count=1 ./e2e
@@ -7701,4 +7701,4 @@ Each is recorded here with why it is not fixed in this slice; the slice handoff 
 | `oncefunc` still reports a non-test helper file whose `Do` literal stops a test through a closure or helper function defined outside the literal | Outside jacaudi's 2026-10-15 ruling (test files and test-stopping values); such helpers live in `_test.go` files almost always. Suppress with `//nolint:tricorder // oncefunc: <why>` |
 | `benchloop` misses a helper that reads `b.N` before the loop (R7) | §7.2 is lexical by design; detecting it needs interprocedural analysis |
 | Churn totals (not per-rule counts) vary by one or two between runs on diyddns | revive's `package-naming` and `epoch-naming` are nondeterministic; tricorder counts are stable, and only those are compared |
-| Slice-4a deferred minors not touched here (`~/src/github/go-tricorder/.superpowers/sdd/2026-10-14-go-tricorder-phase4a-implementation/final-review-ledger-items.md`: `Same`/`Pure` accept allocating conversions, doc wording in `exprident`/`stmtident`, the `deletefunc` map-root reassignment false positive) | The 4a final review triaged each as fine to carry; Task 3's `clearloop.go` edit only moves its shadowed-`clear` check onto `objident.PredeclaredAt` |
+| Slice-4a deferred minors not touched here (`~/src/github/tricorder/.superpowers/sdd/2026-10-14-tricorder-phase4a-implementation/final-review-ledger-items.md`: `Same`/`Pure` accept allocating conversions, doc wording in `exprident`/`stmtident`, the `deletefunc` map-root reassignment false positive) | The 4a final review triaged each as fine to carry; Task 3's `clearloop.go` edit only moves its shadowed-`clear` check onto `objident.PredeclaredAt` |

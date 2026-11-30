@@ -1,9 +1,9 @@
-# go-tricorder Phase 2: map the upstream catalogue — Design
+# tricorder Phase 2: map the upstream catalogue — Design
 
 **Date:** 2026-09-28
 **Status:** Revised after design gate 1 (`docs/research/phase2-design-gate-1.md`).
 Decisions D43–D55 were made with jacaudi in the brainstorming session; D56 is a controller ruling from the final integration review.
-**Builds on:** [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md), the
+**Builds on:** [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md), the
 Phase 1 design (D1–D42). Every Phase 1 decision stands; this design amends only D42(1) (D43).
 **Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 2 items 0–4.
 **Evidence:** [`docs/research/upstream-probe.md`](../research/upstream-probe.md) and its
@@ -54,7 +54,7 @@ and P6.
 | D45 | Golden format | One line per issue: `linter` or `linter/rule`, a space, then `path:line`. Lines are sorted byte-wise with duplicates kept and no message text. **Algorithm:** if `FromLinter` is in the allowlist (`revive, gocritic, staticcheck, gosec, tricorder, govet, modernize, perfsprint, iface`) and `Text` matches `^([A-Za-z0-9-]+): `, the rule is capture 1; otherwise the line is the bare linter name. staticcheck's `SA2002(related information): …` messages don't match, so they render as bare `staticcheck`. Paths are relative to the fixture module (D33). `-update` rewrites the file (go-standards §8.1) | jacaudi. It refines roadmap item 1's `linter file:line`: several linters are rule families, and a linter-only line can't prove which rule fired |
 | D46 | Status ↔ evidence invariant | `TestUpstreamStatusMatchesEvidence` (added in Task 3) parses `RULES.md`. It requires exactly 124 `UP-` rows and a Status cell that is exactly one of `ENFORCED`, `PARTIAL`, `GAP`, `DECLINED`, `NOT-STATIC`; anything else fails, `UNMAPPED` included. Each row needs a fixture directory `up<NNN>/`, and every `up*` directory needs a row (no orphans). ENFORCED and PARTIAL rows need ≥ 1 golden line under their directory; GAP, DECLINED and NOT-STATIC rows need 0. ENFORCED means every statically checkable clause is reported; clauses no static check can judge are noted, not counted | Catches a claim without evidence, evidence without a claim, and orphan fixtures. It **cannot** see a clause silently stop firing on an ENFORCED row (the row keeps other lines). The golden diff catches that, so any `-update` that removes a line under an ENFORCED row must re-status that row in the same commit (roadmap Maintenance, §8.3) |
 | D47 | Churn rule's fleet repo | `~/src/github/stormglass`, measured **read-only**: `bin/custom-gcl run -c <config>` in that repo, counting new findings against the previous config. The rule applies per setting: more than 20 new findings means its own commit | jacaudi. stormglass is a fleet-contract repo of about 800 `.go` files |
-| D48 | Settings enabled (batch A) | The settings in §7: 16 approved, minus the three `string-format` entries (D54), plus godot (D49) and the `pflag` extension of the flag ban. Each adds ≤ 13 findings on stormglass; together +31. go-tricorder: +0 | jacaudi ("enable all 16"). Each closes a proven clause and contradicts no decision. The flag ban uses its own depguard list, which also exempts `examples/` (D24), per the gate |
+| D48 | Settings enabled (batch A) | The settings in §7: 16 approved, minus the three `string-format` entries (D54), plus godot (D49) and the `pflag` extension of the flag ban. Each adds ≤ 13 findings on stormglass; together +31. tricorder: +0 | jacaudi ("enable all 16"). Each closes a proven clause and contradicts no decision. The flag ban uses its own depguard list, which also exempts `examples/` (D24), per the gate |
 | D49 | Churny settings (batch B) | `godot` ships with its **defaults** (declarations, period only; no `capital`) inside batch A: +13. `funcorder` is **declined**. The approved got/want commit was dropped by D54 | jacaudi. `capital: true` flagged sentences that start with an identifier, which Go doc convention allows (about 114 of 127 hits). `funcorder` is Uber-only and caught no bugs (+134) |
 | D50 | Conflicts and judgment calls (batch C) | DECLINED: UP-35 origin prefix (go-standards §4.4, Appendix B), UP-119 go-cmp (D23), UP-122 `give`/`want` (Uber-only, D5), UP-32 comment wrapping (C02). UP-120 → GAP P5. `gofumpt` and `gci` not added. revive `argument-limit` (UP-83) and forbidigo `context.Background` (UP-54) deferred to P3. The UP-121 ruling (enforce plus the Appendix F fix) is superseded by D54 | jacaudi ("accept all"). D5 precedence; `gci` duplicates goimports (C03); `gofumpt` would reformat code fleet-wide |
 | D51 | ruleguard | Not used, even where a probe rule was precise (UP-38, 42, 43, 44, 48). Those rows go to P3/P5 analyzers | D3 already rejected ruleguard (no version gates, dormant upstream). The probe also found it needs a lint-only dependency in every consumer, and a cache that ignores rule-file edits |
@@ -140,7 +140,7 @@ analysistest suites must still pass unchanged.
 
 ### 4.4 The D42 amendment in the Phase 1 design and the README
 
-Task 1 edits `docs/designs/2026-09-27-go-tricorder-design.md` in three places, each citing D43:
+Task 1 edits `docs/designs/2026-09-27-tricorder-design.md` in three places, each citing D43:
 - The D42 row, item (1).
 - §4's tree gains `internal/typeident/   named-type identity through aliases (D43)`.
 - §4.1's sentence becomes "Analyzers depend only on `x/tools`, `internal/gover`,
@@ -303,7 +303,7 @@ Settings that equal the linter's defaults are not written. All values were verif
 **Churn (Task 4 report re-measures it):**
 - stormglass: 439 → 470 (+31). godot 13, enforce-slice-style 9, epoch-naming 5,
   embeddedstructfieldcheck 2, import-alias-naming 2.
-- go-tricorder: +0.
+- tricorder: +0.
 
 No single setting exceeds 20, so batch A is one commit.
 
@@ -344,7 +344,7 @@ README does not enumerate linters.
 
 ## 9. Task sequence
 
-| # | Task | Kind | Churn (stormglass / go-tricorder) |
+| # | Task | Kind | Churn (stormglass / tricorder) |
 |---|---|---|---|
 | 1 | D43: `internal/typeident`, the five callers, the benchloop alias case, the Phase 1 design amendment, the README | refactor (A/B; benchloop change declared) | 0 / 0 |
 | 2 | `git mv docs/research/testdata/upstream e2e/testdata/upstream`; the `lintDir`/`copyModule`/`ruleLines` helpers; `TestUpstreamCatalogueMatchesExpected`; `expected.txt` by `-update` (163 lines); the `upstream-probe.md` header | new | — |
@@ -391,7 +391,7 @@ Copy verbatim into the Phase 2 plan header.
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot
   for option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase2` at `.worktrees/feat/go-tricorder-phase2`.
+- **Branch / worktree:** `feat/tricorder-phase2` at `.worktrees/feat/tricorder-phase2`.
 - **Sanctioned test command:** `task ci`.
 - **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.51.1, yq v4.53.2). There is no
   `.devcontainer/`.

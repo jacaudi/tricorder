@@ -1,7 +1,7 @@
 # Phase 3 probe: churn corpora, spikes and estimates
 
 **Date:** 2026-09-28 (brainstorming session for
-[`docs/designs/2026-09-28-go-tricorder-phase3-design.md`](../designs/2026-09-28-go-tricorder-phase3-design.md)).
+[`docs/designs/2026-09-28-tricorder-phase3-design.md`](../designs/2026-09-28-tricorder-phase3-design.md)).
 Everything here was measured read-only. No corpus repo was written to. The probe programs were
 throwaway and live only in the session scratchpad; this file records the method and the numbers.
 
@@ -10,7 +10,7 @@ throwaway and live only in the session scratchpad; this file records the method 
 Each corpus is linted as a copy (`rsync -a --exclude .git --exclude .worktrees --exclude node_modules`)
 with a fresh `GOLANGCI_LINT_CACHE`:
 `bin/custom-gcl run --output.json.path <out> --show-stats=false -c config/golangci.yml ./...`.
-The config was go-tricorder `main` at `946fb9e`.
+The config was tricorder `main` at `946fb9e`.
 
 | Corpus | Commit | Why chosen | Baseline findings |
 |---|---|---|---|
@@ -60,7 +60,7 @@ No corpus declares a `Secret` type.
 
 `linters.default: none`, revive with only `argument-limit`. Total (non-test in parentheses):
 
-| Arguments | stormglass | fleet-cli | diyddns | go-tricorder |
+| Arguments | stormglass | fleet-cli | diyddns | tricorder |
 |---|---|---|---|---|
 | `[3]` | 45 (36) | 53 (47) | 256 (169) | 4 |
 | `[4]` | 16 (15) | 26 (22) | 96 (59) | 1 |
@@ -82,7 +82,7 @@ message. UP-48 becomes the analyzer `testpanic` instead.
 
 A throwaway `go/parser` walker (no type information, so the numbers are estimates):
 
-| Rule | stormglass | fleet-cli | diyddns | go-tricorder |
+| Rule | stormglass | fleet-cli | diyddns | tricorder |
 |---|---|---|---|---|
 | `t.Fatal*`/`FailNow` in a loop outside `t.Run` (all) | 28 | 41 | 96 | 2 |
 | … of which `if err != nil { t.Fatal… }` (exempt, D69) | 11 | 12 | 63 | 2 |

@@ -155,7 +155,8 @@ func writeReferences(dir, cliVersion string, guidelines []guideline) error {
 		"is at least the version shown. Read a guideline's file for its details and before/after examples.\n\n")
 	files := map[string]string{}
 	for _, g := range guidelines {
-		fmt.Fprintf(&index, "- [%s](references/%s.md), Go %s+: %s\n", g.id, g.id, g.since, g.summary)
+		// ]\( renders as ]( but keeps errors.AsType[T](err) from being a link to err.
+		fmt.Fprintf(&index, "- [%s](references/%s.md), Go %s+: %s\n", g.id, g.id, g.since, strings.ReplaceAll(g.summary, "](", `]\(`))
 		files[g.id+".md"] = "# " + g.id + "\n\n" + provenance(cliVersion, "explain "+g.id) + " Do not edit.\n\n```text\n" + g.explain + "\n```\n"
 	}
 	files["guidelines.md"] = index.String()

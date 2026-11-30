@@ -1,15 +1,15 @@
-# go-tricorder Phase 5, slice 5a.1: `mustcall` and `errstrcmp` follow-ups — Design addendum
+# tricorder Phase 5, slice 5a.1: `mustcall` and `errstrcmp` follow-ups — Design addendum
 
 **Date:** 2026-10-16
 **Status:** Approved by jacaudi 2026-10-16 ("approve 2, 3.1–3.3 and the follow-up branch"), after the
 research summarised in §2; revised after design gate 1 (1 blocking, 5 significant, 12 minor findings,
 all addressed in place; none changes an approved decision or message text). Decisions D186–D189
 continue the Phase 5 log.
-**Amends:** [`2026-10-16-go-tricorder-phase5-design.md`](2026-10-16-go-tricorder-phase5-design.md)
+**Amends:** [`2026-10-16-tricorder-phase5-design.md`](2026-10-16-tricorder-phase5-design.md)
 §6.4 (`errstrcmp`) and §6.5 (`mustcall`), as merged in slice 5a (`main` at `5a0e4da`); it also
 amends D152 (which named seven slices) and §14's "an addendum may only close §8's open points" for
 this one slice, on jacaudi's approval. Every other Phase 5 decision stands, and slice 5a's plan rulings
-(`docs/plans/2026-10-16-go-tricorder-phase5a-implementation.md`, Plan-level rulings 1–47) still bind
+(`docs/plans/2026-10-16-tricorder-phase5a-implementation.md`, Plan-level rulings 1–47) still bind
 the two rules except where §4 says otherwise. Slice 5b starts after this branch merges.
 **Non-goals:** no go-standards text changes (the handoff's go-standards diff is empty); no new
 analyzer; `mustcall` still never reports a package-level `var t = template.Must(template.ParseFiles(…))`
@@ -133,7 +133,7 @@ comparator only orders errors by text and now gets two diagnostics; suppress wit
 `//nolint:tricorder // errstrcmp: <why>`.
 
 **Evidence and churn:** a grep of the three corpora finds no `EqualErrorf`/`ErrorContainsf` and no
-`EqualFold`/`Compare` whose second argument is error text, and go-tricorder's only `EqualFold`
+`EqualFold`/`Compare` whose second argument is error text, and tricorder's only `EqualFold`
 (`analyzers/errstring/errstring.go:97`) is not error text. Predicted: churn unchanged at
 22/64/27 (tests included), self-lint 0, upstream golden 235 lines and `current/expected.txt`
 unchanged. The builder confirms with the churn script and `-update`; a changed count is listed hit
@@ -151,7 +151,7 @@ the data under test (fleet-api `internal/queue/classifier_test.go:410`); suppres
 
 | Phase 5 design section | Note text says | Source |
 |---|---|---|
-| Status line | `Approved 2026-10-16 together with its run contract; amended after slice 5a by the notes below and by docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md (D186–D189).` | jacaudi's approval, 2026-10-16 |
+| Status line | `Approved 2026-10-16 together with its run contract; amended after slice 5a by the notes below and by docs/designs/2026-10-16-tricorder-phase5a1-addendum.md (D186–D189).` | jacaudi's approval, 2026-10-16 |
 | §6.1 `typednilerr` | an unexported package-level variable of the package whose every assignment is non-nil and whose address is never taken is provably non-nil; a last result that is not nillable gets the message without "a nil <T>" | slice 5a plan rulings 3 and 12 (`d4ac3d7`) |
 | §6.3 `errunwrap` | a declared or promoted `Is(error) bool` or `As(any) bool` also counts as reaching the cause | `40815a9` |
 | §6.4 `errstrcmp` | amended by the slice 5a.1 addendum §4.2 | this addendum |
@@ -169,7 +169,7 @@ section (the Status line is replaced instead).
 |---|---|---|---|
 | 1 | `mustcall` message classes (§4.1): fixtures for each class (`template.Must(template.ParseFiles("a.html"))`; `template.Must(template.New("x").ParseGlob("*.tmpl"))`; html/template; `ParseFS` on an embed var; a user `MustX("c")`; a method `Must` with constant input; `t.ParseFiles("a")` with `t` a parameter, runtime), with every old fixed-input expectation moved to its new message | `analyzers/mustcall/mustcall.go`, `doc.go`, `testdata/a/**`; RULES.md TR-mustcall | 235 |
 | 2 | `errstrcmp` coverage (§4.2): fixtures for both arguments (direct, through `ToLower`, through a local), the five first-argument-only functions' second argument (negative), each `…f` name as function and method, two error texts in one call (two diagnostics) | `analyzers/errstrcmp/errstrcmp.go` (incl. its "first argument" comment), `doc.go`, `testdata/a/**`; `internal/testident/testdata/testify/{assert,require}` gain `EqualErrorf`/`ErrorContainsf` (functions and `*Assertions` methods; `oncefunc`'s tests keep passing); RULES.md TR-errstrcmp and UP-43 | 235 |
-| 3 | Docs: §4.3's notes in the Phase 5 design; the roadmap's cache-salt line becomes "noted, not reported upstream (jacaudi, 2026-10-16)", a "Slice 5a.1 done" status bullet after "Slice 5a done" linking `docs/plans/2026-10-16-go-tricorder-phase5a1-implementation.md`, and an unscheduled follow-up "`mustcall`: report a package-level `template.Must(template.ParseFiles(…))` in library code (the hoisted file read)"; the RULES.md header sentence and the roadmap Phase 5 Status say `D152–D189` and name this addendum | `docs/designs/2026-10-16-go-tricorder-phase5-design.md`, `docs/roadmap.md`, `RULES.md` | 235 |
+| 3 | Docs: §4.3's notes in the Phase 5 design; the roadmap's cache-salt line becomes "noted, not reported upstream (jacaudi, 2026-10-16)", a "Slice 5a.1 done" status bullet after "Slice 5a done" linking `docs/plans/2026-10-16-tricorder-phase5a1-implementation.md`, and an unscheduled follow-up "`mustcall`: report a package-level `template.Must(template.ParseFiles(…))` in library code (the hoisted file read)"; the RULES.md header sentence and the roadmap Phase 5 Status say `D152–D189` and name this addendum | `docs/designs/2026-10-16-tricorder-phase5-design.md`, `docs/roadmap.md`, `RULES.md` | 235 |
 
 RULES.md row outcomes (no Status or Phase cell moves): **TR-mustcall** Rule cell names the four
 message classes, Source(s) gains `D186; Phase 5a.1 addendum §4.1`; **TR-errstrcmp** Rule cell says
@@ -182,7 +182,7 @@ Phase 5a.1 addendum §4.2`; **UP-43** Enforced-by note names the `…f` assertio
 Phase 5 design §15 is copied verbatim into the plan header with `<x>` = `a1`; that copy binds, and
 this summary does not: integration (a) merge locally into `main`, then remove the worktree; base
 `main`; no remote, no push, no PR; ownership moot; direct push to base never; branch
-`feat/go-tricorder-phase5a1` at `.worktrees/feat/go-tricorder-phase5a1`; sanctioned test command
+`feat/tricorder-phase5a1` at `.worktrees/feat/tricorder-phase5a1`; sanctioned test command
 `task ci`; host toolchain; no new dependencies; corpora read-only; `~/.config/reference/` and
 `~/.claude/` never written; nothing filed upstream; network for `golangci-lint custom`, modules and
 `govulncheck`; commit signing with the unsigned fallback and a re-sign before the merge; boundaries

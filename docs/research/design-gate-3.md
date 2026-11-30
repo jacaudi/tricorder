@@ -1,6 +1,6 @@
 > **Provenance:** design gate #3 (sr-eng-review) on the design @ 86fb148, 2026-09-27. Scratchpad paths were throwaway.
 
-## Design gate 3: go-tricorder design @ 86fb148
+## Design gate 3: tricorder design @ 86fb148
 
 The gate-2 edits hold up mechanically. I checked every new mechanism against the real v2.14.0 binary, Task 3.51.1 and yq 4.53.2, and each one works as written. I found **1 blocking defect**, introduced by the new §9.2 item 5 rules, and **6 significant** ones. Two gate-2 findings are only half-fixed (S4, S10), one minor is not fixed (m2), so the header's "all addressed" (lines 4–6) is not accurate.
 
@@ -163,6 +163,6 @@ The gate-2 edits hold up mechanically. I checked every new mechanism against the
 **Next action (about 2 minutes):** add the `context.WithoutCancel` sentence to §9.2 item 5 (§13.1). That clears B-1.
 
 Paths:
-- ~/src/github/go-tricorder/docs/designs/2026-09-27-go-tricorder-design.md
-- ~/src/github/go-tricorder/docs/roadmap.md
+- ~/src/github/tricorder/docs/designs/2026-09-27-tricorder-design.md
+- ~/src/github/tricorder/docs/roadmap.md
 - Experiments: /tmp/claude-501/-tmp-spike-go-lint/22482401-cfad-4f66-bc41-bf9df9229df1/scratchpad/gate3/ (`repo/`, `snip/`, `drain/`, `yq/`, `tk/`, `selflint/`, `newlit/`, `dot/`, `nl/`)

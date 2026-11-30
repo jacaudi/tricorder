@@ -64,7 +64,7 @@ func TestConsumerPluginPinAnnotated(t *testing.T) {
 	}
 }
 
-// TestReadmePinsAnnotated holds the same contract for README.md: every go-tricorder
+// TestReadmePinsAnnotated holds the same contract for README.md: every tricorder
 // release pin, any vX.Y.Z but golangciVersion, sits on a line release-please's generic
 // updater rewrites (an inline x-release-please-version marker, or inside an
 // x-release-please-start-version block, its end line included), alone on that line,

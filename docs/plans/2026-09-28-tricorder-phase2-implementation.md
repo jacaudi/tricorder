@@ -1,4 +1,4 @@
-# go-tricorder Phase 2: Map the Upstream Catalogue — Implementation Plan
+# tricorder Phase 2: Map the Upstream Catalogue — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
@@ -25,7 +25,7 @@ golangci-lint settings can close. Extract `internal/typeident` first.
 - Task 3.51.1, yq v4.53.2, jq 1.7.1, yamllint.
 - `uvx python` for one generator script.
 
-**Spec:** docs/designs/2026-09-28-go-tricorder-phase2-design.md
+**Spec:** docs/designs/2026-09-28-tricorder-phase2-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -45,7 +45,7 @@ golangci-lint settings can close. Extract `internal/typeident` first.
 - **Remote / forge:** none. `git remote get-url origin` prints "No such remote", so there is no push and no PR.
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot for option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase2` at `.worktrees/feat/go-tricorder-phase2`.
+- **Branch / worktree:** `feat/tricorder-phase2` at `.worktrees/feat/tricorder-phase2`.
 - **Sanctioned test command:** `task ci`.
 - **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.51.1, yq v4.53.2). There is no `.devcontainer/`.
 - **New dependencies:** none in the root module. The testdata module `e2e/testdata/upstream/` requires `github.com/spf13/cobra v1.10.2`, `github.com/spf13/pflag v1.0.9`, `github.com/stretchr/testify v1.12.1`, `github.com/google/go-cmp v0.7.0`, `google.golang.org/protobuf v1.36.12` and `sigs.k8s.io/yaml v1.6.0`, with indirects.
@@ -58,11 +58,11 @@ golangci-lint settings can close. Extract `internal/typeident` first.
 
 These apply to every task. The per-task briefs repeat none of them, so read this section first.
 
-- **Worktree.** `WT` is `~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2`.
+- **Worktree.** `WT` is `~/src/github/tricorder/.worktrees/feat/tricorder-phase2`.
   - Every relative path in this plan is relative to `$WT`.
   - When you edit a file with an editing tool, give it the absolute path under `$WT`.
   - Write only inside `$WT`. The one exception is Task 4's scratch directory
-    `${TMPDIR:-/tmp}/go-tricorder-phase2-churn`.
+    `${TMPDIR:-/tmp}/tricorder-phase2-churn`.
 - **How every shell command is written.** Your shell does not start in `$WT`, and shell state
   (the directory, variables) does not survive between separate commands.
   - Every `Run:` block therefore starts with the two lines `# raw output` and `cd <absolute $WT>`.
@@ -124,7 +124,7 @@ These apply to every task. The per-task briefs repeat none of them, so read this
   - A fresh dispatch of a task starts with this check:
     ```bash
     # raw output
-    cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+    cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
     git status --porcelain
     ```
     Expected: no output. If it prints anything, report BLOCKED with that output. Never discard
@@ -153,11 +153,11 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 | `internal/typeident/typeident_test.go` | 1 | Table test over types built with go/types |
 | `analyzers/{tlsfloor,httptimeout,cobrarune,ctxname,benchloop}/<name>.go` | 1 | Use `typeident` |
 | `analyzers/benchloop/testdata/go124/a_test.go` | 1 | Alias-parameter case |
-| `docs/designs/2026-09-27-go-tricorder-design.md`, `README.md` | 1 | D42(1) amendment and package list |
+| `docs/designs/2026-09-27-tricorder-design.md`, `README.md` | 1 | D42(1) amendment and package list |
 | `e2e/testdata/upstream/**` | 2 | Fixture module (`git mv` from `docs/research/testdata/upstream`) |
 | `e2e/testdata/upstream/expected.txt` | 2, 4 | Golden, written by `-update` |
 | `e2e/e2e_test.go` | 2, 3 | Helpers and golden test (2); status invariant (3) |
-| `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-go-tricorder-phase2-design.md` | 2 | Point at the new fixture location |
+| `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-tricorder-phase2-design.md` | 2 | Point at the new fixture location |
 | `RULES.md` | 3, 4 | UP rows, header, status definition, M2 rows |
 | `tricorder_test.go` | 3 | URL-anchor tests |
 | `config/golangci.yml` | 4 | Batch A settings |
@@ -211,7 +211,7 @@ Kind: refactor
 
 **Files:**
 - Create: `internal/typeident/doc.go`, `internal/typeident/typeident.go`, `internal/typeident/typeident_test.go`
-- Modify: `analyzers/tlsfloor/tlsfloor.go`, `analyzers/httptimeout/httptimeout.go`, `analyzers/cobrarune/cobrarune.go`, `analyzers/ctxname/ctxname.go`, `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a_test.go`, `docs/designs/2026-09-27-go-tricorder-design.md`, `README.md`
+- Modify: `analyzers/tlsfloor/tlsfloor.go`, `analyzers/httptimeout/httptimeout.go`, `analyzers/cobrarune/cobrarune.go`, `analyzers/ctxname/ctxname.go`, `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a_test.go`, `docs/designs/2026-09-27-tricorder-design.md`, `README.md`
 
 **A/B note for the controller:** the blind A/B critic's brief must name this refactor's one
 intended behaviour change, so the critic does not score it as a regression. benchloop now
@@ -280,7 +280,7 @@ func TestIsAndIsOrPtr(t *testing.T) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -count=1 ./internal/typeident/
 ```
 Expected: a build failure whose output contains `undefined: Is`, `undefined: IsOrPtr` and
@@ -327,7 +327,7 @@ func IsOrPtr(t types.Type, path, name string) bool {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -count=1 -v ./internal/typeident/
 ```
 Expected: the output contains `--- PASS: TestIsAndIsOrPtr` and ten `--- PASS` subtest lines,
@@ -353,7 +353,7 @@ func BenchmarkAliasParam(b *B) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -count=1 ./analyzers/benchloop/
 ```
 Expected:
@@ -427,7 +427,7 @@ with:
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 gofmt -l internal/typeident analyzers/tlsfloor/tlsfloor.go analyzers/httptimeout/httptimeout.go analyzers/cobrarune/cobrarune.go analyzers/ctxname/ctxname.go analyzers/benchloop/benchloop.go
 ```
 Expected: no output. (The check names only the files this task writes: several analysistest
@@ -438,7 +438,7 @@ fixtures under `analyzers/*/testdata/` are deliberately unaligned and are left a
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -count=1 ./... 2>&1 | grep -v 'no test files'
 ```
 Expected: no line contains `FAIL`. There is one `ok` line for each of these 14 packages:
@@ -451,7 +451,7 @@ Expected: no line contains `FAIL`. There is one `ok` line for each of these 14 p
 
 - [ ] **Step 8: Amend the Phase 1 design (D43) and the README.**
 
-`docs/designs/2026-09-27-go-tricorder-design.md` gets three edits:
+`docs/designs/2026-09-27-tricorder-design.md` gets three edits:
 - In the D42 row, replace
   ``so analyzers depend on x/tools, `internal/gover` and `internal/scope`.``
   with
@@ -473,17 +473,17 @@ insert the line
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-grep -c 'typeident' docs/designs/2026-09-27-go-tricorder-design.md README.md
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
+grep -c 'typeident' docs/designs/2026-09-27-tricorder-design.md README.md
 ```
-Expected: `docs/designs/2026-09-27-go-tricorder-design.md:3` and `README.md:1`.
+Expected: `docs/designs/2026-09-27-tricorder-design.md:3` and `README.md:1`.
 
 - [ ] **Step 9: Run the full gate**
 
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 task ci
 ```
 Expected: exit status 0.
@@ -497,8 +497,8 @@ Expected: exit status 0.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-git add internal/typeident analyzers docs/designs/2026-09-27-go-tricorder-design.md README.md
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
+git add internal/typeident analyzers docs/designs/2026-09-27-tricorder-design.md README.md
 git commit -q -F - <<'EOF'
 refactor: share named-type identity in internal/typeident (D43)
 
@@ -522,7 +522,7 @@ Kind: rewrite
 
 **Files:**
 - Move: `docs/research/testdata/upstream/` → `e2e/testdata/upstream/` (`git mv`, contents unchanged)
-- Modify: `e2e/e2e_test.go` (replaced by the full content below), `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-go-tricorder-phase2-design.md`
+- Modify: `e2e/e2e_test.go` (replaced by the full content below), `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-tricorder-phase2-design.md`
 - Create: `e2e/testdata/upstream/expected.txt` (written by `-update`)
 
 **A/B note for the controller:** the new `e2e/e2e_test.go` is a superset of the old one. The
@@ -549,7 +549,7 @@ the task's real name.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 git mv docs/research/testdata/upstream e2e/testdata/upstream
 ls e2e/testdata
 git status --porcelain -- e2e docs/research | grep -v '^R ' | wc -l
@@ -880,7 +880,7 @@ func TestUpstreamCatalogueMatchesExpected(t *testing.T) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 task go:gcl:build
 go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected
 ```
@@ -892,7 +892,7 @@ Expected: the output contains `read the golden file (create it with -update): op
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 wc -l < e2e/testdata/upstream/expected.txt
 grep -c '^typecheck up124/up124.go:1$' e2e/testdata/upstream/expected.txt
@@ -912,7 +912,7 @@ are fixed inputs, so a different count means the environment differs. Run the bl
 report BLOCKED with its output:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 git status --porcelain -- e2e docs/research | grep -v '^R '
 git log -1 --format=%h
 bin/custom-gcl version
@@ -924,7 +924,7 @@ head -20 e2e/testdata/upstream/expected.txt
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -tags e2e -count=1 ./e2e
 go test -tags e2e -count=1 ./e2e
 go test -tags e2e -count=1 ./e2e
@@ -944,7 +944,7 @@ with:
 > `docs/research/testdata/upstream/`), pinned by `expected.txt` and the e2e suite.
 ```
 
-In `docs/designs/2026-09-28-go-tricorder-phase2-design.md`, replace these two lines:
+In `docs/designs/2026-09-28-tricorder-phase2-design.md`, replace these two lines:
 ```
 **Evidence:** [`docs/research/upstream-probe.md`](../research/upstream-probe.md) and its
 fixture module [`docs/research/testdata/upstream/`](../research/testdata/upstream/). The
@@ -961,7 +961,7 @@ fixture module, now [`e2e/testdata/upstream/`](../../e2e/testdata/upstream/) (mo
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 task ci
 ```
 Expected: exit status 0. `lint` prints `0 issues.`, and the output contains
@@ -972,7 +972,7 @@ Expected: exit status 0. `lint` prints `0 issues.`, and the output contains
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 git add -A e2e docs/research docs/designs
 git commit -q -F - <<'EOF'
 test(e2e): upstream catalogue coverage suite with a linter/rule golden
@@ -1126,7 +1126,7 @@ func TestUpstreamStatusMatchesEvidence(t *testing.T) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -tags e2e -count=1 ./e2e -run TestUpstreamStatusMatchesEvidence 2>&1 | grep -c 'is not one of'
 go test -tags e2e -count=1 ./e2e -run TestUpstreamStatusMatchesEvidence 2>&1 | grep -m1 'up001'
 ```
@@ -1143,7 +1143,7 @@ table for its 23 rows and the **Final cells** table for the other 101.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 uvx python - task3 <<'EOF'
 import re, sys
 stage = sys.argv[1]  # "task3" or "final"
@@ -1248,7 +1248,7 @@ with:
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 grep -c 'UNMAPPED' RULES.md
 grep -c '| PARTIAL | P4 |' RULES.md
 ```
@@ -1259,7 +1259,7 @@ Expected: `1`, which is only the status-definition line, then `4`.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -tags e2e -count=1 -v ./e2e -run TestUpstreamStatusMatchesEvidence
 ```
 Expected: the output contains `checked 124 UP rows against 124 fixture directories` and
@@ -1319,7 +1319,7 @@ func TestAnalyzerURLsHaveRulesAnchors(t *testing.T) {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -count=1 -run Anchor .
 ```
 Expected: a build failure that contains `undefined: missingAnchors`.
@@ -1344,7 +1344,7 @@ func missingAnchors(rules string, names []string) []string {
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -count=1 -run Anchor -v .
 ```
 Expected: the output contains `--- PASS: TestMissingAnchors` and
@@ -1356,7 +1356,7 @@ Expected: the output contains `--- PASS: TestMissingAnchors` and
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 task ci
 ```
 Expected: exit status 0. `lint` prints `0 issues.`, and the output contains
@@ -1367,7 +1367,7 @@ Expected: exit status 0. `lint` prints `0 issues.`, and the output contains
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 git add RULES.md e2e/e2e_test.go tricorder_test.go
 git commit -q -F - <<'EOF'
 docs(rules): map all 124 upstream rows with an evidence invariant
@@ -1405,9 +1405,9 @@ stays right even if the step is re-run.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-WT=~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-S="${TMPDIR:-/tmp}/go-tricorder-phase2-churn"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
+WT=~/src/github/tricorder/.worktrees/feat/tricorder-phase2
+S="${TMPDIR:-/tmp}/tricorder-phase2-churn"
 rm -rf "$S"
 mkdir -p "$S"
 git show main:config/golangci.yml > "$S/before.yml"
@@ -1422,7 +1422,7 @@ Expected:
 - `aef62c4`: stormglass's HEAD.
 - The stormglass finding count: `439` at `aef62c4`. If the HEAD differs, record whatever it
   prints. If the count is `0`, the run failed: report BLOCKED.
-- `0` for go-tricorder.
+- `0` for tricorder.
 
 - [ ] **Step 2: Add the settings, which makes the golden fail.** Make exactly these six edits
 to `config/golangci.yml`.
@@ -1431,7 +1431,7 @@ Edit 1. Replace:
 ```yaml
     # banned calls (§7, §10, §15.1; D13, D37)
     - forbidigo
-    # go-tricorder's own analyzers
+    # tricorder's own analyzers
     - tricorder
 ```
 with:
@@ -1445,7 +1445,7 @@ with:
     - embeddedstructfieldcheck
     - perfsprint
     - godot
-    # go-tricorder's own analyzers
+    # tricorder's own analyzers
     - tricorder
 ```
 
@@ -1577,7 +1577,7 @@ with:
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 bin/custom-gcl config verify -c config/golangci.yml
 echo "verify exit $?"
 sh scripts/floor-check.sh | tail -1
@@ -1590,7 +1590,7 @@ Expected, in order:
 - `verify exit 0`
 - `ok   10 every added exclusion rule and path carries a deviation: head comment`
 - `yamllint exit 0`
-- `0 issues.` (go-tricorder stays clean)
+- `0 issues.` (tricorder stays clean)
 - `FAIL`, because the golden is now stale
 
 - [ ] **Step 3: Update the golden, then watch the invariant fail**
@@ -1598,7 +1598,7 @@ Expected, in order:
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -tags e2e -count=1 ./e2e -run TestUpstreamCatalogueMatchesExpected -update
 wc -l < e2e/testdata/upstream/expected.txt
 go test -tags e2e -count=1 ./e2e -run TestUpstreamStatusMatchesEvidence 2>&1 | grep ' but ' | sed 's/^ *//' | sort
@@ -1624,7 +1624,7 @@ with the argument `final` in place of `task3`. The script body is the same:
 
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 uvx python - final <<'EOF'
 import re, sys
 stage = sys.argv[1]  # "task3" or "final"
@@ -1673,7 +1673,7 @@ PARTIAL 34
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 go test -tags e2e -count=1 ./e2e -run TestUpstream
 go test -tags e2e -count=1 ./e2e -run TestUpstream
 go test -tags e2e -count=1 ./e2e -run TestUpstream
@@ -1688,9 +1688,9 @@ Expected: three lines starting with `ok  	github.com/jacaudi/tricorder/e2e`, the
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-WT=~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-S="${TMPDIR:-/tmp}/go-tricorder-phase2-churn"
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
+WT=~/src/github/tricorder/.worktrees/feat/tricorder-phase2
+S="${TMPDIR:-/tmp}/tricorder-phase2-churn"
 (cd ~/src/github/stormglass && "$WT/bin/custom-gcl" run --output.json.path stdout --show-stats=false -c "$WT/config/golangci.yml" ./... 2>/dev/null | jq -r '.Issues[] | "\(.FromLinter) \(.Pos.Filename):\(.Pos.Line) \(.Text)"' | sort > "$S/sg-after.txt")
 comm -13 "$S/sg-before.txt" "$S/sg-after.txt" | awk '{r=$1} r=="revive" {split($3,a,":"); r=r"/"a[1]} {print r}' | sort | uniq -c | awk '{print $2, $1}'
 comm -13 "$S/sg-before.txt" "$S/sg-after.txt" | wc -l
@@ -1718,7 +1718,7 @@ Put the per-linter counts and the total in the task report.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 task ci
 ```
 Expected: exit status 0.
@@ -1731,7 +1731,7 @@ Expected: exit status 0.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 git add config/golangci.yml e2e/testdata/upstream/expected.txt RULES.md
 git commit -q -F - <<'EOF'
 feat(config): close upstream-catalogue gaps with existing linters (batch A)
@@ -1741,7 +1741,7 @@ revive receiver-naming, package-naming, import-alias-naming,
 redundant-import-alias, var-declaration, epoch-naming,
 enforce-slice-style and max-control-nesting, extend var-naming,
 musttag, depguard (flag/pflag outside cmd/ and examples/) and
-forbidigo (raw atomics). Churn: stormglass +31, go-tricorder +0
+forbidigo (raw atomics). Churn: stormglass +31, tricorder +0
 (no setting over 20). RULES.md rows and the golden move with it.
 
 Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>
@@ -1770,7 +1770,7 @@ coverage check in Step 1, which fails before the edits and passes after them.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 uvx python - <<'EOF'
 import re
 rm = open("docs/roadmap.md").read()
@@ -1804,7 +1804,7 @@ with:
 Most of the upstream catalogue is probably already covered by revive, staticcheck, gocritic and
 vet, but that hasn't been proven.
 
-**Result** (design `docs/designs/2026-09-28-go-tricorder-phase2-design.md`, evidence
+**Result** (design `docs/designs/2026-09-28-tricorder-phase2-design.md`, evidence
 `docs/research/upstream-probe.md`): the 124 UP rows are 38 ENFORCED, 34 PARTIAL, 38 GAP,
 13 DECLINED and 1 NOT-STATIC, each pinned by `e2e/testdata/upstream/` and
 `TestUpstreamStatusMatchesEvidence`. The GAP rows and missing PARTIAL clauses are listed in
@@ -1966,7 +1966,7 @@ Run the Step 1 block again. Expected: `0 missing`.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 task ci
 ```
 Expected: exit status 0.
@@ -1976,7 +1976,7 @@ Expected: exit status 0.
 Run:
 ```bash
 # raw output
-cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
+cd ~/src/github/tricorder/.worktrees/feat/tricorder-phase2
 git add docs/roadmap.md
 git commit -q -F - <<'EOF'
 docs(roadmap): record Phase 2 results and the P3/P4/P5/P6 gap lists

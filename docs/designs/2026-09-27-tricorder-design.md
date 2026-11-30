@@ -1,4 +1,4 @@
-# go-tricorder: Design
+# tricorder: Design
 
 **Date:** 2026-09-27
 **Status:** Approved design, Phase 1 scope. Revised after design gate 1
@@ -45,7 +45,7 @@ The verified research behind this design is in `docs/research/`:
   These are outside go/analysis and are a separate sub-project on the roadmap.
 - Auto-fixes for contested idioms (§6.9 and §6.10).
 - An end-to-end test of `config/custom-gcl.yml` as a consumer would use it. That needs a tagged,
-  published go-tricorder version, and there is no remote yet (§12). Phase 1 checks it statically
+  published tricorder version, and there is no remote yet (§12). Phase 1 checks it statically
   (§10.1); the live test belongs to "Fleet integration" on the roadmap.
 
 ## 3. Decisions log
@@ -61,7 +61,7 @@ The verified research behind this design is in `docs/research/`:
 | D7 | `b.Loop` / `fmt.Appendf` | Reported and failing, worded as suggestions, **with no auto-fix** | Upstream disabled both rewrites: golang/go#74967 (StopTimer breakage, benchmark skew) and golang/go#77581 (a better fix is usually `fmt.Fprintf`). Failing the check is acceptable to the user |
 | D8 | Reference-doc corrections | Part of Phase 1; the diff is shown to the user before saving | So the docs and the linter agree. §10.5 makes this checkable |
 | D9 | golangci-lint version | v2.14.0 in `.custom-gcl.yml` | It is built on x/tools v0.50.0, which gives `strings.CutLast` via modernize for free. v2.13.2 is on v0.49.0 |
-| D10 | Name | `go-tricorder`; plugin/linter name `tricorder` | User choice (Star Trek scanner) |
+| D10 | Name | `tricorder`: the repo, module, plugin and linter | User choice (Star Trek scanner) |
 | D11 | Task runner | **Lowercase `taskfile.yml` plus `.taskfiles/`**, following the `github-actions-align` contract (`task ci` is what CI runs). Not Makefile, not mise | User decision. It supersedes the Makefile references in go-standards §2, §8.5, §9.2 and Appendix G (§9 below) |
 | D12 | Relationship to the fleet lint floor | `config/golangci.yml` is a **superset** of the `github-actions-align` floor, defined at rule and setting level in §8.1 and checked by `task floor:check`. Any deviation carries a comment saying why | One baseline per fleet, not two competing ones (DRY) |
 | D13 | Config library (chaski C2) | **Viper everywhere**, with the file-plus-env pattern: `viper.New()`, env prefix and key replacer, `SetDefault` for every key, `Unmarshal`, then validate | User decision. Verified on v1.21.0: without a default, `AutomaticEnv`+`Unmarshal` silently drops env-only keys. Evaluate experimental `BindStruct` later |
@@ -76,7 +76,7 @@ The verified research behind this design is in `docs/research/`:
 | D22 | TLS floor (§15.1 vs Go default 1.2 and Mozilla intermediate) | Keep **TLS 1.3**. Legacy endpoints get a justified `//nolint:tricorder // tlsfloor: <endpoint> needs 1.2` | User decision: every downgrade becomes a visible, justified choice |
 | D23 | testify (§8.2 vs Go Test Comments and Google) | Keep it **allowed**, one style per file; `testifylint` stays on | User decision: the fleet already uses it |
 | D24 | Examples layout (§2, §11.4 vs §3 no-local-`replace`) | `ExampleXxx` funcs for API usage (D17). Runnable programs go in `examples/<name>/` as `package main` **inside the main module**, with no nested `go.mod`. The baseline must **not** exclude `examples$`, overriding the fleet floor with a comment | User decision: this removes the forced `replace`, and `go test ./...` covers the examples |
-| D25 | go-tricorder's own `.taskfiles/go.yml` (gate B3) | Copied from the fleet template with **one deliberate deviation**: `lint` depends on a `gcl:build` task that runs `golangci-lint custom` with Task `sources:`/`generates:`, then runs `bin/custom-gcl run`. `fmt`/`fmt:check` also run through `bin/custom-gcl fmt`, so formatting and linting use one golangci-lint version (gate 2 m14). This deviation becomes the fleet template under "Fleet integration" | The stock binary exits 3 with `plugin "tricorder" not found`, so `task ci` could never pass unchanged |
+| D25 | tricorder's own `.taskfiles/go.yml` (gate B3) | Copied from the fleet template with **one deliberate deviation**: `lint` depends on a `gcl:build` task that runs `golangci-lint custom` with Task `sources:`/`generates:`, then runs `bin/custom-gcl run`. `fmt`/`fmt:check` also run through `bin/custom-gcl fmt`, so formatting and linting use one golangci-lint version (gate 2 m14). This deviation becomes the fleet template under "Fleet integration" | The stock binary exits 3 with `plugin "tricorder" not found`, so `task ci` could never pass unchanged |
 | D26 | `init()` for plugin registration | "No `init()` functions" becomes an explicit go-standards rule (`gochecknoinits` on everywhere). **The research baseline's `(^|/)cmd/` exclusion for `gochecknoinits` is removed (gate 2 S3). The single allowed exception** is the one `init()` in `plugin/`, containing only `register.Plugin(...)` and carrying `//nolint:gochecknoinits // module plugins register only via package init` | User decision after pros/cons. golangci-lint's generated `plugins.go` only blank-imports the plugin (`_ "<import>"`, `pkg/commands/internal/imports.go`, v2.14.0), so registration must happen during package initialization. The disguised `var _ = func(){…}()` alternative was rejected as hiding the init |
 | D27 | Analyzer descriptors are globals | Keep `var Analyzer = &analysis.Analyzer{…}` (the x/tools idiom: 54 passes in v0.50.0). One scoped exclusion: `gochecknoglobals`, path `^analyzers/`, text `^Analyzer is a global` | User decision. A constructor `New()` would create a distinct analyzer per call, and go/analysis keys results by pointer (`ResultOf map[*Analyzer]any`), which is a footgun |
 | D28 | `ireturn` on `plugin.New` | One justified `//nolint:ireturn // signature fixed by register.NewPlugin` | Not a choice: `register.NewPlugin` is `func(conf any) (LinterPlugin, error)` |
@@ -98,7 +98,7 @@ The verified research behind this design is in `docs/research/`:
 ## 4. Architecture
 
 ```
-go-tricorder/
+tricorder/
   analyzers/<rule>/            one package per rule: <rule>.go, <rule>_test.go, testdata/
   internal/gover/              file-level Go version gate (§4.2)
   internal/scope/              which files a rule inspects: generated never, tests per rule (D42)
@@ -374,7 +374,7 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 
 **Amended by Phase 4 D143:** a non-constant initializer whose `&x` is in the very next statement
 is now reported, so "never reported" above holds only outside condition 6, and `var x = e` and
-`var x T = e` are no longer ignored (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.3).
+`var x T = e` are no longer ignored (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.3).
 
 ### 6.8 `nogoinctor` (§13: no goroutines in library constructors; gate S2)
 - **Scope:** a **function** (no receiver) named `New` or matching `^[Nn]ew[A-Z0-9_]`, or a
@@ -396,7 +396,7 @@ is now reported, so "never reported" above holds only outside condition 6, and `
 
 **Amended by Phase 5 D170:** the scope test is `ctorident.Library`, shared with `golife`, which
 judges the goroutines this rule skips; the rule's behaviour is unchanged
-(`docs/designs/2026-10-16-go-tricorder-phase5-design.md` §5.0, §7.3).
+(`docs/designs/2026-10-16-tricorder-phase5-design.md` §5.0, §7.3).
 
 ### 6.9 `benchloop` (modern Go 1.24: `b.Loop`; D7, D32; gate S1)
 - **Gate:** go1.24. `_test.go` files only.
@@ -420,7 +420,7 @@ judges the goroutines this rule skips; the rule's behaviour is unchanged
 
 **Amended by Phase 4 D142:** condition 2 is replaced by a three-part condition that allows a
 `b.N` after the loop unless it bounds another loop
-(`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.2).
+(`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.2).
 
 ### 6.10 `sprintfbytes` (modern Go 1.19: `fmt.Appendf`; D7, D32)
 - **Gate:** go1.19.
@@ -442,7 +442,7 @@ judges the goroutines this rule skips; the rule's behaviour is unchanged
 
 **Amended by Phase 4 D141:** a call with a spread final argument (`args...`) is reported like
 any other, and form 2's message adds that `Append*(nil, …)` returns nil, not an empty slice,
-when the output is empty (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.1).
+when the output is empty (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.1).
 
 ## 7. `RULES.md`
 
@@ -477,7 +477,7 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
 
 ## 8. Baseline config (`config/golangci.yml`)
 
-- **Single source.** Consumers copy it. go-tricorder lints itself through the root symlink
+- **Single source.** Consumers copy it. tricorder lints itself through the root symlink
   `.golangci.yml`, and e2e uses it with `--enable-only tricorder` (§10.2). There is no second
   copy (gate S4, DRY).
 - **Starting point:** `docs/research/baseline.golangci.yml` merged with the fleet floor snapshot
@@ -490,7 +490,7 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
       custom:
         tricorder:
           type: module
-          description: go-tricorder standards analyzers
+          description: tricorder standards analyzers
           original-url: github.com/jacaudi/tricorder
           settings:
             disable: []
@@ -622,7 +622,7 @@ Builders write the corrected **full files** to `docs/proposed/` and never touch
 
 ### 9.2 `docs/proposed/go-standards.md`
 
-1. **Toolchain "Linting" row and §8.5:** golangci-lint plus the go-tricorder plugin. The
+1. **Toolchain "Linting" row and §8.5:** golangci-lint plus the tricorder plugin. The
    minimum linter list points to `config/golangci.yml`.
 2. **Task runner (D11):** replace Makefile with the lowercase `taskfile.yml` + `.taskfiles/`
    contract (`task ci`) in these places:
@@ -781,7 +781,7 @@ Phase 1 is done when each of the following is shown with real command output:
      Go-1.18-valid syntax (classic `for i := 0; i < b.N; i++`, no range over int). A test
      asserts the byte equality, so the negative can't pass vacuously (gate 3 S-6). The test asserts **zero** findings from those three **and at least one**
      `ctxname` and `cobrarune` finding, so a run where tricorder never loaded cannot pass.
-3. **`task ci` is clean for go-tricorder's own code:** `fmt:check`, `tidy:check`, `lint` (via
+3. **`task ci` is clean for tricorder's own code:** `fmt:check`, `tidy:check`, `lint` (via
    the custom binary, D25), `vuln`, `test`, and `floor:check`.
 4. **`config/golangci.yml` passes both** `bin/custom-gcl config verify` **and**
    `bin/custom-gcl run` (§8), and `task floor:check` passes (§8.1).
@@ -820,7 +820,7 @@ Copy these verbatim into the Phase 1 plan header.
 - **Remote / forge:** none. The repo has no remote (`git remote get-url origin` → "No such remote"), so there is no push and no PR.
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user. It is moot for option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase1` at `.worktrees/feat/go-tricorder-phase1`.
+- **Branch / worktree:** `feat/tricorder-phase1` at `.worktrees/feat/tricorder-phase1`.
 - **Sanctioned test command:** `task test`. Task 1 creates the taskfile; before it exists, use `go test ./...`.
 - **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.51.1, yq v4.53.2). There is no `.devcontainer/`.
 - **New dependencies:** only with a present requirement, pinned, and named in the report. Expected: `golang.org/x/tools v0.50.0`, `github.com/golangci/plugin-module-register v0.1.2`. The e2e fixture modules (in `testdata/`, outside the main module) may require `github.com/spf13/cobra v1.10.2` and `github.com/spf13/viper v1.21.0`.

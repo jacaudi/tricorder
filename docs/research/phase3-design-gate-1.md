@@ -1,6 +1,6 @@
 # Phase 3 design gate 1 (sr-eng-review) — findings and dispositions
 
-**Reviewed:** `docs/designs/2026-09-28-go-tricorder-phase3-design.md` at `ef318a0`.
+**Reviewed:** `docs/designs/2026-09-28-tricorder-phase3-design.md` at `ef318a0`.
 **Verdict:** not ready (3 Blocking, 16 Significant, 14 Minor). The reviewer wrote nothing to the repo
 or corpora; its scratch experiments were in the session scratchpad. The report is condensed below;
 each finding carries its disposition in the revised design.

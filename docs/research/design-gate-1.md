@@ -1,12 +1,12 @@
-> **Provenance:** design gate #1 (sr-eng-review) on docs/designs/2026-09-27-go-tricorder-design.md @ 07d4ecf, 2026-09-27. Scratchpad paths were throwaway.
+> **Provenance:** design gate #1 (sr-eng-review) on docs/designs/2026-09-27-tricorder-design.md @ 07d4ecf, 2026-09-27. Scratchpad paths were throwaway.
 
-## Design gate review: go-tricorder Phase 1
+## Design gate review: tricorder Phase 1
 
 I found **3 blocking defects and 12 significant ones**. One blocking defect is unsafe: the `newval` auto-fix changes program behavior. The other two make the design wrong or impossible to run unattended. None of the blocking items reopens a D1–D24 decision.
 
 **Artifacts reviewed:**
-- `~/src/github/go-tricorder/docs/designs/2026-09-27-go-tricorder-design.md`
-- `~/src/github/go-tricorder/docs/roadmap.md`
+- `~/src/github/tricorder/docs/designs/2026-09-27-tricorder-design.md`
+- `~/src/github/tricorder/docs/roadmap.md`
 
 **Mid-review change:** HEAD moved from c2e4f9e to 07d4ecf while I worked; you added §12 "Run contract". I reviewed §12 as well. I changed nothing in the repo; `git status` is clean.
 
@@ -104,7 +104,7 @@ The spec reads: "the only reference to `x` anywhere in the enclosing function is
 - **Promises not in §10.**
   - §11 promises an e2e check of `//nolint:<rule>` and a measured cold build time in the README; neither is a done criterion.
   - D8's goal, "so the docs and the linter agree", has no criterion that checks it.
-- **Untested deliverable.** Nothing exercises `config/custom-gcl.yml`, and it needs a go-tricorder version that can't exist yet (§12: no remote, so no tag).
+- **Untested deliverable.** Nothing exercises `config/custom-gcl.yml`, and it needs a tricorder version that can't exist yet (§12: no remote, so no tag).
 - **"Enables every floor linter" is too coarse.**
   - revive runs only the rules you list. The floor's revive rules (`error-return`, `indent-error-flow`, `comment-spacings`, `import-shadowing`) aren't in the research baseline, and neither are `gocyclo: 15` or the gosec `G104` exclude.
   - A merge could drop all of these and still pass. D12's "superset" needs to be defined at rule/setting level, not just linter names.

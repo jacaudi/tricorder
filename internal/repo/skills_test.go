@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -41,6 +42,22 @@ var skillSplits = []struct {
 }{
 	{standardsDoc, "internal/skills/go-standards/references/sections", standardsSections},
 	{"RULES.md", "internal/skills/tricorder-lint/references/rules", ruleRows},
+}
+
+// generatedCopy reports whether name, a slash-separated path from the repository
+// root, is one of skillReferences' copies or in one of skillSplits' directories.
+func generatedCopy(name string) bool {
+	for _, r := range skillReferences {
+		if r.dst == name {
+			return true
+		}
+	}
+	for _, s := range skillSplits {
+		if strings.HasPrefix(name, s.dir+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // TestSkillReferencesAreCurrent makes the standards and RULES.md the one place
@@ -274,8 +291,50 @@ func TestStandardsSections(t *testing.T) {
 }
 
 // sectionLink matches a markdown link target: an optional file, then an optional
-// #anchor.
-var sectionLink = regexp.MustCompile(`\]\(([^)\s#]*)(?:#([^)\s]*))?\)`)
+// #anchor, then an optional "title".
+var sectionLink = regexp.MustCompile(`\]\(([^)\s#]*)(?:#([^)\s]*))?(?:\s+"[^"]*")?\)`)
+
+// urlScheme matches a link target that starts with a URL scheme the repository's
+// markdown uses; any other colon, as in file.md:12, is part of a path.
+var urlScheme = regexp.MustCompile(`^(?:https?|mailto):`)
+
+// relativeLink is a link to a file of the repository: its 1-based line, the link as
+// written, and its target without the #anchor.
+type relativeLink struct {
+	line         int
+	link, target string
+}
+
+// relativeLinks returns the links of markdown text outside code fences that name a
+// file: not a URL, not an anchor of text itself.
+func relativeLinks(text string) []relativeLink {
+	var links []relativeLink
+	var fence string // the backticks that opened the current code fence
+	n := 0
+	for line := range strings.Lines(text) {
+		n++
+		trimmed := strings.TrimLeft(line, " ")
+		if ticks := trimmed[:len(trimmed)-len(strings.TrimLeft(trimmed, "`"))]; len(ticks) >= 3 {
+			switch {
+			case fence == "" && !strings.Contains(trimmed[len(ticks):], "`"): // a backtick in the info string opens no fence
+				fence = ticks
+				continue
+			case strings.HasPrefix(ticks, fence) && strings.TrimSpace(trimmed[len(ticks):]) == "":
+				fence = ""
+				continue
+			}
+		}
+		if fence != "" {
+			continue
+		}
+		for _, m := range sectionLink.FindAllStringSubmatch(codeSpan.ReplaceAllString(line, ""), -1) {
+			if m[1] != "" && !urlScheme.MatchString(m[1]) {
+				links = append(links, relativeLink{n, m[0], m[1]})
+			}
+		}
+	}
+	return links
+}
 
 // TestStandardsSectionLinksResolve checks that every link in a generated section
 // file to an anchor, or to another section file, names a heading of the file it
@@ -293,6 +352,81 @@ func TestStandardsSectionLinksResolve(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestRelativeLinks(t *testing.T) {
+	doc := "See [a](a.md), [b](../b.md#x), [root](/RULES.md) and ![img](i.png).\n" +
+		"Skip [web](https://x.io/a.md), [mail](mailto:o@x.io), [here](#top).\n" +
+		"```markdown\n[fenced](gone.md)\n```\n" +
+		"  ````markdown\n  ```\n  [nested](gone.md)\n  ```\n  ````\n" +
+		"Code `errors.AsType[T](err)` is not a link; [c](c/) is.\n" +
+		"Titled [t](t.md \"Title\").\n" +
+		"A file:line [l](file.md:12) is no URL.\n" +
+		"```foo``` opens no fence: its info string holds a backtick.\n" +
+		"[after](after.md)\n"
+	got := relativeLinks(doc)
+	want := []relativeLink{
+		{1, "](a.md)", "a.md"}, {1, "](../b.md#x)", "../b.md"}, {1, "](/RULES.md)", "/RULES.md"}, {1, "](i.png)", "i.png"},
+		{11, "](c/)", "c/"}, {12, `](t.md "Title")`, "t.md"}, {13, "](file.md:12)", "file.md:12"},
+		{15, "](after.md)", "after.md"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("relativeLinks() = %v, want %v", got, want)
+	}
+}
+
+func TestLinkPath(t *testing.T) {
+	tests := []struct{ dir, target, want string }{
+		{"docs/designs", "/RULES.md", "RULES.md"},
+		{"docs/designs", "../roadmap.md", "docs/roadmap.md"},
+		{"docs", "designs/", "docs/designs"},
+	}
+	for _, tt := range tests {
+		if got := linkPath(tt.dir, tt.target); got != tt.want {
+			t.Errorf("linkPath(%q, %q) = %q, want %q", tt.dir, tt.target, got, tt.want)
+		}
+	}
+}
+
+// TestMarkdownLinksResolve checks that every relative link of every git-tracked
+// markdown file lands on a file or directory: from the repository root for a target
+// starting with /, as GitHub resolves it, from the skill's root for a file of a
+// skill, else from the linking file's directory. Anchors are not checked.
+func TestMarkdownLinksResolve(t *testing.T) {
+	root := repoRoot(t)
+	cmd := exec.CommandContext(t.Context(), "git", "ls-files", "-z", "--", "*.md")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git ls-files: %v", err)
+	}
+	for name := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		if generatedCopy(name) || strings.HasPrefix(name, "docs/research/sources/") {
+			continue // copies: their sources are checked; sources/ are verbatim external pages linking relative to their sites
+		}
+		dir := filepath.Dir(name)
+		if rest, ok := strings.CutPrefix(name, skillsDir+"/"); ok {
+			// Agent Skills spec, "File references": "use relative paths from the skill root".
+			// GitHub resolves from the file's own directory, so such a link may render broken there.
+			skill, _, _ := strings.Cut(rest, "/")
+			dir = skillsDir + "/" + skill
+		}
+		for _, l := range relativeLinks(readFile(t, name)) {
+			if _, err := os.Stat(repoPath(t, linkPath(dir, l.target))); err != nil {
+				t.Errorf("%s:%d: link %s lands on nothing", name, l.line, l.link)
+			}
+		}
+	}
+}
+
+// linkPath returns the slash-separated path from the repository root that target,
+// a link in a file resolved from directory dir, names: a target starting with / is
+// from the root.
+func linkPath(dir, target string) string {
+	if rooted, ok := strings.CutPrefix(target, "/"); ok {
+		dir, target = ".", rooted
+	}
+	return filepath.ToSlash(filepath.Join(dir, target))
 }
 
 func TestRuleRows(t *testing.T) {

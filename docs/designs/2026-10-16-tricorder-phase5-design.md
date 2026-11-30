@@ -1,18 +1,18 @@
-# go-tricorder Phase 5: upstream-catalogue gaps — Design
+# tricorder Phase 5: upstream-catalogue gaps — Design
 
 **Date:** 2026-10-16
 **Status:** Approved 2026-10-16 together with its run contract; amended after slice 5a by the notes
-below and by [`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md`](2026-10-16-go-tricorder-phase5a1-addendum.md)
+below and by [`docs/designs/2026-10-16-tricorder-phase5a1-addendum.md`](2026-10-16-tricorder-phase5a1-addendum.md)
 (D186–D189). Decisions D152–D185 were made with jacaudi in the brainstorming
 session, or are settled defaults his approval of this design settles (§3 marks which). Phase 3's
 rule holds for the slices this design specifies in full (5a, 5b): **every call is settled here,
 before any plan executes.** A plan that meets a question this design does not answer has found a
 design defect, not a ruling. Slices 5c–5g are settled to the level §8 states; each gets a design
 addendum and its own design gate before its plan is written (D152).
-**Builds on:** the Phase 1 design [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md)
-(D1–D42), the Phase 2 design [`2026-09-28-go-tricorder-phase2-design.md`](2026-09-28-go-tricorder-phase2-design.md)
-(D43–D56), the Phase 3 design [`2026-09-28-go-tricorder-phase3-design.md`](2026-09-28-go-tricorder-phase3-design.md)
-(D57–D130) and the Phase 4 design [`2026-10-14-go-tricorder-phase4-design.md`](2026-10-14-go-tricorder-phase4-design.md)
+**Builds on:** the Phase 1 design [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md)
+(D1–D42), the Phase 2 design [`2026-09-28-tricorder-phase2-design.md`](2026-09-28-tricorder-phase2-design.md)
+(D43–D56), the Phase 3 design [`2026-09-28-tricorder-phase3-design.md`](2026-09-28-tricorder-phase3-design.md)
+(D57–D130) and the Phase 4 design [`2026-10-14-tricorder-phase4-design.md`](2026-10-14-tricorder-phase4-design.md)
 (D131–D151). Every earlier decision stands except where a row below says it amends one: D133 is
 narrowed for reporting (D153), D50's UP-121 ruling is revived (D167), and `libpanic`'s and
 `nogoinctor`'s private predicates move to `internal/` (D170).
@@ -31,7 +31,7 @@ Every churn figure below is a probe count, not a lint count; the builder measure
 
 ## 1. Goal
 
-go-tricorder is the enforcement layer for jacaudi's Go fleet (stormglass, fleet-cli, diyddns and the
+tricorder is the enforcement layer for jacaudi's Go fleet (stormglass, fleet-cli, diyddns and the
 repos after them): Go best practice plus go-standards, reported where agents and people read it.
 Phase 5 closes the 82 RULES.md rows tagged `P5` (48 GAP, 34 PARTIAL; counted with
 `grep -cE '\| (GAP|PARTIAL) \| P5' RULES.md`), including the named rules `typednilerr`,
@@ -72,7 +72,7 @@ written, unless the row says otherwise.
 
 | # | Decision | Chosen | Why |
 |---|---|---|---|
-| D152 | Phase structure | **One design, seven slices run in sequence** (§4): 5a errors, 5b concurrency, 5c types and fmt, 5d tests, 5e naming, 5f imports and docs, 5g declarations and control flow. 5a and 5b are specified in full here. Each of 5c–5g gets a **design addendum** (`docs/designs/<date>-go-tricorder-phase5<x>-addendum.md`) with its own design gate and jacaudi's approval, written after the previous slice merges, against the merged `main`, before its plan. Each slice has its own plan, plan gate, worktree, run and local merge into `main` | jacaudi ("full detail for 5a and 5b with an addendum per later slice"; errors and concurrency first). The split into seven, not the six shown to jacaudi, is Default: naming (16 rows) and imports/docs (9 rows) are about 15 analyzers together, past the 8 h boundary at Phase 4b's ~35 min per task. Slice order is by runtime bugs caught (recon) |
+| D152 | Phase structure | **One design, seven slices run in sequence** (§4): 5a errors, 5b concurrency, 5c types and fmt, 5d tests, 5e naming, 5f imports and docs, 5g declarations and control flow. 5a and 5b are specified in full here. Each of 5c–5g gets a **design addendum** (`docs/designs/<date>-tricorder-phase5<x>-addendum.md`) with its own design gate and jacaudi's approval, written after the previous slice merges, against the merged `main`, before its plan. Each slice has its own plan, plan gate, worktree, run and local merge into `main` | jacaudi ("full detail for 5a and 5b with an addendum per later slice"; errors and concurrency first). The split into seven, not the six shown to jacaudi, is Default: naming (16 rows) and imports/docs (9 rows) are about 15 analyzers together, past the 8 h boundary at Phase 4b's ~35 min per task. Slice order is by runtime bugs caught (recon) |
 | D153 | Reporting bar (narrows D133 for Phase 5) | A rule may report a heuristic shape that catches the bug class even when some hits are fine code. Each rule's section lists its **known false positives** and the suppression `//nolint:tricorder // <rule>: <why>`. D133 still binds what a message **suggests**: a suggested rewrite never changes behaviour unless the message names the difference (D135) | jacaudi (2026-10-16): "Staying silent is not what I want." Fleet enforcement favours catching the class; a justified nolint documents the exception where the code is |
 | D154 | No auto-fixes | Every Phase 5 rule is report-only | Default (D132's reasons: golangci-lint `--fix` drops overlapping edits; several rewrites here change semantics) |
 | D155 | go-standards §5.4 "validate at first use" | **Go canon.** Constructors that can fail return `(T, error)`. For compile-time or embedded inputs, call a `Must*` form from a package-level `var` initializer, `init`, `main.main`, another `Must*` function, or a test, so a bad input fails at startup and in `go test`. `Validate()` stays for expensive checks. 5a's closing task writes the amended §5.4 into `docs/proposed/go-standards.md` (§11); copying it to `~/.config/reference/` needs jacaudi's fresh yes (D72) | jacaudi (2026-10-16, "Proceed with recommendation", after pros/cons). go-standards already leans canon: §15.3 fail fast, §16 rejects lazy init, §5.4's own "never subtly wrong", §4.5 blesses `Must*`. Corpus cost of the lazy form: diyddns `internal/email/apprise.go:232` recovers a third-party library's first-use panic |
@@ -80,7 +80,7 @@ written, unless the row says otherwise.
 | D157 | GS-39 `pkgdocfile` | No exemption for single-file packages: the package doc lives in `doc.go` (slice 5f) | jacaudi ("all rec", batch 1). Recon: 60 packages hit, 26 single-file |
 | D158 | UP-28 command docs | A `package main` doc begins with the capitalized command name (Go Doc Comments, "Gofmt formats…"), not "Command X is…". 5f also fixes `docs/proposed/snippets/cmd/server/doc.go` | jacaudi ("all rec", batch 1) |
 | D159 | SR-6 exit codes | **At least 0/1/2.** Extra documented codes are allowed (fleet-cli's 3 for BMC errors). The rule checks that `main` decodes the error once with `errors.As`/`errors.AsType`/`errors.Is` (§6.6) | jacaudi ("all rec", batch 1) |
-| D160 | UP-11 plural package names | **DECLINED** | jacaudi ("all rec", batch 1). The standard library uses `bytes`, `strings`, `errors`, `slices`; go-tricorder's own `sortedkeys` would fail |
+| D160 | UP-11 plural package names | **DECLINED** | jacaudi ("all rec", batch 1). The standard library uses `bytes`, `strings`, `errors`, `slices`; tricorder's own `sortedkeys` would fail |
 | D161 | UP-6 getters | Google's broad rule: no `Get` prefix on any function or method, exempting HTTP GET handlers and methods that satisfy an imported interface (slice 5e) | jacaudi ("all rec", batch 1). The narrow Effective Go shape finds 0 corpus hits; the broad one finds 1/2/14 |
 | D162 | UP-43 in tests | Reported in `_test.go` files too | jacaudi ("all rec", batch 2). GD#test-error-semantics |
 | D163 | UP-91, UP-93 | **Declined** (formatter-owned; `gofumpt` declined in D50). UP-98 (line-broken `if`, signatures, `case` lists) is kept for 5g | jacaudi ("all rec", batch 2) |
@@ -102,7 +102,7 @@ written, unless the row says otherwise.
 | D179 | `libloglevel` scope | Reports `slog.Log`/`LogAttrs` and `(*slog.Logger).Log`/`LogAttrs` at a constant level ≥ Info outside package `main`. forbidigo's slog patterns stay. Folding them into `libloglevel` is unscheduled | Default. Moving forbidigo's patterns would change existing findings and golden lines outside this phase's scope |
 | D180 | `lockdefer` reading of UP-65 | Lenient (§7.1): report a lock still held at a return, panic, goto or outward branch, or past the end of its statement list. Straight-line `Lock`…`Unlock` is not reported | jacaudi (D168 batch). Go canon uses it for short sections and to unlock before blocking; it found a real leak in golangci-lint `internal/go/cache/prog.go:206` |
 | D181 | `ctxerr` shape (UP-55) | Report a ctx-taking function with no `error` result whose body reads `ctx.Err()`/`context.Cause` or calls a ctx-taking function that returns an error (§7.9); skip methods that satisfy an imported interface and test helpers that take a `testing.TB`-like parameter | Default; narrowed after gate S3/S4. The bare "ctx param, no error" shape is mostly accessors (`UserFrom(ctx)`). `ctx.Done()` alone is not reported: a `select { case <-ctx.Done(): return }` worker is what `golife` asks for, and its error has nowhere to go when started with `go` (diyddns `notify/worker.go:107`). A helper taking `t` fails through `t` |
-| D184 | Self-lint exceptions | go-tricorder stays at 0 findings. Two self-hits are settled here: `errstrcmp`'s five calls on four lines (`tricorder_test.go:43`, `:65` ×2, `snippetenums_test.go:135`, `plugin/plugin_test.go:28`) test that an error **text** lists the valid rules, which is the contract, so each line gets `//nolint:tricorder // errstrcmp: the message text is the contract under test`; `inband`'s hit, `nogoinctor`'s `spawner` (`if !ok { return "" }`), is rewritten to return `(string, bool)` | Default (gate B2, S6). The `errstrcmp` message itself tells authors to suppress when the text is the contract; changing `tricorder.Select`'s and `plugin.New`'s errors to typed errors is a public API change outside a rule task |
+| D184 | Self-lint exceptions | tricorder stays at 0 findings. Two self-hits are settled here: `errstrcmp`'s five calls on four lines (`tricorder_test.go:43`, `:65` ×2, `snippetenums_test.go:135`, `plugin/plugin_test.go:28`) test that an error **text** lists the valid rules, which is the contract, so each line gets `//nolint:tricorder // errstrcmp: the message text is the contract under test`; `inband`'s hit, `nogoinctor`'s `spawner` (`if !ok { return "" }`), is rewritten to return `(string, bool)` | Default (gate B2, S6). The `errstrcmp` message itself tells authors to suppress when the text is the contract; changing `tricorder.Select`'s and `plugin.New`'s errors to typed errors is a public API change outside a rule task |
 | D185 | Unpredicted golden lines | An unpredicted new upstream golden line is suppressed in its fixture per Phase 3 §9.2's rules, with ` //nolint:tricorder // <rule>: incidental, not UP-<n> evidence`, listed in the task report, and the predicted count holds. A predicted evidence line that does not appear is a defect in the rule, fixed in the task | Default (gate S1; Phase 4 §9.1's rule, restored) |
 | D182 | `nocopy` type list (UP-58) | `bytes.Buffer`, `bytes.Reader`, `strings.Builder`, `strings.Reader`, `bufio.Reader`, `bufio.Writer`, `bufio.Scanner`, `hash/maphash.Hash`, and structs or arrays holding one by value. Types `copylocks` covers are skipped | Default (D168's narrow form). `strings.Builder` panics when used after a copy; `bytes.Buffer` copies alias the buffer |
 | D183 | Upstream evidence | §10.1 lists each new golden line; one fixture gains a planted case (`up065`), and three incidental lines are suppressed (§10.2) | Default. D66's rule |
@@ -126,9 +126,9 @@ written, unless the row says otherwise.
 ### 4.2 Slice 5a — errors (11 tasks)
 
 Each slice is one plan and one run. Tasks run serially (SDD), and every task ends with `task ci`
-green and one commit (D73). Churn is the recon probe's figure (sg/hc/dd/go-tricorder). The probes counted
+green and one commit (D73). Churn is the recon probe's figure (sg/hc/dd/tricorder). The probes counted
 **production files only**, except `errstrcmp` (production plus tests); rules that also check
-`_test.go` files will measure higher. The go-tricorder column is the self-lint count, with `→0` where
+`_test.go` files will measure higher. The tricorder column is the self-lint count, with `→0` where
 D184 settles it. The builder measures the real figures (§12.2). Golden is the upstream golden's line count after the task (§10.1).
 
 | # | Task | Kind | Churn | Golden |
@@ -359,8 +359,8 @@ them (slice 5a final review, `40815a9`).
 - **Interplay:** errorlint `comparison` (enabled) covers `err == ErrX` only.
 - **Known false positives:** classifying a third-party SDK's untyped errors (fleet-cli
   `internal/forgejo/client.go:106`); tests whose subject is the message text, including
-  go-tricorder's own five (D184).
-- **Evidence:** production 0/3/0, tests 20/55/28; go-tricorder 5 calls on 4 lines, suppressed
+  tricorder's own five (D184).
+- **Evidence:** production 0/3/0, tests 20/55/28; tricorder 5 calls on 4 lines, suppressed
   (D184); upstream `up043/up043.go:8`, `:13`.
 
 **Amended after slice 5a:** the slice 5a.1 addendum §4.2 (D187) replaces Reports clause 3 and the
@@ -514,7 +514,7 @@ match the operands, is skipped for clauses 2 and 3.
 - **Files:** `_test.go` excluded (D173).
 - **Reports at:** the `return`.
 - **Message:** `returns <-1|""> to signal failure in band; add an error or ok result so callers can't mistake it for a value (Google style: in-band errors)`.
-- **Evidence:** 0/0/1 (diyddns `internal/server/notify/worker.go:246`); go-tricorder 1
+- **Evidence:** 0/0/1 (diyddns `internal/server/notify/worker.go:246`); tricorder 1
   (`nogoinctor.go:68-70`, `spawner`'s `if !ok { return "" }`), rewritten to return
   `(string, bool)` in the same task (D184); upstream `up040/up040.go:13, 22`.
 
@@ -763,7 +763,7 @@ specs come from the recon; the addendum may merge or rename them.
 - Shared: a printed-operand helper over `printf.Result`.
 
 **Amended by the slice 5c addendum**
-([`2026-10-18-go-tricorder-phase5c-addendum.md`](2026-10-18-go-tricorder-phase5c-addendum.md),
+([`2026-10-18-tricorder-phase5c-addendum.md`](2026-10-18-tricorder-phase5c-addendum.md),
 D190–D202, approved 2026-10-18): UP-90 is declined; `printfstyle` reads `printf.Result.Kind`
 without a fact of its own (amends D169 for it); the shapes above are specified and narrowed there
 (D191–D200), with the helpers `internal/printident`, `internal/optionident` and
@@ -772,7 +772,7 @@ without a fact of its own (amends D169 for it); the shapes above are specified a
 ### 8.2 Slice 5d — tests (6 rows)
 
 **Amended by the slices 5d–5g addendum**
-([`2026-11-06-go-tricorder-phase5dg-addendum.md`](2026-11-06-go-tricorder-phase5dg-addendum.md),
+([`2026-11-06-tricorder-phase5dg-addendum.md`](2026-11-06-tricorder-phase5dg-addendum.md),
 D203–D231): 5d–5g are specified there in one addendum and run as two slices, 5dg-a (5d + 5g) and
 5dg-b (5e + 5f) (D203 amends D152). §8.2–§8.5 below are the recon it started from.
 
@@ -951,7 +951,7 @@ No Rule or Source(s) cell of these rows changes.
   constant `regexp` patterns compiled in function bodies (Phase 5 slice 5a task 6)". Task 5a-6
   writes the final row.
 - **Task 5a-11** writes D177's cells and changes the header sentence to add "and
-  `docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185)".
+  `docs/designs/2026-10-16-tricorder-phase5-design.md` (D152–D185)".
 
 ## 11. go-standards text (D72, D155, D159)
 
@@ -972,9 +972,9 @@ Task 5a-11 edits `docs/proposed/go-standards.md` only; nothing is copied to
 - **§6.3**, the last bullet becomes: "`main` maps the returned error to the process exit code with
   one `errors.Is`/`errors.As` switch (§4.4): 0 success, 1 failure, 2 usage error; further codes are
   allowed when documented in the command's help (tricorder `mainexit`)."
-- **§17 Changelog** gains a 2026-10-16 row: "go-tricorder Phase 5: fail fast on fixed inputs
+- **§17 Changelog** gains a 2026-10-16 row: "tricorder Phase 5: fail fast on fixed inputs
   (§5.4, replaces validate at first use); `Must*` in `main` (§4.5); exit codes at least 0/1/2
-  (§6.3) | go-tricorder Phase 5 design D155, D159".
+  (§6.3) | tricorder Phase 5 design D155, D159".
 - The roadmap's conflicts table row "Validate at first use" becomes **Settled 2026-10-16: Go canon
   (D155)**.
 
@@ -992,7 +992,7 @@ Phase 3 §11.1 and Phase 4 §10.1 apply, with these notes:
   `version`, `commit` and `date` variables so `versionvars` stays silent. The plan checks how
   `current/` already lays out its `main`-package cases (`versionvars`, `cobraout`) and follows it.
 - **Upstream golden:** run with `-update`; the count must match §4.2/§4.3.
-- **Self-lint:** go-tricorder stays at 0 findings. Any self-hit is fixed in go-tricorder's code in
+- **Self-lint:** tricorder stays at 0 findings. Any self-hit is fixed in tricorder's code in
   the same commit, never suppressed, except D184's `errstrcmp` lines, which carry the suppression
   D184 gives.
 - **Helpers:** analysistest probe tests per §5.0.
@@ -1057,7 +1057,7 @@ slice plan's header, replacing `<x>` with the slice letter (Phase 4 §14's contr
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot for
   option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase5<x>` at `.worktrees/feat/go-tricorder-phase5<x>`.
+- **Branch / worktree:** `feat/tricorder-phase5<x>` at `.worktrees/feat/tricorder-phase5<x>`.
 - **Sanctioned test command:** `task ci`.
 - **Sanctioned environment:** host toolchain (Go 1.27.2, task 3.54.0, git 2.50.1). There is no
   `.devcontainer/`.

@@ -1,14 +1,14 @@
-# go-tricorder Phase 1 Implementation Plan
+# tricorder Phase 1 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build go-tricorder Phase 1: a golangci-lint v2 module plugin (`tricorder`, 10 analyzers) plus a baseline config, rule catalogue, end-to-end harness, and proposed reference-doc corrections, with `task ci` green.
+**Goal:** Build tricorder Phase 1: a golangci-lint v2 module plugin (`tricorder`, 10 analyzers) plus a baseline config, rule catalogue, end-to-end harness, and proposed reference-doc corrections, with `task ci` green.
 
 **Architecture:** One go/analysis package per rule under `analyzers/`, registered in `All()` in `tricorder.go`; `plugin/` exposes them to golangci-lint as the single linter `tricorder`. `config/golangci.yml` enables maintained linters for everything they already enforce and adds `tricorder` for the gaps; it is a superset of the github-actions-align fleet floor. A Task-based CI contract (`task ci`) runs format, tidy, lint through the custom binary, govulncheck, race tests, the floor check, and the e2e suite.
 
 **Tech Stack:** Go 1.26.0 module (toolchain Go 1.27.1), golang.org/x/tools v0.50.0 (go/analysis, analysistest), github.com/golangci/plugin-module-register v0.1.2, golangci-lint v2.14.0 via `golangci-lint custom`, Task 3.51.1, yq v4.53.2, shellcheck, yamllint, govulncheck.
 
-**Spec:** docs/designs/2026-09-27-go-tricorder-design.md
+**Spec:** docs/designs/2026-09-27-tricorder-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -28,7 +28,7 @@
 - **Remote / forge:** none. The repo has no remote (`git remote get-url origin` → "No such remote"), so there is no push and no PR.
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user. It is moot for option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase1` at `.worktrees/feat/go-tricorder-phase1`.
+- **Branch / worktree:** `feat/tricorder-phase1` at `.worktrees/feat/tricorder-phase1`.
 - **Sanctioned test command:** `task test`. Task 1 creates the taskfile; before it exists, use `go test ./...`.
 - **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.51.1, yq v4.53.2). There is no `.devcontainer/`.
 - **New dependencies:** only with a present requirement, pinned, and named in the report. Expected: `golang.org/x/tools v0.50.0`, `github.com/golangci/plugin-module-register v0.1.2`. The e2e fixture modules (in `testdata/`, outside the main module) may require `github.com/spf13/cobra v1.10.2` and `github.com/spf13/viper v1.21.0`.
@@ -40,7 +40,7 @@
 
 ## Global Constraints
 
-- **Where you may write:** only inside the worktree root `.worktrees/feat/go-tricorder-phase1` (every command runs there unless a step says `cd`), the Go, Task and golangci-lint caches those tools manage themselves, and temporary files a step creates with `mktemp` and deletes in the same step. Everything else, including `~/.config/reference/` and `~/.claude/`, is read-only.
+- **Where you may write:** only inside the worktree root `.worktrees/feat/tricorder-phase1` (every command runs there unless a step says `cd`), the Go, Task and golangci-lint caches those tools manage themselves, and temporary files a step creates with `mktemp` and deletes in the same step. Everything else, including `~/.config/reference/` and `~/.claude/`, is read-only.
 - **Code is verbatim:** every file's content is given in full below and was verified in a prototype (`task ci` green). Create files exactly as shown and apply edits exactly as given; do not reformat, rename, or "improve" them. If a command's output differs from `Expected:`, stop and report BLOCKED with the full output.
 - **Go:** the `go` directive is `go 1.26.0`. Direct requires are exactly `golang.org/x/tools v0.50.0` and `github.com/golangci/plugin-module-register v0.1.2` (design §4.4); `go mod tidy` adds indirect requires (`golang.org/x/mod v0.41.0`, `golang.org/x/sync v0.23.0`). Never add another direct dependency.
 - **golangci-lint:** v2.14.0, built with `golangci-lint custom` into `bin/custom-gcl`. Lint and format only through `bin/custom-gcl` (design D25); the stock binary cannot load the config.
@@ -395,7 +395,7 @@ tasks:
 Create `.taskfiles/tricorder.yml`:
 
 ```yaml
-# go-tricorder's own tasks; included with flatten: true, so they run as `task e2e` etc.
+# tricorder's own tasks; included with flatten: true, so they run as `task e2e` etc.
 version: '3'
 
 tasks:
@@ -742,7 +742,7 @@ Expected: FAIL — build failures (`undefined: All`, `undefined: Select`, `undef
 Create `doc.go`:
 
 ```go
-// Package tricorder is the registry of go-tricorder's analyzers: custom
+// Package tricorder is the registry of tricorder's analyzers: custom
 // go/analysis rules that codify the go-standards gaps no maintained linter
 // covers. The plugin package exposes them to golangci-lint as the single
 // linter "tricorder".
@@ -796,7 +796,7 @@ func Select(disable []string) ([]*analysis.Analyzer, error) {
 Create `plugin/doc.go`:
 
 ```go
-// Package plugin registers go-tricorder's analyzers with golangci-lint's
+// Package plugin registers tricorder's analyzers with golangci-lint's
 // module plugin system under the linter name "tricorder". golangci-lint
 // custom blank-imports this package; registration happens in init.
 package plugin
@@ -4548,7 +4548,7 @@ Expected: FAIL — `TestGolangciVersionPinned` and `TestConsumerTemplateImportsP
 Create `config/golangci.yml` (the forbidigo viper pattern is one line; copy it exactly):
 
 ```yaml
-# go-tricorder baseline: codifies go-standards (~/.config/reference/go-standards.md).
+# tricorder baseline: codifies go-standards (~/.config/reference/go-standards.md).
 # A superset of the github-actions-align fleet floor (config/fleet-floor.golangci.yml, D12);
 # every deviation from the floor carries a "deviation:" head comment (task floor:check).
 # Needs the custom binary built from .custom-gcl.yml; stock golangci-lint cannot load the
@@ -4632,15 +4632,15 @@ linters:
     - musttag
     # banned calls (§7, §10, §15.1; D13, D37)
     - forbidigo
-    # go-tricorder's own analyzers
+    # tricorder's own analyzers
     - tricorder
 
   settings:
-    # go-tricorder's analyzers (design §4.3). Keep the `disable: []` line bare: e2e rewrites it.
+    # tricorder's analyzers (design §4.3). Keep the `disable: []` line bare: e2e rewrites it.
     custom:
       tricorder:
         type: module
-        description: go-tricorder standards analyzers
+        description: tricorder standards analyzers
         original-url: github.com/jacaudi/tricorder
         settings:
           disable: []
@@ -5060,8 +5060,8 @@ Create `config/custom-gcl.yml`:
 
 ```yaml
 # Consumer template: copy to .custom-gcl.yml, then `golangci-lint custom` builds bin/custom-gcl.
-# version v0.1.0 is go-tricorder's planned first tag; it resolves once the module is published
-# (roadmap: Fleet integration). Keep `version:` below in step with go-tricorder's pins.
+# version v0.1.0 is tricorder's planned first tag; it resolves once the module is published
+# (roadmap: Fleet integration). Keep `version:` below in step with tricorder's pins.
 version: v2.14.0
 name: custom-gcl
 destination: ./bin
@@ -5172,7 +5172,7 @@ rm -f "$N"
 ```
 Expected, one line per mutation: `dupl` → `FAIL 1`; `disable = ["dupl"]` → `FAIL 1`; `require-specific` → `FAIL 5`; `max-same-issues` → `FAIL 7`; `run.tests` → `FAIL 9`; `examples$` → `FAIL 8`; uncommented rule → `FAIL 10`; `min-complexity` → `FAIL 4`; linters `internal$` → `FAIL 10`; formatters `internal$` → `FAIL 10`. No other FAIL appears.
 
-- [ ] **Step 7: Self-lint go-tricorder**
+- [ ] **Step 7: Self-lint tricorder**
 
 Run:
 ```bash
@@ -6286,7 +6286,7 @@ These preferences apply to greenfield work:
 | **Logging (small)** | `log/slog` | Simple services, CLI tools; use `charmbracelet/log` as slog handler for styled CLI output |
 | **Logging (large)** | Zap | Exception, not a default: only with a benchmark showing slog is the bottleneck (§7) |
 | **Config** | Viper | `viper.New()` instance, file + env, `SetDefault` for every key (§10) |
-| **Linting** | golangci-lint + go-tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
+| **Linting** | golangci-lint + tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
 | **Build** | Task (`taskfile.yml`, lowercase) | github-actions-align contract: `task ci` runs everything CI runs; `build`, `test`, `lint` |
 | **Testing** | stdlib `testing` | Table-driven tests preferred |
 | **Errors** | `fmt.Errorf("%w", err)` | stdlib wrapping |
@@ -6653,7 +6653,7 @@ Integration tests (tagged `//go:build integration`) hit real services. Unit test
 
 ### 8.5 Linting
 
-**`golangci-lint` with the go-tricorder plugin** is the standard linter for all projects. Every project includes `.golangci.yml` (copied from go-tricorder's `config/golangci.yml`, a superset of the github-actions-align fleet floor) and `.custom-gcl.yml` (copied from `config/custom-gcl.yml`).
+**`golangci-lint` with the tricorder plugin** is the standard linter for all projects. Every project includes `.golangci.yml` (copied from tricorder's `config/golangci.yml`, a superset of the github-actions-align fleet floor) and `.custom-gcl.yml` (copied from `config/custom-gcl.yml`).
 
 - `golangci-lint custom` builds `bin/custom-gcl`, golangci-lint with the tricorder analyzers. The stock binary cannot load this config (`plugin "tricorder" not found`); point editors at `bin/custom-gcl` too.
 - `task lint` builds the binary when its inputs change and runs `bin/custom-gcl run`. CI fails on lint violations.
@@ -6869,7 +6869,7 @@ Signal received
   7. Exit
 ```
 
-Reference implementation (stdlib only; compiled and lint-checked in go-tricorder's `docs/proposed/snippets/cmd/server`). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
+Reference implementation (stdlib only; compiled and lint-checked in tricorder's `docs/proposed/snippets/cmd/server`). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
 
 ```go
 func main() {
@@ -7172,7 +7172,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 |---|---|---|
 | 2026-05-11 | Initial draft | — |
 | 2026-05-11 | Review: split string/iota enums (§4.2-4.3), add zap carve-out (§7), add test doubles and linting (§8.4-8.5), expand deps table (§10), add interfaces (§12), concurrency (§13), security (§14), clarify constructor error returns (§5.3), add README prerequisites (§11.1) | — |
-| 2026-09-27 | go-tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + go-tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | go-tricorder design D11–D40 |
+| 2026-09-27 | tricorder alignment: taskfile contract replaces Makefile; linting via golangci-lint + tricorder; zero-value enum rule; `%v` boundary exception; panics and recover (§4.5); no `init()`; Cobra output and exit codes (§6.3); Example funcs in `_test` packages; race tests need cgo; Viper file + env pattern; examples inside the main module; §13.1/§13.2/Appendix B code made lint-clean; Secret redaction fixed; §16 closed | tricorder design D11–D40 |
 
 ---
 ---
@@ -7963,7 +7963,7 @@ func LoadConfig() (*Config, error) {
 
 ## Quick Reference: Disposability Pattern
 
-The reference implementation is go-standards §13.1 (compiled and lint-checked in go-tricorder's
+The reference implementation is go-standards §13.1 (compiled and lint-checked in tricorder's
 `docs/proposed/snippets/cmd/server`). Its essentials:
 
 - `signal.NotifyContext` for SIGINT/SIGTERM, and `stop()` right after the first signal so a
@@ -8003,27 +8003,27 @@ Create `docs/proposed/modern-go-guidelines.md`:
 
 The source of truth is the **use-modern-go CLI** (JetBrains `modern-go-guidelines` plugin), which
 agents run before editing Go code. This file is a dated snapshot of its guidance for offline
-reading, plus the local deltas that go-standards and go-tricorder apply on top. Do not edit the
-generated block by hand: run `task docs:mgg` in go-tricorder to refresh it (design D29).
+reading, plus the local deltas that go-standards and tricorder apply on top. Do not edit the
+generated block by hand: run `task docs:mgg` in tricorder to refresh it (design D29).
 
 <!-- BEGIN GENERATED -->
 <!-- END GENERATED -->
 
 ## Local deltas
 
-- **`b.Loop()` (Go 1.24).** Prefer it for benchmark loops. go-tricorder's `benchloop` reports a
+- **`b.Loop()` (Go 1.24).** Prefer it for benchmark loops. tricorder's `benchloop` reports a
   `b.N` loop with **no auto-fix** (design D7). Do not convert a loop that calls `b.StopTimer`,
   `b.StartTimer` or `b.ResetTimer` (golang/go#74967), and keep `b.N` for nanosecond-scale
   benchmarks, where `b.Loop` overhead skews results; suppress those with
   `//nolint:tricorder // benchloop: <why>`.
-- **`fmt.Appendf` (Go 1.19).** go-tricorder's `sprintfbytes` reports `[]byte(fmt.Sprintf(...))`
+- **`fmt.Appendf` (Go 1.19).** tricorder's `sprintfbytes` reports `[]byte(fmt.Sprintf(...))`
   without an auto-fix: upstream removed that rewrite (golang/go#77581), and the nil semantics
   differ (golang/go#77557). When the bytes go straight to a writer, prefer `fmt.Fprintf(w, ...)`.
   The append form `append(b, fmt.Sprintf(...)...)` is reported suggesting `fmt.Appendf(b, ...)`,
   also without a fix.
 - **`time.Tick` (Go 1.23).** Unreferenced tickers are only collected when the main module's
   `go.mod` says `go 1.23` or later.
-- **`new(expr)` (Go 1.26).** go-tricorder's `newval` reports `x := <constant>; ... &x` and
+- **`new(expr)` (Go 1.26).** tricorder's `newval` reports `x := <constant>; ... &x` and
   auto-fixes literal cases.
 ```
 
@@ -8131,11 +8131,11 @@ Expected: exit 0, and `git log -1 --format=%s` prints `docs(proposed): 12-factor
 Create `RULES.md`:
 
 ```markdown
-# go-tricorder rules
+# tricorder rules
 
-The codified standard: every rule go-tricorder's lint setup knows about, where it comes from, what
+The codified standard: every rule tricorder's lint setup knows about, where it comes from, what
 enforces it, and its status. Generated on 2026-09-27 from the verified research in
-`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D41).
+`docs/research/` and the decisions in `docs/designs/2026-09-27-tricorder-design.md` (D1–D41).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
@@ -8144,7 +8144,7 @@ the phase column says when) · `NOT-STATIC` (not checkable by go/analysis; stand
 the repo-structure checker) · `DECLINED` (deliberately not enforced; decision cited) ·
 `UNMAPPED` (upstream rule not yet proven against the baseline; Phase 2).
 
-**ID prefixes:** `TR-` go-tricorder analyzers · `GS-` go-standards and modern-Go rows
+**ID prefixes:** `TR-` tricorder analyzers · `GS-` go-standards and modern-Go rows
 (`coverage.md` order) · `SR-` samber-review additions (`samber-review.md` §3 `#`) · `EG-` Effective
 Go practices (`effective-go-audit.md` §5 IDs) · `UP-` upstream style-guide rules
 (`upstream-rules.md` order) · `C` upstream conflicts.
@@ -8152,7 +8152,7 @@ Go practices (`effective-go-audit.md` §5 IDs) · `UP-` upstream style-guide rul
 Suppress a tricorder rule only with `//nolint:tricorder // <rule>: <why>`; `//nolint:<rule>` does
 not work. A repo can switch a rule off with `disable: [<rule>]` in the plugin settings.
 
-## go-tricorder analyzers
+## tricorder analyzers
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
@@ -8588,20 +8588,20 @@ Expected: `10`, `360`, `17`.
 Create `README.md` (BUILD_COLD and BUILD_WARM are replaced in Step 3):
 
 ````markdown
-# go-tricorder
+# tricorder
 
 A golangci-lint plugin and baseline config that scan Go code for drift from personal Go standards,
 modern Go idioms, and the upstream idiomatic-Go canon.
 
 ## Quick Start
 
-In the repository you want to lint. `config/custom-gcl.yml` fetches go-tricorder `v0.1.0`, which
+In the repository you want to lint. `config/custom-gcl.yml` fetches tricorder `v0.1.0`, which
 resolves once the module is published; until then, replace its `version: v0.1.0` line with
-`path: <absolute path to your go-tricorder checkout>`.
+`path: <absolute path to your tricorder checkout>`.
 
 ```bash
-cp <go-tricorder>/config/custom-gcl.yml .custom-gcl.yml
-cp <go-tricorder>/config/golangci.yml .golangci.yml   # then set goimports local-prefixes to your module
+cp <tricorder>/config/custom-gcl.yml .custom-gcl.yml
+cp <tricorder>/config/golangci.yml .golangci.yml   # then set goimports local-prefixes to your module
 golangci-lint custom                                   # builds bin/custom-gcl
 bin/custom-gcl run ./...
 ```
@@ -8625,7 +8625,7 @@ findings in `e2e/testdata/current/expected.txt`. The corrected go-standards code
 ## Architecture
 
 ```
-go-tricorder/
+tricorder/
   analyzers/<rule>/   one go/analysis analyzer per rule
   internal/gover/     Go-version gate for idiom rules
   internal/scope/     which files a rule inspects (generated files never; tests per rule)
@@ -8639,11 +8639,11 @@ go-tricorder/
 
 The baseline enables maintained linters for the rules they already enforce and adds the
 `tricorder` plugin only for the gaps. See `RULES.md` for which is which, and
-`docs/designs/2026-09-27-go-tricorder-design.md` for why.
+`docs/designs/2026-09-27-tricorder-design.md` for why.
 
 ## Rules and suppression
 
-The ten tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
+The ten tricorder rules are listed in `RULES.md` under "tricorder analyzers". golangci-lint
 reports all of them as the linter `tricorder`, with the rule ID as a message prefix:
 
 ```
@@ -8748,4 +8748,4 @@ Expected: `git status` prints nothing; the count is at least `19` (the plan and 
 ## After the run (controller, attended — not a task)
 
 1. Show the user `diff -u ~/.config/reference/go-standards.md docs/proposed/go-standards.md`, and the same for `modern-go-guidelines.md` and `12-factor-go-mapping.md`. Apply each only on an explicit yes (design D8, §10.5).
-2. Execute the run contract: merge `feat/go-tricorder-phase1` locally into `main`, then remove the worktree.
+2. Execute the run contract: merge `feat/tricorder-phase1` locally into `main`, then remove the worktree.

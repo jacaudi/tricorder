@@ -1,4 +1,4 @@
-# go-tricorder Phase 5, slice 5c: types and fmt — Design addendum
+# tricorder Phase 5, slice 5c: types and fmt — Design addendum
 
 **Date:** 2026-10-18
 **Status:** Revised after design gate 1 (6 blocking, 12 significant, about 15 minor) and gate 2 (2
@@ -12,12 +12,12 @@ Each question came with the verified canon, jacaudi's standards, the difference 
 both sides argued, and a cited recommendation. Every one of those questions took the recommended
 option. "Call" marks a call I made from the research evidence and state here for review.
 Decisions D190–D202 continue the Phase 5 log.
-**Amends:** [`2026-10-16-go-tricorder-phase5-design.md`](2026-10-16-go-tricorder-phase5-design.md)
+**Amends:** [`2026-10-16-tricorder-phase5-design.md`](2026-10-16-tricorder-phase5-design.md)
 §8.1 (slice 5c), as D152 provides, against `main` at `b6ef30a`. It also amends D169's "call-site
 rules carry their own exported fact" for `printfstyle` (D191), and §15's remote line (D202). Every
 other Phase 5 decision (D152–D189) stands, and so do the slice 5b narrowings recorded in the TR
 rows.
-**Evidence:** research and probes from 2026-10-17, kept in `/tmp/go-tricorder-phase5c/`
+**Evidence:** research and probes from 2026-10-17, kept in `/tmp/tricorder-phase5c/`
 (not shipped, not needed by a plan):
 - `research/up090.md`, `research/fmt-rows.md` and `research/types-rows.md` hold primary-source
   quotes from Uber, Google decisions and best practices, Code Review Comments, Effective Go and the
@@ -25,7 +25,7 @@ rows.
   cache;
 - `research/churn-fmt.md` and `research/churn-types.md` hold two type-checked multichecker probes
   of the decided shapes. They ran over the D58 corpora (stormglass, fleet-cli, diyddns; read-only
-  copies in `/tmp/go-tricorder-phase5b/corpora/`), over go-tricorder itself, and over a
+  copies in `/tmp/tricorder-phase5b/corpora/`), over tricorder itself, and over a
   copy of `e2e/testdata/upstream`;
 - a custom-gcl v2.14.0 run on a module with one case per shape (`probe-fmt-churn/overlap/`), in
   which no enabled linter fired on any planned shape.
@@ -580,8 +580,7 @@ Source(s) `<anchors>; <D-numbers>; Phase 5c addendum §5.<n>`), with the Rule ce
 
 The EG rows' "Enforced by" text replaces the audit note (`GAP #6` etc.), as 5a/5b did for EG rows.
 UP-90 has no golden line (checked), as DECLINED requires. Task 5c-11 changes the header sentence to
-"… with its [slice 5a.1](…) and [slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md)
-addenda (D152–D202)".
+"`… with its [slice 5a.1](…) and [slice 5c](docs/designs/2026-10-18-tricorder-phase5c-addendum.md) addenda (D152–D202)`".
 
 ## 8. Tasks, docs and done criteria
 
@@ -603,8 +602,8 @@ its golden lines and incidental suppressions (§6.2), and its RULES.md TR row an
     to read, debug and maintain than generated expectations. A fake shared across packages lives
     in a `<pkg>test` package, never exported from production code (tricorder `testdouble`; Google
     best practices: test doubles)."
-  - **§17 Changelog** gains a 2026-10-18 row: "go-tricorder Phase 5c: interface-return
-    exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | go-tricorder
+  - **§17 Changelog** gains a 2026-10-18 row: "tricorder Phase 5c: interface-return
+    exceptions named (§12); test doubles in canon order and `<pkg>test` (§8.4) | tricorder
     Phase 5c addendum D197".
 - Phase 5 design §8.1 and §15: nothing to do; their amendment pointers were added with this
   addendum's approval commit.
@@ -637,7 +636,7 @@ in place of "Remote / forge: none …" and "Direct push to base branch: never.",
 (a) merge locally into `main`, then remove the worktree; base `main`; `origin` is the private
 github.com/jacaudi/tricorder, the run never pushes and opens no PR; direct push to base never
 during the run (after the handoff, jacaudi may ask for `main` to be pushed);
-branch `feat/go-tricorder-phase5c` at `.worktrees/feat/go-tricorder-phase5c`; sanctioned test
+branch `feat/tricorder-phase5c` at `.worktrees/feat/tricorder-phase5c`; sanctioned test
 command `task ci`; host toolchain; no new dependencies; corpora read-only; `~/.config/reference/` and
 `~/.claude/` never written; nothing filed upstream; network for `golangci-lint custom`, modules and
 `govulncheck`; commit signing with the unsigned fallback and a re-sign before the merge; boundaries

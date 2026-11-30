@@ -1,4 +1,4 @@
-> **Provenance:** research report produced 2026-09-27 during go-tricorder design (Go 1.27.1, golangci-lint 2.13.2 local; target v2.14.0). Paths under `/tmp/claude-501/...scratchpad/` referenced below were throwaway and no longer exist; re-run the described commands to reproduce.
+> **Provenance:** research report produced 2026-09-27 during tricorder design (Go 1.27.1, golangci-lint 2.13.2 local; target v2.14.0). Paths under `/tmp/claude-501/...scratchpad/` referenced below were throwaway and no longer exist; re-run the described commands to reproduce.
 
 ## Recommendation
 

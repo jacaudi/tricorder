@@ -1,4 +1,4 @@
-# go-tricorder Phase 3: remaining go-standards gaps — Design
+# tricorder Phase 3: remaining go-standards gaps — Design
 
 **Date:** 2026-09-28
 **Status:** Approved by jacaudi on 2026-09-28. Revised after design gate 1
@@ -9,8 +9,8 @@ Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec")
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
-**Builds on:** the Phase 1 design [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md)
-(D1–D42) and the Phase 2 design [`2026-09-28-go-tricorder-phase2-design.md`](2026-09-28-go-tricorder-phase2-design.md)
+**Builds on:** the Phase 1 design [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md)
+(D1–D42) and the Phase 2 design [`2026-09-28-tricorder-phase2-design.md`](2026-09-28-tricorder-phase2-design.md)
 (D43–D56). Every earlier decision stands. This design amends D42(1)/D43 (D65: two new internal
 helpers) and D47 (D58: three churn corpora).
 **Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 3, plus the conflicts-table rows settled on
@@ -55,7 +55,7 @@ approval of this design settles.
 | # | Decision | Chosen | Why |
 |---|---|---|---|
 | D57 | Phase structure | **One design, four plans run in sequence** (§4): 3a enums, security and panics; 3b Cobra; 3c tests; 3d constructors and build. Each slice has its own plan, plan gate, worktree, run and local merge into `main`. A later plan is written only after the previous slice has merged, against the merged `main` | jacaudi. About 20 rules at Phase 1's rate (17 tasks took about 10 h) is about 35 tasks and 20 h, well past the 8 h run boundary |
-| D58 | Churn corpora (amends D47) | Measured read-only on **copies** made with `git -C <repo> archive <commit> \| tar -x -C <copy>`, each linted with a fresh `GOLANGCI_LINT_CACHE`. The corpora and baselines are stormglass `aef62c4` (454), fleet-cli `b06d236` (655) and diyddns `0d476ac` (785), plus go-tricorder itself (0). Findings are counted per corpus and recorded in each task's report and commit message | jacaudi chose the corpora. stormglass has no cobra, viper, testify or goleak, so on its own it proves nothing for 3b–3d. `git archive` leaves out untracked trees such as stormglass's `web/node_modules` (16 stray findings in place) |
+| D58 | Churn corpora (amends D47) | Measured read-only on **copies** made with `git -C <repo> archive <commit> \| tar -x -C <copy>`, each linted with a fresh `GOLANGCI_LINT_CACHE`. The corpora and baselines are stormglass `aef62c4` (454), fleet-cli `b06d236` (655) and diyddns `0d476ac` (785), plus tricorder itself (0). Findings are counted per corpus and recorded in each task's report and commit message | jacaudi chose the corpora. stormglass has no cobra, viper, testify or goleak, so on its own it proves nothing for 3b–3d. `git archive` leaves out untracked trees such as stormglass's `web/node_modules` (16 stray findings in place) |
 | D59 | `viperdefault` | **Declined.** go-standards §10 and the 12-factor mapping switch to `viper.NewWithOptions(viper.ExperimentalBindStruct())` (§10.7) | jacaudi. Verified on viper v1.21.0, the latest: plain `viper.New()` + `AutomaticEnv` + `Unmarshal` drops env-only keys, while BindStruct keeps them. The only real D13 user (diyddns) sets its defaults in a map loop, which a conservative analyzer must skip. Accepted risk: the option is experimental, and removing it would be a compile error |
 | D60 | `secretfield` scope | Three checks: the D40 core rule, `%p` on a string-underlying `Secret`, and a **config-struct name heuristic** (§5.5) | jacaudi. The broad heuristic hit 37 diyddns fields, mostly intentional reveals; the config scope hit 2 real ones and no noise |
 | D61 | UP-83 argument count | revive `argument-limit` with `arguments: [5]`, which reports functions with 6+ parameters | jacaudi. Churn +5 / +13 / +42 / 0. `[3]` was +256 on diyddns; `[6]` was too weak |
@@ -133,7 +133,7 @@ approval of this design settles.
 
 Each slice is one plan and one run. Tasks run serially (SDD), and every task ends with `task ci`
 green and one commit (D73). The churn column gives the probe's estimate (stormglass / fleet-cli /
-diyddns / go-tricorder); the builder measures the real figure (§11.2). The golden column is the
+diyddns / tricorder); the builder measures the real figure (§11.2). The golden column is the
 expected upstream golden size after the task. A different count means some line is neither §9.1
 evidence nor a §9.2 suppression, and the builder investigates it; it never forces the count.
 
@@ -152,7 +152,7 @@ evidence nor a §9.2 suppression, and the builder investigates it; it never forc
 | 9 | `libpanic` (§5.6) | new | 0/1/3/0 | 217 |
 | 10 | 3a closing: roadmap, README rule count (§12) | docs | — | 217 |
 
-Task 3 runs before `enumtext`, so go-tricorder's own lint stays at 0 when that analyzer lands.
+Task 3 runs before `enumtext`, so tricorder's own lint stays at 0 when that analyzer lands.
 
 ### 4.2 Slice 3b — Cobra (7 tasks)
 
@@ -394,7 +394,7 @@ handler functions, for the analyzers that check them"):
   `objident.Builtin` (D88, D106, §7.0). The rule's behaviour is unchanged.
 
 **Amended by Phase 5 D170:** the `Must*` name test is `panicident.IsMust`, shared with
-`mustcall`; the rule's behaviour is unchanged (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`
+`mustcall`; the rule's behaviour is unchanged (`docs/designs/2026-10-16-tricorder-phase5-design.md`
 §5.0).
 
 ## 6. Slice 3b
@@ -1021,7 +1021,7 @@ No other Rule or Source(s) cell changes.
   The TR Source(s) cell names the go-standards sections and the design section, e.g.
   `go-standards §4.2; D62; Phase 3 design §5.2`.
 - **Task 3a-3** writes:
-  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91)";
+  - the header sentence, which gains "and `docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D91)";
   - GS-27, GS-34 and GS-49.
 - **`buildererr` and `secretfield`** have no GS row. They get TR rows only, with Source(s)
   `go-standards §5.2; Phase 3 design §8.4` and `go-standards §15.2; D40, D60; Phase 3 design §5.5`.
@@ -1537,7 +1537,7 @@ carries the comment `// handlers read it with cmd.Context() (go-standards §6)`.
    - Check the line count against §4's Golden column.
    - Never hand-edit the golden.
 5. **RULES.md.** Apply the task's rows (§9.5). `TestUpstreamStatusMatchesEvidence` must be green.
-6. **Self-lint.** go-tricorder stays at 0 findings (`task lint`). The gate verified the known
+6. **Self-lint.** tricorder stays at 0 findings (`task lint`). The gate verified the known
    self-hits: `fatalloop`'s two e2e hits are both err-guarded, and there is no `panic` and no
    constant-path test write.
 7. **Churn.** Measure per §11.2, and record it in the task report and the commit body.
@@ -1608,7 +1608,7 @@ replacing `<x>` with the slice letter.
 - **Ownership:** github.com/jacaudi/tricorder (the intended path) is owned by the user; moot for
   option (a).
 - **Direct push to base branch:** never.
-- **Branch / worktree:** `feat/go-tricorder-phase3<x>` at `.worktrees/feat/go-tricorder-phase3<x>`.
+- **Branch / worktree:** `feat/tricorder-phase3<x>` at `.worktrees/feat/tricorder-phase3<x>`.
 - **Sanctioned test command:** `task ci`. The detector's first match is `task test`; `ci` is the
   full gate, as in Phase 2.
 - **Sanctioned environment:** host toolchain (Go 1.27.1, task 3.53.1, git 2.50.1). There is no

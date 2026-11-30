@@ -1,6 +1,6 @@
 # 12-Factor App → Go Mapping
 
-**Companion to:** [The Twelve-Factor App](12-factor-app.md) | [Go Coding Standards](go-standards.md)
+**Companion to:** [The Twelve-Factor App](https://12factor.net/) | [Go Coding Standards](go-standards.md)
 
 This maps each factor to its idiomatic Go implementation using the blessed toolchain from the coding standards.
 
@@ -96,7 +96,7 @@ func LoadConfig() (*Config, error) {
 
 ## Quick Reference: Disposability Pattern
 
-The reference implementation is go-standards §13.1 (compiled and lint-checked in go-tricorder's
+The reference implementation is go-standards §13.1 (compiled and lint-checked in tricorder's
 `docs/standards/snippets/cmd/server`). Its essentials:
 
 - `signal.NotifyContext` for SIGINT/SIGTERM, and `stop()` right after the first signal so a

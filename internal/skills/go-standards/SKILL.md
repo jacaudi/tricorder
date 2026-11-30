@@ -5,7 +5,7 @@ description: Index of the personal Go coding standards (go-standards sections 1 
 
 # go-standards
 
-The standards behind go-tricorder's lint rules. A finding that cites `go-standards §N` means
+The standards behind tricorder's lint rules. A finding that cites `go-standards §N` means
 section N of [references/go-standards.md](references/go-standards.md). The file is long, so read only
 the section: each one is a file under `references/sections/`, linked from the table below
 (`§8.5` is in [references/sections/8.md](references/sections/8.md)).

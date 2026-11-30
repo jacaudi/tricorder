@@ -1,6 +1,6 @@
 > **Provenance:** design gate #2 (sr-eng-review) on the design @ 84adbe3, 2026-09-27. Scratchpad paths were throwaway.
 
-# Design gate 2: go-tricorder design @ 84adbe3
+# Design gate 2: tricorder design @ 84adbe3
 
 The revision fixes most of gate 1, but it isn't ready for an unattended plan. I found **3 blocking defects**, two of them introduced by the revision itself, and **12 significant ones**. Every blocking item has a cheap fix, and none reopens a D1–D32 decision.
 

@@ -81,8 +81,8 @@ func noArgs(cmd *cobra.Command, args []string) error {
 func newRootCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "tricorder-mcp",
-		Short: "Serve go-tricorder's Agent Skills over MCP",
-		Long: `tricorder-mcp serves go-tricorder's Agent Skills (tricorder-lint, go-standards and
+		Short: "Serve tricorder's Agent Skills over MCP",
+		Long: `tricorder-mcp serves tricorder's Agent Skills (tricorder-lint, go-standards and
 use-modern-go) to MCP clients, as the MCP Skills extension defines: skills/list,
 skills/get, and every skill file as a skill:// resource.
 

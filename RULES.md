@@ -1,6 +1,6 @@
-# go-tricorder rules
+# tricorder rules
 
-Every rule go-tricorder's lint setup knows about: where it comes from, what enforces it, and how
+Every rule tricorder's lint setup knows about: where it comes from, what enforces it, and how
 far. Enforcement comes from a linter in the baseline config (`config/golangci.yml`), from a
 tricorder analyzer, or from a rule of `tricorder-module`, the second command that checks the whole
 module. "go-standards" in the tables is the personal Go standards document, kept canonically in this
@@ -10,20 +10,20 @@ repository at [`docs/standards/go-standards.md`](docs/standards/go-standards.md)
 
 The rows come from the research in [`docs/research/`](docs/research/) and from the decisions in
 the design documents:
-[Phase 1](docs/designs/2026-09-27-go-tricorder-design.md) (D1–D42),
-[Phase 2](docs/designs/2026-09-28-go-tricorder-phase2-design.md) (D43–D56),
-[Phase 3](docs/designs/2026-09-28-go-tricorder-phase3-design.md) (D57–D130),
-[Phase 4](docs/designs/2026-10-14-go-tricorder-phase4-design.md) (D131–D151), and
-[Phase 5](docs/designs/2026-10-16-go-tricorder-phase5-design.md) with its
-[slice 5a.1](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) and
-[slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) and
-[slices 5d–5g](docs/designs/2026-11-06-go-tricorder-phase5dg-addendum.md) addenda (D152–D231), and
-[Phase 6](docs/designs/2026-11-08-go-tricorder-phase6-design.md) (D232–D252).
+[Phase 1](docs/designs/2026-09-27-tricorder-design.md) (D1–D42),
+[Phase 2](docs/designs/2026-09-28-tricorder-phase2-design.md) (D43–D56),
+[Phase 3](docs/designs/2026-09-28-tricorder-phase3-design.md) (D57–D130),
+[Phase 4](docs/designs/2026-10-14-tricorder-phase4-design.md) (D131–D151), and
+[Phase 5](docs/designs/2026-10-16-tricorder-phase5-design.md) with its
+[slice 5a.1](docs/designs/2026-10-16-tricorder-phase5a1-addendum.md) and
+[slice 5c](docs/designs/2026-10-18-tricorder-phase5c-addendum.md) and
+[slices 5d–5g](docs/designs/2026-11-06-tricorder-phase5dg-addendum.md) addenda (D152–D231), and
+[Phase 6](docs/designs/2026-11-08-tricorder-phase6-design.md) (D232–D252).
 A row changes in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
 **Columns.** Every rule table has the same six columns.
-- **ID:** the row's prefix names its section. `TR-` go-tricorder analyzers, one per rule, with a
+- **ID:** the row's prefix names its section. `TR-` tricorder analyzers, one per rule, with a
   `tr-<rule>` anchor that the analyzer's URL points at · `TM-` `tricorder-module` rules, one per
   rule, with a `tm-<rule>` anchor · `GS-` go-standards and modern-Go rules,
   in `coverage.md` order · `SR-` samber-review additions (`samber-review.md` §3 `#`) · `EG-`
@@ -76,7 +76,7 @@ and a directive with any problem suppresses nothing. `ignore` can be neither dis
 suppressed. An unused directive is not reported, because a module-wide finding can depend on GOOS
 and build tags.
 
-## go-tricorder analyzers
+## tricorder analyzers
 
 One row per analyzer in `All()` (`internal/analyzers/analyzers.go`). golangci-lint reports each one as the linter
 `tricorder`, with the rule ID as the message prefix. The tables below name the analyzer as
@@ -356,7 +356,7 @@ Practices the review of samber/cc-skills-golang recommended adopting
 | SR-14 | Lint integration-tagged files | samber/cc-skills-golang `derived from gopls settings.md:24` | `run.build-tags: [integration, e2e]` (baseline) | ENFORCED | P1 (baseline) |
 | SR-15 | Add to roadmap P5: `logandreturn` (upstream-rules.md:79; not in the P5 list today), `regexpinfunc` (SA6000 only covers loops; gochecknoglobals exempts regexp globals, verified). Extend spec §6.8 `nogoinctor` to builder `Build()` (samber-hot `.WithJanitor().Build()`; §5.2 "Build() only finalizes"). | samber/cc-skills-golang `error-handling ref :14; common-go-bugs.md:802; samber-hot SKILL.md:71` | tricorder `logandreturn`, `mustcall` (constant `regexp` patterns), `nogoinctor` (`Build()`, since Phase 1) | ENFORCED | P5 |
 | SR-16 | Doc-only additions | samber/cc-skills-golang `various`; samber review 2026-11-28 §4 item 3 | go-standards text: `testing/synctest` (§8.6), `go mod verify` and the `go generate` drift check, `sql.Null[T]` (§10), a `LICENSE` file (§11.1), `os.Root` and `http.CrossOriginProtection` (§15) | NOT-STATIC | go-standards text |
-| SR-17 | Preventive checks: no bidirectional-control characters (Trojan Source); no reassigned package variables of another package (`io.EOF = nil`); no `Duration * Duration`; the stdlib over `golang.org/x/exp` where it has the function; stdlib constants over literals (`http.MethodGet`, not `"GET"`); ASCII identifiers. `dupword` stays off (2 false positives on go-tricorder) | samber/cc-skills-golang `golang-lint assets/.golangci.yml`; samber review 2026-11-28 §3.4, §4 item 1 | `bidichk`, `reassign`, `durationcheck`, `exptostd`, `usestdlibvars`, `asciicheck` (baseline; 0 findings on go-tricorder, no upstream-golden change; probes in `e2e/testdata/preventive`). gosec G116 also reports Trojan Source, but once per file and not in tests; bidichk names the position | ENFORCED | baseline (2026-11-29) |
+| SR-17 | Preventive checks: no bidirectional-control characters (Trojan Source); no reassigned package variables of another package (`io.EOF = nil`); no `Duration * Duration`; the stdlib over `golang.org/x/exp` where it has the function; stdlib constants over literals (`http.MethodGet`, not `"GET"`); ASCII identifiers. `dupword` stays off (2 false positives on tricorder) | samber/cc-skills-golang `golang-lint assets/.golangci.yml`; samber review 2026-11-28 §3.4, §4 item 1 | `bidichk`, `reassign`, `durationcheck`, `exptostd`, `usestdlibvars`, `asciicheck` (baseline; 0 findings on tricorder, no upstream-golden change; probes in `e2e/testdata/preventive`). gosec G116 also reports Trojan Source, but once per file and not in tests; bidichk names the position | ENFORCED | baseline (2026-11-29) |
 
 ## Effective Go practices
 

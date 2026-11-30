@@ -1,6 +1,6 @@
-# go-tricorder: Lean delivery plan (from 2026-11-05)
+# tricorder: Lean delivery plan (from 2026-11-05)
 
-**Goal (jacaudi, 2026-11-05):** go-tricorder programmatically enforces the Go standards jacaudi
+**Goal (jacaudi, 2026-11-05):** tricorder programmatically enforces the Go standards jacaudi
 follows, plus everything industry standards and best practice cover. Done means the ledger has
 full coverage. A minimal fleet gate is not the finish line.
 
@@ -20,14 +20,14 @@ about 35 analyzers. What shrinks is the overhead around each slice.
    already pins, so consumers can start enforcing while coverage continues. Later slices ship as
    minor releases.
 2. **Run 5c from its existing plan**
-   (`docs/plans/2026-10-18-go-tricorder-phase5c-implementation.md`, on
-   `feat/go-tricorder-phase5c`).
+   (`docs/plans/2026-10-18-tricorder-phase5c-implementation.md`, on
+   `feat/tricorder-phase5c`).
    - Skip the plan gate. The addendum has already passed two design gates, which meets the
      one-gate rule (step 4).
    - First check whether revive `unnecessary-format` (bundled revive v1.17.0) covers UP-108. If it
      does, enable it in `config/golangci.yml` and drop that `printfstyle` clause. Either way, the
      rule ends up enforced.
-   - The reference trees in `/tmp/go-tricorder-phase5c/ref*` were cleared, so the tree
+   - The reference trees in `/tmp/tricorder-phase5c/ref*` were cleared, so the tree
      compares are not available. The plan carries the full code, and per-task critics plus
      `task ci` stand in for them.
 3. **From 5d on, no transcribed plan.** Build the reference implementation on the feature branch,
@@ -56,6 +56,6 @@ review's estimate, not a measurement.
 
 | Track | Work | Where |
 |---|---|---|
-| A | 5c SDD run (step 2) | `feat/go-tricorder-phase5c` |
+| A | 5c SDD run (step 2) | `feat/tricorder-phase5c` |
 | B | `All()`-driven doc generation (step 6) | its own branch, rebased after 5c |
 | C | 5d–5g evidence pack (step 5) | `docs/research/` |
