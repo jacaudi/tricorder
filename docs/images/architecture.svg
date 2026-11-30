@@ -1,0 +1,118 @@
+<svg viewBox="0 0 880 448" xmlns="http://www.w3.org/2000/svg" role="img"
+     aria-label="Architecture: tricorder ships a baseline config, a golangci-lint plugin, the module rules and an MCP server. In your repository, you copy the baseline config to .golangci.yml, golangci-lint custom builds the plugin into bin/custom-gcl, which the copied config drives and which checks each package; go run starts tricorder-module, which checks the whole module; and a coding agent reads the Agent Skills from the MCP server over stdio or HTTP.">
+  <defs>
+    <marker id="head-tri" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="var(--tri)"/>
+    </marker>
+    <marker id="head-mcp" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="var(--mcp)"/>
+    </marker>
+    <marker id="head-neutral" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="var(--neutral)"/>
+    </marker>
+    <style>
+      :root {
+        --text: #1f2328; --muted: #57606a; --bg: #ffffff;
+        --zone-fill: #f6f8fa; --zone-stroke: #b6bcc4;
+        --box-fill: #ffffff; --box-stroke: #8c959f;
+        --tri: #0969da; --tri-fill: #eaf5ff;
+        --run: #1a7f37; --run-fill: #e6f8ec;
+        --mcp: #8250df; --mcp-fill: #f8f0ff;
+        --neutral: #6e7781;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #e6edf3; --muted: #9198a1; --bg: #0d1117;
+          --zone-fill: #161b22; --zone-stroke: #3d4450;
+          --box-fill: #161b22; --box-stroke: #6e7681;
+          --tri: #58a6ff; --tri-fill: #0c1f33;
+          --run: #56d364; --run-fill: #10261a;
+          --mcp: #d2a8ff; --mcp-fill: #1e1329;
+          --neutral: #8b949e;
+        }
+      }
+      text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text); }
+      .zone-title { font-size: 16px; font-weight: 700; }
+      .sub { font-size: 12px; font-style: italic; fill: var(--muted); }
+      .h { font-size: 14px; font-weight: 700; }
+      .b { font-size: 11px; fill: var(--muted); }
+      .lbl { font-size: 12px; fill: var(--muted); }
+      .end { text-anchor: end; }
+      .zone { fill: var(--zone-fill); stroke: var(--zone-stroke); stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .box { fill: var(--box-fill); stroke: var(--box-stroke); stroke-width: 1.5; }
+      .tri-box { fill: var(--tri-fill); stroke: var(--tri); stroke-width: 1.75; }
+      .run-box { fill: var(--run-fill); stroke: var(--run); stroke-width: 1.75; }
+      .mcp-box { fill: var(--mcp-fill); stroke: var(--mcp); stroke-width: 1.75; }
+      .arrow { fill: none; stroke-width: 2; stroke-linecap: butt; }
+      .a-tri-1 { stroke: var(--tri); marker-end: url(#head-tri); }
+      .a-mcp { stroke: var(--mcp); marker-start: url(#head-mcp); marker-end: url(#head-mcp); }
+      .a-neutral-1 { stroke: var(--neutral); marker-end: url(#head-neutral); }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="880" height="448" fill="var(--bg)"/>
+
+  <!-- What tricorder ships -->
+  <rect class="zone" x="24" y="24" width="832" height="172" rx="14"/>
+  <text class="zone-title" x="48" y="52">tricorder</text>
+  <text class="sub" x="48" y="72">What this repository ships</text>
+
+  <rect class="tri-box" x="48" y="88" width="172" height="84" rx="10"/>
+  <text class="h" x="62" y="112">Baseline Config</text>
+  <text class="b" x="62" y="132">config/golangci.yml</text>
+  <text class="b" x="62" y="148">golangci-lint v2 settings</text>
+
+  <rect class="tri-box" x="252" y="88" width="172" height="84" rx="10"/>
+  <text class="h" x="266" y="112">Plugin</text>
+  <text class="b" x="266" y="132">plugin/</text>
+  <text class="b" x="266" y="148">One analyzer per rule</text>
+
+  <rect class="tri-box" x="456" y="88" width="172" height="84" rx="10"/>
+  <text class="h" x="470" y="112">Module Rules</text>
+  <text class="b" x="470" y="132">cmd/tricorder-module/</text>
+  <text class="b" x="470" y="148">Need the whole module</text>
+
+  <rect class="mcp-box" x="660" y="88" width="172" height="84" rx="10"/>
+  <text class="h" x="674" y="112">MCP Server</text>
+  <text class="b" x="674" y="132">cmd/tricorder-mcp/</text>
+  <text class="b" x="674" y="148">Serves the Agent Skills</text>
+
+  <!-- Your repository -->
+  <rect class="zone" x="24" y="252" width="832" height="172" rx="14"/>
+  <text class="zone-title" x="48" y="280">Your Repository</text>
+  <text class="sub" x="48" y="300">What you copy and run</text>
+
+  <rect class="box" x="48" y="316" width="172" height="84" rx="10"/>
+  <text class="h" x="62" y="340">.golangci.yml</text>
+  <text class="b" x="62" y="360">The copied config</text>
+  <text class="b" x="62" y="376">Set local-prefixes</text>
+
+  <rect class="run-box" x="252" y="316" width="172" height="84" rx="10"/>
+  <text class="h" x="266" y="340">bin/custom-gcl</text>
+  <text class="b" x="266" y="360">golangci-lint + plugin</text>
+  <text class="b" x="266" y="376">Checks each package</text>
+
+  <rect class="run-box" x="456" y="316" width="172" height="84" rx="10"/>
+  <text class="h" x="470" y="340">tricorder-module</text>
+  <text class="b" x="470" y="360">Run from the module root</text>
+  <text class="b" x="470" y="376">Checks the whole module</text>
+
+  <rect class="box" x="660" y="316" width="172" height="84" rx="10"/>
+  <text class="h" x="674" y="340">Coding Agent</text>
+  <text class="b" x="674" y="360">Any MCP client</text>
+  <text class="b" x="674" y="376">Reads the skills</text>
+
+  <line class="arrow a-neutral-1" x1="220" y1="358" x2="238" y2="358"/>
+  <!-- Between the zones -->
+  <line class="arrow a-tri-1" x1="204" y1="172" x2="204" y2="302"/>
+  <text class="lbl end" x="196" y="230">cp</text>
+
+  <line class="arrow a-tri-1" x1="408" y1="172" x2="408" y2="302"/>
+  <text class="lbl end" x="400" y="230">golangci-lint custom</text>
+
+  <line class="arrow a-tri-1" x1="612" y1="172" x2="612" y2="302"/>
+  <text class="lbl end" x="604" y="230">go run …@vX</text>
+
+  <line class="arrow a-mcp" x1="816" y1="186" x2="816" y2="302"/>
+  <text class="lbl end" x="808" y="230">stdio or HTTP</text>
+</svg>

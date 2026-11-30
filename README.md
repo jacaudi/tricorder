@@ -1,72 +1,133 @@
 # tricorder
 
-A [golangci-lint](https://golangci-lint.run) v2 plugin, a baseline lint config and a whole-module
-checker that report drift from personal Go standards, modern Go idioms and the upstream Go canon.
+A [golangci-lint](https://golangci-lint.run) v2 plugin, a baseline lint config
+and a whole-module checker that report drift from personal Go standards, modern
+Go idioms and the upstream Go canon. It is not a standalone linter: its rules
+run inside a golangci-lint binary you build with `golangci-lint custom`.
+
+> [!WARNING]
+> **Agentically generated.** This codebase was produced through agentic,
+> spec-driven development: each feature began as a written design and
+> implementation spec, then a coding agent executed the plan under human
+> review. Tests, code review, and CI gates apply as they would for any
+> project, but the authorship pattern is not a single human contributor —
+> keep that in mind when evaluating fit for your environment.
+
+## What It Does
+
+You copy tricorder's baseline config into a Go repository, build a
+golangci-lint binary with the tricorder plugin in it, and lint as usual. Each
+finding names its rule and the standard behind it, and [`RULES.md`](RULES.md)
+traces every rule to its source. A second command, `tricorder-module`, checks
+what a per-package linter cannot see, such as an exported interface with one
+implementation.
+
+## Features
+
+- **Baseline config** — `config/golangci.yml`, the golangci-lint v2 settings the
+  rules build on.
+- **tricorder plugin** — one analyzer per rule, run by golangci-lint; a modern
+  idiom is only asked of a file whose Go version has it. Switch a rule off with
+  the plugin's `disable` setting.
+- **Whole-module rules** — `tricorder-module` loads the whole module and reports
+  as text, JSON or SARIF.
+- **Traceable findings** — every rule in `RULES.md` names its source: the
+  go-standards section, Effective Go, or an upstream style guide.
+- **Agent Skills** *(optional)* — `tricorder-mcp` serves the standards and the
+  rule list to coding agents over stdio or HTTP.
 
 ## Quick Start
+
+You need Go 1.26 or later, golangci-lint v2 on `PATH`, and the network:
+`golangci-lint custom` clones golangci-lint v2.14.0 on every build.
 
 In the repository you want to lint:
 
 <!-- x-release-please-start-version -->
 ```bash
-cp <tricorder>/config/custom-gcl.yml .custom-gcl.yml
-cp <tricorder>/config/golangci.yml .golangci.yml   # then set goimports local-prefixes to your module
-golangci-lint custom                                   # builds bin/custom-gcl
+git clone https://github.com/jacaudi/tricorder.git ../tricorder
+cp ../tricorder/config/custom-gcl.yml .custom-gcl.yml
+cp ../tricorder/config/golangci.yml .golangci.yml
+golangci-lint custom                     # builds bin/custom-gcl
 bin/custom-gcl run ./...
 go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0 --tags <the repo's run.build-tags>
 ```
 <!-- x-release-please-end -->
 
-A finding names its rule:
+Not optional: in `.golangci.yml`, set goimports `local-prefixes` to your module
+path; it ships set to tricorder's. Run `bin/custom-gcl`, not the stock
+`golangci-lint`, which fails with `plugin "tricorder" not found`.
 
-```
+The copied config pins tricorder `v0.5.0`. <!-- x-release-please-version -->
+[Usage](docs/usage.md) covers upgrades, editor setup, and `tricorder-module`'s
+flags and exit codes.
+
+It worked when both lint commands exit 0 on a clean repo, or print findings
+that name their rule:
+
+```text
 cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-standards §6) (tricorder)
 ```
 
-[`RULES.md`](RULES.md) lists every rule, where it comes from and what enforces it, and how to
-suppress or disable one.
+## How It Works
 
-## Prerequisites
+![tricorder ships a baseline config, a plugin, the module rules and an MCP server; in your repository the copied .golangci.yml drives bin/custom-gcl, which golangci-lint custom builds with the plugin to check each package, go run starts tricorder-module to check the whole module, and a coding agent reads the skills over stdio or HTTP.](docs/images/architecture.svg)
 
-- Go 1.26 or later.
-- golangci-lint v2 on `PATH`. `golangci-lint custom` clones golangci-lint v2.14.0 over the network on
-  every build.
-- To work on tricorder itself: [Task](https://taskfile.dev) 3.x, yq v4, govulncheck, yamllint,
-  Node.js (`npx`), and the network.
+| Component | Where | Role |
+|---|---|---|
+| Baseline config | `config/golangci.yml` | The golangci-lint v2 settings a repo copies |
+| Plugin | `plugin/`, `internal/analyzers/` | One analyzer per rule, built into `bin/custom-gcl` |
+| `tricorder-module` | `cmd/tricorder-module/`, `internal/modrules/` | Rules that need the whole module |
+| `tricorder-mcp` | `cmd/tricorder-mcp/`, `internal/skills/` | Serves the Agent Skills to MCP clients |
+| Rules and standards | `RULES.md`, `docs/standards/` | The source of every rule, copied into the skills |
 
-## Architecture
+## Documentation
 
-```
-config/                  the baseline golangci.yml and custom-gcl.yml that repos copy
-plugin/                  the golangci-lint module plugin, tricorder: the one public package
-internal/analyzers/      one analyzer per rule, which the plugin runs
-cmd/tricorder-module/    the rules that need the whole module (internal/modrules/)
-cmd/tricorder-mcp/       an MCP server for the Agent Skills in internal/skills/
-docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
-                         (kept beside the text it illustrates: a justified §2 variation)
-```
+**Use**
 
-A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with one
-implementation" run in `tricorder-module` instead. The skills and the server are described in
-[`docs/skills.md`](docs/skills.md) and [`docs/mcp-server.md`](docs/mcp-server.md); the design is in
-[`docs/designs/2026-09-27-tricorder-design.md`](docs/designs/2026-09-27-tricorder-design.md).
+- [Usage](docs/usage.md) — upgrade, editor setup, and `tricorder-module` flags
+  and exit codes.
+- [Rules](RULES.md) — every rule, its source, what enforces it, and how to
+  suppress it.
+- [Skills](docs/skills.md) — the Agent Skills tricorder ships and how they are
+  generated.
+- [MCP Server](docs/mcp-server.md) — run `tricorder-mcp` over stdio or HTTP, and
+  what it serves.
 
-## Installation
+**Standards**
 
-`config/custom-gcl.yml` pins the release, `v0.5.0`. <!-- x-release-please-version --> To upgrade, change its `version:` line and the
-`@vX` of your `tricorder-module` line together. Point your editor's golangci-lint at `bin/custom-gcl`:
-the stock binary fails with `plugin "tricorder" not found`.
+- [Go Coding Standards](docs/standards/go-standards.md) — go-standards, the
+  canonical copy the rules check.
+- [Modern Go Guidelines](docs/standards/modern-go-guidelines.md) — JetBrains'
+  guideline list plus local deltas.
+- [12-Factor App → Go Mapping](docs/standards/12-factor-go-mapping.md) — each
+  factor's idiomatic Go implementation.
+- [Moved Standards](docs/proposed/standards-moved.md) — where the once-proposed
+  standards went.
 
-Run `tricorder-module` from the module root with the repo's `run.build-tags`, because it sees only the
-files the build selects. `--help` lists its flags; it exits 0 with no findings, 1 with findings or a
-failure, and 2 on a usage error.
+**Develop**
 
-Build tricorder's own binaries into `bin/` with `task build`.
+- [Development](docs/development.md) — tools, `task ci`, the repository layout,
+  and adding a rule.
+- [Roadmap](docs/roadmap.md) — what is done, what is next, and the maintenance
+  procedures.
 
-## Contributing
+**Project**
 
-`task ci` runs everything CI runs. A new rule is a package under `internal/analyzers/` (or
-`internal/modrules/` for a module-wide rule), one line in its `All()`, and its `RULES.md` row, in one
-commit. The rule's `Doc` is one sentence, a blank line, then the detail; the `RULES.md` tables come
-from the titles, and `go test -run TestRulesTableIsCurrent ./internal/repo -update` regenerates them. What
-is done and what is next is in [`docs/roadmap.md`](docs/roadmap.md).
+- [Issues](https://github.com/jacaudi/tricorder/issues) — bug reports and
+  questions.
+
+## Credits
+
+- **JetBrains** — the `use-modern-go` skill and the
+  [Modern Go Guidelines](https://github.com/JetBrains/go-modern-guidelines) CLI
+  (Apache-2.0), shipped unmodified.
+- **The Go team** — Effective Go, Go Code Review Comments, Go Doc Comments and
+  Go Test Comments (CC BY 4.0), the canon behind many rules.
+- **Google** and **Uber** — their Go style guides (CC BY 3.0 and CC BY 4.0).
+- **[golangci-lint](https://golangci-lint.run)** — the module plugin system the
+  plugin runs in.
+
+## License
+
+[MIT](LICENSE) © 2026 jacaudi

@@ -1,4 +1,6 @@
-# MCP server
+# MCP Server
+
+This page is the reference for `tricorder-mcp`: how to run it, its setting, and what it serves.
 
 `tricorder-mcp` serves the [skills](skills.md) to MCP clients as the MCP Skills extension
 (`io.modelcontextprotocol/skills`, protocol 2026-07-28) defines. It is
@@ -76,4 +78,6 @@ every require, and the `go` directive, to the real `go.mod` of the pinned golang
 `internal/repo/testdata/golangci-lint-<version>.go.mod` (the name is built from the version constant in
 `internal/repo/pins_test.go`, so a bump that forgets the file fails). A module that file lacks is exempt.
 How to refresh it on a golangci-lint bump is in [`docs/roadmap.md`](roadmap.md), "Bumping golangci-lint". The reasons and the decisions are in
-[`docs/designs/2026-11-10-tricorder-mcp-design.md`](designs/2026-11-10-tricorder-mcp-design.md).
+`docs/designs/2026-11-10-tricorder-mcp-design.md`.
+
+[← Back to README](../README.md)
