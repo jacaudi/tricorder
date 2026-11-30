@@ -12,7 +12,7 @@ is at least the version shown. Read a guideline's file for its details and befor
 - [stdlib_uuid](references/stdlib_uuid.md), Go 1.27+: Use the standard library uuid package instead of third-party libraries or custom UUID implementations when targeting Go 1.27+.
 - [url_clone](references/url_clone.md), Go 1.27+: Use net/url URL.Clone and Values.Clone methods to copy URLs and URL values instead of manual copying.
 - [new_expression](references/new_expression.md), Go 1.26+: Use new(value) for pointer fields or arguments instead of generic/type-specific pointer helper functions or temporary variables used only for &value.
-- [errors_as_type](references/errors_as_type.md), Go 1.26+: Use errors.AsType[T](err) when checking whether an error matches a specific type.
+- [errors_as_type](references/errors_as_type.md), Go 1.26+: Use errors.AsType[T]\(err) when checking whether an error matches a specific type.
 - [sync_waitgroup_go](references/sync_waitgroup_go.md), Go 1.25+: Use wg.Go when spawning goroutines tracked by a sync.WaitGroup.
 - [testing_t_context](references/testing_t_context.md), Go 1.24+: Use t.Context() when a test function needs a context tied to the test lifetime.
 - [json_omitzero](references/json_omitzero.md), Go 1.24+: Use omitzero on JSON-tagged bool, numeric, struct, and time fields whose zero value should be omitted; keep omitempty for empty strings, slices, and maps.
@@ -25,7 +25,7 @@ is at least the version shown. Read a guideline's file for its details and befor
 - [range_over_int](references/range_over_int.md), Go 1.22+: Use for i := range n when iterating from 0 to n-1.
 - [loopvar_capture](references/loopvar_capture.md), Go 1.22+: Do not add redundant loop-variable copies before closures or taking addresses; Go 1.22 gives each iteration its own variables.
 - [cmp_or](references/cmp_or.md), Go 1.22+: Use cmp.Or to pick the first non-zero value from a fallback chain.
-- [reflect_type_for](references/reflect_type_for.md), Go 1.22+: Use reflect.TypeFor[T]() instead of reflect.TypeOf((*T)(nil)).Elem().
+- [reflect_type_for](references/reflect_type_for.md), Go 1.22+: Use reflect.TypeFor[T]\() instead of reflect.TypeOf((*T)(nil)).Elem().
 - [http_servemux_patterns](references/http_servemux_patterns.md), Go 1.22+: Use method-aware ServeMux patterns and r.PathValue for path parameters.
 - [min_max](references/min_max.md), Go 1.21+: Use built-in min and max instead of handwritten comparisons.
 - [clear](references/clear.md), Go 1.21+: Use clear(m) to delete all map entries or clear(s) to zero slice elements.

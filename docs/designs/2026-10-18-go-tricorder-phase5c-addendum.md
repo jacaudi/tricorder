@@ -580,8 +580,7 @@ Source(s) `<anchors>; <D-numbers>; Phase 5c addendum §5.<n>`), with the Rule ce
 
 The EG rows' "Enforced by" text replaces the audit note (`GAP #6` etc.), as 5a/5b did for EG rows.
 UP-90 has no golden line (checked), as DECLINED requires. Task 5c-11 changes the header sentence to
-"… with its [slice 5a.1](…) and [slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md)
-addenda (D152–D202)".
+"`… with its [slice 5a.1](…) and [slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) addenda (D152–D202)`".
 
 ## 8. Tasks, docs and done criteria
 
