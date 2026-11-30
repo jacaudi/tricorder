@@ -33,7 +33,7 @@ RULES.md rows, `modern-go-guidelines` local deltas, roadmap and README text that
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.53.1, jq.
 
-**Spec:** docs/designs/2026-10-14-go-tricorder-phase4-design.md
+**Spec:** docs/designs/2026-10-14-tricorder-phase4-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -264,7 +264,7 @@ done
 | `tricorder.go` | 2–7 | One import and one `All()` line per analyzer |
 | `e2e/testdata/current/<rule>.go`, `e2e/testdata/current/expected.txt` | 2–7 | The `current/` fixture, firing its rule once, and its golden line |
 | `RULES.md` | 2–8 | TR rows, GS-65/68/70/72/74 cells (design §9.3), and the header's decision range (Task 8) |
-| `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md` | 8 | Slice-4a text (design §11, §12) |
+| `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-tricorder-design.md` | 8 | Slice-4a text (design §11, §12) |
 
 ## Plan-level rulings
 
@@ -8312,7 +8312,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 8: Slice-4a closing: local deltas, roadmap, README and decision range (design §9.4, §11, §12)
 
 **Files:**
-- Modify: `README.md`, `RULES.md`, `docs/designs/2026-09-27-go-tricorder-design.md`, `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`
+- Modify: `README.md`, `RULES.md`, `docs/designs/2026-09-27-tricorder-design.md`, `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`
 
 Test note: documentation only, no behaviour. The proof is Step 2's checks and `task ci` (whose `docs` snippet tests and `floor:check` still pass).
 
@@ -8358,9 +8358,9 @@ with
 ```markdown
 version-gated.
 
-**Status:** designed in `docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151) and
+**Status:** designed in `docs/designs/2026-10-14-tricorder-phase4-design.md` (D131–D151) and
 run as two slices, 4a and 4b, each with its own plan and local merge.
-- **Slice 4a done** (`docs/plans/2026-10-14-go-tricorder-phase4a-implementation.md`): the
+- **Slice 4a done** (`docs/plans/2026-10-14-tricorder-phase4a-implementation.md`): the
   `gcl:build` toolchain-freshness check (D148); `internal/exprident` and `internal/stmtident`;
   the analyzers `clearloop`, `sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc` and
   `appendclone`; their `modern-go-guidelines` local deltas.
@@ -8394,7 +8394,7 @@ with
 The thirty-six tricorder rules are listed in `RULES.md` under "go-tricorder analyzers". golangci-lint
 ```
 
-4. In `docs/designs/2026-09-27-go-tricorder-design.md` (design §12: the D42(1) amendment note), make this replacement. The "Replace" text appears exactly once in the file.
+4. In `docs/designs/2026-09-27-tricorder-design.md` (design §12: the D42(1) amendment note), make this replacement. The "Replace" text appears exactly once in the file.
 
 Replacement 1 of 1. Replace
 
@@ -8413,16 +8413,16 @@ with
 Replacement 1 of 1. Replace
 
 ```markdown
-`docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56) and
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130).
+`docs/designs/2026-09-28-tricorder-phase2-design.md` (D43–D56) and
+`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D130).
 ```
 
 with
 
 ```markdown
-`docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56),
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130) and
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151).
+`docs/designs/2026-09-28-tricorder-phase2-design.md` (D43–D56),
+`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D130) and
+`docs/designs/2026-10-14-tricorder-phase4-design.md` (D131–D151).
 ```
 
 - [ ] **Step 2: Check the text.**
@@ -8453,7 +8453,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4a
-rtk proxy git add docs/proposed/modern-go-guidelines.md docs/roadmap.md README.md docs/designs/2026-09-27-go-tricorder-design.md RULES.md
+rtk proxy git add docs/proposed/modern-go-guidelines.md docs/roadmap.md README.md docs/designs/2026-09-27-tricorder-design.md RULES.md
 rtk proxy git commit -m "docs: slice-4a local deltas, roadmap, README and decision range" -m "Phase 4 design §11, §12 and §9.4: docs/proposed/modern-go-guidelines.md gains the four slice-4a local deltas (slices.Clone and bytes.Clone; clear; slices.Index, Max, Min and Reverse; maps.DeleteFunc). The roadmap's Phase 4 section records the design (D131-D151) and slice 4a done. The README counts thirty-six rules and lists internal/exprident and internal/stmtident. The Phase 1 design's D42(1) note names D136 and the two packages, and the RULES.md header names the Phase 4 design. No finding changes." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain

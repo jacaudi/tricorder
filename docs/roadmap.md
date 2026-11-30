@@ -2,7 +2,7 @@
 
 The multi-phase plan for codifying personal Go standards, modern Go and idiomatic Go into a lint
 setup. Every phase reuses the Phase 1 architecture
-([`designs/2026-09-27-go-tricorder-design.md`](designs/2026-09-27-go-tricorder-design.md)): one
+([`designs/2026-09-27-tricorder-design.md`](designs/2026-09-27-tricorder-design.md)): one
 package per rule, one line in `All()`, the §4.2 message contract, and version gates. Each phase
 has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
 slice runs in its own session and merges locally into `main`.
@@ -40,8 +40,8 @@ Research inputs, verified 2026-09-27:
 
 ### Phase 1: Foundation plus first batch (done 2026-09-28)
 
-Design [`2026-09-27-go-tricorder-design.md`](designs/2026-09-27-go-tricorder-design.md) (D1–D42);
-plan [`2026-09-27-go-tricorder-implementation.md`](plans/2026-09-27-go-tricorder-implementation.md).
+Design [`2026-09-27-tricorder-design.md`](designs/2026-09-27-tricorder-design.md) (D1–D42);
+plan [`2026-09-27-tricorder-implementation.md`](plans/2026-09-27-tricorder-implementation.md).
 - The repo skeleton, the `tricorder` plugin with its `disable` setting, `internal/gover`, the
   baseline `config/golangci.yml`, the consumer template `config/custom-gcl.yml`, the e2e harness
   and `RULES.md`.
@@ -52,8 +52,8 @@ plan [`2026-09-27-go-tricorder-implementation.md`](plans/2026-09-27-go-tricorder
 
 ### Phase 2: Map the upstream catalogue (done 2026-09-28)
 
-Design [`2026-09-28-go-tricorder-phase2-design.md`](designs/2026-09-28-go-tricorder-phase2-design.md)
-(D43–D56); plan [`2026-09-28-go-tricorder-phase2-implementation.md`](plans/2026-09-28-go-tricorder-phase2-implementation.md);
+Design [`2026-09-28-tricorder-phase2-design.md`](designs/2026-09-28-tricorder-phase2-design.md)
+(D43–D56); plan [`2026-09-28-tricorder-phase2-implementation.md`](plans/2026-09-28-tricorder-phase2-implementation.md);
 evidence `docs/research/upstream-probe.md`.
 - `internal/typeident` replaced five private copies of named-type identity.
 - Every upstream rule became a `UP-` row with a fixture in `e2e/testdata/upstream/`, pinned by
@@ -63,18 +63,18 @@ evidence `docs/research/upstream-probe.md`.
 
 ### Phase 3: Remaining go-standards gaps (done 2026-10-03)
 
-Design [`2026-09-28-go-tricorder-phase3-design.md`](designs/2026-09-28-go-tricorder-phase3-design.md)
+Design [`2026-09-28-tricorder-phase3-design.md`](designs/2026-09-28-tricorder-phase3-design.md)
 (D57–D130), run as four slices. No RULES.md row is left GAP with Phase `P3`.
-- **3a** ([plan](plans/2026-09-28-go-tricorder-phase3a-implementation.md)): `internal/enumident`,
+- **3a** ([plan](plans/2026-09-28-tricorder-phase3a-implementation.md)): `internal/enumident`,
   `internal/cobraident`; `cobravar`, `enumtext`, `strenumcodec`, `srvtimeout`, `secretfield`,
   `libpanic`.
-- **3b** ([plan](plans/2026-09-30-go-tricorder-phase3b-implementation.md)): `internal/flagident`,
+- **3b** ([plan](plans/2026-09-30-tricorder-phase3b-implementation.md)): `internal/flagident`,
   `internal/varident`, `internal/constident`; `flagname`, `persistflag`, `cobrahelp`, `cobraout`,
   `cobractx`.
-- **3c** ([plan](plans/2026-10-02-go-tricorder-phase3c-implementation.md)): `internal/objident`,
+- **3c** ([plan](plans/2026-10-02-tricorder-phase3c-implementation.md)): `internal/objident`,
   `internal/testident`, `internal/panicident`, `scope.TestFiles`; `integtag`, `testifymix`,
   `testrelpath`, `assertreuse`, `fatalloop`, `testpanic`.
-- **3d** ([plan](plans/2026-10-03-go-tricorder-phase3d-implementation.md)): `optionstyle`,
+- **3d** ([plan](plans/2026-10-03-tricorder-phase3d-implementation.md)): `optionstyle`,
   `buildererr`, `versionvars`; revive `argument-limit` at 5 parameters outside tests (D61, D82);
   `typeident.IsError`.
 - Each slice also wrote the go-standards text its rules check into `docs/proposed/`.
@@ -83,33 +83,33 @@ Design [`2026-09-28-go-tricorder-phase3-design.md`](designs/2026-09-28-go-tricor
 
 ### Phase 4: Modern-idiom gaps (done 2026-10-15)
 
-Design [`2026-10-14-go-tricorder-phase4-design.md`](designs/2026-10-14-go-tricorder-phase4-design.md)
+Design [`2026-10-14-tricorder-phase4-design.md`](designs/2026-10-14-tricorder-phase4-design.md)
 (D131–D151), run as two slices. Every rule is version-gated. No RULES.md row is left GAP or
 PARTIAL with Phase `P4`.
-- **4a** ([plan](plans/2026-10-14-go-tricorder-phase4a-implementation.md)): the `gcl:build`
+- **4a** ([plan](plans/2026-10-14-tricorder-phase4a-implementation.md)): the `gcl:build`
   toolchain-freshness check (D148); `internal/exprident`, `internal/stmtident`; `clearloop`,
   `sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc`, `appendclone` (no auto-fix, D137).
-- **4b** ([plan](plans/2026-10-14-go-tricorder-phase4b-implementation.md)): the missing Phase 1
+- **4b** ([plan](plans/2026-10-14-tricorder-phase4b-implementation.md)): the missing Phase 1
   forms (`sprintfbytes` spread calls, D141; `benchloop` with `b.N` after the loop, D142; `newval`
   non-constant initializers, D143); `exprident.OwnType` and `CallFree`, `objident.PackageAt`,
   `testident.CanStop`; `cmpor`, `oncefunc`, `sortedkeys`.
 
 ### Phase 5, slices 5a, 5a.1 and 5b (done 2026-10-17)
 
-Design [`2026-10-16-go-tricorder-phase5-design.md`](designs/2026-10-16-go-tricorder-phase5-design.md)
+Design [`2026-10-16-tricorder-phase5-design.md`](designs/2026-10-16-tricorder-phase5-design.md)
 (D152–D185) and addendum
-[`2026-10-16-go-tricorder-phase5a1-addendum.md`](designs/2026-10-16-go-tricorder-phase5a1-addendum.md)
+[`2026-10-16-tricorder-phase5a1-addendum.md`](designs/2026-10-16-tricorder-phase5a1-addendum.md)
 (D186–D189).
-- **5a errors** ([plan](plans/2026-10-16-go-tricorder-phase5a-implementation.md), 2026-10-16):
+- **5a errors** ([plan](plans/2026-10-16-tricorder-phase5a-implementation.md), 2026-10-16):
   the repo-local lint cache `bin/gcl-cache` (D171); `exprident.Print`,
   `typeident.ImplementsError` and `Nillable`, `panicident.IsMust`; `typednilerr`,
   `logandreturn`, `errunwrap`, `errstrcmp`, `mustcall` (which absorbs the planned `regexpinfunc`,
   D156), `mainexit`, `libloglevel`, `errstring`, `inband`. go-standards §5.4 settled for Go canon
   (D155). UP-11 and UP-91 declined (D160, D163).
-- **5a.1** ([plan](plans/2026-10-16-go-tricorder-phase5a1-implementation.md), 2026-10-16):
+- **5a.1** ([plan](plans/2026-10-16-tricorder-phase5a1-implementation.md), 2026-10-16):
   `mustcall`'s file-read, compiled-in-template and other-`Must*` messages (D186); `errstrcmp` on
   either argument of `EqualFold`/`Compare` and on testify's `f` assertions (D187).
-- **5b concurrency** ([plan](plans/2026-10-17-go-tricorder-phase5b-implementation.md),
+- **5b concurrency** ([plan](plans/2026-10-17-tricorder-phase5b-implementation.md),
   2026-10-17): `testident.Stops`, `internal/ctorident` (now shared by `nogoinctor` and
   `golife`), `internal/ifaceident`; `lockdefer`, `gofatal`, `golife`, `nocopy`, `sigchan`,
   `refrecv`, `mutexfield`, `ctxtype`, `ctxerr`. UP-65 and EG-FN4 end PARTIAL (straight-line
@@ -122,8 +122,8 @@ Design [`2026-10-16-go-tricorder-phase5-design.md`](designs/2026-10-16-go-tricor
 
 ### Phase 5, slice 5c (done 2026-11-05)
 
-Addendum [`2026-10-18-go-tricorder-phase5c-addendum.md`](designs/2026-10-18-go-tricorder-phase5c-addendum.md)
-(D190–D202); plan [`2026-10-18-go-tricorder-phase5c-implementation.md`](plans/2026-10-18-go-tricorder-phase5c-implementation.md).
+Addendum [`2026-10-18-tricorder-phase5c-addendum.md`](designs/2026-10-18-tricorder-phase5c-addendum.md)
+(D190–D202); plan [`2026-10-18-tricorder-phase5c-implementation.md`](plans/2026-10-18-tricorder-phase5c-implementation.md).
 - **5c types and fmt:** `internal/printident` (with `errstring`'s format scanner moved into it,
   D200b), `internal/optionident` (from `optionstyle`), `objident.UsedAsValues` (from `chandir`);
   `printfstyle`, `ptrstringer`, `constbytes`, `blankvar`, `initstyle`, `boundarycopy`,
@@ -133,7 +133,7 @@ Addendum [`2026-10-18-go-tricorder-phase5c-addendum.md`](designs/2026-10-18-go-t
 
 ### Phase 5, slice 5dg-a (done 2026-11-07)
 
-Addendum [`2026-11-06-go-tricorder-phase5dg-addendum.md`](designs/2026-11-06-go-tricorder-phase5dg-addendum.md)
+Addendum [`2026-11-06-tricorder-phase5dg-addendum.md`](designs/2026-11-06-tricorder-phase5dg-addendum.md)
 (D203–D231), built without a transcribed plan (D204).
 - **5dg-a tests, declarations and control flow:** `testident.TableOf`, `testident.OuterBody`,
   `exprident.PanicFree`, `objident.Const` and `varident.Escapes` (moved from `cmpor`);
@@ -158,7 +158,7 @@ Same addendum, §5.12–§5.26 and §9b (the run's amendments), built without a 
 
 ### Phase 6: module-wide analysis (done 2026-11-09)
 
-Design [`2026-11-08-go-tricorder-phase6-design.md`](designs/2026-11-08-go-tricorder-phase6-design.md)
+Design [`2026-11-08-tricorder-phase6-design.md`](designs/2026-11-08-tricorder-phase6-design.md)
 (D232–D252, with §12, the run's amendments), from the evidence pack
 [`research/2026-11-08-phase6-evidence.md`](research/2026-11-08-phase6-evidence.md), built without a
 transcribed plan (D204) and tagged `v0.5.0`.
@@ -179,7 +179,7 @@ transcribed plan (D204) and tagged `v0.5.0`.
 ### Phase 5: slices 5d–5g (done 2026-11-08)
 
 **Designed in one addendum (2026-11-06):**
-[`designs/2026-11-06-go-tricorder-phase5dg-addendum.md`](designs/2026-11-06-go-tricorder-phase5dg-addendum.md)
+[`designs/2026-11-06-tricorder-phase5dg-addendum.md`](designs/2026-11-06-tricorder-phase5dg-addendum.md)
 (D203–D231), from the evidence pack
 [`research/2026-11-06-phase5dg-evidence.md`](research/2026-11-06-phase5dg-evidence.md). It
 amends D152: the 37 rows run as two slices, **5dg-a** (5d + 5g, 13 rows, tag `v0.3.0`, done
@@ -189,7 +189,7 @@ wins.
 
 The authority before the addendum was the Phase 5 design, §4.1 (rows per slice) and §8 (what is
 settled for each). Slices run in this order. Each starts with a design addendum
-(`docs/designs/<date>-go-tricorder-phase5<x>-addendum.md`), written against the merged `main`
+(`docs/designs/<date>-tricorder-phase5<x>-addendum.md`), written against the merged `main`
 after the previous slice, with its own design gate and jacaudi's approval, before its plan is
 written (D152). The addendum may merge or rename the candidate analyzers below.
 

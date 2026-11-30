@@ -154,7 +154,7 @@ build adds ~13 s per the README.
 
 ### 2.6 What the 5c plan is made of
 
-`.worktrees/feat/go-tricorder-phase5c/docs/plans/2026-10-18-go-tricorder-phase5c-implementation.md`:
+`.worktrees/feat/go-tricorder-phase5c/docs/plans/2026-10-18-tricorder-phase5c-implementation.md`:
 10,731 lines; **7,465 inside code fences (70%)**; 201 ```` ```go ```` blocks; 78 `# raw output`
 blocks; 94 steps in a fixed 9-step cycle per task (write failing tests · run fail · implement ·
 run pass · churn · e2e goldens · RULES row · gate · commit); 750 lines of preamble before Task 1
@@ -223,7 +223,7 @@ shape matches this exactly. **Unverified:** that 5c was produced the same way (t
 
 ### S3. Cut 5c to its 80/20 and run it this week
 
-- **Evidence.** Addendum §10 (`docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md:638-650`):
+- **Evidence.** Addendum §10 (`docs/designs/2026-10-18-tricorder-phase5c-addendum.md:638-650`):
   "`ptrstringer`, `ptrparam`, `testdouble` and the EG-D3/EG-D8 clauses found 0 corpus hits; their
   value is preventive." §5 per-rule Evidence lines: UP-106 0/0/0, UP-107 0/0/0 (§5.1), `ptrstringer`
   0/0/0 (§5.2), `constbytes` 0/0/1 in a test (§5.3), `blankvar` 0/0/0 (§5.4), `initstyle` EG-D8 0,
@@ -247,7 +247,7 @@ shape matches this exactly. **Unverified:** that 5c was produced the same way (t
 
 ### S4. Merge 5d–5g into one or two evidence-triaged slices; let existing linters close the PARTIAL rows
 
-- **Evidence.** Phase 5 design §8.2–8.5 (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`):
+- **Evidence.** Phase 5 design §8.2–8.5 (`docs/designs/2026-10-16-tricorder-phase5-design.md`):
   5d `gotwant` 104/34/129, `subtestname` spaces 46/116/191 (real, high churn), `fatalloop`
   extension 0/0/1, `fieldcompare` 0/0/7 "low priority", `tablerow` unmeasured; 5e `printfname`
   1/0/0, `ctorname` 1/1/0, the rest unmeasured; 5g `emptyslice` 0/2/6 "mostly nil-meaningful",
@@ -313,7 +313,7 @@ One line each, then the evidence. Scope is complexity only; no correctness claim
 
 | # | Finding |
 |---|---|
-| F1 | `delete:` 7 of 10 planned 5c analyzers with zero true-positive corpus hits (`ptrstringer`, `ptrparam`, `testdouble`, `blankvar`, `constbytes`, `typealias`, `boundarycopy`). Replace with rows marked `GAP · unscheduled (preventive)`. [`docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md` §5.2–5.4, §5.6, §5.8–5.10, §10] |
+| F1 | `delete:` 7 of 10 planned 5c analyzers with zero true-positive corpus hits (`ptrstringer`, `ptrparam`, `testdouble`, `blankvar`, `constbytes`, `typealias`, `boundarycopy`). Replace with rows marked `GAP · unscheduled (preventive)`. [`docs/designs/2026-10-18-tricorder-phase5c-addendum.md` §5.2–5.4, §5.6, §5.8–5.10, §10] |
 | F2 | `native:` `printfstyle` (342 LOC) + `internal/printident` (208 LOC) for one clause that has hits. Replace with revive `unnecessary-format` in `config/golangci.yml:199-205` (bundled revive v1.17.0). Drop UP-106/UP-107 clauses (0/0/0). [addendum §5.1 Interplay] |
 | F3 | `yagni:` the implementation plan as a verbatim serialization of a reference implementation (398 KB, 70% code fences, 4–5 plan lines per code line, replayed to prove it reproduces itself). Replace with the reference implementation committed on the branch. [§2.6; memini `394f10d3`] |
 | F4 | `shrink:` 2–3 design gates + 2–3 plan gates per slice (32 gate commits / 237). Replace with one gate on the addendum plus the Fable whole-branch review. [`git log`] |

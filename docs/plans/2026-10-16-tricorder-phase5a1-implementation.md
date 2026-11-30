@@ -25,7 +25,7 @@ three fixed-input messages (file read, compiled-in template, other `Must*`) inst
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.54.0, git 2.50.1, jq.
 
-**Spec:** docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md (amending docs/designs/2026-10-16-go-tricorder-phase5-design.md §6.4, §6.5)
+**Spec:** docs/designs/2026-10-16-tricorder-phase5a1-addendum.md (amending docs/designs/2026-10-16-tricorder-phase5-design.md §6.4, §6.5)
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
 > 2. `superpowers:subagent-driven-development` — one builder per task (batched where SDD says so), a fresh critic per task
@@ -279,7 +279,7 @@ done
 | `analyzers/mustcall/mustcall.go`, `analyzers/mustcall/testdata/a/**` | 1 | The four Must-call message classes (addendum §4.1) |
 | `analyzers/errstrcmp/**`, `internal/testident/testdata/testify/{assert,require}` | 2 | Both arguments of `EqualFold`/`Compare`; testify `…f` names (addendum §4.2) |
 | `RULES.md` | 1–3 | TR-mustcall (1); TR-errstrcmp, UP-43 (2); header sentence (3) |
-| `docs/designs/2026-10-16-go-tricorder-phase5-design.md`, `docs/roadmap.md` | 3 | Amendment notes (addendum §4.3) and roadmap lines |
+| `docs/designs/2026-10-16-tricorder-phase5-design.md`, `docs/roadmap.md` | 3 | Amendment notes (addendum §4.3) and roadmap lines |
 
 ## Plan-level rulings
 
@@ -324,7 +324,7 @@ the addendum or these rulings say otherwise.
 10. Churn totals move by ±1 between runs because revive's `epoch-naming` and `package-naming`
     findings are nondeterministic on the corpora; compare only the per-rule counts (Global
     Constraints already say so) — none.
-11. Plan file name: this plan is `docs/plans/2026-10-16-go-tricorder-phase5a1-implementation.md`;
+11. Plan file name: this plan is `docs/plans/2026-10-16-tricorder-phase5a1-implementation.md`;
     Task 3's roadmap text links it by that name.
 
 ---
@@ -1206,7 +1206,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 3: Docs: Phase 5 design amendment notes, roadmap and RULES.md header (addendum D188, §4.3, §5)
 
 **Files:**
-- Modify: `RULES.md`, `docs/designs/2026-10-16-go-tricorder-phase5-design.md`, `docs/roadmap.md`
+- Modify: `RULES.md`, `docs/designs/2026-10-16-tricorder-phase5-design.md`, `docs/roadmap.md`
 
 **Interfaces:**
 - Consumes: nothing; documentation only.
@@ -1222,19 +1222,19 @@ In `RULES.md`, make this replacement. The "Replace" text appears exactly once in
 Replace
 
 ```markdown
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151) and
-`docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185).
+`docs/designs/2026-10-14-tricorder-phase4-design.md` (D131–D151) and
+`docs/designs/2026-10-16-tricorder-phase5-design.md` (D152–D185).
 ```
 
 with
 
 ```markdown
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151),
-`docs/designs/2026-10-16-go-tricorder-phase5-design.md` and its addendum
-`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md` (D152–D189).
+`docs/designs/2026-10-14-tricorder-phase4-design.md` (D131–D151),
+`docs/designs/2026-10-16-tricorder-phase5-design.md` and its addendum
+`docs/designs/2026-10-16-tricorder-phase5a1-addendum.md` (D152–D189).
 ```
 
-In `docs/designs/2026-10-16-go-tricorder-phase5-design.md`, make these 8 replacements, in this order. Each "Replace" text appears exactly once in the file at the time it is made.
+In `docs/designs/2026-10-16-tricorder-phase5-design.md`, make these 8 replacements, in this order. Each "Replace" text appears exactly once in the file at the time it is made.
 
 Replacement 1 of 8. Replace
 
@@ -1246,7 +1246,7 @@ with
 
 ```markdown
 **Status:** Approved 2026-10-16 together with its run contract; amended after slice 5a by the notes
-below and by [`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md`](2026-10-16-go-tricorder-phase5a1-addendum.md)
+below and by [`docs/designs/2026-10-16-tricorder-phase5a1-addendum.md`](2026-10-16-tricorder-phase5a1-addendum.md)
 (D186–D189). Decisions D152–D185 were made with jacaudi in the brainstorming
 ```
 
@@ -1399,7 +1399,7 @@ In `docs/roadmap.md`, make these 3 replacements, in this order. Each "Replace" t
 Replacement 1 of 3. Replace
 
 ```markdown
-**Status:** designed in `docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185) and
+**Status:** designed in `docs/designs/2026-10-16-tricorder-phase5-design.md` (D152–D185) and
 run as seven slices, 5a–5g, each with its own plan and local merge; 5c–5g each start from a design
 addendum (D152).
 ```
@@ -1407,8 +1407,8 @@ addendum (D152).
 with
 
 ```markdown
-**Status:** designed in `docs/designs/2026-10-16-go-tricorder-phase5-design.md` and its addendum
-`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md` (D152–D189), and run as seven slices,
+**Status:** designed in `docs/designs/2026-10-16-tricorder-phase5-design.md` and its addendum
+`docs/designs/2026-10-16-tricorder-phase5a1-addendum.md` (D152–D189), and run as seven slices,
 5a–5g, each with its own plan and local merge; 5c–5g each start from a design addendum (D152).
 ```
 
@@ -1422,8 +1422,8 @@ with
 
 ```markdown
   §4.5 and §6.3 to match; UP-11 and UP-91 declined (D160, D163).
-- **Slice 5a.1 done** (`docs/plans/2026-10-16-go-tricorder-phase5a1-implementation.md`), from the
-  addendum `docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md`: `mustcall`'s file-read,
+- **Slice 5a.1 done** (`docs/plans/2026-10-16-tricorder-phase5a1-implementation.md`), from the
+  addendum `docs/designs/2026-10-16-tricorder-phase5a1-addendum.md`: `mustcall`'s file-read,
   compiled-in-template and other-`Must*` messages (D186); `errstrcmp` on either argument of
   `EqualFold`/`Compare` and testify's `EqualErrorf`/`ErrorContainsf` (D187); the Phase 5 design's
   Status and "Amended after slice 5a" notes (D188).
@@ -1453,7 +1453,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1
-rtk proxy sh -c "grep -c '^\*\*Amended after slice 5a:\*\*' docs/designs/2026-10-16-go-tricorder-phase5-design.md"
+rtk proxy sh -c "grep -c '^\*\*Amended after slice 5a:\*\*' docs/designs/2026-10-16-tricorder-phase5-design.md"
 rtk proxy sh -c "grep -c 'D152–D189' RULES.md docs/roadmap.md"
 rtk proxy sh -c "grep -c 'noted, not reported upstream' docs/roadmap.md"
 ```
@@ -1484,7 +1484,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a1
-rtk proxy git add RULES.md docs/designs/2026-10-16-go-tricorder-phase5-design.md docs/roadmap.md
+rtk proxy git add RULES.md docs/designs/2026-10-16-tricorder-phase5-design.md docs/roadmap.md
 rtk proxy git commit -m "docs: close slice 5a.1: Phase 5 design amendment notes, roadmap and RULES.md header" -m "Slice 5a.1 addendum D188, §4.3: the Phase 5 design's Status records jacaudi's approval and the addendum, and §6.1, §6.3–§6.7 and §9 each gain an Amended after slice 5a note naming the behaviour slice 5a shipped. Roadmap: the Phase 5 Status names D152–D189 and the addendum, a Slice 5a.1 done bullet, an unscheduled follow-up to report a package-level template.Must(template.ParseFiles(…)) in library code, and the golangci-lint cache-salt defect noted, not reported upstream (jacaudi, 2026-10-16). RULES.md: the header sentence names the addendum and D152–D189." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain

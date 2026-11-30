@@ -32,8 +32,8 @@ that record them. It closes the 17 RULES.md rows the addendum §1 names (UP-90 d
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.54.0, git 2.50.1, jq.
 
-**Spec:** docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md
-(it amends `docs/designs/2026-10-16-go-tricorder-phase5-design.md`, whose decisions D152–D189 and
+**Spec:** docs/designs/2026-10-18-tricorder-phase5c-addendum.md
+(it amends `docs/designs/2026-10-16-tricorder-phase5-design.md`, whose decisions D152–D189 and
 §5, §10, §12 conventions it keeps; read both).
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
@@ -715,7 +715,7 @@ it costs if wrong. "Narrows" means fewer reports than the addendum's literal tex
      roadmap follow-up (ruling 4) records it.
 
 **Plan file name**
-106. This plan is `docs/plans/2026-10-18-go-tricorder-phase5c-implementation.md`; Task 11's roadmap
+106. This plan is `docs/plans/2026-10-18-tricorder-phase5c-implementation.md`; Task 11's roadmap
      text links it by that name.
 
 ## Review Focus
@@ -10452,14 +10452,14 @@ In `RULES.md`, make these 2 replacements, in this order. Each "Replace" text app
 Replacement 1 of 2. Replace
 
 ```markdown
-[slice 5a.1 addendum](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) (D152–D189).
+[slice 5a.1 addendum](docs/designs/2026-10-16-tricorder-phase5a1-addendum.md) (D152–D189).
 ```
 
 with
 
 ```markdown
-[slice 5a.1](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) and
-[slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) addenda (D152–D202).
+[slice 5a.1](docs/designs/2026-10-16-tricorder-phase5a1-addendum.md) and
+[slice 5c](docs/designs/2026-10-18-tricorder-phase5c-addendum.md) addenda (D152–D202).
 ```
 
 Replacement 2 of 2. Replace
@@ -10546,8 +10546,8 @@ with
 
 ### Phase 5, slice 5c (done 2026-10-18)
 
-Addendum [`2026-10-18-go-tricorder-phase5c-addendum.md`](designs/2026-10-18-go-tricorder-phase5c-addendum.md)
-(D190–D202); plan [`2026-10-18-go-tricorder-phase5c-implementation.md`](plans/2026-10-18-go-tricorder-phase5c-implementation.md).
+Addendum [`2026-10-18-tricorder-phase5c-addendum.md`](designs/2026-10-18-tricorder-phase5c-addendum.md)
+(D190–D202); plan [`2026-10-18-tricorder-phase5c-implementation.md`](plans/2026-10-18-tricorder-phase5c-implementation.md).
 - **5c types and fmt:** `internal/printident` (with `errstring`'s format scanner moved into it,
   D200b), `internal/optionident` (from `optionstyle`), `objident.UsedAsValues` (from `chandir`);
   `printfstyle`, `ptrstringer`, `constbytes`, `blankvar`, `initstyle`, `boundarycopy`,

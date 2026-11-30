@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.26.0 module (toolchain Go 1.27.1), golang.org/x/tools v0.50.0 (go/analysis, analysistest), github.com/golangci/plugin-module-register v0.1.2, golangci-lint v2.14.0 via `golangci-lint custom`, Task 3.51.1, yq v4.53.2, shellcheck, yamllint, govulncheck.
 
-**Spec:** docs/designs/2026-09-27-go-tricorder-design.md
+**Spec:** docs/designs/2026-09-27-tricorder-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -8135,7 +8135,7 @@ Create `RULES.md`:
 
 The codified standard: every rule go-tricorder's lint setup knows about, where it comes from, what
 enforces it, and its status. Generated on 2026-09-27 from the verified research in
-`docs/research/` and the decisions in `docs/designs/2026-09-27-go-tricorder-design.md` (D1–D41).
+`docs/research/` and the decisions in `docs/designs/2026-09-27-tricorder-design.md` (D1–D41).
 Update a row in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 
@@ -8639,7 +8639,7 @@ go-tricorder/
 
 The baseline enables maintained linters for the rules they already enforce and adds the
 `tricorder` plugin only for the gaps. See `RULES.md` for which is which, and
-`docs/designs/2026-09-27-go-tricorder-design.md` for why.
+`docs/designs/2026-09-27-tricorder-design.md` for why.
 
 ## Rules and suppression
 

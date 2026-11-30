@@ -3,7 +3,7 @@
 **Date:** 2026-09-28
 **Status:** Revised after design gate 1 (`docs/research/phase2-design-gate-1.md`).
 Decisions D43–D55 were made with jacaudi in the brainstorming session; D56 is a controller ruling from the final integration review.
-**Builds on:** [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md), the
+**Builds on:** [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md), the
 Phase 1 design (D1–D42). Every Phase 1 decision stands; this design amends only D42(1) (D43).
 **Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 2 items 0–4.
 **Evidence:** [`docs/research/upstream-probe.md`](../research/upstream-probe.md) and its
@@ -140,7 +140,7 @@ analysistest suites must still pass unchanged.
 
 ### 4.4 The D42 amendment in the Phase 1 design and the README
 
-Task 1 edits `docs/designs/2026-09-27-go-tricorder-design.md` in three places, each citing D43:
+Task 1 edits `docs/designs/2026-09-27-tricorder-design.md` in three places, each citing D43:
 - The D42 row, item (1).
 - §4's tree gains `internal/typeident/   named-type identity through aliases (D43)`.
 - §4.1's sentence becomes "Analyzers depend only on `x/tools`, `internal/gover`,

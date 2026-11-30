@@ -9,8 +9,8 @@ Recommendations"), after plan gate 1 of slice 3a (D85–D88, jacaudi: "all rec")
 settled defaults that his approval settled (§3 marks which). jacaudi's rule for this phase: **every call is
 settled here, before any plan executes.** A plan that meets a question this design does not answer
 has found a design defect, not a ruling.
-**Builds on:** the Phase 1 design [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md)
-(D1–D42) and the Phase 2 design [`2026-09-28-go-tricorder-phase2-design.md`](2026-09-28-go-tricorder-phase2-design.md)
+**Builds on:** the Phase 1 design [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md)
+(D1–D42) and the Phase 2 design [`2026-09-28-tricorder-phase2-design.md`](2026-09-28-tricorder-phase2-design.md)
 (D43–D56). Every earlier decision stands. This design amends D42(1)/D43 (D65: two new internal
 helpers) and D47 (D58: three churn corpora).
 **Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 3, plus the conflicts-table rows settled on
@@ -394,7 +394,7 @@ handler functions, for the analyzers that check them"):
   `objident.Builtin` (D88, D106, §7.0). The rule's behaviour is unchanged.
 
 **Amended by Phase 5 D170:** the `Must*` name test is `panicident.IsMust`, shared with
-`mustcall`; the rule's behaviour is unchanged (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`
+`mustcall`; the rule's behaviour is unchanged (`docs/designs/2026-10-16-tricorder-phase5-design.md`
 §5.0).
 
 ## 6. Slice 3b
@@ -1021,7 +1021,7 @@ No other Rule or Source(s) cell changes.
   The TR Source(s) cell names the go-standards sections and the design section, e.g.
   `go-standards §4.2; D62; Phase 3 design §5.2`.
 - **Task 3a-3** writes:
-  - the header sentence, which gains "and `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91)";
+  - the header sentence, which gains "and `docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D91)";
   - GS-27, GS-34 and GS-49.
 - **`buildererr` and `secretfield`** have no GS row. They get TR rows only, with Source(s)
   `go-standards §5.2; Phase 3 design §8.4` and `go-standards §15.2; D40, D60; Phase 3 design §5.5`.

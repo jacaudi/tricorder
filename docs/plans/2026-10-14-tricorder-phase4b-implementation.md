@@ -28,7 +28,7 @@ analyzers (`cmpor`, `oncefunc`, `sortedkeys`). It also writes the RULES.md rows,
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.53.1, jq.
 
-**Spec:** docs/designs/2026-10-14-go-tricorder-phase4-design.md
+**Spec:** docs/designs/2026-10-14-tricorder-phase4-design.md
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
 > 2. `superpowers:subagent-driven-development` — one builder per task (batched where SDD says so), a fresh critic per task
@@ -259,7 +259,7 @@ done
 | `e2e/testdata/current/gated.go`, `gated_test.go`, `e2e/testdata/go118/` copies | 1–3 | The appended case for each fix, copied byte for byte (design §10.1) |
 | `e2e/testdata/current/<rule>.go`, `e2e/testdata/current/expected.txt` | 1–6 | The `current/` fixtures and golden lines |
 | `RULES.md` | 1–6 | TR rows and the §9.3 cells |
-| `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md`, `docs/designs/2026-10-14-go-tricorder-phase4-design.md` | 7 | Slice-4b text (design §11, §12) and the carried slice-4a notes |
+| `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-tricorder-design.md`, `docs/designs/2026-10-14-tricorder-phase4-design.md` | 7 | Slice-4b text (design §11, §12) and the carried slice-4a notes |
 
 ## Plan-level rulings
 
@@ -343,7 +343,7 @@ a rewrite that changes behaviour), except the three marked **widening**: R2, R4 
     instantiation or with only some of its type arguments (`g2[int]`, which `new` cannot infer), so `newval` never suggests `new(g)` for a generic `g`. `cmpor` folds
     (`x := cmp.Or(a, …)`) only when `a` contains no call or every fallback is a constant: the
     spec leaves a variable read unordered against a call (D143's provable standard).
-15. **Plan file name.** This plan is `docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`;
+15. **Plan file name.** This plan is `docs/plans/2026-10-14-tricorder-phase4b-implementation.md`;
     Task 7's roadmap text links it by that name.
 
 ## Review Focus
@@ -7318,7 +7318,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 7: Slice-4b closing: local deltas, Phase 4 done, README and amendment notes (design §11, §12)
 
 **Files:**
-- Modify: `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md`, `docs/designs/2026-10-14-go-tricorder-phase4-design.md`, `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`
+- Modify: `README.md`, `docs/designs/2026-09-27-tricorder-design.md`, `docs/designs/2026-10-14-tricorder-phase4-design.md`, `docs/proposed/modern-go-guidelines.md`, `docs/roadmap.md`
 
 Test note: documentation only, no behaviour. The proof is Step 2's checks and `task ci` (whose `docs` snippet tests and `floor:check` still pass).
 
@@ -7427,7 +7427,7 @@ with
 
 ```markdown
   `appendclone`; their `modern-go-guidelines` local deltas.
-- **Slice 4b done** (`docs/plans/2026-10-14-go-tricorder-phase4b-implementation.md`): the
+- **Slice 4b done** (`docs/plans/2026-10-14-tricorder-phase4b-implementation.md`): the
   Phase 1 forms (`sprintfbytes` spread calls and the form-2 nil note, D141; `benchloop` with
   `b.N` after the loop, D142; `newval` non-constant initializers, D143); the analyzers `cmpor`,
   `oncefunc` and `sortedkeys`; `exprident.OwnType` and `CallFree`, `objident.PackageAt` and
@@ -7490,7 +7490,7 @@ The thirty-nine tricorder rules are listed in `RULES.md` under "go-tricorder ana
 golangci-lint reports all of them as the linter `tricorder`, with the rule ID as a message prefix:
 ```
 
-4. In `docs/designs/2026-09-27-go-tricorder-design.md` (design §12: amendment notes on §6.7, §6.9 and §6.10), make these 3 replacements, in this order. Each "Replace" text appears exactly once in the file.
+4. In `docs/designs/2026-09-27-tricorder-design.md` (design §12: amendment notes on §6.7, §6.9 and §6.10), make these 3 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
 Replacement 1 of 3. Replace
 
@@ -7505,7 +7505,7 @@ with
 
 **Amended by Phase 4 D143:** a non-constant initializer whose `&x` is in the very next statement
 is now reported, so "never reported" above holds only outside condition 6, and `var x = e` and
-`var x T = e` are no longer ignored (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.3).
+`var x T = e` are no longer ignored (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.3).
 
 ### 6.8 `nogoinctor` (§13: no goroutines in library constructors; gate S2)
 ```
@@ -7523,7 +7523,7 @@ with
 
 **Amended by Phase 4 D142:** condition 2 is replaced by a three-part condition that allows a
 `b.N` after the loop unless it bounds another loop
-(`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.2).
+(`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.2).
 
 ### 6.10 `sprintfbytes` (modern Go 1.19: `fmt.Appendf`; D7, D32)
 ```
@@ -7544,11 +7544,11 @@ with
 
 **Amended by Phase 4 D141:** a call with a spread final argument (`args...`) is reported like
 any other, and form 2's message adds that `Append*(nil, …)` returns nil, not an empty slice,
-when the output is empty (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.1).
+when the output is empty (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.1).
 
 ```
 
-5. In `docs/designs/2026-10-14-go-tricorder-phase4-design.md` (amendment notes: the carried slice-4a note on §5.2's known false positives, D138's `sessions.go:62` miscount, and the plan-gate changes to §6.2 and §7.3), make these 4 replacements, in this order. Each "Replace" text appears exactly once in the file.
+5. In `docs/designs/2026-10-14-tricorder-phase4-design.md` (amendment notes: the carried slice-4a note on §5.2's known false positives, D138's `sessions.go:62` miscount, and the plan-gate changes to §6.2 and §7.3), make these 4 replacements, in this order. Each "Replace" text appears exactly once in the file.
 
 Replacement 1 of 4. Replace
 
@@ -7651,7 +7651,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase4b
-rtk proxy git add docs/proposed/modern-go-guidelines.md docs/roadmap.md README.md docs/designs/2026-09-27-go-tricorder-design.md docs/designs/2026-10-14-go-tricorder-phase4-design.md
+rtk proxy git add docs/proposed/modern-go-guidelines.md docs/roadmap.md README.md docs/designs/2026-09-27-tricorder-design.md docs/designs/2026-10-14-tricorder-phase4-design.md
 rtk proxy git commit -m "docs: slice-4b local deltas, Phase 4 done, README and amendment notes" -m "Phase 4 design §11 and §12: docs/proposed/modern-go-guidelines.md gains the three slice-4b local deltas (sync.OnceFunc, OnceValue and OnceValues; cmp.Or; slices.Collect and slices.Sorted with maps.Keys) and amends the b.Loop, fmt.Appendf and new(expr) bullets; the clear bullet now reads \"An array loop is not reported; write clear(a[:]).\" and the maps.DeleteFunc bullet is wrapped. The roadmap marks slice 4b and Phase 4 done (2026-10-15), replaces the stale Phase 1 forms bullet, and adds a Follow-ups (unscheduled) sub-list: clear(a[:]) for arrays; newval's composite-literal and var x T; &x forms; the two newval misses found in slice 4b (a keyed composite inside a non-constant initializer, and declarations in case and select bodies); D132's fix candidates; and objident.PackageAt for the five slice-4a rules that name slices, maps or bytes (sliceindex, minmaxloop, reverseloop, deletefunc, appendclone). The README counts thirty-nine rules, wrapped to 100 columns. The Phase 1 design's §6.7, §6.9 and §6.10 gain amendment notes for D143, D142 and D141, and the Phase 4 design's §5.2 known false positive gains a note that it also applies to for i := range s with s[i] in the condition, and to a call in the condition that mutates s; §6.1 notes that D138's skip list misfiles diyddns store/sessions.go:62 (a value parameter, reported per condition 3; churn 4/2/5) and the fold's call-order condition; §6.2 notes that oncefunc does not check _test.go files (jacaudi's 2026-10-15 ruling after plan gate 2, superseding D151 for oncefunc) and the runtime.Goexit, init, main and generic-wrapper ignores; §7.3 notes the generic-function exclusion. The oncefunc local delta notes that nothing is reported in _test.go files, nor for a Do literal that can stop a test, because the Once functions turn runtime.Goexit into a panic. No RULES.md row is left GAP or PARTIAL with Phase P4. No finding changes." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain

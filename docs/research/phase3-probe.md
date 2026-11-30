@@ -1,7 +1,7 @@
 # Phase 3 probe: churn corpora, spikes and estimates
 
 **Date:** 2026-09-28 (brainstorming session for
-[`docs/designs/2026-09-28-go-tricorder-phase3-design.md`](../designs/2026-09-28-go-tricorder-phase3-design.md)).
+[`docs/designs/2026-09-28-tricorder-phase3-design.md`](../designs/2026-09-28-tricorder-phase3-design.md)).
 Everything here was measured read-only. No corpus repo was written to. The probe programs were
 throwaway and live only in the session scratchpad; this file records the method and the numbers.
 

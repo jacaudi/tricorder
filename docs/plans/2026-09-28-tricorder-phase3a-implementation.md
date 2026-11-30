@@ -28,7 +28,7 @@ go-standards text they need, and the RULES.md rows that prove them.
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.53.1, jq, and `uvx python` (for the two edit scripts).
 
-**Spec:** docs/designs/2026-09-28-go-tricorder-phase3-design.md
+**Spec:** docs/designs/2026-09-28-tricorder-phase3-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -218,7 +218,7 @@ done
 | `analyzers/enumstringer/enumstringer.go` | 1 | Calls `enumident.EnumType` |
 | `internal/cobraident/{doc,cobraident,cobraident_test}.go`, `internal/cobraident/testdata/src/**` | 2 | Cobra command type, handler fields, handler bodies |
 | `analyzers/cobrarune/cobrarune.go` | 2 | Calls `cobraident.IsCommand` |
-| `docs/proposed/go-standards.md`, `docs/proposed/12-factor-go-mapping.md`, `docs/proposed/snippets/{core,health}/*.go`, `config/golangci.yml`, `RULES.md`, `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md` | 3 | Slice-3a text (design §10.1–§10.5, §10.7, §10.8, §9.5, §12) |
+| `docs/proposed/go-standards.md`, `docs/proposed/12-factor-go-mapping.md`, `docs/proposed/snippets/{core,health}/*.go`, `config/golangci.yml`, `RULES.md`, `README.md`, `docs/designs/2026-09-27-tricorder-design.md` | 3 | Slice-3a text (design §10.1–§10.5, §10.7, §10.8, §9.5, §12) |
 | `analyzers/<rule>/**` | 4–9 | One analyzer per task |
 | `tricorder.go` | 4–9 | One import and one `All()` line per analyzer |
 | `e2e/testdata/current/<rule>.go`, `e2e/testdata/current/expected.txt` | 4–9 | The `current/` fixture and its golden |
@@ -1061,7 +1061,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 - Modify: `docs/proposed/go-standards.md`, `docs/proposed/12-factor-go-mapping.md`,
   `docs/proposed/snippets/core/errors.go`, `docs/proposed/snippets/core/zz_stubs.go`,
   `docs/proposed/snippets/health/health.go`, `config/golangci.yml`, `RULES.md`, `README.md`,
-  `docs/designs/2026-09-27-go-tricorder-design.md`
+  `docs/designs/2026-09-27-tricorder-design.md`
 
 **Interfaces:**
 - Consumes: nothing.
@@ -1394,8 +1394,8 @@ edit("config/golangci.yml",
 
 # §9.5 RULES.md header, GS-27, GS-34, GS-49.
 edit("RULES.md",
-"`docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42)\nand `docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56).\n",
-"`docs/designs/2026-09-27-go-tricorder-design.md` (D1–D42),\n`docs/designs/2026-09-28-go-tricorder-phase2-design.md` (D43–D56) and\n`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91).\n")
+"`docs/designs/2026-09-27-tricorder-design.md` (D1–D42)\nand `docs/designs/2026-09-28-tricorder-phase2-design.md` (D43–D56).\n",
+"`docs/designs/2026-09-27-tricorder-design.md` (D1–D42),\n`docs/designs/2026-09-28-tricorder-phase2-design.md` (D43–D56) and\n`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D91).\n")
 edit("RULES.md",
 "| forbidigo `^slog\\.(Info\\\\|Warn\\\\|Error)(Context)?$` and `^slog\\.Logger\\.…`, with `cmd/` excluded | PARTIAL | P3 |\n",
 "| forbidigo `^slog\\.(Info\\\\|Warn\\\\|Error)(Context)?$` and `^slog\\.Logger\\.…`, with `cmd/` excluded | PARTIAL | P5 |\n")
@@ -1432,7 +1432,7 @@ edit("README.md",
   RULES.md             every rule: source, enforcer, status
   docs/                design, roadmap, research, proposed reference-doc corrections
 """)
-P1 = "docs/designs/2026-09-27-go-tricorder-design.md"
+P1 = "docs/designs/2026-09-27-tricorder-design.md"
 edit(P1,
 "Analyzers depend only on `x/tools`, `internal/gover`, `internal/scope` and `internal/typeident` (D42; Phase 2 D43), never on each other.",
 "Analyzers depend only on `x/tools`, `internal/gover`, `internal/scope`, `internal/typeident`, `internal/enumident` and `internal/cobraident` (D42; Phase 2 D43; Phase 3 D65), never on each other.")
@@ -1463,7 +1463,7 @@ rtk proxy git diff --stat
 ```
 Expected: `task3 edits applied to 9 files`, then a stat listing exactly these 9 files:
 - `README.md`, `RULES.md`, `config/golangci.yml`;
-- `docs/designs/2026-09-27-go-tricorder-design.md`;
+- `docs/designs/2026-09-27-tricorder-design.md`;
 - `docs/proposed/12-factor-go-mapping.md`, `docs/proposed/go-standards.md`;
 - `docs/proposed/snippets/core/errors.go`, `docs/proposed/snippets/core/zz_stubs.go`,
   `docs/proposed/snippets/health/health.go`.
@@ -1488,7 +1488,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3a
-rtk proxy git add snippetenums_test.go README.md RULES.md config/golangci.yml docs/designs/2026-09-27-go-tricorder-design.md docs/proposed
+rtk proxy git add snippetenums_test.go README.md RULES.md config/golangci.yml docs/designs/2026-09-27-tricorder-design.md docs/proposed
 rtk proxy git commit -m "docs(standards): slice-3a go-standards text, snippets and rows" -m "Phase 3 design §10: TextMarshaler enums (§4.2, Appendices A and B, §13 health; snippetenums_test.go proves the snippets), string enums (§4.3), libpanic (§4.5), srvtimeout (§13.1), secretfield and G117 (§15.2), and the Viper BindStruct pattern (§10, 12-factor mapping, forbidigo message). RULES.md header, GS-27/GS-34/GS-49; README and Phase 1 design list the new internal packages (D65)." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain
@@ -3966,9 +3966,9 @@ edit(RM,
 "## Phase 3: Remaining go-standards gaps\n\nThese come from `coverage.md`'s GAP and PARTIAL rows.\n",
 "## Phase 3: Remaining go-standards gaps\n\n"
 "These come from `coverage.md`'s GAP and PARTIAL rows.\n\n"
-"**Status:** designed in `docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91) and\n"
+"**Status:** designed in `docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D91) and\n"
 "run as four slices, 3a–3d, each with its own plan and local merge.\n"
-"- **Slice 3a done** (`docs/plans/2026-09-28-go-tricorder-phase3a-implementation.md`):\n"
+"- **Slice 3a done** (`docs/plans/2026-09-28-tricorder-phase3a-implementation.md`):\n"
 "  `internal/enumident` and `internal/cobraident`; the analyzers `cobravar`, `enumtext`,\n"
 "  `strenumcodec`, `srvtimeout`, `secretfield` and `libpanic`; the go-standards §4.2, §4.3,\n"
 "  §4.5, §10, §13 and §15.2 text and the 12-factor mapping's Viper pattern.\n")

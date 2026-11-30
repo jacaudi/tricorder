@@ -2,17 +2,17 @@
 
 **Date:** 2026-10-16
 **Status:** Approved 2026-10-16 together with its run contract; amended after slice 5a by the notes
-below and by [`docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md`](2026-10-16-go-tricorder-phase5a1-addendum.md)
+below and by [`docs/designs/2026-10-16-tricorder-phase5a1-addendum.md`](2026-10-16-tricorder-phase5a1-addendum.md)
 (D186–D189). Decisions D152–D185 were made with jacaudi in the brainstorming
 session, or are settled defaults his approval of this design settles (§3 marks which). Phase 3's
 rule holds for the slices this design specifies in full (5a, 5b): **every call is settled here,
 before any plan executes.** A plan that meets a question this design does not answer has found a
 design defect, not a ruling. Slices 5c–5g are settled to the level §8 states; each gets a design
 addendum and its own design gate before its plan is written (D152).
-**Builds on:** the Phase 1 design [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md)
-(D1–D42), the Phase 2 design [`2026-09-28-go-tricorder-phase2-design.md`](2026-09-28-go-tricorder-phase2-design.md)
-(D43–D56), the Phase 3 design [`2026-09-28-go-tricorder-phase3-design.md`](2026-09-28-go-tricorder-phase3-design.md)
-(D57–D130) and the Phase 4 design [`2026-10-14-go-tricorder-phase4-design.md`](2026-10-14-go-tricorder-phase4-design.md)
+**Builds on:** the Phase 1 design [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md)
+(D1–D42), the Phase 2 design [`2026-09-28-tricorder-phase2-design.md`](2026-09-28-tricorder-phase2-design.md)
+(D43–D56), the Phase 3 design [`2026-09-28-tricorder-phase3-design.md`](2026-09-28-tricorder-phase3-design.md)
+(D57–D130) and the Phase 4 design [`2026-10-14-tricorder-phase4-design.md`](2026-10-14-tricorder-phase4-design.md)
 (D131–D151). Every earlier decision stands except where a row below says it amends one: D133 is
 narrowed for reporting (D153), D50's UP-121 ruling is revived (D167), and `libpanic`'s and
 `nogoinctor`'s private predicates move to `internal/` (D170).
@@ -72,7 +72,7 @@ written, unless the row says otherwise.
 
 | # | Decision | Chosen | Why |
 |---|---|---|---|
-| D152 | Phase structure | **One design, seven slices run in sequence** (§4): 5a errors, 5b concurrency, 5c types and fmt, 5d tests, 5e naming, 5f imports and docs, 5g declarations and control flow. 5a and 5b are specified in full here. Each of 5c–5g gets a **design addendum** (`docs/designs/<date>-go-tricorder-phase5<x>-addendum.md`) with its own design gate and jacaudi's approval, written after the previous slice merges, against the merged `main`, before its plan. Each slice has its own plan, plan gate, worktree, run and local merge into `main` | jacaudi ("full detail for 5a and 5b with an addendum per later slice"; errors and concurrency first). The split into seven, not the six shown to jacaudi, is Default: naming (16 rows) and imports/docs (9 rows) are about 15 analyzers together, past the 8 h boundary at Phase 4b's ~35 min per task. Slice order is by runtime bugs caught (recon) |
+| D152 | Phase structure | **One design, seven slices run in sequence** (§4): 5a errors, 5b concurrency, 5c types and fmt, 5d tests, 5e naming, 5f imports and docs, 5g declarations and control flow. 5a and 5b are specified in full here. Each of 5c–5g gets a **design addendum** (`docs/designs/<date>-tricorder-phase5<x>-addendum.md`) with its own design gate and jacaudi's approval, written after the previous slice merges, against the merged `main`, before its plan. Each slice has its own plan, plan gate, worktree, run and local merge into `main` | jacaudi ("full detail for 5a and 5b with an addendum per later slice"; errors and concurrency first). The split into seven, not the six shown to jacaudi, is Default: naming (16 rows) and imports/docs (9 rows) are about 15 analyzers together, past the 8 h boundary at Phase 4b's ~35 min per task. Slice order is by runtime bugs caught (recon) |
 | D153 | Reporting bar (narrows D133 for Phase 5) | A rule may report a heuristic shape that catches the bug class even when some hits are fine code. Each rule's section lists its **known false positives** and the suppression `//nolint:tricorder // <rule>: <why>`. D133 still binds what a message **suggests**: a suggested rewrite never changes behaviour unless the message names the difference (D135) | jacaudi (2026-10-16): "Staying silent is not what I want." Fleet enforcement favours catching the class; a justified nolint documents the exception where the code is |
 | D154 | No auto-fixes | Every Phase 5 rule is report-only | Default (D132's reasons: golangci-lint `--fix` drops overlapping edits; several rewrites here change semantics) |
 | D155 | go-standards §5.4 "validate at first use" | **Go canon.** Constructors that can fail return `(T, error)`. For compile-time or embedded inputs, call a `Must*` form from a package-level `var` initializer, `init`, `main.main`, another `Must*` function, or a test, so a bad input fails at startup and in `go test`. `Validate()` stays for expensive checks. 5a's closing task writes the amended §5.4 into `docs/proposed/go-standards.md` (§11); copying it to `~/.config/reference/` needs jacaudi's fresh yes (D72) | jacaudi (2026-10-16, "Proceed with recommendation", after pros/cons). go-standards already leans canon: §15.3 fail fast, §16 rejects lazy init, §5.4's own "never subtly wrong", §4.5 blesses `Must*`. Corpus cost of the lazy form: diyddns `internal/email/apprise.go:232` recovers a third-party library's first-use panic |
@@ -763,7 +763,7 @@ specs come from the recon; the addendum may merge or rename them.
 - Shared: a printed-operand helper over `printf.Result`.
 
 **Amended by the slice 5c addendum**
-([`2026-10-18-go-tricorder-phase5c-addendum.md`](2026-10-18-go-tricorder-phase5c-addendum.md),
+([`2026-10-18-tricorder-phase5c-addendum.md`](2026-10-18-tricorder-phase5c-addendum.md),
 D190–D202, approved 2026-10-18): UP-90 is declined; `printfstyle` reads `printf.Result.Kind`
 without a fact of its own (amends D169 for it); the shapes above are specified and narrowed there
 (D191–D200), with the helpers `internal/printident`, `internal/optionident` and
@@ -772,7 +772,7 @@ without a fact of its own (amends D169 for it); the shapes above are specified a
 ### 8.2 Slice 5d — tests (6 rows)
 
 **Amended by the slices 5d–5g addendum**
-([`2026-11-06-go-tricorder-phase5dg-addendum.md`](2026-11-06-go-tricorder-phase5dg-addendum.md),
+([`2026-11-06-tricorder-phase5dg-addendum.md`](2026-11-06-tricorder-phase5dg-addendum.md),
 D203–D231): 5d–5g are specified there in one addendum and run as two slices, 5dg-a (5d + 5g) and
 5dg-b (5e + 5f) (D203 amends D152). §8.2–§8.5 below are the recon it started from.
 
@@ -951,7 +951,7 @@ No Rule or Source(s) cell of these rows changes.
   constant `regexp` patterns compiled in function bodies (Phase 5 slice 5a task 6)". Task 5a-6
   writes the final row.
 - **Task 5a-11** writes D177's cells and changes the header sentence to add "and
-  `docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185)".
+  `docs/designs/2026-10-16-tricorder-phase5-design.md` (D152–D185)".
 
 ## 11. go-standards text (D72, D155, D159)
 

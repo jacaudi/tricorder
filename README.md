@@ -49,7 +49,7 @@ docs/standards/          go-standards, the canonical copy; snippets/ is its comp
 A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with one
 implementation" run in `tricorder-module` instead. The skills and the server are described in
 [`docs/skills.md`](docs/skills.md) and [`docs/mcp-server.md`](docs/mcp-server.md); the design is in
-[`docs/designs/2026-09-27-go-tricorder-design.md`](docs/designs/2026-09-27-go-tricorder-design.md).
+[`docs/designs/2026-09-27-tricorder-design.md`](docs/designs/2026-09-27-tricorder-design.md).
 
 ## Installation
 

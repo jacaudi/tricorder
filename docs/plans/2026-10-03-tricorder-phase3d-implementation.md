@@ -31,7 +31,7 @@ so that no RULES.md row is left at `GAP | P3` and Phase 3 is done.
   with the tricorder plugin.
 - Task 3.53.1, jq, and `uvx python` (for the edit script).
 
-**Spec:** docs/designs/2026-09-28-go-tricorder-phase3-design.md
+**Spec:** docs/designs/2026-09-28-tricorder-phase3-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -3235,12 +3235,12 @@ edit(RM,
 "## Phase 3: Remaining go-standards gaps\n",
 "## Phase 3: Remaining go-standards gaps (done 2026-10-03)\n")
 edit(RM,
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D118) and\n",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D127) and\n")
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D118) and\n",
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D127) and\n")
 edit(RM,
 "  `cobrahelp`'s `Short` edge cases; D104, D105, D108, D109, D116); the go-standards §8 text.\n",
 "  `cobrahelp`'s `Short` edge cases; D104, D105, D108, D109, D116); the go-standards §8 text.\n"
-"- **Slice 3d done** (`docs/plans/2026-10-03-go-tricorder-phase3d-implementation.md`): the\n"
+"- **Slice 3d done** (`docs/plans/2026-10-03-tricorder-phase3d-implementation.md`): the\n"
 "  slice-3c text fixes (D119); the analyzers `optionstyle`, `buildererr` and `versionvars`;\n"
 "  revive `argument-limit` at 5 parameters outside tests (D61, D82); `typeident.IsError` (D126);\n"
 "  the go-standards §5.1, §5.2, §9.2 and §13.1 text and Appendix D. Phase 3 is done: no RULES.md\n"
@@ -3253,8 +3253,8 @@ edit("README.md",
 
 # The RULES.md header names the design's final decision range.
 edit("RULES.md",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D118).\n",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D127).\n")
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D118).\n",
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D127).\n")
 
 if errors:
     print("\n".join(errors), file=sys.stderr)

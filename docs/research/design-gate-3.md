@@ -163,6 +163,6 @@ The gate-2 edits hold up mechanically. I checked every new mechanism against the
 **Next action (about 2 minutes):** add the `context.WithoutCancel` sentence to §9.2 item 5 (§13.1). That clears B-1.
 
 Paths:
-- ~/src/github/go-tricorder/docs/designs/2026-09-27-go-tricorder-design.md
+- ~/src/github/go-tricorder/docs/designs/2026-09-27-tricorder-design.md
 - ~/src/github/go-tricorder/docs/roadmap.md
 - Experiments: /tmp/claude-501/-tmp-spike-go-lint/22482401-cfad-4f66-bc41-bf9df9229df1/scratchpad/gate3/ (`repo/`, `snip/`, `drain/`, `yq/`, `tk/`, `selflint/`, `newlit/`, `dot/`, `nl/`)

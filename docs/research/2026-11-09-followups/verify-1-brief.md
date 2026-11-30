@@ -51,7 +51,7 @@ it (go-standards §13).
 Sources cited: x/sync v0.23.0 `errgroup/errgroup.go:5-6, 69-72`; go-standards §13 ("Use
 `golang.org/x/sync/errgroup` for bounded concurrent work with error propagation. Prefer `errgroup` over
 manually managing goroutines and channels"); design D181 (rationale "nowhere to go when started with go") and
-D133 in `docs/designs/2026-10-16-go-tricorder-phase5-design.md` — weigh them.
+D133 in `docs/designs/2026-10-16-tricorder-phase5-design.md` — weigh them.
 
 ## E9b — `ifaceident.Foreign` misses a consumer-declared interface
 Original follow-up: make `ifaceident.Foreign` (used by `ctxerr`) recognize a method that satisfies an

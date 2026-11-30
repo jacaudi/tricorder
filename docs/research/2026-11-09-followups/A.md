@@ -79,7 +79,7 @@ Checked on 2026-11-09 against go-tricorder `main` at d44891f (extracted to `/tmp
 - **Evidence:**
   - go-standards §2:94: "Larger runnable programs live in `examples/<name>/` as `package main` **inside the main module** — no nested `go.mod`…"
   - go-standards §11.4:600-601: "Lives inside the main module as `package main` (no nested `go.mod`)." and "Has a short README explaining what it demonstrates."
-  - D24 (`docs/designs/2026-09-27-go-tricorder-design.md:78`): "User decision".
+  - D24 (`docs/designs/2026-09-27-tricorder-design.md:78`): "User decision".
   - No Go team source prescribes an `examples/` directory.
 - **Existing coverage:**
   - Compiling is already enforced. In `exprobe`, a type error in an in-module `examples/broken/main.go` makes `go test ./...` exit 1 with "[build failed]", and `go vet` fails too.

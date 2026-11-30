@@ -10,15 +10,15 @@ repository at [`docs/standards/go-standards.md`](docs/standards/go-standards.md)
 
 The rows come from the research in [`docs/research/`](docs/research/) and from the decisions in
 the design documents:
-[Phase 1](docs/designs/2026-09-27-go-tricorder-design.md) (D1–D42),
-[Phase 2](docs/designs/2026-09-28-go-tricorder-phase2-design.md) (D43–D56),
-[Phase 3](docs/designs/2026-09-28-go-tricorder-phase3-design.md) (D57–D130),
-[Phase 4](docs/designs/2026-10-14-go-tricorder-phase4-design.md) (D131–D151), and
-[Phase 5](docs/designs/2026-10-16-go-tricorder-phase5-design.md) with its
-[slice 5a.1](docs/designs/2026-10-16-go-tricorder-phase5a1-addendum.md) and
-[slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) and
-[slices 5d–5g](docs/designs/2026-11-06-go-tricorder-phase5dg-addendum.md) addenda (D152–D231), and
-[Phase 6](docs/designs/2026-11-08-go-tricorder-phase6-design.md) (D232–D252).
+[Phase 1](docs/designs/2026-09-27-tricorder-design.md) (D1–D42),
+[Phase 2](docs/designs/2026-09-28-tricorder-phase2-design.md) (D43–D56),
+[Phase 3](docs/designs/2026-09-28-tricorder-phase3-design.md) (D57–D130),
+[Phase 4](docs/designs/2026-10-14-tricorder-phase4-design.md) (D131–D151), and
+[Phase 5](docs/designs/2026-10-16-tricorder-phase5-design.md) with its
+[slice 5a.1](docs/designs/2026-10-16-tricorder-phase5a1-addendum.md) and
+[slice 5c](docs/designs/2026-10-18-tricorder-phase5c-addendum.md) and
+[slices 5d–5g](docs/designs/2026-11-06-tricorder-phase5dg-addendum.md) addenda (D152–D231), and
+[Phase 6](docs/designs/2026-11-08-tricorder-phase6-design.md) (D232–D252).
 A row changes in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 

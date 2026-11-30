@@ -374,7 +374,7 @@ form `func varOf(x T) *T { return &x }` (`newexpr.go:40-60`), so `newval` stays.
 
 **Amended by Phase 4 D143:** a non-constant initializer whose `&x` is in the very next statement
 is now reported, so "never reported" above holds only outside condition 6, and `var x = e` and
-`var x T = e` are no longer ignored (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.3).
+`var x T = e` are no longer ignored (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.3).
 
 ### 6.8 `nogoinctor` (§13: no goroutines in library constructors; gate S2)
 - **Scope:** a **function** (no receiver) named `New` or matching `^[Nn]ew[A-Z0-9_]`, or a
@@ -396,7 +396,7 @@ is now reported, so "never reported" above holds only outside condition 6, and `
 
 **Amended by Phase 5 D170:** the scope test is `ctorident.Library`, shared with `golife`, which
 judges the goroutines this rule skips; the rule's behaviour is unchanged
-(`docs/designs/2026-10-16-go-tricorder-phase5-design.md` §5.0, §7.3).
+(`docs/designs/2026-10-16-tricorder-phase5-design.md` §5.0, §7.3).
 
 ### 6.9 `benchloop` (modern Go 1.24: `b.Loop`; D7, D32; gate S1)
 - **Gate:** go1.24. `_test.go` files only.
@@ -420,7 +420,7 @@ judges the goroutines this rule skips; the rule's behaviour is unchanged
 
 **Amended by Phase 4 D142:** condition 2 is replaced by a three-part condition that allows a
 `b.N` after the loop unless it bounds another loop
-(`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.2).
+(`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.2).
 
 ### 6.10 `sprintfbytes` (modern Go 1.19: `fmt.Appendf`; D7, D32)
 - **Gate:** go1.19.
@@ -442,7 +442,7 @@ judges the goroutines this rule skips; the rule's behaviour is unchanged
 
 **Amended by Phase 4 D141:** a call with a spread final argument (`args...`) is reported like
 any other, and form 2's message adds that `Append*(nil, …)` returns nil, not an empty slice,
-when the output is empty (`docs/designs/2026-10-14-go-tricorder-phase4-design.md` §7.1).
+when the output is empty (`docs/designs/2026-10-14-tricorder-phase4-design.md` §7.1).
 
 ## 7. `RULES.md`
 

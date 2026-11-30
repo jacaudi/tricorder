@@ -18,10 +18,10 @@ researched standard then re-entered the flow at step 1 and was re-verified by a 
 (an independent subagent briefed cold) before it was applied, and the row names that model and
 its verdict.
 Decisions D232–D252 continue the log after the Phase 5 slices 5d–5g addendum (D203–D231).
-**Parents:** [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md) (architecture,
-message contract, one package per rule), [`2026-10-16-go-tricorder-phase5-design.md`](2026-10-16-go-tricorder-phase5-design.md)
+**Parents:** [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md) (architecture,
+message contract, one package per rule), [`2026-10-16-tricorder-phase5-design.md`](2026-10-16-tricorder-phase5-design.md)
 (D135 rewrite safety, D153 known false positives, D168 deferring UP-21's module-wide clause),
-[`2026-11-06-go-tricorder-phase5dg-addendum.md`](2026-11-06-go-tricorder-phase5dg-addendum.md)
+[`2026-11-06-tricorder-phase5dg-addendum.md`](2026-11-06-tricorder-phase5dg-addendum.md)
 (D204 lean delivery, D207 UP-21 within a package, D215 rename allowances, the §9 run contract
 form). Against `main` at `baaeef8` (`v0.4.0`, 91 rules, golden 314 lines).
 **Evidence:**

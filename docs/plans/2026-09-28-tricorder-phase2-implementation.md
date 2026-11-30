@@ -25,7 +25,7 @@ golangci-lint settings can close. Extract `internal/typeident` first.
 - Task 3.51.1, yq v4.53.2, jq 1.7.1, yamllint.
 - `uvx python` for one generator script.
 
-**Spec:** docs/designs/2026-09-28-go-tricorder-phase2-design.md
+**Spec:** docs/designs/2026-09-28-tricorder-phase2-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -153,11 +153,11 @@ These apply to every task. The per-task briefs repeat none of them, so read this
 | `internal/typeident/typeident_test.go` | 1 | Table test over types built with go/types |
 | `analyzers/{tlsfloor,httptimeout,cobrarune,ctxname,benchloop}/<name>.go` | 1 | Use `typeident` |
 | `analyzers/benchloop/testdata/go124/a_test.go` | 1 | Alias-parameter case |
-| `docs/designs/2026-09-27-go-tricorder-design.md`, `README.md` | 1 | D42(1) amendment and package list |
+| `docs/designs/2026-09-27-tricorder-design.md`, `README.md` | 1 | D42(1) amendment and package list |
 | `e2e/testdata/upstream/**` | 2 | Fixture module (`git mv` from `docs/research/testdata/upstream`) |
 | `e2e/testdata/upstream/expected.txt` | 2, 4 | Golden, written by `-update` |
 | `e2e/e2e_test.go` | 2, 3 | Helpers and golden test (2); status invariant (3) |
-| `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-go-tricorder-phase2-design.md` | 2 | Point at the new fixture location |
+| `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-tricorder-phase2-design.md` | 2 | Point at the new fixture location |
 | `RULES.md` | 3, 4 | UP rows, header, status definition, M2 rows |
 | `tricorder_test.go` | 3 | URL-anchor tests |
 | `config/golangci.yml` | 4 | Batch A settings |
@@ -211,7 +211,7 @@ Kind: refactor
 
 **Files:**
 - Create: `internal/typeident/doc.go`, `internal/typeident/typeident.go`, `internal/typeident/typeident_test.go`
-- Modify: `analyzers/tlsfloor/tlsfloor.go`, `analyzers/httptimeout/httptimeout.go`, `analyzers/cobrarune/cobrarune.go`, `analyzers/ctxname/ctxname.go`, `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a_test.go`, `docs/designs/2026-09-27-go-tricorder-design.md`, `README.md`
+- Modify: `analyzers/tlsfloor/tlsfloor.go`, `analyzers/httptimeout/httptimeout.go`, `analyzers/cobrarune/cobrarune.go`, `analyzers/ctxname/ctxname.go`, `analyzers/benchloop/benchloop.go`, `analyzers/benchloop/testdata/go124/a_test.go`, `docs/designs/2026-09-27-tricorder-design.md`, `README.md`
 
 **A/B note for the controller:** the blind A/B critic's brief must name this refactor's one
 intended behaviour change, so the critic does not score it as a regression. benchloop now
@@ -451,7 +451,7 @@ Expected: no line contains `FAIL`. There is one `ok` line for each of these 14 p
 
 - [ ] **Step 8: Amend the Phase 1 design (D43) and the README.**
 
-`docs/designs/2026-09-27-go-tricorder-design.md` gets three edits:
+`docs/designs/2026-09-27-tricorder-design.md` gets three edits:
 - In the D42 row, replace
   ``so analyzers depend on x/tools, `internal/gover` and `internal/scope`.``
   with
@@ -474,9 +474,9 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-grep -c 'typeident' docs/designs/2026-09-27-go-tricorder-design.md README.md
+grep -c 'typeident' docs/designs/2026-09-27-tricorder-design.md README.md
 ```
-Expected: `docs/designs/2026-09-27-go-tricorder-design.md:3` and `README.md:1`.
+Expected: `docs/designs/2026-09-27-tricorder-design.md:3` and `README.md:1`.
 
 - [ ] **Step 9: Run the full gate**
 
@@ -498,7 +498,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase2
-git add internal/typeident analyzers docs/designs/2026-09-27-go-tricorder-design.md README.md
+git add internal/typeident analyzers docs/designs/2026-09-27-tricorder-design.md README.md
 git commit -q -F - <<'EOF'
 refactor: share named-type identity in internal/typeident (D43)
 
@@ -522,7 +522,7 @@ Kind: rewrite
 
 **Files:**
 - Move: `docs/research/testdata/upstream/` → `e2e/testdata/upstream/` (`git mv`, contents unchanged)
-- Modify: `e2e/e2e_test.go` (replaced by the full content below), `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-go-tricorder-phase2-design.md`
+- Modify: `e2e/e2e_test.go` (replaced by the full content below), `docs/research/upstream-probe.md`, `docs/designs/2026-09-28-tricorder-phase2-design.md`
 - Create: `e2e/testdata/upstream/expected.txt` (written by `-update`)
 
 **A/B note for the controller:** the new `e2e/e2e_test.go` is a superset of the old one. The
@@ -944,7 +944,7 @@ with:
 > `docs/research/testdata/upstream/`), pinned by `expected.txt` and the e2e suite.
 ```
 
-In `docs/designs/2026-09-28-go-tricorder-phase2-design.md`, replace these two lines:
+In `docs/designs/2026-09-28-tricorder-phase2-design.md`, replace these two lines:
 ```
 **Evidence:** [`docs/research/upstream-probe.md`](../research/upstream-probe.md) and its
 fixture module [`docs/research/testdata/upstream/`](../research/testdata/upstream/). The
@@ -1804,7 +1804,7 @@ with:
 Most of the upstream catalogue is probably already covered by revive, staticcheck, gocritic and
 vet, but that hasn't been proven.
 
-**Result** (design `docs/designs/2026-09-28-go-tricorder-phase2-design.md`, evidence
+**Result** (design `docs/designs/2026-09-28-tricorder-phase2-design.md`, evidence
 `docs/research/upstream-probe.md`): the 124 UP rows are 38 ENFORCED, 34 PARTIAL, 38 GAP,
 13 DECLINED and 1 NOT-STATIC, each pinned by `e2e/testdata/upstream/` and
 `TestUpstreamStatusMatchesEvidence`. The GAP rows and missing PARTIAL clauses are listed in

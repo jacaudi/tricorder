@@ -11,7 +11,7 @@ the canon, jacaudi's standards, where they differ, both sides and a cited recomm
 one took the recommendation. With the answer to the eleventh question (D214) jacaudi said "going
 forward, go with your rec unless you feel it needs my answer": decisions marked "call" are those recommendations, taken
 from the evidence pack and stated here for review. Decisions D203–D231 continue the Phase 5 log.
-**Amends:** [`2026-10-16-go-tricorder-phase5-design.md`](2026-10-16-go-tricorder-phase5-design.md)
+**Amends:** [`2026-10-16-tricorder-phase5-design.md`](2026-10-16-tricorder-phase5-design.md)
 §8.2–§8.5 (slices 5d–5g) and D152 (D203), against `main` at `99243cc`. Every other Phase 5
 decision (D153–D202) stands.
 **Evidence:** [`docs/research/2026-11-06-phase5dg-evidence.md`](../research/2026-11-06-phase5dg-evidence.md)

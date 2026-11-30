@@ -5,9 +5,9 @@
 session, or are settled defaults his approval of this design settles (§3 marks which). Phase 3's
 rule holds: **every call is settled here, before any plan executes.** A plan that meets a question
 this design does not answer has found a design defect, not a ruling.
-**Builds on:** the Phase 1 design [`2026-09-27-go-tricorder-design.md`](2026-09-27-go-tricorder-design.md)
-(D1–D42), the Phase 2 design [`2026-09-28-go-tricorder-phase2-design.md`](2026-09-28-go-tricorder-phase2-design.md)
-(D43–D56) and the Phase 3 design [`2026-09-28-go-tricorder-phase3-design.md`](2026-09-28-go-tricorder-phase3-design.md)
+**Builds on:** the Phase 1 design [`2026-09-27-tricorder-design.md`](2026-09-27-tricorder-design.md)
+(D1–D42), the Phase 2 design [`2026-09-28-tricorder-phase2-design.md`](2026-09-28-tricorder-phase2-design.md)
+(D43–D56) and the Phase 3 design [`2026-09-28-tricorder-phase3-design.md`](2026-09-28-tricorder-phase3-design.md)
 (D57–D130). Every earlier decision stands. This design amends the Phase 1 design's §6.7, §6.9 and
 §6.10 (D141–D143) and D65's helper list (D136).
 **Roadmap:** [`docs/roadmap.md`](../roadmap.md), Phase 4, plus the parked `gcl:build` freshness fix.
@@ -401,7 +401,7 @@ rules share: loops over every index of a slice, and statement lists"):
   the rewrite could race (probed with `-race`). A package-level `d` is reported unless a function literal in the file reads it and the file writes it.
 
 **Amended by Phase 5 D170:** the folded initializer is shortened by `exprident.Print`, shared
-with the Phase 5 rules; the messages are unchanged (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`
+with the Phase 5 rules; the messages are unchanged (`docs/designs/2026-10-16-tricorder-phase5-design.md`
 §5.0).
 
 ### 6.2 `oncefunc` (GS-74; go1.21; D139)
@@ -650,7 +650,7 @@ No Rule or Source(s) cell of a GS row changes.
   distance, or a non-constant initializer whose `&x` is in the next statement (Go 1.26; fix for
   basic literals in `:=` only)".
 - **Task 4a-8** changes the header sentence to add "and
-  `docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151)".
+  `docs/designs/2026-10-14-tricorder-phase4-design.md` (D131–D151)".
 
 ## 10. Testing
 

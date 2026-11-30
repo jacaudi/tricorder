@@ -212,4 +212,4 @@ Run 2026-11-09 against `main` at `d44891f` (`v0.5.0`). Scratch: `/tmp/p6-followu
 4. **B6:** behaviour of the hosted Renovate version; Renovate with private Go modules; the GitLab fleet path.
 5. **B3:** jacaudi's intent on fleet-wide (cross-module) alias consistency.
 
-Key files: the method `<repo>/docs/research/2026-11-09-followups/method.md`; the design `<repo>/docs/designs/2026-11-08-go-tricorder-phase6-design.md`; scratch evidence `/tmp/p6-followups/B/` (`out-*.txt` iface churn, `probe-iface/`, `stdprobe/`, `renovate-probe*.log`, `renovate-sg2.log`, `cfg/`).
+Key files: the method `<repo>/docs/research/2026-11-09-followups/method.md`; the design `<repo>/docs/designs/2026-11-08-tricorder-phase6-design.md`; scratch evidence `/tmp/p6-followups/B/` (`out-*.txt` iface churn, `probe-iface/`, `stdprobe/`, `renovate-probe*.log`, `renovate-sg2.log`, `cfg/`).

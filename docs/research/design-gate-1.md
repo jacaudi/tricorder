@@ -1,11 +1,11 @@
-> **Provenance:** design gate #1 (sr-eng-review) on docs/designs/2026-09-27-go-tricorder-design.md @ 07d4ecf, 2026-09-27. Scratchpad paths were throwaway.
+> **Provenance:** design gate #1 (sr-eng-review) on docs/designs/2026-09-27-tricorder-design.md @ 07d4ecf, 2026-09-27. Scratchpad paths were throwaway.
 
 ## Design gate review: go-tricorder Phase 1
 
 I found **3 blocking defects and 12 significant ones**. One blocking defect is unsafe: the `newval` auto-fix changes program behavior. The other two make the design wrong or impossible to run unattended. None of the blocking items reopens a D1–D24 decision.
 
 **Artifacts reviewed:**
-- `~/src/github/go-tricorder/docs/designs/2026-09-27-go-tricorder-design.md`
+- `~/src/github/go-tricorder/docs/designs/2026-09-27-tricorder-design.md`
 - `~/src/github/go-tricorder/docs/roadmap.md`
 
 **Mid-review change:** HEAD moved from c2e4f9e to 07d4ecf while I worked; you added §12 "Run contract". I reviewed §12 as well. I changed nothing in the repo; `git status` is clean.

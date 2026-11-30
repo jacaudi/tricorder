@@ -31,7 +31,7 @@ with Phase `—`).
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.54.0, git 2.50.1, jq.
 
-**Spec:** docs/designs/2026-10-16-go-tricorder-phase5-design.md
+**Spec:** docs/designs/2026-10-16-tricorder-phase5-design.md
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
 > 2. `superpowers:subagent-driven-development` — one builder per task (batched where SDD says so), a fresh critic per task
@@ -305,7 +305,7 @@ done
 | `tricorder.go` | 1–9 | One import and one `All()` line per analyzer |
 | `e2e/testdata/current/<rule>.go` (`gofatal_test.go` for gofatal), `e2e/testdata/current/expected.txt` | 1–9 | The `current/` fixtures and golden lines |
 | `RULES.md` | 1–9 | TR rows and the §10.3 cells |
-| `README.md`, `docs/roadmap.md`, `docs/designs/2026-09-27-go-tricorder-design.md` | 10 | Slice-5b text (design §13) |
+| `README.md`, `docs/roadmap.md`, `docs/designs/2026-09-27-tricorder-design.md` | 10 | Slice-5b text (design §13) |
 
 ## Plan-level rulings
 
@@ -447,7 +447,7 @@ it costs if wrong. "Narrows" means fewer reports than the design's literal text.
     clause only — none.
 
 **Plan file name**
-30. This plan is `docs/plans/2026-10-17-go-tricorder-phase5b-implementation.md`; Task 10's roadmap
+30. This plan is `docs/plans/2026-10-17-tricorder-phase5b-implementation.md`; Task 10's roadmap
     text links it by that name.
 
 ## Review Focus
@@ -8216,7 +8216,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 10: Slice-5b closing: roadmap, README and the Phase 1 design note (design §13)
 
 **Files:**
-- Modify: `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md`, `docs/roadmap.md`
+- Modify: `README.md`, `docs/designs/2026-09-27-tricorder-design.md`, `docs/roadmap.md`
 
 **Interfaces:**
 - Consumes: nothing; documentation only.
@@ -8260,7 +8260,7 @@ with
 The fifty-seven tricorder rules are listed in `RULES.md` under "go-tricorder analyzers".
 ```
 
-In `docs/designs/2026-09-27-go-tricorder-design.md`, make this replacement. The "Replace" text appears exactly once in the file.
+In `docs/designs/2026-09-27-tricorder-design.md`, make this replacement. The "Replace" text appears exactly once in the file.
 
 Replace
 
@@ -8279,7 +8279,7 @@ with
 
 **Amended by Phase 5 D170:** the scope test is `ctorident.Library`, shared with `golife`, which
 judges the goroutines this rule skips; the rule's behaviour is unchanged
-(`docs/designs/2026-10-16-go-tricorder-phase5-design.md` §5.0, §7.3).
+(`docs/designs/2026-10-16-tricorder-phase5-design.md` §5.0, §7.3).
 
 ### 6.9 `benchloop` (modern Go 1.24: `b.Loop`; D7, D32; gate S1)
 ```
@@ -8296,7 +8296,7 @@ with
 
 ```markdown
   Status and "Amended after slice 5a" notes (D188).
-- **Slice 5b done** (`docs/plans/2026-10-17-go-tricorder-phase5b-implementation.md`):
+- **Slice 5b done** (`docs/plans/2026-10-17-tricorder-phase5b-implementation.md`):
   `testident.Stops`, `internal/ctorident` (which `nogoinctor` now calls) and `internal/ifaceident`;
   the analyzers `lockdefer`, `gofatal`, `golife`, `nocopy`, `sigchan`, `refrecv`, `mutexfield`,
   `ctxtype` and `ctxerr`; UP-65 and EG-FN4 end PARTIAL (straight-line `Lock`…`Unlock` declined,
@@ -8331,7 +8331,7 @@ Run:
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5b
 rtk proxy sh -c "grep -c 'The fifty-seven tricorder rules' README.md"
 rtk proxy sh -c "grep -c 'Slice 5b done' docs/roadmap.md"
-rtk proxy sh -c "grep -c 'Amended by Phase 5 D170:' docs/designs/2026-09-27-go-tricorder-design.md"
+rtk proxy sh -c "grep -c 'Amended by Phase 5 D170:' docs/designs/2026-09-27-tricorder-design.md"
 ```
 Expected: `1`, then `1`, then `1`.
 
@@ -8362,7 +8362,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5b
-rtk proxy git add README.md docs/designs/2026-09-27-go-tricorder-design.md docs/roadmap.md
+rtk proxy git add README.md docs/designs/2026-09-27-tricorder-design.md docs/roadmap.md
 rtk proxy git commit -m "docs: close slice 5b: roadmap, README and the Phase 1 design note" -m "Phase 5 design §13: the roadmap marks slice 5b done with its plan link, helpers and analyzers, and records UP-65 and EG-FN4 ending PARTIAL (straight-line Lock…Unlock declined, D180) and UP-58 staying PARTIAL (D168). README: fifty-seven rules, testident's line names calls that stop a test, and internal/ctorident and internal/ifaceident join the layout list. The Phase 1 design's §6.8 gains an amendment note: nogoinctor's scope is ctorident.Library, shared with golife (D170). The roadmap's unscheduled follow-ups gain the slice-5b leftovers (shared method names and FuncDecls, lockdefer's select, labeled and unlock-before-blocking shapes, nocopy's interface boxing, ctxerr's cancellation classifiers)." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain

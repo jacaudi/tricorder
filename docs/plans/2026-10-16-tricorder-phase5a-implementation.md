@@ -34,7 +34,7 @@ record them. It closes the 14 RULES.md rows design §4.1 gives slice 5a.
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.54.0, git 2.50.1, jq.
 
-**Spec:** docs/designs/2026-10-16-go-tricorder-phase5-design.md
+**Spec:** docs/designs/2026-10-16-tricorder-phase5-design.md
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
 > 2. `superpowers:subagent-driven-development` — one builder per task (batched where SDD says so), a fresh critic per task
@@ -316,7 +316,7 @@ done
 | `e2e/testdata/current/<rule>.go`, `e2e/testdata/current/cmd/mainexit/main.go`, `e2e/testdata/current/expected.txt` | 2–10 | The `current/` fixtures and golden lines |
 | `e2e/testdata/upstream/up089/up089.go` | 2 | The one predicted incidental suppression (design §10.2) |
 | `RULES.md` | 2–11 | TR rows and the §10.3 cells; D177's cells and the header sentence (Task 11) |
-| `docs/proposed/go-standards.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-28-go-tricorder-phase3-design.md`, `docs/designs/2026-10-14-go-tricorder-phase4-design.md` | 11 | Slice-5a text (design §11, §13) |
+| `docs/proposed/go-standards.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-28-tricorder-phase3-design.md`, `docs/designs/2026-10-14-tricorder-phase4-design.md` | 11 | Slice-5a text (design §11, §13) |
 
 ## Plan-level rulings
 
@@ -543,7 +543,7 @@ text; "widens" means more. Each line is: what was decided — why — what it co
     nolint at adoption.
 
 **Plan file name**
-47. This plan is `docs/plans/2026-10-16-go-tricorder-phase5a-implementation.md`; Task 11's
+47. This plan is `docs/plans/2026-10-16-tricorder-phase5a-implementation.md`; Task 11's
     roadmap text links it by that name.
 
 ## Review Focus
@@ -9071,7 +9071,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 ### Task 11: Slice-5a closing: go-standards text, D177's cells, roadmap, README and amendment notes (design §10.3, §11, §13)
 
 **Files:**
-- Modify: `README.md`, `RULES.md`, `docs/designs/2026-09-28-go-tricorder-phase3-design.md`, `docs/designs/2026-10-14-go-tricorder-phase4-design.md`, `docs/proposed/go-standards.md`, `docs/roadmap.md`
+- Modify: `README.md`, `RULES.md`, `docs/designs/2026-09-28-tricorder-phase3-design.md`, `docs/designs/2026-10-14-tricorder-phase4-design.md`, `docs/proposed/go-standards.md`, `docs/roadmap.md`
 
 **Interfaces:**
 - Consumes: nothing; documentation only.
@@ -9128,16 +9128,16 @@ In `RULES.md`, make these 6 replacements, in this order. Each "Replace" text app
 Replacement 1 of 6. Replace
 
 ```markdown
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130) and
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151).
+`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D130) and
+`docs/designs/2026-10-14-tricorder-phase4-design.md` (D131–D151).
 ```
 
 with
 
 ```markdown
-`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D130),
-`docs/designs/2026-10-14-go-tricorder-phase4-design.md` (D131–D151) and
-`docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185).
+`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D130),
+`docs/designs/2026-10-14-tricorder-phase4-design.md` (D131–D151) and
+`docs/designs/2026-10-16-tricorder-phase5-design.md` (D152–D185).
 ```
 
 Replacement 2 of 6. Replace
@@ -9204,7 +9204,7 @@ with
 | UP-112 | Capacity hints for `make` | U#prefer-specifying-container-capacity, GB#size-hints | prealloc (slices); revive `enforce-slice-style` — missing: map size hints (declined: C09, D14) | PARTIAL | — |
 ```
 
-In `docs/designs/2026-09-28-go-tricorder-phase3-design.md`, make this replacement. The "Replace" text appears exactly once in the file.
+In `docs/designs/2026-09-28-tricorder-phase3-design.md`, make this replacement. The "Replace" text appears exactly once in the file.
 
 Replace
 
@@ -9218,11 +9218,11 @@ with
   `objident.Builtin` (D88, D106, §7.0). The rule's behaviour is unchanged.
 
 **Amended by Phase 5 D170:** the `Must*` name test is `panicident.IsMust`, shared with
-`mustcall`; the rule's behaviour is unchanged (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`
+`mustcall`; the rule's behaviour is unchanged (`docs/designs/2026-10-16-tricorder-phase5-design.md`
 §5.0).
 ```
 
-In `docs/designs/2026-10-14-go-tricorder-phase4-design.md`, make this replacement. The "Replace" text appears exactly once in the file.
+In `docs/designs/2026-10-14-tricorder-phase4-design.md`, make this replacement. The "Replace" text appears exactly once in the file.
 
 Replace
 
@@ -9238,7 +9238,7 @@ with
   the rewrite could race (probed with `-race`). A package-level `d` is reported unless a function literal in the file reads it and the file writes it.
 
 **Amended by Phase 5 D170:** the folded initializer is shortened by `exprident.Print`, shared
-with the Phase 5 rules; the messages are unchanged (`docs/designs/2026-10-16-go-tricorder-phase5-design.md`
+with the Phase 5 rules; the messages are unchanged (`docs/designs/2026-10-16-tricorder-phase5-design.md`
 §5.0).
 
 ### 6.2 `oncefunc` (GS-74; go1.21; D139)
@@ -9308,10 +9308,10 @@ with
 ```markdown
 could have covered several of them but races (Phase 2 D54), so they need analyzers.
 
-**Status:** designed in `docs/designs/2026-10-16-go-tricorder-phase5-design.md` (D152–D185) and
+**Status:** designed in `docs/designs/2026-10-16-tricorder-phase5-design.md` (D152–D185) and
 run as seven slices, 5a–5g, each with its own plan and local merge; 5c–5g each start from a design
 addendum (D152).
-- **Slice 5a done** (`docs/plans/2026-10-16-go-tricorder-phase5a-implementation.md`): the
+- **Slice 5a done** (`docs/plans/2026-10-16-tricorder-phase5a-implementation.md`): the
   repo-local lint cache (D171); `exprident.Print`, `typeident.ImplementsError` and `Nillable`,
   and `panicident.IsMust`; the analyzers `typednilerr`, `logandreturn`, `errunwrap`,
   `errstrcmp`, `mustcall` (which replaces the planned `regexpinfunc`, D156), `mainexit`,
@@ -9413,7 +9413,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase5a
-rtk proxy git add README.md RULES.md docs/designs/2026-09-28-go-tricorder-phase3-design.md docs/designs/2026-10-14-go-tricorder-phase4-design.md docs/proposed/go-standards.md docs/roadmap.md
+rtk proxy git add README.md RULES.md docs/designs/2026-09-28-tricorder-phase3-design.md docs/designs/2026-10-14-tricorder-phase4-design.md docs/proposed/go-standards.md docs/roadmap.md
 rtk proxy git commit -m "docs: close slice 5a: fail fast on fixed inputs, D177's cells, roadmap and README" -m "Phase 5 design §11, D155, D159: docs/proposed/go-standards.md §5.4 replaces validate at first use with fail fast on fixed inputs (constructors that can fail return (T, error); fixed inputs also get a Must* form called at package init, in main or in a test, enforced by tricorder mustcall; the gochecknoglobals nolint for hoisted vars outside cmd/, D178); §4.5 allows Must* in main; §6.3 sets exit codes at least 0/1/2 with documented extras (mainexit); §17 gains the 2026-10-16 row. Nothing is copied to ~/.config/reference/ (D72)." -m "RULES.md (D177): UP-11 and UP-91 become DECLINED (D160, D163), UP-93 stays PARTIAL with Phase —, and UP-23, UP-102 and UP-112 move from P2 to —; the header names the Phase 5 design. Roadmap: slice 5a done, the validate-at-first-use conflict settled for Go canon, and the unscheduled follow-ups (a gochecknoglobals replacement, folding forbidigo's slog patterns into libloglevel, revive forbidden-call-in-wg-go, the golangci-lint cache-salt defect for jacaudi to decide on, and the version-only plugin cache salt). README: forty-eight rules and the widened typeident, panicident and exprident lines. The Phase 3 design's §5.6 and the Phase 4 design's §6.1 gain amendment notes for D170." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain

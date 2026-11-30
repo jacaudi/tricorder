@@ -12,7 +12,7 @@ Each question came with the verified canon, jacaudi's standards, the difference 
 both sides argued, and a cited recommendation. Every one of those questions took the recommended
 option. "Call" marks a call I made from the research evidence and state here for review.
 Decisions D190–D202 continue the Phase 5 log.
-**Amends:** [`2026-10-16-go-tricorder-phase5-design.md`](2026-10-16-go-tricorder-phase5-design.md)
+**Amends:** [`2026-10-16-tricorder-phase5-design.md`](2026-10-16-tricorder-phase5-design.md)
 §8.1 (slice 5c), as D152 provides, against `main` at `b6ef30a`. It also amends D169's "call-site
 rules carry their own exported fact" for `printfstyle` (D191), and §15's remote line (D202). Every
 other Phase 5 decision (D152–D189) stands, and so do the slice 5b narrowings recorded in the TR
@@ -580,7 +580,7 @@ Source(s) `<anchors>; <D-numbers>; Phase 5c addendum §5.<n>`), with the Rule ce
 
 The EG rows' "Enforced by" text replaces the audit note (`GAP #6` etc.), as 5a/5b did for EG rows.
 UP-90 has no golden line (checked), as DECLINED requires. Task 5c-11 changes the header sentence to
-"`… with its [slice 5a.1](…) and [slice 5c](docs/designs/2026-10-18-go-tricorder-phase5c-addendum.md) addenda (D152–D202)`".
+"`… with its [slice 5a.1](…) and [slice 5c](docs/designs/2026-10-18-tricorder-phase5c-addendum.md) addenda (D152–D202)`".
 
 ## 8. Tasks, docs and done criteria
 

@@ -37,7 +37,7 @@ the go-standards text they need, and the RULES.md rows that prove them.
 - golangci-lint v2.14.0, built as `bin/custom-gcl` with the tricorder plugin.
 - Task 3.53.1, jq, and `uvx python` (for the edit script).
 
-**Spec:** docs/designs/2026-09-28-go-tricorder-phase3-design.md
+**Spec:** docs/designs/2026-09-28-tricorder-phase3-design.md
 
 > **For Claude:** REQUIRED EXECUTION WORKFLOW (follow in order):
 > 1. `superpowers:using-git-worktrees` — the worktree already exists; verify it, never create a second
@@ -252,7 +252,7 @@ done
 | `internal/cobraident/cobraident.go`, `internal/cobraident/testdata/src/a/a.go` | 4 | `Handlers` returns outermost bodies (D97); its godoc names what it skips |
 | `e2e/testdata/upstream/expected.txt` | 5 | Upstream golden (+1 line, 217 → 218) |
 | `RULES.md` | 0–6 | TR, GS, SR and UP rows (design §9); the header's decision range |
-| `docs/proposed/go-standards.md`, `docs/proposed/12-factor-go-mapping.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md` | 6 | Slice-3b text (design §10.9, §10.13, §10.14, §12) |
+| `docs/proposed/go-standards.md`, `docs/proposed/12-factor-go-mapping.md`, `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-tricorder-design.md` | 6 | Slice-3b text (design §10.9, §10.13, §10.14, §12) |
 
 **Plan-level rulings.** These are recorded here so that no builder has to decide them. Each one
 that reads the design's wording one particular way says so; the slice handoff lists them for jacaudi.
@@ -4108,7 +4108,7 @@ If the subject is a different commit's, the commit failed: read the `git commit`
 
 **Files:**
 - Modify: `docs/proposed/go-standards.md`, `docs/proposed/12-factor-go-mapping.md`,
-  `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-go-tricorder-design.md`, `RULES.md`
+  `docs/roadmap.md`, `README.md`, `docs/designs/2026-09-27-tricorder-design.md`, `RULES.md`
 
 **Interfaces:**
 - Consumes: nothing.
@@ -4213,12 +4213,12 @@ edit("docs/proposed/12-factor-go-mapping.md",
 # Design §12: roadmap.
 RM = "docs/roadmap.md"
 edit(RM,
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91) and\n",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D102) and\n")
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D91) and\n",
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D102) and\n")
 edit(RM,
 "  §4.5, §10, §13 and §15.2 text and the 12-factor mapping's Viper pattern.\n",
 "  §4.5, §10, §13 and §15.2 text and the 12-factor mapping's Viper pattern.\n"
-"- **Slice 3b done** (`docs/plans/2026-09-30-go-tricorder-phase3b-implementation.md`):\n"
+"- **Slice 3b done** (`docs/plans/2026-09-30-tricorder-phase3b-implementation.md`):\n"
 "  `internal/flagident`, `internal/varident` and `internal/constident`; the analyzers `flagname`,\n"
 "  `persistflag`, `cobrahelp`, `cobraout` and `cobractx`; `strenumcodec` skips a type named\n"
 "  `Secret` (D92); `cobraident.Handlers` returns outermost handler bodies (D97); the go-standards\n"
@@ -4241,7 +4241,7 @@ edit("README.md",
 "  internal/constident/ constant values of expressions\n")
 
 # Design §12: the Phase 1 design names D94's and D96's packages.
-P1 = "docs/designs/2026-09-27-go-tricorder-design.md"
+P1 = "docs/designs/2026-09-27-tricorder-design.md"
 edit(P1,
 "(amended by Phase 2 D43 and Phase 3 D65) `internal/typeident`, `internal/enumident` and `internal/cobraident`.",
 "(amended by Phase 2 D43 and Phase 3 D65, D94 and D96) `internal/typeident`, `internal/enumident`, `internal/cobraident`, `internal/flagident`, `internal/varident` and `internal/constident`.")
@@ -4257,8 +4257,8 @@ edit(P1,
 
 # The RULES.md header names the design's current decision range.
 edit("RULES.md",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D91).\n",
-"`docs/designs/2026-09-28-go-tricorder-phase3-design.md` (D57–D102).\n")
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D91).\n",
+"`docs/designs/2026-09-28-tricorder-phase3-design.md` (D57–D102).\n")
 
 if errors:
     print("\n".join(errors), file=sys.stderr)
@@ -4280,7 +4280,7 @@ rtk proxy git diff --stat
 ```
 Expected: `task6 edits applied to 6 files`, then a stat listing exactly these 6 files:
 - `README.md`, `RULES.md`;
-- `docs/designs/2026-09-27-go-tricorder-design.md`;
+- `docs/designs/2026-09-27-tricorder-design.md`;
 - `docs/proposed/12-factor-go-mapping.md`, `docs/proposed/go-standards.md`;
 - `docs/roadmap.md`.
 
@@ -4303,7 +4303,7 @@ Run:
 ```bash
 # raw output
 cd ~/src/github/go-tricorder/.worktrees/feat/go-tricorder-phase3b
-rtk proxy git add docs/proposed docs/roadmap.md README.md docs/designs/2026-09-27-go-tricorder-design.md RULES.md
+rtk proxy git add docs/proposed docs/roadmap.md README.md docs/designs/2026-09-27-tricorder-design.md RULES.md
 rtk proxy git commit -m "docs(standards): slice-3b go-standards text; mark Phase 3 slice 3b done" -m "Phase 3 design §10.9: the go-standards §6 bullets name cobravar, persistflag, flagname, cobraout, cobractx and cobrahelp. §10.13 (D93): §4.2's short example starts at StatusUnknown and shows the text pair; §4.5 names libpanic's init exemption and the recovered-in-caller nolint. §10.14 (D95): the 12-factor admin-process example sets SilenceUsage. Roadmap: slice 3b done, and Phase 5 gains SR-6's exit-code clause. README: twenty-one rules, and internal/flagident, internal/varident and internal/constident (D94, D96), which the Phase 1 design lists too." -m "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 rtk proxy git log -1 --format=%s
 rtk proxy git status --porcelain

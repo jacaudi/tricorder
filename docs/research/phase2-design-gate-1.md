@@ -1,7 +1,7 @@
 # Phase 2 design gate 1 (sr-eng-review, 2026-09-28)
 
 > **Provenance:** the automatic design gate (feature-workflow). It reviewed
-> `docs/designs/2026-09-28-go-tricorder-phase2-design.md` at commit `42a1211`, plus its probe
+> `docs/designs/2026-09-28-tricorder-phase2-design.md` at commit `42a1211`, plus its probe
 > evidence. The findings are condensed below from the reviewer's report; every "verified"
 > claim was backed by a command the reviewer ran. Resolutions refer to the revised design.
 >

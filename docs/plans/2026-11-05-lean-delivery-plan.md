@@ -20,7 +20,7 @@ about 35 analyzers. What shrinks is the overhead around each slice.
    already pins, so consumers can start enforcing while coverage continues. Later slices ship as
    minor releases.
 2. **Run 5c from its existing plan**
-   (`docs/plans/2026-10-18-go-tricorder-phase5c-implementation.md`, on
+   (`docs/plans/2026-10-18-tricorder-phase5c-implementation.md`, on
    `feat/go-tricorder-phase5c`).
    - Skip the plan gate. The addendum has already passed two design gates, which meets the
      one-gate rule (step 4).
