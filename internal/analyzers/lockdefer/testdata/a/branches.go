@@ -100,3 +100,43 @@ func (s *store) nestedUnlock(k string) {
 		s.mu.Unlock()
 	}
 }
+
+// #36: a label on the switch does not hide its branches.
+
+func (s *store) labeledSwitch(mode int) {
+	s.mu.Lock()
+sw:
+	switch mode {
+	case 0:
+		s.mu.Unlock()
+		break sw
+	default:
+		s.mu.Unlock()
+	}
+}
+
+func (s *store) labeledSwitchWithoutDefault(mode int) {
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+sw:
+	switch mode {
+	case 0:
+		s.mu.Unlock()
+		break sw
+	}
+}
+
+// Outside a loop, a deferred unlock in every branch releases the lock at
+// function return.
+
+func (s *store) deferEveryBranch(c bool) int {
+	s.mu.Lock()
+	if c {
+		defer s.mu.Unlock()
+	} else {
+		defer s.mu.Unlock()
+	}
+	if s.m == nil {
+		return 0
+	}
+	return len(s.m)
+}

@@ -150,3 +150,25 @@ func (s *store) continueInSwitch(keys []string) {
 		s.mu.Unlock()
 	}
 }
+
+// In a loop, a deferred unlock is not a release, alone or in every branch:
+// it runs when the function returns, so the next iteration's Lock blocks.
+
+func (s *store) deferEveryBranchInLoop(c bool) {
+	for range 3 {
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
+		if c {
+			defer s.mu.Unlock()
+		} else {
+			defer s.mu.Unlock()
+		}
+	}
+}
+
+func (s *store) deferInLoop(keys []string) {
+	for _, k := range keys {
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
+		defer s.mu.Unlock()
+		delete(s.m, k)
+	}
+}

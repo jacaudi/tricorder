@@ -1,0 +1,1 @@
+package a //nolint:dupl // shares its shape with natives.go by coincidence // want `^//nolint:dupl is not on the line before package; dupl ignores identifiers, so for twin files, its suppression covers the file: put it alone on the line before package \(go-standards §8\.5\)$`

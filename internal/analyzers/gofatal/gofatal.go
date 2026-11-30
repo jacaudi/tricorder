@@ -13,17 +13,18 @@ import (
 )
 
 // Analyzer reports a call that stops the test, made directly in a function
-// literal run by sync.WaitGroup.Go, errgroup's Go or TryGo, or time.AfterFunc.
+// literal run by sync.WaitGroup.Go, errgroup's Go or TryGo, time.AfterFunc or
+// context.AfterFunc.
 var Analyzer = &analysis.Analyzer{
 	Name: "gofatal",
-	Doc: `reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go, errgroup or time.AfterFunc
+	Doc: `reports t.Fatal or another test-stopping call inside a goroutine run by WaitGroup.Go, errgroup, time.AfterFunc or context.AfterFunc
 
 A call that stops the test (FailNow, Fatal, Fatalf, SkipNow, Skip or Skipf on
 a testing type; any testify require function or method except require.New and
 the require.TestingT methods other than FailNow, which do not stop the test
 (narrows design §5.0 and plan ruling 9); assert.FailNow / FailNowf) directly
 in the body of a function literal passed to (*sync.WaitGroup).Go, errgroup's
-Go / TryGo, or time.AfterFunc, not inside a nested function literal; go statements are left to
+Go / TryGo, time.AfterFunc, or context.AfterFunc, not inside a nested function literal; go statements are left to
 govet testinggoroutine and SA2002; _test.go files included
 
 The call ends only that goroutine, not the test.
@@ -63,7 +64,7 @@ func label(fn *types.Func) string {
 	case "(*golang.org/x/sync/errgroup.Group).TryGo":
 		return "an errgroup.TryGo"
 	}
-	return "a " + fn.Pkg().Name() + "." + fn.Name() // time.AfterFunc
+	return "a " + fn.Pkg().Name() + "." + fn.Name() // time.AfterFunc, context.AfterFunc
 }
 
 // check reports each call in body, the body of a function literal run in a

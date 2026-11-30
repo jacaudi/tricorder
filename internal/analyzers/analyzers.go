@@ -12,6 +12,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/analyzers/benchloop"
 	"github.com/jacaudi/tricorder/internal/analyzers/blankimport"
 	"github.com/jacaudi/tricorder/internal/analyzers/blankvar"
+	"github.com/jacaudi/tricorder/internal/analyzers/boolassert"
 	"github.com/jacaudi/tricorder/internal/analyzers/boundarycopy"
 	"github.com/jacaudi/tricorder/internal/analyzers/buildererr"
 	"github.com/jacaudi/tricorder/internal/analyzers/canonmethod"
@@ -68,6 +69,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/analyzers/newval"
 	"github.com/jacaudi/tricorder/internal/analyzers/nocopy"
 	"github.com/jacaudi/tricorder/internal/analyzers/nogoinctor"
+	"github.com/jacaudi/tricorder/internal/analyzers/nolintdupl"
 	"github.com/jacaudi/tricorder/internal/analyzers/omitzeronum"
 	"github.com/jacaudi/tricorder/internal/analyzers/oncefunc"
 	"github.com/jacaudi/tricorder/internal/analyzers/optionstyle"
@@ -80,6 +82,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/analyzers/rawstring"
 	"github.com/jacaudi/tricorder/internal/analyzers/recvname"
 	"github.com/jacaudi/tricorder/internal/analyzers/refrecv"
+	"github.com/jacaudi/tricorder/internal/analyzers/reqboiler"
 	"github.com/jacaudi/tricorder/internal/analyzers/resultname"
 	"github.com/jacaudi/tricorder/internal/analyzers/reverseloop"
 	"github.com/jacaudi/tricorder/internal/analyzers/secretfield"
@@ -115,6 +118,7 @@ func All() []*analysis.Analyzer {
 		benchloop.Analyzer,
 		blankimport.Analyzer,
 		blankvar.Analyzer,
+		boolassert.Analyzer,
 		boundarycopy.Analyzer,
 		buildererr.Analyzer,
 		canonmethod.Analyzer,
@@ -171,6 +175,7 @@ func All() []*analysis.Analyzer {
 		newval.Analyzer,
 		nocopy.Analyzer,
 		nogoinctor.Analyzer,
+		nolintdupl.Analyzer,
 		omitzeronum.Analyzer,
 		oncefunc.Analyzer,
 		optionstyle.Analyzer,
@@ -183,6 +188,7 @@ func All() []*analysis.Analyzer {
 		rawstring.Analyzer,
 		recvname.Analyzer,
 		refrecv.Analyzer,
+		reqboiler.Analyzer,
 		resultname.Analyzer,
 		reverseloop.Analyzer,
 		secretfield.Analyzer,

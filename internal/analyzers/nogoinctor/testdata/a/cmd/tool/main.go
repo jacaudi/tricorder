@@ -2,4 +2,7 @@ package main
 
 func NewServer() { go func() {}() }
 
-func main() { NewServer() }
+func main() {
+	NewServer()
+	run()
+}

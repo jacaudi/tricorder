@@ -60,8 +60,9 @@ func PkgFunc(info *types.Info, call *ast.CallExpr, path string) string {
 
 // Spawner returns the function call invokes when that function runs its
 // function argument, the last, in a new goroutine: (*sync.WaitGroup).Go,
-// errgroup's (*Group).Go or TryGo, or time.AfterFunc. It reports false for
-// any other call, so a toolchain without WaitGroup.Go matches nothing.
+// errgroup's (*Group).Go or TryGo, time.AfterFunc, or context.AfterFunc
+// (its f, argument 1). It reports false for any other call, so a toolchain
+// without WaitGroup.Go matches nothing.
 func Spawner(info *types.Info, call *ast.CallExpr) (*types.Func, bool) {
 	fn, ok := typeutil.Callee(info, call).(*types.Func)
 	if !ok {
@@ -72,7 +73,8 @@ func Spawner(info *types.Info, call *ast.CallExpr) (*types.Func, bool) {
 		"(*sync.WaitGroup).Go",
 		"(*golang.org/x/sync/errgroup.Group).Go",
 		"(*golang.org/x/sync/errgroup.Group).TryGo",
-		"time.AfterFunc":
+		"time.AfterFunc",
+		"context.AfterFunc":
 		return fn, true
 	}
 	return nil, false

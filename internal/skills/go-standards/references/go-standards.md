@@ -392,6 +392,8 @@ Test-driven design is **mandatory**. The cycle is: write the test, watch it fail
 
 `github.com/stretchr/testify` is permitted but not required. Within a single package, be consistent. Do not mix testify and stdlib assertions in the same test file (tricorder `testifymix`). Never use a parent test's `assert.New(t)` / `require.New(t)` inside a `t.Run` closure: failures are reported against the parent, or stop the parent, instead of the subtest (tricorder `assertreuse`).
 
+Assert on the value, not on a bool built from it, so the failure shows what the code produced: `Equal`/`Contains` over `True(a == b)`. With `matryer/is`, `is.True` is for a named bool only (tricorder `boolassert`).
+
 ### 8.3 Examples are tested
 
 Every example is compiled by CI: `ExampleXxx` functions run with `go test`, and `examples/<name>/` programs live inside the main module, so `go build ./...` and `task ci` cover them (the lint baseline does not exclude `examples/`).
@@ -422,6 +424,67 @@ Integration tests (tagged `//go:build integration`) hit real services. Unit test
 //
 //tricorder:ignore singleimpl // the other implementation lives in another module
 type Reader interface{ Read() Row }
+```
+
+**`dupl` ignores identifiers, so for twin files, the suppression scope is the file.** It compares token shape: two files that implement the same API for different nouns are reported over their whole length, and a shared helper does not narrow the report while the public types stay separate per noun.
+
+**Twins by design.** Suppress `dupl` once per twin, alone on the line before `package`, with a reason that names the twin file and its guard test. The guard is a twin-lock test that fails when the files drift: it swaps the nouns and their a/an article, lets gofmt redo the alignment, and compares. Shape that matches only by coincidence (different endpoints) gets a reason that says so, `by coincidence`, and no guard. tricorder `nolintdupl` reports a `//nolint:dupl` anywhere else, or one whose reason names neither another `.go` file of the package nor `by coincidence`. The twin-lock test is copied, not imported (compiled in go-tricorder's `docs/standards/snippets/twin`):
+
+```go
+// denylist.go
+
+//nolint:dupl // twin of allowlist.go by design (same API, other noun); TestDenylistAllowlistStayInStep keeps them in step
+package twin
+
+// allowlist.go
+
+//nolint:dupl // twin of denylist.go by design (same API, other noun); TestDenylistAllowlistStayInStep keeps them in step
+package twin
+```
+
+```go
+// nouns turns denylist.go into allowlist.go: each noun, and its article.
+var nouns = strings.NewReplacer(" a denylist", " an allowlist", "Denylist", "Allowlist", "denylist", "allowlist")
+
+// TestDenylistAllowlistStayInStep fails when denylist.go and allowlist.go
+// differ in more than their noun, so a change to one is made to both.
+func TestDenylistAllowlistStayInStep(t *testing.T) {
+	if diff := twinDiff(t, "denylist.go", "allowlist.go", nouns); diff != "" {
+		t.Errorf("denylist.go and allowlist.go differ in more than their noun; make the change to both: %s", diff)
+	}
+}
+
+// twinDiff returns the first line at which file a, with r applied and
+// gofmt redoing the alignment, differs from file b, or "". The text up to
+// each file's package clause, its own //nolint:dupl reason, is skipped.
+func twinDiff(t *testing.T, a, b string, r *strings.Replacer) string {
+	t.Helper()
+	body := func(name string, r *strings.Replacer) []string {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rest, _ := strings.Cut(string(data), "\npackage ")
+		out, err := format.Source([]byte("package " + r.Replace(rest)))
+		if err != nil {
+			t.Fatalf("gofmt %s: %v", name, err)
+		}
+		return strings.Split(string(out), "\n")
+	}
+	got, want := body(a, r), body(b, strings.NewReplacer())
+	line := func(lines []string, i int) string {
+		if i < len(lines) {
+			return lines[i]
+		}
+		return "the end of the file"
+	}
+	for i := range max(len(got), len(want)) {
+		if line(got, i) != line(want, i) {
+			return fmt.Sprintf("%s has %q where %s has %q", a, line(got, i), b, line(want, i))
+		}
+	}
+	return ""
+}
 ```
 
 ---
@@ -738,7 +801,26 @@ CLAUDE.md is **agent-facing** and may be more verbose than the README. Keep it a
 - **Use `golang.org/x/sync/errgroup`** for bounded concurrent work with error propagation. Prefer `errgroup` over manually managing goroutines and channels.
 - **Every goroutine has a shutdown path.** If you launch it, you must be able to stop it. Use context cancellation, done channels, or `errgroup` — never fire-and-forget.
 - **Channel direction in signatures.** Functions that only send use `chan<- T`; functions that only receive use `<-chan T`. Never pass a bidirectional channel when a directional one suffices.
-- **No goroutines in library constructors.** If a library needs background work, make it explicit: `Start(ctx)` / `Stop()` or accept a context that controls the lifetime.
+- **No goroutines in library constructors.** If a library needs background work, make it explicit: `Start(ctx)` / `Stop()` or accept a context that controls the lifetime. That includes `context.AfterFunc`, whose `f` runs in its own goroutine and whose `stop` does not wait for `f` (tricorder `nogoinctor`).
+
+**A goroutine's error reaches the caller.** A goroutine that logs its error and cancels, in a function that then returns `nil` after `wg.Wait()`, makes the process exit 0 after a failure, and a supervisor (Kubernetes `restartPolicy: OnFailure`, systemd `Restart=on-failure`) treats the crash as a clean exit. Return the error through `errgroup`: `g.Go` cancels the group's context on the first error, and `g.Wait()` returns it. Reviewers check this; no linter does (issue #18: the shape was too rare in the fleet to justify a rule).
+
+```go
+// Wrong: the failure is logged, and run returns nil.
+wg.Go(func() {
+	if err := c.Run(ctx); err != nil {
+		slog.Error("controller stopped", "error", err)
+		cancel()
+	}
+})
+wg.Wait()
+return nil
+
+// Right: g.Wait returns the first error.
+g, ctx := errgroup.WithContext(ctx)
+g.Go(func() error { return c.Run(ctx) })
+return g.Wait()
+```
 
 ### 13.1 Graceful shutdown pattern
 
@@ -1030,6 +1112,40 @@ TLS 1.3 is the floor (tricorder `tlsfloor`). A legacy endpoint that genuinely ne
 - Wait with `select` on `ctx.Done()` and a timer, never `time.Sleep`, so cancellation ends the loop.
 - Drain (`io.Copy(io.Discard, resp.Body)`) and close the previous body before retrying, so the connection goes back to the pool.
 
+**One request helper (SDKs).** An SDK's methods send requests through one unexported helper that builds the request, sends it, decodes the response and wraps any error once with the operation. A method body is: validate the request, build the path, one helper call. Grouping the request fields keeps the helper within revive's `argument-limit` (tricorder `reqboiler` reports a package where 3 or more functions build and send a request inline; compiled in go-tricorder's `docs/standards/snippets/sdk`):
+
+```go
+// apiRequest is one call to the API.
+type apiRequest struct {
+	method string
+	path   string
+	query  url.Values
+	body   any
+}
+
+// call sends r, decodes the response into out (nil discards it), and wraps
+// any error once with op, such as "create denylist".
+func (c *Client) call(ctx context.Context, op string, r apiRequest, out any) error {
+	req, err := c.newRequest(ctx, r.method, r.path, r.query, r.body)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if err := c.do(ctx, req, out); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+// Create adds request.Denylist to the profile's denylist.
+func (s *DenylistService) Create(ctx context.Context, request *CreateDenylistRequest) error {
+	if request == nil {
+		return fmt.Errorf("create denylist: %w", errNilRequest)
+	}
+	path := fmt.Sprintf("%s/%s", profileAPIPath(request.ProfileID), denylistAPIPath)
+	return s.client.call(ctx, "create denylist", apiRequest{method: http.MethodPut, path: path, body: request.Denylist}, nil)
+}
+```
+
 ### 15.2 Secret type pattern
 
 Prevent accidental secret exposure in logs, JSON, and fmt output with a named type:
@@ -1135,6 +1251,11 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-29 | §10: the fork's `go.yaml.in/yaml/v3` and `/v4` majors are allowed for the Node API only; depguard denies `go.yaml.in/yaml/v2`, and the `gopkg.in/yaml` message names both archived paths (`yaml.v2`, `yaml.v3`) and both allowed majors | the owner (2026-11-29) |
 | 2026-11-29 | §10 Databases: the deferred `Rollback` that handles its error (skipping `sql.ErrTxDone`, or `pgx.ErrTxClosed`) is the main form; the one-line `//nolint:errcheck` form stays acceptable where no logger is in scope; errcheck gets no `Tx.Rollback` exclusion, which would also silence an explicit `tx.Rollback()` on an error path | the owner (2026-11-29) |
 | 2026-11-29 | §10 Databases: library code joins the deferred `Rollback`'s error into a named `err` result (D38, §7); binaries log it; the one-line `//nolint:errcheck` form stays acceptable where neither fits | the owner (2026-11-29) |
+| 2026-11-29 | §13: a goroutine's error reaches the caller through `errgroup`, not a log and a cancel followed by `return nil` after `wg.Wait()` (standards text only: a fleet probe found the narrow shape 0 times) | home-ops review (2026-11-28) proposal 10; issue #18 |
+| 2026-11-29 | §8.2: assert on the value, not on a bool built from it; `is.True` is for a named bool only (tricorder `boolassert`, which also reports a `%` in `is.True`'s argument while matryer/is#63 is open) | nextdns v1.0.0 build; issue #4 |
+| 2026-11-29 | §8.5: `dupl` ignores identifiers, so for twin files, the suppression scope is the file; twins by design suppress it once, on the line before `package`, naming the twin and a twin-lock test (compiled in `docs/standards/snippets/twin`), or say `by coincidence` (tricorder `nolintdupl`) | nextdns v1.0.0 build; issue #5 |
+| 2026-11-30 | §15.1: an SDK's methods send requests through one unexported helper that builds, sends, decodes and wraps the error once with the operation; a method body validates, builds the path and makes one helper call (compiled in `docs/standards/snippets/sdk`; tricorder `reqboiler`) | nextdns v1.0.0 build; issue #6 |
+| 2026-11-30 | §13: no `context.AfterFunc` in a library constructor either, even with `stop` kept, since `stop` does not wait for `f` (tricorder `nogoinctor`; `gofatal` also reports a `t.Fatal` in its callback) | owner decision on issue #22 (2026-11-30) |
 
 ---
 ---

@@ -37,7 +37,10 @@ or at the end of its statement list. Released by a statement that calls
 tx.Commit or tx.Rollback (also through an embedded field: sqlx's
 tx.Tx.Commit), a deferred one (defer tx.Rollback(), defer tx.Rollback(ctx),
 or a deferred closure that calls it), or an if/else chain ending in else,
-switch with default or select that releases in every branch; the if err !=
+switch with default or select, labeled or not, that releases in every
+branch, as lockdefer counts an unlock: one in a bare block { … } counts, and
+a goto is not an exit when it jumps back to a label after Begin (a goto
+loop) or ahead to a label from which tx is released; the if err !=
 nil (or nil != err), or test stop given err (require.NoError(t, err)), right
 after Begin is skipped. go tx.Commit() and go tx.Rollback() do not release:
 the call can run after the function returns, and so after its caller
@@ -206,23 +209,14 @@ func (t tx) check(pass *analysis.Pass, file *ast.File, rest []ast.Stmt) {
 	if stmtident.InLoop(file, t.call) {
 		advice = "move the transaction into a function that defers a Rollback that handles its error (a defer in the loop would run only when the function returns)"
 	}
-	ends := func(list []ast.Stmt) bool {
-		return slices.ContainsFunc(list, func(s ast.Stmt) bool { return t.ends(info, s) })
+	ends := func(s ast.Stmt) bool { return t.ends(info, s) }
+	owned := func(n ast.Node, stack []ast.Node) bool { return !t.endedBefore(info, n, stack) }
+	switch exit, kind, held := stmtident.Held(info, rest, ends, owned); {
+	case exit != nil:
+		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10)", name, t.begin, kind, pass.Fset.Position(exit.Pos()).Line, advice)
+	case held:
+		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back by the end of its block; %s (go-standards §10)", name, t.begin, advice)
 	}
-	for _, stmt := range rest {
-		if t.ends(info, stmt) {
-			return
-		}
-		owned := func(n ast.Node, stack []ast.Node) bool { return !t.endedBefore(info, n, stack) }
-		if exit, kind := stmtident.FirstExit(info, stmt, owned); exit != nil {
-			pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10)", name, t.begin, kind, pass.Fset.Position(exit.Pos()).Line, advice)
-			return
-		}
-		if stmtident.EveryBranch(stmt, ends) {
-			return
-		}
-	}
-	pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back by the end of its block; %s (go-standards §10)", name, t.begin, advice)
 }
 
 // errCheck reports whether stmt checks Begin's error, where tx is not open:

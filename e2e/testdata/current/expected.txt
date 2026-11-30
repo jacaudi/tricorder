@@ -4,6 +4,7 @@ benchloop: gated_test.go:12
 benchloop: gated_test.go:6
 blankimport: blankimport.go:3
 blankvar: blankvar.go:11
+boolassert: boolassert_test.go:11
 boundarycopy: boundarycopy.go:10
 buildererr: buildererr.go:13
 canonmethod: canonmethod.go:6
@@ -77,6 +78,7 @@ newval: gated.go:20
 newval: gated.go:7
 nocopy: nocopy.go:7
 nogoinctor: ctor.go:8
+nolintdupl: nolintdupl.go:3
 omitzeronum: omitzeronum.go:4
 oncefunc: oncefunc.go:12
 optionstyle: optionstyle.go:9
@@ -92,6 +94,7 @@ recvname: buildererr.go:13
 recvname: buildererr.go:8
 recvname: recvname.go:6
 refrecv: refrecv.go:6
+reqboiler: reqboiler.go:8
 resultname: resultname.go:7
 reverseloop: reverseloop.go:5
 secretfield: secretfield.go:6

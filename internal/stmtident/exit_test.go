@@ -1,12 +1,15 @@
 package stmtident
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 // parseBody type-checks func f(x int) { body } and returns its file, body and
@@ -80,12 +83,86 @@ func TestEveryBranch(t *testing.T) {
 		{"switch x { case 1: return }", false},
 		{"select { default: return }", true},
 		{"select {}", false},
+		{"sw: switch x { default: return }", true},
 	}
 	for _, tt := range tests {
 		_, body, _ := parseBody(t, tt.body)
 		if got := EveryBranch(body.List[0], returns); got != tt.want {
 			t.Errorf("EveryBranch(%q) = %v, want %v", tt.body, got, tt.want)
 		}
+	}
+}
+
+func TestHeld(t *testing.T) {
+	// The resource is released by a top-level call g().
+	release := func(s ast.Stmt) bool {
+		es, ok := s.(*ast.ExprStmt)
+		if !ok {
+			return false
+		}
+		call, ok := es.X.(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		id, _ := call.Fun.(*ast.Ident)
+		return id != nil && id.Name == "g"
+	}
+	owned := func(ast.Node, []ast.Node) bool { return true }
+	tests := []struct {
+		body, exit string
+		held       bool
+	}{
+		{"x++", "", true},
+		{"x; g()", "", false}, // an expression statement that is not a call
+		{"g(); return", "", false},
+		{"if x > 0 { return }; g()", "return", true},
+		{"{ { g() } }; return", "", false},
+		{"{ if x > 0 { return }; g() }", "return", true},
+		{"l: g(); return", "", false},
+		{"if x > 0 { goto out }; x++; out: g()", "", false},
+		{"if x > 0 { goto out }; g(); out: return", "goto", true},
+		{"again: if x > 0 { goto again }; g()", "", false},
+		{"again: x++; if x > 0 { goto again }; g()", "", false},
+		{"again: if x > 0 { goto again }", "", true},
+		{"if x > 0 { g() } else { g() }; return", "", false},
+		{"sw: switch x { default: g() }; return", "", false},
+	}
+	for _, tt := range tests {
+		_, body, info := parseBody(t, tt.body)
+		exit, kind, held := Held(info, body.List, release, owned)
+		if exit == nil {
+			kind = ""
+		}
+		if kind != tt.exit || held != tt.held {
+			t.Errorf("Held(%q) = %q, %v, want %q, %v", tt.body, kind, held, tt.exit, tt.held)
+		}
+	}
+}
+
+// TestHeldChainedGotos bounds the scan of a chain of forward gotos, each
+// to the next label: re-scanning the statements after a label once per goto
+// that reaches it took time exponential in the chain (26 gotos: minutes).
+func TestHeldChainedGotos(t *testing.T) {
+	var body strings.Builder
+	for i := range 30 {
+		fmt.Fprintf(&body, "if x > %d { goto l%d }\nl%d:\n", i, i, i)
+	}
+	body.WriteString("g()")
+	_, block, info := parseBody(t, body.String())
+	release := func(s ast.Stmt) bool { es, ok := s.(*ast.ExprStmt); return ok && types.ExprString(es.X) == "g()" }
+	owned := func(ast.Node, []ast.Node) bool { return true }
+	done := make(chan bool, 1)
+	go func() { // the time bound fails the test without waiting for the scan
+		_, _, held := Held(info, block.List, release, owned)
+		done <- held
+	}()
+	select {
+	case held := <-done:
+		if held {
+			t.Error("Held over 30 chained gotos = held, want released by g() at the end")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Held over 30 chained gotos took more than 2s; each label must be scanned once")
 	}
 }
 

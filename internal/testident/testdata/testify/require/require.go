@@ -1,6 +1,6 @@
 // Package require stubs the parts of testify's require that the testident,
-// oncefunc, errstrcmp and txrollback testdata use. Every function stops the
-// test on failure.
+// oncefunc, errstrcmp, txrollback and boolassert testdata use. Every
+// function stops the test on failure.
 package require
 
 // TestingT is the interface require's functions accept.
@@ -111,3 +111,9 @@ func (a *Assertions) EqualErrorf(theError error, errString, msg string, args ...
 // ErrorContainsf stops the test when theError's text does not contain
 // contains.
 func (a *Assertions) ErrorContainsf(theError error, contains, msg string, args ...any) {}
+
+// True stops the test when value is false.
+func True(t TestingT, value bool, msgAndArgs ...any) {}
+
+// True stops the test when value is false.
+func (a *Assertions) True(value bool, msgAndArgs ...any) {}

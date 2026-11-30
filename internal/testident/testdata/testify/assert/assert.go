@@ -1,6 +1,6 @@
 // Package assert stubs the parts of testify's assert that the testident,
-// oncefunc, errstrcmp and txrollback testdata use. Only FailNow and FailNowf
-// stop the test.
+// oncefunc, errstrcmp, txrollback and boolassert testdata use. Only
+// FailNow and FailNowf stop the test.
 package assert
 
 // TestingT is the interface assert's functions accept: it cannot stop a test.
@@ -130,3 +130,9 @@ func (a *Assertions) EqualErrorf(theError error, errString, msg string, args ...
 func (a *Assertions) ErrorContainsf(theError error, contains, msg string, args ...any) bool {
 	return false
 }
+
+// True marks the test failed when value is false.
+func True(t TestingT, value bool, msgAndArgs ...any) bool { return false }
+
+// True marks the test failed when value is false.
+func (a *Assertions) True(value bool, msgAndArgs ...any) bool { return false }

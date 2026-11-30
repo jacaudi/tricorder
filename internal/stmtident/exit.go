@@ -102,12 +102,110 @@ func Earlier(n ast.Node, stack []ast.Node) iter.Seq[[]ast.Stmt] {
 	}
 }
 
-// EveryBranch reports whether stmt is an if/else chain ending in else, a
-// switch or type switch with a default clause, or a select with a clause,
-// and done holds for the statements of every branch. A select runs exactly
-// one clause.
+// Held returns the first exit in rest, the statements after a resource is
+// taken, at which it is still held, and whether it is held there or, with no
+// exit, at rest's end. release reports whether a statement, its labels
+// removed, releases it; owned reports whether an exit n (FirstExit) holds
+// it. A statement releases it when release holds for it or, as an if/else
+// chain, switch or select, for a statement of every branch (EveryBranch). A
+// bare block always runs, so its statements are scanned in place: a defer in
+// it runs at function return like any other. A goto to the label of a
+// statement of rest is not an exit when it jumps back (a goto loop: the scan
+// covers the statements from the label on) or ahead to statements from which
+// the resource is released.
+func Held(info *types.Info, rest []ast.Stmt, release func(ast.Stmt) bool, owned func(n ast.Node, stack []ast.Node) bool) (ast.Node, string, bool) {
+	s := scan{info: info, release: release, owned: owned, from: map[ast.Stmt]bool{}}
+	return s.held(rest)
+}
+
+// scan is one Held call: its predicates, and whether the resource is still
+// held after the statements from each label a goto reaches. That depends
+// only on those statements, so each is scanned once: re-scanning them per
+// goto takes time exponential in a chain of forward gotos.
+type scan struct {
+	info    *types.Info
+	release func(ast.Stmt) bool
+	owned   func(n ast.Node, stack []ast.Node) bool
+	from    map[ast.Stmt]bool // keyed by the first statement of the suffix
+}
+
+func (s scan) held(rest []ast.Stmt) (ast.Node, string, bool) {
+	released := func(stmt ast.Stmt) bool { return s.release(Unlabel(stmt)) }
+	for i, stmt := range rest {
+		if released(stmt) {
+			return nil, "", false
+		}
+		if b, ok := Unlabel(stmt).(*ast.BlockStmt); ok {
+			if exit, kind, held := s.held(b.List); exit != nil || !held {
+				return exit, kind, held
+			}
+			continue
+		}
+		exit, kind := FirstExit(s.info, stmt, func(n ast.Node, stack []ast.Node) bool {
+			switch k := gotoTarget(s.info, n, rest); {
+			case k < 0:
+			case k <= i:
+				return false
+			case !s.heldFrom(rest[k:]):
+				return false
+			}
+			return s.owned(n, stack)
+		})
+		if exit != nil {
+			return exit, kind, true
+		}
+		if EveryBranch(stmt, func(list []ast.Stmt) bool { return slices.ContainsFunc(list, released) }) {
+			return nil, "", false
+		}
+	}
+	return nil, "", true
+}
+
+// heldFrom reports whether the resource is still held after rest, the
+// statements from a goto's label, scanning them once per Held call.
+func (s scan) heldFrom(rest []ast.Stmt) bool {
+	held, ok := s.from[rest[0]]
+	if !ok {
+		_, _, held = s.held(rest)
+		s.from[rest[0]] = held
+	}
+	return held
+}
+
+// gotoTarget returns the index of the statement of rest whose label n, a
+// goto, jumps to, or -1 when n is not such a goto.
+func gotoTarget(info *types.Info, n ast.Node, rest []ast.Stmt) int {
+	b, ok := n.(*ast.BranchStmt)
+	if !ok || b.Tok != token.GOTO {
+		return -1
+	}
+	return slices.IndexFunc(rest, func(s ast.Stmt) bool {
+		for ls, ok := s.(*ast.LabeledStmt); ok; ls, ok = ls.Stmt.(*ast.LabeledStmt) {
+			if info.Defs[ls.Label] == info.Uses[b.Label] {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// Unlabel returns stmt without its labels.
+func Unlabel(stmt ast.Stmt) ast.Stmt {
+	for {
+		ls, ok := stmt.(*ast.LabeledStmt)
+		if !ok {
+			return stmt
+		}
+		stmt = ls.Stmt
+	}
+}
+
+// EveryBranch reports whether stmt, its labels removed, is an if/else chain
+// ending in else, a switch or type switch with a default clause, or a select
+// with a clause, and done holds for the statements of every branch. A select
+// runs exactly one clause.
 func EveryBranch(stmt ast.Stmt, done func([]ast.Stmt) bool) bool {
-	switch s := stmt.(type) {
+	switch s := Unlabel(stmt).(type) {
 	case *ast.IfStmt:
 		for done(s.Body.List) {
 			switch e := s.Else.(type) {
@@ -151,15 +249,109 @@ func everyClause(body *ast.BlockStmt, done func([]ast.Stmt) bool) bool {
 // InLoop reports whether n's innermost enclosing loop, not crossing a
 // function literal, is in the same function: a defer there runs only when
 // the function returns, after every iteration.
-func InLoop(file *ast.File, n ast.Node) bool {
+func InLoop(file *ast.File, n ast.Node) bool { return Loop(file, n) != nil }
+
+// Loop returns n's innermost enclosing for or range statement in the same
+// function, not crossing a function literal, or nil.
+func Loop(file *ast.File, n ast.Node) ast.Stmt {
 	path, _ := astutil.PathEnclosingInterval(file, n.Pos(), n.End())
 	for _, n := range path {
-		switch n.(type) {
-		case *ast.ForStmt, *ast.RangeStmt:
-			return true
+		switch n := n.(type) {
+		case *ast.ForStmt:
+			return n
+		case *ast.RangeStmt:
+			return n
 		case *ast.FuncLit, *ast.FuncDecl:
-			return false
+			return nil
 		}
 	}
+	return nil
+}
+
+// LeavesLoop reports whether every path through tail, statements inside
+// loop, leaves loop before the iteration ends: tail's last statement is a
+// return, a panic, a break of loop or of a statement around it, or a goto
+// to a label outside it, and no jump in tail lands elsewhere in loop. A defer before tail then runs at function return
+// before loop can start another iteration.
+func LeavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, tail []ast.Stmt) bool {
+	if len(tail) == 0 || !jumpsStayOrLeave(info, file, loop, tail) {
+		return false
+	}
+	switch last := Unlabel(tail[len(tail)-1]).(type) {
+	case *ast.ReturnStmt:
+		return true
+	case *ast.ExprStmt:
+		call, ok := ast.Unparen(last.X).(*ast.CallExpr)
+		return ok && objident.Builtin(info, call, "panic")
+	case *ast.BranchStmt:
+		return leavesLoop(info, file, loop, last)
+	}
 	return false
+}
+
+// jumpsStayOrLeave reports whether every break, continue and goto in tail
+// lands in tail or leaves loop (leavesLoop). A jump in a function literal
+// lands in it, so in tail.
+func jumpsStayOrLeave(info *types.Info, file *ast.File, loop ast.Stmt, tail []ast.Stmt) bool {
+	ok := true
+	for _, stmt := range tail {
+		ast.Inspect(stmt, func(n ast.Node) bool {
+			if b, isBranch := n.(*ast.BranchStmt); isBranch && b.Tok != token.FALLTHROUGH {
+				t := jumpTarget(info, file, b)
+				inTail := t != nil && tail[0].Pos() <= t.Pos() && t.End() <= tail[len(tail)-1].End()
+				ok = ok && (inTail || leavesLoop(info, file, loop, b))
+			}
+			return ok
+		})
+	}
+	return ok
+}
+
+// leavesLoop reports whether b, a break or goto, jumps out of loop: a break
+// of loop or of a statement around it, or a goto to a label outside it. A
+// continue never does: it starts another iteration of some loop.
+func leavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, b *ast.BranchStmt) bool {
+	t := jumpTarget(info, file, b)
+	within := func(n, outer ast.Node) bool { return outer.Pos() <= n.Pos() && n.End() <= outer.End() }
+	switch {
+	case t == nil, b.Tok == token.CONTINUE:
+		return false
+	case b.Tok == token.GOTO:
+		return !within(t, loop)
+	}
+	return t == ast.Node(loop) || within(loop, t)
+}
+
+// jumpTarget returns the statement b, a break, continue or goto, jumps to:
+// its label's statement (the labeled statement itself for a goto), or for an
+// unlabeled break or continue the innermost loop (or, for a break, switch or
+// select) around it. It is nil when none is found.
+func jumpTarget(info *types.Info, file *ast.File, b *ast.BranchStmt) ast.Node {
+	if b.Label != nil {
+		var target ast.Node
+		ast.Inspect(file, func(n ast.Node) bool {
+			if ls, ok := n.(*ast.LabeledStmt); ok && info.Defs[ls.Label] == info.Uses[b.Label] {
+				target = ls.Stmt
+				if b.Tok == token.GOTO {
+					target = ls
+				}
+			}
+			return target == nil
+		})
+		return target
+	}
+	path, _ := astutil.PathEnclosingInterval(file, b.Pos(), b.End())
+	for _, n := range path[1:] {
+		switch n.(type) {
+		case *ast.ForStmt, *ast.RangeStmt:
+			return n
+		case *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt:
+			if b.Tok == token.BREAK {
+				return n
+			}
+		case *ast.FuncLit:
+			return nil
+		}
+	}
+	return nil
 }

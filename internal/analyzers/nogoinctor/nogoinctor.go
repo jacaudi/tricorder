@@ -3,6 +3,7 @@ package nogoinctor
 import (
 	"go/ast"
 	"go/types"
+	"strings"
 
 	"golang.org/x/tools/go/analysis"
 
@@ -17,7 +18,13 @@ var Analyzer = &analysis.Analyzer{
 	Name: "nogoinctor",
 	Doc: `reports a goroutine started in a library constructor or Build method
 
-Goroutine started in a New* function or Build method
+Goroutine started in a New* function or Build method: a go statement, or
+sync.WaitGroup.Go, errgroup's Go or TryGo, time.AfterFunc or
+context.AfterFunc. A context.AfterFunc or time.AfterFunc is reported even
+when its stop (Timer.Stop) is kept: neither waits for f, so nothing can
+wait for the goroutine (issue #22, owner decision 2026-11-30); a
+constructor whose Close calls it says so with
+//nolint:tricorder // nogoinctor: <why>.
 
 (go-standards §13)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nogoinctor",
@@ -45,12 +52,31 @@ func check(pass *analysis.Pass, fn *ast.FuncDecl) {
 		case *ast.GoStmt:
 			pass.Reportf(n.Pos(), "%s starts a goroutine; expose Start(ctx)/Stop() instead (go-standards §13)", fn.Name.Name)
 		case *ast.CallExpr:
-			if spawner, ok := objident.Spawner(pass.TypesInfo, n); ok {
+			spawner, ok := objident.Spawner(pass.TypesInfo, n)
+			switch {
+			case !ok:
+			case stopper(spawner) != "":
+				stop := stopper(spawner)
+				pass.Reportf(n.Pos(), "%s registers %s, whose f runs in its own goroutine and whose %s does not wait for f; register it in an explicit Start/Stop (or Close) that calls %s and coordinates with f, or justify it with //nolint:tricorder // nogoinctor: <why> (go-standards §13)", fn.Name.Name, spawner.FullName(), stop, strings.TrimPrefix(stop, "Timer."))
+			default:
 				pass.Reportf(n.Pos(), "%s starts a goroutine via %s; expose Start(ctx)/Stop() instead (go-standards §13)", fn.Name.Name, label(spawner))
 			}
 		}
 		return true
 	})
+}
+
+// stopper names, for a spawner that registers f to run later, what stops
+// it, or "": neither stop waits for f (go doc context.AfterFunc,
+// time.Timer.Stop).
+func stopper(fn *types.Func) string {
+	switch fn.FullName() {
+	case "context.AfterFunc":
+		return "stop"
+	case "time.AfterFunc":
+		return "Timer.Stop"
+	}
+	return ""
 }
 
 // label names the spawner fn in the message: package, receiver base type

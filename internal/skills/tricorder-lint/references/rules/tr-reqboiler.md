@@ -1,0 +1,3 @@
+| ID | Rule | Source(s) | Enforced by | Status | Phase |
+|---|---|---|---|---|---|
+| <a id="tr-reqboiler"></a>TR-reqboiler | reports a package where 3 or more functions each build and send an HTTP request inline | go-standards §15.1 (SDKs & Services: one request helper); issue #6 (threshold 3; an unexported build-and-send function called from elsewhere in the package is the helper and is not counted, an exported one is API; probe 2026-11-30: nextdns-go reports 63 functions at `9ce209c^`, before it adopted the helper, and is silent from `9ce209c` on (`feat/v1-nextdns` silent), diyddns `internal/client/enroll` 3, cwd `internal/sources` 5, kiwix-operator silent) | tricorder `reqboiler` | ENFORCED | review adoptions (2026-11-29) |

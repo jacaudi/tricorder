@@ -106,3 +106,60 @@ func (s *store) deferInFor(n int) {
 		defer s.mu.Unlock()
 	}
 }
+
+// #36: a goto back to a label after the Lock (a goto loop) stays in the
+// checked statements, which the check scans from that label on.
+
+func (s *store) gotoLoop(c bool) {
+	s.mu.Lock()
+again:
+	if c {
+		c = false
+		goto again
+	}
+	s.mu.Unlock()
+}
+
+func (s *store) gotoLoopEarlierLabel(n int) {
+	s.mu.Lock()
+again:
+	n--
+	if n > 0 {
+		goto again
+	}
+	s.mu.Unlock()
+}
+
+// A goto loop with no unlock after it, or a goto back to the Lock itself,
+// which locks again while held, still holds the lock.
+
+func (s *store) gotoLoopNoUnlock(c bool) {
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+again:
+	if c {
+		c = false
+		goto again
+	}
+}
+
+func (s *store) gotoRelock(c bool) {
+again:
+	s.mu.Lock() // want `^s.mu.Lock is still held at the goto on line 150;`
+	if c {
+		c = false
+		goto again
+	}
+	s.mu.Unlock()
+}
+
+// A labeled bare block is scanned like any other.
+
+func (s *store) labeledBareBlockDefer() int {
+	s.mu.Lock()
+	goto l
+l:
+	{
+		defer s.mu.Unlock()
+	}
+	return len(s.m)
+}

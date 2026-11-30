@@ -20,7 +20,7 @@ func NewPool() *Worker {
 }
 
 func newTimer() *time.Timer {
-	return time.AfterFunc(time.Second, func() {}) // want `newTimer starts a goroutine via time.AfterFunc`
+	return time.AfterFunc(time.Second, func() {}) // want `^newTimer registers time\.AfterFunc, whose f runs in its own goroutine and whose Timer\.Stop does not wait for f; register it in an explicit Start/Stop \(or Close\) that calls Stop and coordinates with f, or justify it with //nolint:tricorder // nogoinctor: <why> \(go-standards §13\)$`
 }
 
 func NewLazy() func() {
