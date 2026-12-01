@@ -1,5 +1,8 @@
 # Skills
 
+This page explains the Agent Skills tricorder ships, how they are checked, and how their files are
+generated and kept current.
+
 [`internal/skills/`](../internal/skills/) holds go-standards' guidance as
 [Agent Skills](https://agentskills.io/specification), one directory per skill. It is the single
 source, and [`tricorder-mcp`](mcp-server.md) is the only thing that serves it.
@@ -26,7 +29,7 @@ resolves to a file inside the skill directory.
 that `tricorder-mcp` can serve them. A new skill is a new directory there and its name on the
 `//go:embed` line; `TestSkillsFSHoldsEveryFile` fails until it is listed.
 
-## How the modern-Go guidance is generated
+## How the Modern-Go Guidance Is Generated
 
 The source of truth for modern idioms is the Modern Go Guidelines CLI (JetBrains'
 [`go-modern-guidelines`](https://github.com/JetBrains/go-modern-guidelines), Apache-2.0). Its
@@ -64,3 +67,5 @@ building the new tree beside the old and swapping it in, so a failed run changes
 if the plugin's skill directory ships a NOTICE file. It is not a `go:generate` step: it needs the
 plugin on the machine, and it replaces the scripts the generator runs. Then run `go generate ./...`,
 then `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`, and commit.
+
+[← Back to README](../README.md)

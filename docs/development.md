@@ -1,0 +1,40 @@
+# Developing tricorder
+
+This page is a task guide for working on tricorder itself: the tools it needs, the commands CI
+runs, where the code lives, and how to add a rule.
+
+## Prerequisites
+
+- Go 1.26 or later.
+- [Task](https://taskfile.dev) 3.x, yq v4, govulncheck, yamllint, Node.js (`npx`), and the
+  network.
+
+## Build and Test
+
+`task ci` runs everything CI runs. Build tricorder's own binaries into `bin/` with `task build`.
+What is done and what is next is in the [roadmap](roadmap.md).
+
+## Repository Layout
+
+```text
+config/                  the baseline golangci.yml and custom-gcl.yml that repos copy
+plugin/                  the golangci-lint module plugin, tricorder: the one public package
+internal/analyzers/      one analyzer per rule, which the plugin runs
+cmd/tricorder-module/    the rules that need the whole module (internal/modrules/)
+cmd/tricorder-mcp/       an MCP server for the Agent Skills in internal/skills/
+docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
+                         (kept beside the text it illustrates: a justified §2 variation)
+```
+
+A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with
+one implementation" run in `tricorder-module` instead. The skills and the server are described in
+[Skills](skills.md) and [MCP Server](mcp-server.md).
+
+## Add a Rule
+
+A new rule is a package under `internal/analyzers/` (or `internal/modrules/` for a module-wide
+rule), one line in its `All()`, and its `RULES.md` row, in one commit. The rule's `Doc` is one
+sentence, a blank line, then the detail; the `RULES.md` tables come from the titles, and
+`go test -run TestRulesTableIsCurrent ./internal/repo -update` regenerates them.
+
+[← Back to README](../README.md)

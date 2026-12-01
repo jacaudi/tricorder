@@ -1,8 +1,9 @@
 # tricorder: Roadmap
 
+This page explains where tricorder stands and what comes next.
 The multi-phase plan for codifying personal Go standards, modern Go and idiomatic Go into a lint
 setup. Every phase reuses the Phase 1 architecture
-([`designs/2026-09-27-tricorder-design.md`](designs/2026-09-27-tricorder-design.md)): one
+(`docs/designs/2026-09-27-tricorder-design.md`): one
 package per rule, one line in `All()`, the §4.2 message contract, and version gates. Each phase
 has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
 slice runs in its own session and merges locally into `main`.
@@ -38,10 +39,10 @@ Research inputs, verified 2026-09-27:
 
 ## Done
 
-### Phase 1: Foundation plus first batch (done 2026-09-28)
+### Phase 1: Foundation Plus First Batch (Done 2026-09-28)
 
-Design [`2026-09-27-tricorder-design.md`](designs/2026-09-27-tricorder-design.md) (D1–D42);
-plan [`2026-09-27-tricorder-implementation.md`](plans/2026-09-27-tricorder-implementation.md).
+Design `docs/designs/2026-09-27-tricorder-design.md` (D1–D42);
+plan `docs/plans/2026-09-27-tricorder-implementation.md`.
 - The repo skeleton, the `tricorder` plugin with its `disable` setting, `internal/gover`, the
   baseline `config/golangci.yml`, the consumer template `config/custom-gcl.yml`, the e2e harness
   and `RULES.md`.
@@ -50,10 +51,10 @@ plan [`2026-09-27-tricorder-implementation.md`](plans/2026-09-27-tricorder-imple
 - Proposed corrections to `modern-go-guidelines.md` (a generated snapshot), `go-standards.md`
   and `12-factor-go-mapping.md`, in `docs/proposed/` (design §9).
 
-### Phase 2: Map the upstream catalogue (done 2026-09-28)
+### Phase 2: Map the Upstream Catalogue (Done 2026-09-28)
 
-Design [`2026-09-28-tricorder-phase2-design.md`](designs/2026-09-28-tricorder-phase2-design.md)
-(D43–D56); plan [`2026-09-28-tricorder-phase2-implementation.md`](plans/2026-09-28-tricorder-phase2-implementation.md);
+Design `docs/designs/2026-09-28-tricorder-phase2-design.md`
+(D43–D56); plan `docs/plans/2026-09-28-tricorder-phase2-implementation.md`;
 evidence `docs/research/upstream-probe.md`.
 - `internal/typeident` replaced five private copies of named-type identity.
 - Every upstream rule became a `UP-` row with a fixture in `e2e/testdata/upstream/`, pinned by
@@ -61,55 +62,55 @@ evidence `docs/research/upstream-probe.md`.
   37 ENFORCED, 35 PARTIAL, 38 GAP, 13 DECLINED and 1 NOT-STATIC; no row is `UNMAPPED`.
 - Linter settings that closed gaps were enabled (D48, D49).
 
-### Phase 3: Remaining go-standards gaps (done 2026-10-03)
+### Phase 3: Remaining go-standards Gaps (Done 2026-10-03)
 
-Design [`2026-09-28-tricorder-phase3-design.md`](designs/2026-09-28-tricorder-phase3-design.md)
+Design `docs/designs/2026-09-28-tricorder-phase3-design.md`
 (D57–D130), run as four slices. No RULES.md row is left GAP with Phase `P3`.
-- **3a** ([plan](plans/2026-09-28-tricorder-phase3a-implementation.md)): `internal/enumident`,
+- **3a** (plan `docs/plans/2026-09-28-tricorder-phase3a-implementation.md`): `internal/enumident`,
   `internal/cobraident`; `cobravar`, `enumtext`, `strenumcodec`, `srvtimeout`, `secretfield`,
   `libpanic`.
-- **3b** ([plan](plans/2026-09-30-tricorder-phase3b-implementation.md)): `internal/flagident`,
+- **3b** (plan `docs/plans/2026-09-30-tricorder-phase3b-implementation.md`): `internal/flagident`,
   `internal/varident`, `internal/constident`; `flagname`, `persistflag`, `cobrahelp`, `cobraout`,
   `cobractx`.
-- **3c** ([plan](plans/2026-10-02-tricorder-phase3c-implementation.md)): `internal/objident`,
+- **3c** (plan `docs/plans/2026-10-02-tricorder-phase3c-implementation.md`): `internal/objident`,
   `internal/testident`, `internal/panicident`, `scope.TestFiles`; `integtag`, `testifymix`,
   `testrelpath`, `assertreuse`, `fatalloop`, `testpanic`.
-- **3d** ([plan](plans/2026-10-03-tricorder-phase3d-implementation.md)): `optionstyle`,
+- **3d** (plan `docs/plans/2026-10-03-tricorder-phase3d-implementation.md`): `optionstyle`,
   `buildererr`, `versionvars`; revive `argument-limit` at 5 parameters outside tests (D61, D82);
   `typeident.IsError`.
 - Each slice also wrote the go-standards text its rules check into `docs/proposed/`.
 - Declined: `viperdefault` (D59), because go-standards §10 builds Viper with
   `ExperimentalBindStruct()`, which keeps env-only keys.
 
-### Phase 4: Modern-idiom gaps (done 2026-10-15)
+### Phase 4: Modern-Idiom Gaps (Done 2026-10-15)
 
-Design [`2026-10-14-tricorder-phase4-design.md`](designs/2026-10-14-tricorder-phase4-design.md)
+Design `docs/designs/2026-10-14-tricorder-phase4-design.md`
 (D131–D151), run as two slices. Every rule is version-gated. No RULES.md row is left GAP or
 PARTIAL with Phase `P4`.
-- **4a** ([plan](plans/2026-10-14-tricorder-phase4a-implementation.md)): the `gcl:build`
+- **4a** (plan `docs/plans/2026-10-14-tricorder-phase4a-implementation.md`): the `gcl:build`
   toolchain-freshness check (D148); `internal/exprident`, `internal/stmtident`; `clearloop`,
   `sliceindex`, `minmaxloop`, `reverseloop`, `deletefunc`, `appendclone` (no auto-fix, D137).
-- **4b** ([plan](plans/2026-10-14-tricorder-phase4b-implementation.md)): the missing Phase 1
+- **4b** (plan `docs/plans/2026-10-14-tricorder-phase4b-implementation.md`): the missing Phase 1
   forms (`sprintfbytes` spread calls, D141; `benchloop` with `b.N` after the loop, D142; `newval`
   non-constant initializers, D143); `exprident.OwnType` and `CallFree`, `objident.PackageAt`,
   `testident.CanStop`; `cmpor`, `oncefunc`, `sortedkeys`.
 
-### Phase 5, slices 5a, 5a.1 and 5b (done 2026-10-17)
+### Phase 5, Slices 5a, 5a.1 and 5b (Done 2026-10-17)
 
-Design [`2026-10-16-tricorder-phase5-design.md`](designs/2026-10-16-tricorder-phase5-design.md)
+Design `docs/designs/2026-10-16-tricorder-phase5-design.md`
 (D152–D185) and addendum
-[`2026-10-16-tricorder-phase5a1-addendum.md`](designs/2026-10-16-tricorder-phase5a1-addendum.md)
+`docs/designs/2026-10-16-tricorder-phase5a1-addendum.md`
 (D186–D189).
-- **5a errors** ([plan](plans/2026-10-16-tricorder-phase5a-implementation.md), 2026-10-16):
+- **5a errors** (plan `docs/plans/2026-10-16-tricorder-phase5a-implementation.md`, 2026-10-16):
   the repo-local lint cache `bin/gcl-cache` (D171); `exprident.Print`,
   `typeident.ImplementsError` and `Nillable`, `panicident.IsMust`; `typednilerr`,
   `logandreturn`, `errunwrap`, `errstrcmp`, `mustcall` (which absorbs the planned `regexpinfunc`,
   D156), `mainexit`, `libloglevel`, `errstring`, `inband`. go-standards §5.4 settled for Go canon
   (D155). UP-11 and UP-91 declined (D160, D163).
-- **5a.1** ([plan](plans/2026-10-16-tricorder-phase5a1-implementation.md), 2026-10-16):
+- **5a.1** (plan `docs/plans/2026-10-16-tricorder-phase5a1-implementation.md`, 2026-10-16):
   `mustcall`'s file-read, compiled-in-template and other-`Must*` messages (D186); `errstrcmp` on
   either argument of `EqualFold`/`Compare` and on testify's `f` assertions (D187).
-- **5b concurrency** ([plan](plans/2026-10-17-tricorder-phase5b-implementation.md),
+- **5b concurrency** (plan `docs/plans/2026-10-17-tricorder-phase5b-implementation.md`,
   2026-10-17): `testident.Stops`, `internal/ctorident` (now shared by `nogoinctor` and
   `golife`), `internal/ifaceident`; `lockdefer`, `gofatal`, `golife`, `nocopy`, `sigchan`,
   `refrecv`, `mutexfield`, `ctxtype`, `ctxerr`. UP-65 and EG-FN4 end PARTIAL (straight-line
@@ -120,10 +121,10 @@ Design [`2026-10-16-tricorder-phase5-design.md`](designs/2026-10-16-tricorder-ph
   (narrows design §7.6), and made `ctxtype` compare methods with
   `types.MissingMethod`.
 
-### Phase 5, slice 5c (done 2026-11-05)
+### Phase 5, Slice 5c (Done 2026-11-05)
 
-Addendum [`2026-10-18-tricorder-phase5c-addendum.md`](designs/2026-10-18-tricorder-phase5c-addendum.md)
-(D190–D202); plan [`2026-10-18-tricorder-phase5c-implementation.md`](plans/2026-10-18-tricorder-phase5c-implementation.md).
+Addendum `docs/designs/2026-10-18-tricorder-phase5c-addendum.md`
+(D190–D202); plan `docs/plans/2026-10-18-tricorder-phase5c-implementation.md`.
 - **5c types and fmt:** `internal/printident` (with `errstring`'s format scanner moved into it,
   D200b), `internal/optionident` (from `optionstyle`), `objident.UsedAsValues` (from `chandir`);
   `printfstyle`, `ptrstringer`, `constbytes`, `blankvar`, `initstyle`, `boundarycopy`,
@@ -131,9 +132,9 @@ Addendum [`2026-10-18-tricorder-phase5c-addendum.md`](designs/2026-10-18-tricord
   names Google's interface-return exceptions and §8.4 takes the canon's test-double order, in
   `docs/proposed/` (D197).
 
-### Phase 5, slice 5dg-a (done 2026-11-07)
+### Phase 5, Slice 5dg-a (Done 2026-11-07)
 
-Addendum [`2026-11-06-tricorder-phase5dg-addendum.md`](designs/2026-11-06-tricorder-phase5dg-addendum.md)
+Addendum `docs/designs/2026-11-06-tricorder-phase5dg-addendum.md`
 (D203–D231), built without a transcribed plan (D204).
 - **5dg-a tests, declarations and control flow:** `testident.TableOf`, `testident.OuterBody`,
   `exprident.PanicFree`, `objident.Const` and `varident.Escapes` (moved from `cmpor`);
@@ -142,7 +143,7 @@ Addendum [`2026-11-06-tricorder-phase5dg-addendum.md`](designs/2026-11-06-tricor
   entry (D221). go-standards Appendix F names its subtests without spaces, in `docs/proposed/`
   (D228). `All()` holds 77 rules; the upstream golden has 280 lines.
 
-### Phase 5, slice 5dg-b (done 2026-11-08)
+### Phase 5, Slice 5dg-b (Done 2026-11-08)
 
 Same addendum, §5.12–§5.26 and §9b (the run's amendments), built without a transcribed plan
 (D204).
@@ -156,11 +157,11 @@ Same addendum, §5.12–§5.26 and §9b (the run's amendments), built without a 
   goprintffuncname is off in favour of `printfname` (D214). `All()` holds 91 rules; the upstream
   golden has 314 lines. Phase 5 is done: no RULES.md row is GAP or PARTIAL `P5`.
 
-### Phase 6: module-wide analysis (done 2026-11-09)
+### Phase 6: Module-Wide Analysis (Done 2026-11-09)
 
-Design [`2026-11-08-tricorder-phase6-design.md`](designs/2026-11-08-tricorder-phase6-design.md)
+Design `docs/designs/2026-11-08-tricorder-phase6-design.md`
 (D232–D252, with §12, the run's amendments), from the evidence pack
-[`research/2026-11-08-phase6-evidence.md`](research/2026-11-08-phase6-evidence.md), built without a
+`docs/research/2026-11-08-phase6-evidence.md`, built without a
 transcribed plan (D204) and tagged `v0.5.0`.
 - **`tricorder-module`:** a second command that loads the whole module, because a golangci-lint
   plugin sees one package at a time (D232). `internal/modcheck` (load, the `Module` facts, `Report`
@@ -174,14 +175,14 @@ transcribed plan (D204) and tagged `v0.5.0`.
 
 ---
 
-## Remaining work
+## Remaining Work
 
-### Phase 5: slices 5d–5g (done 2026-11-08)
+### Phase 5: Slices 5d–5g (Done 2026-11-08)
 
 **Designed in one addendum (2026-11-06):**
-[`designs/2026-11-06-tricorder-phase5dg-addendum.md`](designs/2026-11-06-tricorder-phase5dg-addendum.md)
+`docs/designs/2026-11-06-tricorder-phase5dg-addendum.md`
 (D203–D231), from the evidence pack
-[`research/2026-11-06-phase5dg-evidence.md`](research/2026-11-06-phase5dg-evidence.md). It
+`docs/research/2026-11-06-phase5dg-evidence.md`. It
 amends D152: the 37 rows run as two slices, **5dg-a** (5d + 5g, 13 rows, tag `v0.3.0`, done
 2026-11-07) then **5dg-b** (5e + 5f, 24 rows, tag `v0.4.0`), each built on its branch without a transcribed plan
 (D204). The table below is the recon the addendum started from; where they differ, the addendum
@@ -211,10 +212,10 @@ Kept off the list because existing linters cover them: test helpers calling `t.H
 (`thelper`), exiting with pending defers (gocritic `exitAfterDefer`), goroutines in `init()`
 (`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`).
 
-### Separate sub-project: repo-structure checker
+### Separate Sub-Project: Repo-Structure Checker
 
 **Decided 2026-11-09** through the decision flow
-([`research/2026-11-09-followups/decisions.md`](research/2026-11-09-followups/decisions.md), group A,
+(`docs/research/2026-11-09-followups/decisions.md`, group A,
 evidence in `A.md`). Every check has a go-standards section behind it (step 2) or Go-team practice
 (step 1); none was dropped. Package-shaped checks become `tricorder-module` rules (D234 left room for
 them); file, git and toolchain checks become tasks in tricorder's own `.taskfiles/`, and reach the
@@ -237,7 +238,7 @@ fleet templates with fleet integration. Slice 7e below builds them.
 - **Already enforced:** `go mod tidy -diff` (`tidy:check`) and `govulncheck` (`vuln`); they gain
   RULES.md GS rows only.
 
-### Fleet integration
+### Fleet Integration
 
 **Deferred by jacaudi (2026-11-09, follow-up B6).** `tricorder-module` runs only in tricorder for
 now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
@@ -271,7 +272,7 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
 - **Decide:** whether CI builds the custom binary per repo (about 13 s cold and 7 s warm locally) or
   downloads a prebuilt `custom-gcl` released by tricorder (faster, but adds a release pipeline).
 
-### Standards-vs-canon conflicts
+### Standards-vs-Canon Conflicts
 
 Standing instruction (2026-09-27): wherever go-standards contradicts established Go practice,
 present the pros and cons to jacaudi and get a decision **before** encoding the rule. A conflict
@@ -288,16 +289,16 @@ settled (D21–D24). Every conflict found in the same audit is now settled too:
 
 ---
 
-## Follow-ups: decided 2026-11-09
+## Follow-Ups: Decided 2026-11-09
 
 Every unscheduled follow-up (and the repo-structure checker's checks) went through jacaudi's decision
-flow ([`research/2026-11-08-decision-flow.svg`](research/2026-11-08-decision-flow.svg)): an Opus agent per
+flow (`docs/research/2026-11-08-decision-flow.svg`): an Opus agent per
 group researched each item and quoted its primary sources, and every step-3 item, plus two
 cross-checks, was re-verified from step 1 by Fable, briefed cold; all confirmed. The decision table is
-[`research/2026-11-09-followups/decisions.md`](research/2026-11-09-followups/decisions.md); the evidence
+`docs/research/2026-11-09-followups/decisions.md`; the evidence
 per item is in `A.md`–`F.md` there, the verifications in `verify-*-result.md`. IDs below are the table's.
 
-### Phase 7: follow-up slices (proposed)
+### Phase 7: Follow-Up Slices (Proposed)
 
 Each slice starts with a short design addendum (D152) that takes the table's decisions as settled
 and fixes shapes, messages, tests and golden lines. Order: 7a and 7b first (7b's helpers are used by 7c
@@ -396,7 +397,7 @@ and 7d); 7e is independent.
     0.24.2). The README's Skills and MCP server sections moved to `docs/skills.md` and
     `docs/mcp-server.md`.
 
-### Resolved without new work
+### Resolved Without New Work
 
 Dropped as stated; the researched replacement was confirmed by Fable (evidence in the table).
 - B1a `--disable` stays a flag (reopen if two fleet repos carry the same `--disable`). B3 no
@@ -417,7 +418,7 @@ Dropped as stated; the researched replacement was confirmed by Fable (evidence i
 
 ---
 
-## Considered and not taken (2026-11-28 reviews)
+## Considered and Not Taken (2026-11-28 Reviews)
 
 From the home-operations review §5 and the samber/cc-skills-golang review §5 (both 2026-11-28),
 ruled by jacaudi; one line each, with the reason.
@@ -452,7 +453,7 @@ ruled by jacaudi; one line each, with the reason.
 
 ---
 
-## Maintenance (every phase)
+## Maintenance (Every Phase)
 
 - **The standards are canonical in this repository** (`docs/standards/`, jacaudi 2026-11-09):
   `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
@@ -514,3 +515,5 @@ ruled by jacaudi; one line each, with the reason.
   directory, on whichever file it reaches first.
 - **revive `string-format`:** do not enable it while its data race is unfixed upstream
   (`rule/string_format.go`, D54).
+
+[← Back to README](../README.md)
