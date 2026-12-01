@@ -35,6 +35,10 @@ implementation.
   go-standards section, Effective Go, or an upstream style guide.
 - **Agent Skills** *(optional)* — `tricorder mcp` serves the standards and the
   rule list to coding agents over stdio or HTTP.
+- **Container image** — `ghcr.io/jacaudi/tricorder` runs `tricorder mcp` over
+  stdio or HTTP; published from 0.8.0.
+- **Helm chart** — `oci://ghcr.io/jacaudi/charts/tricorder` serves it on
+  Kubernetes; published from 0.8.0. See [Deployment](docs/deployment.md).
 
 ## Quick Start
 

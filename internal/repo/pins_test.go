@@ -186,25 +186,27 @@ func TestReadmePinsAnnotated(t *testing.T) {
 }
 
 // tricorderPinREs match a tricorder release pin in any file: a Go module or image ref
-// at vX.Y.Z, and the chart's --version after its OCI URL. filePinREs add a file's own
-// form. Third-party versions match none of them.
+// at vX.Y.Z, and the chart's --version before or after its OCI URL. filePinREs add a
+// file's own form. Each captures the pin's X.Y.Z. Third-party versions match none.
 var (
 	tricorderPinREs = []*regexp.Regexp{
-		regexp.MustCompile(`github\.com/jacaudi/tricorder(/[A-Za-z0-9_/.-]*)?@v\d+\.\d+\.\d+`),
-		regexp.MustCompile(`ghcr\.io/jacaudi/tricorder:v\d+\.\d+\.\d+`),
-		regexp.MustCompile(`oci://ghcr\.io/jacaudi/charts/tricorder .*--version \d+\.\d+\.\d+`),
+		regexp.MustCompile(`github\.com/jacaudi/tricorder(?:/[A-Za-z0-9_/.-]*)?@v(\d+\.\d+\.\d+)`),
+		regexp.MustCompile(`ghcr\.io/jacaudi/tricorder:v(\d+\.\d+\.\d+)`),
+		regexp.MustCompile(`oci://ghcr\.io/jacaudi/charts/tricorder .*--version (\d+\.\d+\.\d+)|--version (\d+\.\d+\.\d+) .*oci://ghcr\.io/jacaudi/charts/tricorder`),
 	}
 	filePinREs = map[string]*regexp.Regexp{
-		"docs/examples/custom-gcl.yml": regexp.MustCompile(`^ +version: v\d+\.\d+\.\d+`),
-		"docs/examples/flux.yaml":      regexp.MustCompile(`^ +tag: "?\d+\.\d+\.\d+"?`),
+		"docs/examples/custom-gcl.yml": regexp.MustCompile(`^ +version: v(\d+\.\d+\.\d+)`),
+		"docs/examples/flux.yaml":      regexp.MustCompile(`^ +tag: "?(\d+\.\d+\.\d+)"?`),
 	}
+	firstSemverRE = regexp.MustCompile(`\d+\.\d+\.\d+`)
 )
 
 // tricorderPins returns how many lines of text, the file at path, hold a tricorder
 // pin, and the 1-based numbers of those release-please's generic updater would not
-// rewrite: no inline x-release-please-version marker and outside every
-// x-release-please-start-version block (its end line counts as inside).
-func tricorderPins(path, text string) (pins int, unmarked []int) {
+// rewrite correctly: no inline x-release-please-version marker and outside every
+// x-release-please-start-version block (its end line counts as inside), or marked
+// with another semver before the pin, since the updater rewrites only a line's first.
+func tricorderPins(path, text string) (pins int, bad []int) {
 	inBlock := false
 	for i, line := range strings.Split(text, "\n") {
 		if strings.Contains(line, "x-release-please-start-version") {
@@ -215,16 +217,29 @@ func tricorderPins(path, text string) (pins int, unmarked []int) {
 		if strings.Contains(line, "x-release-please-end") {
 			inBlock = false
 		}
-		own := filePinREs[path]
-		if !slices.ContainsFunc(tricorderPinREs, func(re *regexp.Regexp) bool { return re.MatchString(line) }) && (own == nil || !own.MatchString(line)) {
+		res := tricorderPinREs
+		if own, ok := filePinREs[path]; ok {
+			res = append(slices.Clip(res), own)
+		}
+		var starts []int // where each pin's X.Y.Z starts
+		for _, re := range res {
+			if m := re.FindStringSubmatchIndex(line); m != nil {
+				for g := 2; g < len(m); g += 2 {
+					if m[g] >= 0 {
+						starts = append(starts, m[g])
+					}
+				}
+			}
+		}
+		if starts == nil {
 			continue
 		}
 		pins++
-		if !updated {
-			unmarked = append(unmarked, i+1)
+		if !updated || !slices.Contains(starts, firstSemverRE.FindStringIndex(line)[0]) {
+			bad = append(bad, i+1)
 		}
 	}
-	return pins, unmarked
+	return pins, bad
 }
 
 // TestTricorderPinsAnnotated holds the release-please contract for every page and
@@ -233,10 +248,10 @@ func tricorderPins(path, text string) (pins int, unmarked []int) {
 // tricorderPins; the repo subtest applies it.
 func TestTricorderPinsAnnotated(t *testing.T) {
 	tests := []struct {
-		name         string
-		path, text   string
-		wantPins     int
-		wantUnmarked []int
+		name       string
+		path, text string
+		wantPins   int
+		wantBad    []int
 	}{
 		{"no-pin", "README.md", "golangci-lint v2.14.0\nactions/checkout@v7.0.1\n", 0, nil},
 		{"inline-marker", "README.md", "go run github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0 module # x-release-please-version\n", 1, nil},
@@ -249,12 +264,16 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 		{"marked-flux-tag", "docs/examples/flux.yaml", "  ref:\n    tag: \"0.7.0\" # x-release-please-version\n", 1, nil},
 		{"unmarked-flux-tag", "docs/examples/flux.yaml", "  ref:\n    tag: 0.7.0\n", 1, []int{2}},
 		{"flux-tag-elsewhere", "docs/examples/helm-values.yaml", "  tag: 0.7.0\n", 0, nil},
+		{"semver-before-the-pin-in-a-block", "docs/deployment.md", "<!-- x-release-please-start-version -->\ndocker run -e TRICORDER_MCP_ADDR=0.0.0.0:8080 ghcr.io/jacaudi/tricorder:v0.7.0 mcp\n<!-- x-release-please-end -->\n", 1, []int{2}},
+		{"semver-before-the-pin-marked", "docs/deployment.md", "x 1.2.3 github.com/jacaudi/tricorder@v0.7.0 # x-release-please-version\n", 1, []int{1}},
+		{"chart-flag-before-the-url", "docs/deployment.md", "helm install t --version 0.7.0 oci://ghcr.io/jacaudi/charts/tricorder\n", 1, []int{1}},
+		{"chart-flag-before-the-url-marked", "docs/deployment.md", "helm install t --version 0.7.0 oci://ghcr.io/jacaudi/charts/tricorder # x-release-please-version\n", 1, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pins, unmarked := tricorderPins(tt.path, tt.text)
-			if pins != tt.wantPins || !slices.Equal(unmarked, tt.wantUnmarked) {
-				t.Errorf("tricorderPins = %d, %v, want %d, %v", pins, unmarked, tt.wantPins, tt.wantUnmarked)
+			pins, bad := tricorderPins(tt.path, tt.text)
+			if pins != tt.wantPins || !slices.Equal(bad, tt.wantBad) {
+				t.Errorf("tricorderPins = %d, %v, want %d, %v", pins, bad, tt.wantPins, tt.wantBad)
 			}
 		})
 	}
@@ -269,9 +288,9 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 			paths = append(paths, "docs/examples/"+e.Name())
 		}
 		for _, path := range paths {
-			pins, unmarked := tricorderPins(path, readFile(t, path))
-			for _, line := range unmarked {
-				t.Errorf("%s:%d: tricorder pin carries no release-please marker", path, line)
+			pins, bad := tricorderPins(path, readFile(t, path))
+			for _, line := range bad {
+				t.Errorf("%s:%d: tricorder pin carries no release-please marker, or another semver precedes it on its marked line", path, line)
 			}
 			if pins > 0 && !slices.Contains(extraFiles, extraFile{"generic", path}) {
 				t.Errorf(".github/release-please-config.json extra-files lacks %s, which holds %d tricorder pins", path, pins)

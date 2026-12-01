@@ -326,7 +326,7 @@ func TestExampleConfigLoads(t *testing.T) {
 	if err := mcp.MCP.validate(); err != nil {
 		t.Error(err)
 	}
-	if want := (mcpConfig{Addr: "127.0.0.1:8787", Drain: 5 * time.Second}); mcp.MCP != want {
+	if want := (mcpConfig{Drain: 5 * time.Second}); mcp.MCP != want {
 		t.Errorf("mcp = %+v, want %+v", mcp.MCP, want)
 	}
 	module, err := loadConfig[moduleSection](moduleFlags(t))

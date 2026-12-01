@@ -15,7 +15,7 @@ module:
 mcp:
   # Unset: stdio. A bare port or :port listens on 127.0.0.1; host:port on that host.
   # The listener is plaintext with no authentication.
-  addr: "127.0.0.1:8787"
+  # addr: "127.0.0.1:8787"  # set to serve HTTP; unset = stdio
   # How long /readyz answers 503 after the first signal before the server stops.
   # Give it a unit: a bare number is nanoseconds.
   drain: 5s

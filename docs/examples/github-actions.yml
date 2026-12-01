@@ -14,7 +14,10 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    # A pull request from a fork gets a read-only token, without security-events: write,
+    # so its upload fails.
     permissions:
+      actions: read # upload-sarif reads the workflow run in a private repository
       contents: read
       security-events: write # upload-sarif
     steps:

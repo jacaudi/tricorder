@@ -1,9 +1,11 @@
 # Values for the tricorder chart (chart/values.yaml lists every key):
 #   helm install tricorder oci://ghcr.io/jacaudi/charts/tricorder --version <release> -f helm-values.yaml
 # The server speaks plaintext HTTP with no authentication: terminate TLS and
-# authenticate at the ingress.
-controller:
-  replicas: 2
+# authenticate at the ingress or gateway.
+image:
+  repository: ghcr.io/jacaudi/tricorder
+  # Empty: v<appVersion>, the chart's release.
+  tag: ""
 
 env:
   # How long /readyz answers 503 before the server stops; keep it below
@@ -19,17 +21,28 @@ resources:
   limits:
     memory: 64Mi
 
-ingress:
-  enabled: true
-  className: nginx
-  annotations: {}
-  # Add your controller's authentication annotations here.
-  hosts:
-    - host: tricorder.example.com
-      paths:
-        - path: /
-          pathType: Prefix
-  tls:
-    - secretName: tricorder-tls
-      hosts:
-        - tricorder.example.com
+# Expose it with an Ingress: uncomment and add your controller's authentication
+# annotations.
+# ingress:
+#   enabled: true
+#   className: nginx
+#   annotations: {}
+#   hosts:
+#     - host: tricorder.example.com
+#       paths:
+#         - path: /
+#           pathType: Prefix
+#   tls:
+#     - secretName: tricorder-tls
+#       hosts:
+#         - tricorder.example.com
+
+# Or with a Gateway API HTTPRoute: uncomment and name your Gateway.
+# route:
+#   enabled: true
+#   parentRefs:
+#     - name: gateway
+#       namespace: gateway-system
+#       sectionName: https
+#   hostnames:
+#     - tricorder.example.com
