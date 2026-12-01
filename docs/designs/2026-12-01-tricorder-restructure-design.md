@@ -90,6 +90,8 @@ tricorder module [flags]      was tricorder-module   --tags --disable --format -
 tricorder version [--json]    one version command
 ```
 
+Superseded by §0 (D2): there is no `--config` flag; the config file is searched in the working directory.
+
 - Files: `cmd/tricorder/{doc.go, main.go, config.go, mcp.go, serve.go, module.go, version.go}` with
   tests; each command from a `newXxxCmd()`, no `init()`, no package-level command variables
   (go-standards §6, `cobravar`). `cmd/tricorder-mcp` and `cmd/tricorder-module` are deleted.

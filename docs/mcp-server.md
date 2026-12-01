@@ -75,13 +75,17 @@ digests like any other file: `.sh` as `text/x-shellscript`, `.ps1` and `VERSION`
 only with the user's approval (the extension's security rules).
 
 The Go SDK's dependencies are in this module's `go.mod`, which the golangci-lint plugin build also
-reads. That is safe while none of them is newer than golangci-lint's own: `TestGoModPins` holds
-every require, and the `go` directive, to the real `go.mod` of the pinned golangci-lint release, committed as
+reads, and a plugin's dependency versions override the host binary's. The rule is therefore that no
+require is newer than golangci-lint's own: `TestGoModPins` holds every require, and the `go`
+directive, to the real `go.mod` of the pinned golangci-lint release, committed as
 `internal/repo/testdata/golangci-lint-<version>.go.mod` (the name is built from the version constant in
-`internal/repo/pins_test.go`, so a bump that forgets the file fails). A module that file lacks is exempt, and the modules in
-`hostOverrides` (Viper v1.21.0 and the cast and gotenv versions it needs, for the config file) may
-pass golangci-lint's version at exactly the version named there.
-How to refresh it on a golangci-lint bump is in [`docs/roadmap.md`](roadmap.md), "Bumping golangci-lint". The reasons and the decisions are in
-`docs/designs/2026-11-10-tricorder-mcp-design.md`.
+`internal/repo/pins_test.go`, so a bump that forgets the file fails). A module that file lacks is exempt.
+There is one allowed exception (owner ruling 2026-12-01): Viper, spf13/cast and subosito/gotenv,
+which the config file needs, at exactly the versions in `hostOverrides` in `internal/repo/pins_test.go`.
+Its effect on consumers' custom-gcl was measured, with no change in findings, linters or config
+verification. How to refresh the pins on a golangci-lint bump is in [`docs/roadmap.md`](roadmap.md),
+"Bumping golangci-lint". The reasons and the decisions are in
+`docs/designs/2026-11-10-tricorder-mcp-design.md` and
+[`designs/2026-12-01-tricorder-restructure-design.md`](designs/2026-12-01-tricorder-restructure-design.md).
 
 [← Back to README](../README.md)

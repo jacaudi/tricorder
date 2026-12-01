@@ -480,7 +480,8 @@ ruled by jacaudi; one line each, with the reason.
   `go:generate` step), then `go generate ./...`, then the `-update` command.
 - **tricorder mcp:** `cmd/tricorder` is in the main module, so `task ci` covers it. Bump
   `github.com/modelcontextprotocol/go-sdk` deliberately: re-run the Inspector check in
-  `docs/mcp-server.md`, and `TestGoModPins` must stay green (no require newer than golangci-lint's).
+  `docs/mcp-server.md`, and `TestGoModPins` must stay green: no require newer than golangci-lint's,
+  except the modules in `hostOverrides` (`internal/repo/pins_test.go`) at exactly their version.
 - **Releasing (jacaudi 2026-11-29, #31):** releases come from release-please PRs, never a hand-cut
   tag. On each push to `main`, `.github/workflows/release.yml` opens or updates a release PR from the
   Conventional Commits since the last release; nothing is tagged until that PR is merged. Merging it
@@ -501,7 +502,10 @@ ruled by jacaudi; one line each, with the reason.
   golangci-lint's own `go.mod` at `internal/repo/testdata/golangci-lint-<version>.go.mod` together. Fetch
   the copy with `gh api -H 'Accept: application/vnd.github.raw' 'repos/golangci/golangci-lint/contents/go.mod?ref=<version>' > internal/repo/testdata/golangci-lint-<version>.go.mod`
   and delete the old one; `TestGoModPins` derives its limits from it, so it fails on a missing file or on
-  any require newer than the new release's. Then re-run the modernize-overlap
+  any require newer than the new release's, except the modules in `hostOverrides`
+  (`internal/repo/pins_test.go`) at exactly their version. Drop any override golangci-lint now meets
+  (`TestGoModPins` does not flag it), and re-measure the consumer effect of the overrides left as
+  `docs/designs/2026-12-01-tricorder-restructure-design.md` describes. Then re-run the modernize-overlap
   check (Phase 4, D150) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Write the analyzer's
   `Doc` as a one-sentence title, a blank line and the detail (clauses, exemptions, known false
