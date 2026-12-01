@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -382,15 +383,11 @@ type relativeLink struct {
 // file: not a URL, not an anchor of text itself.
 func relativeLinks(text string) []relativeLink {
 	var links []relativeLink
-	n := 0
-	for line, fenced := range markdownLines(text) {
-		n++
-		if fenced {
-			continue
-		}
-		for _, m := range sectionLink.FindAllStringSubmatch(codeSpan.ReplaceAllString(line, ""), -1) {
-			if m[1] != "" && !urlScheme.MatchString(m[1]) {
-				links = append(links, relativeLink{n, m[0], m[1]})
+	for first, block := range inlineBlocks(text) {
+		block = stripCodeSpans(block)
+		for _, m := range sectionLink.FindAllStringSubmatchIndex(block, -1) {
+			if target := block[m[2]:m[3]]; target != "" && !urlScheme.MatchString(target) {
+				links = append(links, relativeLink{first + strings.Count(block[:m[0]], "\n"), block[m[0]:m[1]], target})
 			}
 		}
 	}
@@ -434,6 +431,17 @@ func TestRelativeLinks(t *testing.T) {
 			{15, "](after.md)", "after.md"},
 		}},
 		{"tilde-fence", "~~~\n[x](gone.md)\n~~~\n[y](y.md)\n", []relativeLink{{4, "](y.md)", "y.md"}}},
+		{"span-across-lines", "Call `m[k](arg) and\nmore` now; [a](a.md).\n", []relativeLink{{2, "](a.md)", "a.md"}}},
+		{"mismatched-runs", "Quote `` ` `` then [gone](gone.md) and `x`.\n", []relativeLink{{1, "](gone.md)", "gone.md"}}},
+		{"table-rows", "| a ` b |\n| [d](d.md) | e` |\n", []relativeLink{{2, "](d.md)", "d.md"}}}, // guard: passes before the change
+		{"list-items", "- a ` b\n- [d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md"}}},       // guard: passes before the change
+		{"blank-line", "a ` b\n\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},         // guard: passes before the change
+		{"heading", "## a ` b\n[d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md"}}},           // guard: passes before the change
+		{"thematic-break", "a ` b\n---\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},
+		{"setext-underline", "a ` b\n===\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},
+		{"star-break", "a ` b\n* * *\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},           // guard: passes before the change
+		{"heading-after-paragraph", "a ` b\n## [d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md"}}},  // guard: passes before the change
+		{"table-after-paragraph", "a ` b\n| [d](d.md) | e` |\n", []relativeLink{{2, "](d.md)", "d.md"}}}, // guard: passes before the change
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -449,6 +457,9 @@ func TestLinkPath(t *testing.T) {
 		{"docs/designs", "/RULES.md", "RULES.md"},
 		{"docs/designs", "../roadmap.md", "docs/roadmap.md"},
 		{"docs", "designs/", "docs/designs"},
+		{"docs", "a%20b.md", "docs/a b.md"},
+		{".", "RULES.md?plain=1", "RULES.md"},
+		{"docs", "100%.md", "docs/100%.md"}, // guard: a target that does not unescape stays as written
 	}
 	for _, tt := range tests {
 		if got := linkPath(tt.dir, tt.target); got != tt.want {
@@ -491,8 +502,13 @@ func TestMarkdownLinksResolve(t *testing.T) {
 
 // linkPath returns the slash-separated path from the repository root that target,
 // a link in a file resolved from directory dir, names: a target starting with / is
-// from the root.
+// from the root. The target is cut at its first ?, as GitHub drops a query, and
+// %XX-unescaped; a target that does not unescape, as in 100%.md, is kept as written.
 func linkPath(dir, target string) string {
+	target, _, _ = strings.Cut(target, "?")
+	if unescaped, err := url.PathUnescape(target); err == nil {
+		target = unescaped
+	}
 	if rooted, ok := strings.CutPrefix(target, "/"); ok {
 		dir, target = ".", rooted
 	}
