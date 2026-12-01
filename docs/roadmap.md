@@ -485,7 +485,7 @@ ruled by jacaudi; one line each, with the reason.
   tag. On each push to `main`, `.github/workflows/release.yml` opens or updates a release PR from the
   Conventional Commits since the last release; nothing is tagged until that PR is merged. Merging it
   creates the tag and GitHub release through the API, so release tags are unsigned (accepted). The
-  PR writes `CHANGELOG.md`, `.release-please-manifest.json` and the plugin `version:` in
+  PR writes `CHANGELOG.md`, `.github/.release-please-manifest.json` and the plugin `version:` in
   `config/custom-gcl.yml`, the line marked `x-release-please-version` (the generic updater;
   `TestConsumerPluginPinAnnotated` keeps the marker on that line alone), README.md's pins, each
   in an `x-release-please-start-version` block or behind an inline marker (`TestReadmePinsAnnotated`
