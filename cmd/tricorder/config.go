@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,11 +40,24 @@ type moduleConfig struct {
 	Format  string   `mapstructure:"format"`
 }
 
+// mcpSection and moduleSection are what mcp and module each decode: their own
+// section of the config and nothing else.
+type (
+	mcpSection struct {
+		MCP mcpConfig `mapstructure:"mcp"`
+	}
+	moduleSection struct {
+		Module moduleConfig `mapstructure:"module"`
+	}
+)
+
 // loadConfig resolves T, one command's section of the config, by go-standards
 // §10.3: flags, then TRICORDER_* variables, then a file named config in the working
 // directory, then the defaults. Only T's keys are decoded, so a bad value in another
-// command's section cannot stop this one. A config file that cannot be read or
-// parsed is a plain error; a value that does not decode is a usageError.
+// command's section cannot stop this one. A config.* file of a format Viper has no
+// decoder for is not tricorder's and counts as none. A config file that cannot be
+// read or parsed is a plain error; a value that does not decode is a usageError
+// naming the file it came from.
 func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	var cfg T
 	// ExperimentalBindStruct makes Unmarshal read every struct key from the environment,
@@ -55,10 +69,11 @@ func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	v.SetDefault("module.format", modcheck.FormatText)
 	v.SetConfigName("config")
 	v.AddConfigPath(".")
-	if err := v.ReadInConfig(); err != nil {
-		if _, notFound := errors.AsType[viper.ConfigFileNotFoundError](err); !notFound {
-			return cfg, fmt.Errorf("read config %s: %w", v.ConfigFileUsed(), err)
-		}
+	file := ""
+	if err := v.ReadInConfig(); err == nil {
+		file = v.ConfigFileUsed()
+	} else if _, notFound := errors.AsType[viper.ConfigFileNotFoundError](err); !notFound && decodable(v.ConfigFileUsed()) {
+		return cfg, fmt.Errorf("read config %s: %w", v.ConfigFileUsed(), err)
 	}
 	for key, flag := range map[string]string{"module.tags": "tags", "module.disable": "disable", "module.format": "format"} {
 		if f := flags.Lookup(flag); f != nil {
@@ -73,9 +88,18 @@ func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 		mapstructure.StringToSliceHookFunc(","), // DecodeHook replaces Viper's defaults; keep TRICORDER_MODULE_TAGS=a,b → [a b]
 	))
 	if err := v.Unmarshal(&cfg, hook); err != nil {
+		if file != "" {
+			return cfg, usageError{fmt.Errorf("%s: decode config: %w", file, err)}
+		}
 		return cfg, usageError{fmt.Errorf("decode config: %w", err)}
 	}
 	return cfg, nil
+}
+
+// decodable reports whether Viper 1.21 has a decoder for file's extension. Its
+// search also finds config.ini, config.hcl and the like, which it cannot decode.
+func decodable(file string) bool {
+	return slices.Contains([]string{"yaml", "yml", "json", "toml", "env", "dotenv"}, strings.TrimPrefix(filepath.Ext(file), "."))
 }
 
 // validate reports the problem of the mcp section, which has one setting.

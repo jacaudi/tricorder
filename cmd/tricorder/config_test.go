@@ -85,16 +85,6 @@ func FuzzParseAddr(f *testing.F) {
 	})
 }
 
-// The one section each command decodes, as mcp and module declare it.
-type (
-	mcpSection struct {
-		MCP mcpConfig `mapstructure:"mcp"`
-	}
-	moduleSection struct {
-		Module moduleConfig `mapstructure:"module"`
-	}
-)
-
 // writeConfig writes config.yaml into dir, the working directory isolateConfig made.
 func writeConfig(t *testing.T, dir, text string) {
 	t.Helper()
@@ -203,6 +193,44 @@ func TestConfigDecodeFailureIsUsageError(t *testing.T) {
 	_, err := loadConfig[moduleSection](moduleFlags(t))
 	if got := exitCode(err); got != 2 {
 		t.Errorf("exitCode = %d (error %v), want 2", got, err)
+	}
+	if want := filepath.Join(dir, "config.yaml") + ": decode config: "; err == nil || !strings.HasPrefix(err.Error(), want) { //nolint:tricorder // errstrcmp: the message must name the file to fix
+		t.Errorf("error = %v, want one starting %q", err, want)
+	}
+}
+
+// TestConfigUndecodableFileIsIgnored: a config.* file Viper finds but has no decoder
+// for is not tricorder's config; the load goes on as with no file, and a decodable
+// file next to it is still read.
+func TestConfigUndecodableFileIsIgnored(t *testing.T) {
+	tests := []struct {
+		name   string
+		files  []string
+		format string // want module.format
+	}{
+		{"ini", []string{"config.ini"}, "text"},
+		{"properties", []string{"config.properties"}, "text"},
+		{"hcl", []string{"config.hcl"}, "text"},
+		{"tfvars", []string{"config.tfvars"}, "text"},
+		{"yaml-beside-ini", []string{"config.ini", "config.yaml"}, "sarif"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := isolateConfig(t)
+			t.Setenv("TRICORDER_MODULE_TAGS", "a")
+			for _, name := range tt.files {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte("module: {format: sarif}\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cfg, err := loadConfig[moduleSection](moduleFlags(t))
+			if err != nil {
+				t.Fatalf("loadConfig = %v, want the file ignored", err)
+			}
+			if cfg.Module.Format != tt.format || !slices.Equal(cfg.Module.Tags, []string{"a"}) {
+				t.Errorf("module = %+v, want format %s and the env's tags [a]", cfg.Module, tt.format)
+			}
+		})
 	}
 }
 

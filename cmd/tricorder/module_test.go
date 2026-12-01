@@ -379,3 +379,11 @@ func TestModuleJSONFallbackFromFlags(t *testing.T) {
 	writeConfig(t, isolateConfig(t), "module: [\n")
 	failure(t, execIn(t, "module", "--json"), 1, true, `.*config\.yaml.*`)
 }
+
+// TestModuleJSONModeValidationError: a format of json from the environment puts a
+// validation failure on stdout as JSON, exit 2.
+func TestModuleJSONModeValidationError(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TRICORDER_MODULE_FORMAT", "json")
+	failure(t, execIn(t, "module", "--disable", "nosuchrule"), 2, true, `unknown rule "nosuchrule" in --disable; valid rules: .*`)
+}

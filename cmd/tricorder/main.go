@@ -67,10 +67,11 @@ func exitCode(err error) int {
 
 // reportError prints err once (go-standards §6.3). It prints nothing for
 // errFindings: the findings already are the report. An httpError is an Error
-// event on stdout, the event stream of the server over HTTP. Otherwise err is
-// {"message": "<error>"} on stdout when the command that ran is in JSON mode (its
-// config resolved to JSON, or, when it did not resolve, its --json or --format json
-// flag), and "tricorder: <error>" on stderr. A flag error pflag raises before it
+// event on stdout, the event stream of the server over HTTP. A jsonModeError, a
+// failure after the config resolved to JSON, is {"message": "<error>"} on stdout.
+// Any other error (the config did not resolve, or validation failed before the
+// format was known) is that JSON too when the command's --json or --format json
+// flag asks for it, and "tricorder: <error>" on stderr otherwise. A flag error pflag raises before it
 // reaches --json is printed as text: --json was not parsed yet. It returns a
 // failed write.
 func reportError(ctx context.Context, ran *cobra.Command, err error) error {
@@ -116,8 +117,9 @@ func newRootCmd() *cobra.Command {
 		Long: `tricorder checks a Go module against tricorder's module-wide rules (tricorder
 module), serves tricorder's Agent Skills over MCP (tricorder mcp) and prints its
 version (tricorder version). Settings come from flags, then TRICORDER_*
-environment variables, then a file named config (config.yaml, config.json,
-config.toml, …) in the working directory, then the defaults.`,
+environment variables, then a config file in the working directory (config.yaml,
+config.yml, config.json, config.toml, config.env or config.dotenv; other config.*
+files are ignored), then the defaults.`,
 		Example: `  tricorder module --tags integration,e2e
   tricorder mcp
   tricorder version --json`,

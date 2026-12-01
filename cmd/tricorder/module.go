@@ -36,9 +36,7 @@ usage error.
   tricorder module --disable geninst`,
 		Args: noArgs,
 		PreRunE: func(cmd *cobra.Command, _ []string) error {
-			loaded, err := loadConfig[struct {
-				Module moduleConfig `mapstructure:"module"`
-			}](cmd.Flags())
+			loaded, err := loadConfig[moduleSection](cmd.Flags())
 			if err != nil {
 				return err
 			}

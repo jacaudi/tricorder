@@ -21,9 +21,7 @@ it is exposed. SIGINT or SIGTERM stops the server after in-flight requests finis
   TRICORDER_MCP_ADDR=127.0.0.1:8080 tricorder mcp`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig[struct {
-				MCP mcpConfig `mapstructure:"mcp"`
-			}](cmd.Flags())
+			cfg, err := loadConfig[mcpSection](cmd.Flags())
 			if err != nil {
 				return err
 			}
