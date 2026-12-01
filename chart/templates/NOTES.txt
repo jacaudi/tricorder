@@ -1,0 +1,11 @@
+tricorder has been deployed.
+
+The MCP endpoint (Streamable HTTP) is:
+  http://{{ include "bjw-s.common.lib.chart.names.fullname" . }}:{{ .Values.service.port }}/mcp
+
+Reach it from your machine:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "bjw-s.common.lib.chart.names.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+then point your MCP client at http://127.0.0.1:{{ .Values.service.port }}/mcp
+
+WARNING: the server speaks plaintext HTTP and has no authentication. Terminate TLS
+and authenticate at the ingress or gateway before exposing it.

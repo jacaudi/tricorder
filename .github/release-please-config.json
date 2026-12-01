@@ -24,7 +24,8 @@
         { "type": "generic", "path": "config/custom-gcl.yml" },
         { "type": "generic", "path": "README.md" },
         { "type": "generic", "path": "internal/skills/tricorder-lint/SKILL.md" },
-        { "type": "generic", "path": "internal/skills/go-standards/SKILL.md" }
+        { "type": "generic", "path": "internal/skills/go-standards/SKILL.md" },
+        { "type": "generic", "path": "chart/Chart.yaml" }
       ],
       "include-v-in-tag": true
     }
