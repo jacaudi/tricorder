@@ -13,8 +13,9 @@ source, and [`tricorder-mcp`](mcp-server.md) is the only thing that serves it.
 | [`go-standards`](../internal/skills/go-standards/SKILL.md) | An index of go-standards §1–§17, plus the lines that supersede conflicting samber/cc-skills-golang skills; `references/` holds the standards and their two companions |
 | [`use-modern-go`](../internal/skills/use-modern-go/SKILL.md) | JetBrains' Modern Go Guidelines skill, unmodified, with its `scripts/` wrapper; `references/` holds `guidelines.md`, the index of every guideline with the Go version it applies from, and one file per guideline |
 
-The files under `internal/skills/{tricorder-lint,go-standards}/references/` are byte-for-byte copies
-of `RULES.md` and `docs/standards/*.md`. Edit the source, then run
+The files under `internal/skills/{tricorder-lint,go-standards}/references/` are copies of `RULES.md`
+and `docs/standards/*.md` without a page's trailing `[← Back to README]` line, which would point
+outside an installed skill. Edit the source, then run
 `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies;
 `TestSkillReferencesAreCurrent` fails while they differ.
 

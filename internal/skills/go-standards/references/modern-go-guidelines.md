@@ -70,7 +70,7 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
 ```
 <!-- END GENERATED -->
 
-## Local deltas
+## Local Deltas
 
 - **`b.Loop()` (Go 1.24).** Prefer it for benchmark loops. tricorder's `benchloop` reports a
   `b.N` loop with **no auto-fix** (design D7). Do not convert a loop that calls `b.StopTimer`,

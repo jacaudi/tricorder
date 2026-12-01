@@ -14,7 +14,7 @@ The audience is human engineers and AI agents working together. Standards optimi
 
 These preferences apply to greenfield work:
 
-### Standard (base — applies to all project types)
+### Standard (Base — Applies to All Project Types)
 
 | Concern | Standard | Notes |
 |---------|----------|-------|
@@ -109,7 +109,7 @@ All projects follow a consistent top-level layout. Variations are allowed but mu
 
 ## 4. Types & Constants
 
-### 4.1 Strong typing over strings
+### 4.1 Strong Typing Over Strings
 
 Wrap string constants in named types so the compiler catches misuse.
 
@@ -128,7 +128,7 @@ func Deploy(env Environment) error { ... }
 func Deploy(env string) error { ... }  // anyone can pass "porduction"
 ```
 
-### 4.2 Iota enums
+### 4.2 Iota Enums
 
 Use `iota` with a named `int` type when values are opaque identifiers with no meaningful string representation at the declaration site. See [Appendix A](#appendix-a-iota-enum-reference) for the full reference implementation.
 
@@ -157,7 +157,7 @@ func (s *LifecycleStatus) UnmarshalText(text []byte) error { ... }
 - Group related constants in a single `const ( ... )` block with the type declared on the first entry.
 - Computed units are not sequential enums; write them without a bare `iota` line so `iotamixing` accepts them: `KB ByteSize = 1 << (10 * (iota + 1))`.
 
-### 4.3 String enums
+### 4.3 String Enums
 
 Use a named `string` type (§4.1) when the underlying value is meaningful and stable (API identifiers, config keys, wire-format values). String enums marshal correctly by default in every encoding — do not add `MarshalText` or `MarshalJSON`. Add `UnmarshalText` only when decoding must reject unknown values.
 
@@ -186,7 +186,7 @@ return fmt.Errorf("invalid input")
 return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d chars", name, len(name))
 ```
 
-### 4.5 Panics and recover
+### 4.5 Panics and Recover
 
 - **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization, in `main`, or in tests (tricorder `mustcall`). Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
 - **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind. Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic. In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
@@ -201,7 +201,7 @@ return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d 
 
 Three patterns are blessed. Pick based on the use case.
 
-### 5.1 Functional options (for configurable services)
+### 5.1 Functional Options (for Configurable Services)
 
 Use when a struct has many optional fields and you want a minimal default constructor. See [Appendix C](#appendix-c-functional-options) for the full reference implementation.
 
@@ -231,7 +231,7 @@ func NewScheduler(opts ...SchedulerOption) *Scheduler {
 - Options take values, not pointers to any non-struct type; a pointer to a struct (a shared dependency such as `*Queue` or `*sql.DB`) is fine (tricorder `optionstyle`).
 - Every option takes a value — `WithFailFast(bool)`, not a presence-only `FailFast()` — so callers can pass a configured value straight through (tricorder `optionstyle`).
 
-### 5.2 Fluent builder (for resource graphs / declarative trees)
+### 5.2 Fluent Builder (for Resource Graphs / Declarative Trees)
 
 Use when constructing a tree-shaped value that reads naturally as a chain. See [Appendix D](#appendix-d-fluent-builder) for the reference implementation.
 
@@ -253,7 +253,7 @@ if err != nil {
 - Method chains end at the same indent level. If a chain exceeds ~6 calls, split into multiple statements.
 - Defaults are applied at `New*` time; `Build()` only finalizes.
 
-### 5.3 Composable builders (for tree-shaped configs with progressive disclosure)
+### 5.3 Composable Builders (for Tree-Shaped Configs with Progressive Disclosure)
 
 Use when a config has independently-configurable sub-structures (subnet groups, node groups, pipeline stages) that compose into a parent. Sub-builders own their own concerns; the parent just assembles them. See [Appendix E](#appendix-e-composable-builder) for full examples.
 
@@ -289,7 +289,7 @@ _, err := eks.NewCluster("my-cluster").
 4. **Explicit over magical.** `.InAZs("a", "b")` over auto-detection. Named constants over raw strings. If a reader can't tell what a line does without checking the implementation, it's too magical.
 5. **Adding features doesn't change existing lines.** New capability = new line appended, not existing lines modified. This is what makes configs reviewable in PRs.
 
-### 5.4 What to avoid
+### 5.4 What to Avoid
 
 - **No reflection-driven config injection** for public APIs. The compiler should know the field exists.
 - **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly.
@@ -314,7 +314,7 @@ All CLIs use [Cobra](https://github.com/spf13/cobra). Conventions:
 - **`main.go` is wiring only**: parse config, build the logger, construct dependencies, run, translate the top-level error into an exit code. Business logic lives in `internal/`.
 - **Subcommands, reconcilers and code generators are idempotent**: running one twice with the same input leaves the same state, with no accumulating side effects.
 
-### 6.1 JSON output mode
+### 6.1 JSON Output Mode
 
 Every command that produces structured output supports `--json`:
 
@@ -331,7 +331,7 @@ if jsonOutput {
 - JSON shapes are versioned implicitly via SemVer of the binary. Breaking changes to JSON output are breaking changes to the API.
 - JSON output includes a top-level `message` field where helpful, so agents get both structured data and human-readable context.
 
-### 6.2 Help text
+### 6.2 Help Text
 
 - `Short` is one line, sentence case, no trailing period. Shown in command lists.
 - `Long` is a full paragraph, includes 1–2 example invocations.
@@ -348,7 +348,7 @@ tricorder `cobrahelp` checks the `Short` form, and that every runnable command s
 }
 ```
 
-### 6.3 Errors and exit codes
+### 6.3 Errors and Exit Codes
 
 - The root command sets `SilenceUsage: true`: a runtime error is not a usage error (tricorder `cobraout`).
 - With `--json`, also set `SilenceErrors: true` and have `main` print the error exactly once, as JSON, so agents get one machine-readable failure.
@@ -388,19 +388,19 @@ Test-driven design is **mandatory**. The cycle is: write the test, watch it fail
 - Use `t.TempDir()` for filesystem fixtures. Never write to the repo working directory from tests (tricorder `testrelpath` flags writes to literal relative paths; `testdata/` is exempt for golden updates).
 - Golden files live in `testdata/` and are updated via a `-update` flag on the test binary.
 
-### 8.2 Assertion library
+### 8.2 Assertion Library
 
 `github.com/stretchr/testify` is permitted but not required. Within a single package, be consistent. Do not mix testify and stdlib assertions in the same test file (tricorder `testifymix`). Never use a parent test's `assert.New(t)` / `require.New(t)` inside a `t.Run` closure: failures are reported against the parent, or stop the parent, instead of the subtest (tricorder `assertreuse`).
 
 Assert on the value, not on a bool built from it, so the failure shows what the code produced: `Equal`/`Contains` over `True(a == b)`. With `matryer/is`, `is.True` is for a named bool only (tricorder `boolassert`).
 
-### 8.3 Examples are tested
+### 8.3 Examples Are Tested
 
 Every example is compiled by CI: `ExampleXxx` functions run with `go test`, and `examples/<name>/` programs live inside the main module, so `go build ./...` and `task ci` cover them (the lint baseline does not exclude `examples/`).
 
 A broken example is a broken release.
 
-### 8.4 Test doubles
+### 8.4 Test Doubles
 
 Test through the real implementation first: real types, in-memory backends, `httptest`. When a double is needed, prefer a hand-written fake against an interface the consumer defines (§12) over a mock-generation library: it is easier to read, debug and maintain than generated expectations. A fake shared across packages lives in a `<pkg>test` package, never exported from production code (tricorder `testdouble`; Google best practices: test doubles).
 
@@ -489,7 +489,7 @@ func twinDiff(t *testing.T, a, b string, r *strings.Replacer) string {
 
 ---
 
-### 8.6 Leak detection and fuzzing
+### 8.6 Leak Detection and Fuzzing
 
 - **Goroutine leaks.** In packages that start goroutines, tests that exercise them end with `defer goleak.VerifyNone(t)`, or the package's `TestMain` calls `goleak.VerifyTestMain(m)` (`go.uber.org/goleak`). A leak is a failing test, not a warning. Not statically checkable (goleak often lives in an external `_test` package), so reviewers check it.
 - **Timers, deadlines and goroutines.** Test them inside `synctest.Test(t, func(t *testing.T) { … })` (`testing/synctest`, Go 1.25). Inside the bubble, time is fake and moves only when every goroutine in it is blocked, and `synctest.Wait()` waits for them to settle, so the test needs no `time.Sleep` and does not flake.
@@ -504,7 +504,7 @@ func twinDiff(t *testing.T, a, b string, r *strings.Replacer) string {
 - Pre-releases use `-rc.N` / `-beta.N` suffixes: `v1.2.0-rc.1`.
 - A tag is a release. Once pushed, never re-tag.
 
-### 9.2 Version injection
+### 9.2 Version Injection
 
 Every binary embeds version info via `-ldflags`. See [Appendix G](#appendix-g-version-injection-taskfile) for the reference taskfile.
 
@@ -559,7 +559,7 @@ CGO is permitted only when there is no pure-Go alternative for a hard requiremen
 
 **Containers:** services set `GOMEMLIMIT` (about 85% of the container memory limit) so the GC reclaims before the cgroup OOM-kills the process. `GOMAXPROCS` needs nothing: it respects cgroup CPU limits since Go 1.25.
 
-### 9.4 Cross-compilation
+### 9.4 Cross-Compilation
 
 All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64` without code changes. If a feature breaks cross-compilation, gate it with build tags.
 
@@ -576,9 +576,9 @@ All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwi
 
 `golang.org/x/*` packages (`x/sync`, `x/text`, `x/crypto`, etc.) are treated as near-stdlib. They do not require the same justification bar as third-party dependencies, but should still be imported intentionally — not speculatively.
 
-Subsections: [10.1 Allowed libraries](#101-allowed-libraries), [10.2 Banned libraries](#102-banned-libraries), [10.3 Viper pattern](#103-viper-pattern-file--env), [10.4 Databases](#104-databases), [10.5 HTTP decision tree](#105-http-decision-tree).
+Subsections: [10.1 Allowed Libraries](#101-allowed-libraries), [10.2 Banned Libraries](#102-banned-libraries), [10.3 Viper Pattern](#103-viper-pattern-file--env), [10.4 Databases](#104-databases), [10.5 HTTP Decision Tree](#105-http-decision-tree).
 
-### 10.1 Allowed libraries
+### 10.1 Allowed Libraries
 
 Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
 
@@ -611,7 +611,7 @@ Use these before introducing alternatives.
 | golangci-lint + tricorder | Linting | dev tool | v2.15.0 · 2026-10-16 | Active |
 | Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.54.0 · 2026-10-01 | Active |
 
-### 10.2 Banned libraries
+### 10.2 Banned Libraries
 
 depguard in `config/golangci.yml` denies these; a row marked planned is not in the config yet. The Status key is in [§10.1](#101-allowed-libraries).
 
@@ -651,7 +651,7 @@ depguard in `config/golangci.yml` denies these; a row marked planned is not in t
 | `github.com/goccy/go-yaml` | YAML | one YAML library (H4) | v1.19.2 · 2026-01-08 | Active |
 | `github.com/cockroachdb/errors` | pkg/errors superset with Sentry | `fmt.Errorf` `%w` (H4) | v1.14.0 · 2026-06-18 | Active |
 
-### 10.3 Viper pattern (file + env)
+### 10.3 Viper Pattern (File + Env)
 
 Use a viper instance in `cmd/`, created with `viper.NewWithOptions(viper.ExperimentalBindStruct())`, never the global `viper.*` functions (forbidigo), and pass the typed struct down:
 
@@ -735,7 +735,7 @@ The linters enforce the first four rules; the reasons are here.
 - **Agents do not design schemas.** A person writes or approves each schema and migration; an agent implements against it (samber/cc-skills-golang `golang-database`).
 - A nullable column scans into `sql.Null[T]` (Go 1.22), which replaces the per-type `sql.NullString`, `sql.NullInt64` family.
 
-### 10.5 HTTP decision tree
+### 10.5 HTTP Decision Tree
 
 - Writing a service with simple routing → Huma + `humago` adapter (stdlib).
 - Writing a service with complex routing/middleware → Huma + `humachi` adapter (chi).
@@ -776,7 +776,7 @@ Every repository also has a `LICENSE` file at its root.
 - Comments explain non-obvious constraints (a hidden invariant, why a workaround exists); they never narrate what the code says or describe the change that introduced it — that belongs in the commit message.
 - Prefer a short name plus a doc comment over a long name that tries to be its own documentation.
 
-### 11.3 CLAUDE.md (agent guidance)
+### 11.3 CLAUDE.md (Agent Guidance)
 
 Projects that are actively worked on by AI agents include a `CLAUDE.md` at `.claude/CLAUDE.md`. It covers:
 
@@ -837,7 +837,7 @@ g.Go(func() error { return c.Run(ctx) })
 return g.Wait()
 ```
 
-### 13.1 Graceful shutdown pattern
+### 13.1 Graceful Shutdown Pattern
 
 Every network service must shut down gracefully. Serve with an explicit `http.ServeMux`, never `http.DefaultServeMux` (forbidigo). The correct sequence:
 
@@ -934,7 +934,7 @@ func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context
 
 Keep all four timeouts on every `http.Server` (tricorder `srvtimeout`). A handler that streams, or accepts a large upload, extends its own deadline with `http.NewResponseController(w).SetWriteDeadline(time.Time{})` or `SetReadDeadline`, instead of the server dropping the timeout for everyone.
 
-### 13.2 Health check state machine
+### 13.2 Health Check State Machine
 
 For Kubernetes deployments, readiness transitions to "not ready" before draining begins, giving load balancers time to deregister:
 
@@ -1030,7 +1030,7 @@ A `/readyz` that also checks dependencies (§14.2):
 
 ## 14. Observability
 
-### 14.1 Trace-correlated logging
+### 14.1 Trace-Correlated Logging
 
 Wrap any `slog.Handler` to inject `trace_id` and `span_id` from context into every log record. This enables joining logs and traces in backends like Grafana/Loki:
 
@@ -1087,7 +1087,7 @@ func (h *TraceHandler) WithGroup(name string) slog.Handler {
 - **Paths from untrusted input** open through `os.OpenRoot(dir)` and its `*os.Root` methods, or `os.OpenInRoot(dir, name)` (Go 1.24), which fail when a name resolves outside `dir` through `..` or a symlink. That is the fix for gosec G304 and G703.
 - **Browser-facing services** wrap their handler in `http.NewCrossOriginProtection().Handler(h)` (Go 1.25), which rejects non-safe cross-origin browser requests (CSRF) by `Sec-Fetch-Site` or `Origin`, with no tokens.
 
-### 15.1 Secure HTTP client defaults
+### 15.1 Secure HTTP Client Defaults
 
 Every HTTP client must have explicit timeouts and a TLS floor. The zero-arg constructor below is safe for production use:
 
@@ -1161,7 +1161,7 @@ func (s *DenylistService) Create(ctx context.Context, request *CreateDenylistReq
 }
 ```
 
-### 15.2 Secret type pattern
+### 15.2 Secret Type Pattern
 
 Prevent accidental secret exposure in logs, JSON, and fmt output with a named type:
 
@@ -1200,7 +1200,7 @@ gosec G117 reports an exported `Secret` field when its struct is JSON- or YAML-m
 
 Use `Expose()` only when passing the value to an API client or TLS config. The name is intentional — it is grep-able in code review.
 
-### 15.3 Fail-fast secret validation
+### 15.3 Fail-Fast Secret Validation
 
 Validate all required secrets at startup. Report all missing secrets in one error so operators fix everything in one deploy cycle:
 
@@ -1753,7 +1753,7 @@ func (b *DeploymentBuilder) Build() (Deployment, error) {
 
 The composable builder pattern addresses configs with tree-shaped structure: a parent config that composes independently-configured sub-structures. The key properties are progressive disclosure (simplest config first, features opt-in) and additive modification (new features = new lines, not changed lines).
 
-### Minimal config — two lines, working VPC
+### Minimal Config — Two Lines, Working VPC
 
 ```go
 nonroute := network.NonroutableGroup(routes.NAT).InAZs("a", "b")
@@ -1769,7 +1769,7 @@ _, err := network.NewConfig("my-vpc").
 
 `NonroutableGroup` encodes the domain constraint (always `10.255.0.0/16`). `PublicGroup` encodes its constraint (always IGW routing). The user decides only what matters: route mode and AZs.
 
-### Adding features incrementally
+### Adding Features Incrementally
 
 Start from the minimal config. Each feature is one more line — nothing moves, nothing breaks:
 
@@ -1796,7 +1796,7 @@ _, err := network.NewConfig("my-vpc").
     Build(stack)
 ```
 
-### Sub-builders for repeated structures
+### Sub-Builders for Repeated Structures
 
 When the parent has multiple instances of the same kind (node groups, pipeline stages), each instance gets its own sub-builder. The parent doesn't know or care about the sub-builder's internals:
 
@@ -1825,7 +1825,7 @@ _, err := eks.NewCluster("my-cluster").
 
 Adding a third node group is one variable definition + one `WithNodeGroup()` line. No existing lines change.
 
-### Pattern summary
+### Pattern Summary
 
 | Concern | How it's handled |
 |---------|-----------------|
