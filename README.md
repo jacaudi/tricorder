@@ -18,7 +18,7 @@ run inside a golangci-lint binary you build with `golangci-lint custom`.
 You copy tricorder's baseline config into a Go repository, build a
 golangci-lint binary with the tricorder plugin in it, and lint as usual. Each
 finding names its rule and the standard behind it, and [`RULES.md`](RULES.md)
-traces every rule to its source. A second command, `tricorder-module`, checks
+traces every rule to its source. A second command, `tricorder module`, checks
 what a per-package linter cannot see, such as an exported interface with one
 implementation.
 
@@ -29,11 +29,11 @@ implementation.
 - **tricorder plugin** — one analyzer per rule, run by golangci-lint; a modern
   idiom is only asked of a file whose Go version has it. Switch a rule off with
   the plugin's `disable` setting.
-- **Whole-module rules** — `tricorder-module` loads the whole module and reports
+- **Whole-module rules** — `tricorder module` loads the whole module and reports
   as text, JSON or SARIF.
 - **Traceable findings** — every rule in `RULES.md` names its source: the
   go-standards section, Effective Go, or an upstream style guide.
-- **Agent Skills** *(optional)* — `tricorder-mcp` serves the standards and the
+- **Agent Skills** *(optional)* — `tricorder mcp` serves the standards and the
   rule list to coding agents over stdio or HTTP.
 
 ## Quick Start
@@ -50,7 +50,7 @@ cp ../tricorder/config/custom-gcl.yml .custom-gcl.yml
 cp ../tricorder/config/golangci.yml .golangci.yml
 golangci-lint custom                     # builds bin/custom-gcl
 bin/custom-gcl run ./...
-go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0 --tags <the repo's run.build-tags>
+go run github.com/jacaudi/tricorder/cmd/tricorder@v0.5.0 module --tags <the repo's run.build-tags>
 ```
 <!-- x-release-please-end -->
 
@@ -59,7 +59,7 @@ path; it ships set to tricorder's. Run `bin/custom-gcl`, not the stock
 `golangci-lint`, which fails with `plugin "tricorder" not found`.
 
 The copied config pins tricorder `v0.5.0`. <!-- x-release-please-version -->
-[Usage](docs/usage.md) covers upgrades, editor setup, and `tricorder-module`'s
+[Usage](docs/usage.md) covers upgrades, editor setup, and `tricorder module`'s
 flags and exit codes.
 
 It worked when both lint commands exit 0 on a clean repo, or print findings
@@ -71,27 +71,27 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 
 ## How It Works
 
-![tricorder ships a baseline config, a plugin, the module rules and an MCP server; in your repository the copied .golangci.yml drives bin/custom-gcl, which golangci-lint custom builds with the plugin to check each package, go run starts tricorder-module to check the whole module, and a coding agent reads the skills over stdio or HTTP.](docs/images/architecture.svg)
+![tricorder ships a baseline config, a plugin, the module rules and an MCP server; in your repository the copied .golangci.yml drives bin/custom-gcl, which golangci-lint custom builds with the plugin to check each package, go run starts tricorder module to check the whole module, and a coding agent reads the skills over stdio or HTTP.](docs/images/architecture.svg)
 
 | Component | Where | Role |
 |---|---|---|
 | Baseline config | `config/golangci.yml` | The golangci-lint v2 settings a repo copies |
 | Plugin | `plugin/`, `internal/analyzers/` | One analyzer per rule, built into `bin/custom-gcl` |
-| `tricorder-module` | `cmd/tricorder-module/`, `internal/modrules/` | Rules that need the whole module |
-| `tricorder-mcp` | `cmd/tricorder-mcp/`, `internal/skills/` | Serves the Agent Skills to MCP clients |
+| `tricorder module` | `cmd/tricorder/`, `internal/modrules/` | Rules that need the whole module |
+| `tricorder mcp` | `cmd/tricorder/`, `internal/skills/` | Serves the Agent Skills to MCP clients |
 | Rules and standards | `RULES.md`, `docs/standards/` | The source of every rule, copied into the skills |
 
 ## Documentation
 
 **Use**
 
-- [Usage](docs/usage.md) — upgrade, editor setup, and `tricorder-module` flags
-  and exit codes.
+- [Usage](docs/usage.md) — upgrade, editor setup, configuration, and
+  `tricorder module` flags and exit codes.
 - [Rules](RULES.md) — every rule, its source, what enforces it, and how to
   suppress it.
 - [Skills](docs/skills.md) — the Agent Skills tricorder ships and how they are
   generated.
-- [MCP Server](docs/mcp-server.md) — run `tricorder-mcp` over stdio or HTTP, and
+- [MCP Server](docs/mcp-server.md) — run `tricorder mcp` over stdio or HTTP, and
   what it serves.
 
 **Standards**

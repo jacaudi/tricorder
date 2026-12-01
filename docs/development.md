@@ -20,14 +20,14 @@ What is done and what is next is in the [roadmap](roadmap.md).
 config/                  the baseline golangci.yml and custom-gcl.yml that repos copy
 plugin/                  the golangci-lint module plugin, tricorder: the one public package
 internal/analyzers/      one analyzer per rule, which the plugin runs
-cmd/tricorder-module/    the rules that need the whole module (internal/modrules/)
-cmd/tricorder-mcp/       an MCP server for the Agent Skills in internal/skills/
+cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/),
+                         and tricorder mcp, an MCP server for the Agent Skills in internal/skills/
 docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
                          (kept beside the text it illustrates: a justified §2 variation)
 ```
 
 A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with
-one implementation" run in `tricorder-module` instead. The skills and the server are described in
+one implementation" run in `tricorder module` instead. The skills and the server are described in
 [Skills](skills.md) and [MCP Server](mcp-server.md).
 
 ## Add a Rule

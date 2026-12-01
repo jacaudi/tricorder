@@ -1,33 +1,35 @@
 # MCP Server
 
-This page is the reference for `tricorder-mcp`: how to run it, its setting, and what it serves.
+This page is the reference for `tricorder mcp`: how to run it, its setting, and what it serves.
 
-`tricorder-mcp` serves the [skills](skills.md) to MCP clients as the MCP Skills extension
-(`io.modelcontextprotocol/skills`, protocol 2026-07-28) defines. It is
-[`cmd/tricorder-mcp`](../cmd/tricorder-mcp/), built on the official Go SDK
+`tricorder mcp` serves the [skills](skills.md) to MCP clients as the MCP Skills extension
+(`io.modelcontextprotocol/skills`, protocol 2026-07-28) defines. It is a command of
+[`cmd/tricorder`](../cmd/tricorder/), built on the official Go SDK
 (`github.com/modelcontextprotocol/go-sdk` v1.8.0), with the skills read from `skills.FS`.
-`task go:build` writes `bin/tricorder-mcp`, or install it with
-`go install github.com/jacaudi/tricorder/cmd/tricorder-mcp@vX.Y.Z`.
+`task go:build` writes `bin/tricorder`, or install it with
+`go install github.com/jacaudi/tricorder/cmd/tricorder@vX.Y.Z`.
 
 **stdio**, the default. A client starts the binary and speaks MCP over its stdin and stdout; the
 logs go to stderr, so stdout carries only the protocol:
 
 ```bash
-claude mcp add tricorder -- /path/to/bin/tricorder-mcp
+claude mcp add tricorder -- /path/to/bin/tricorder mcp
 ```
 
-**Streamable HTTP**, when `TRICORDER_MCP_ADDR` is set. The endpoint is `/mcp`, stateless: each
+**Streamable HTTP**, when `TRICORDER_MCP_ADDR` (`mcp.addr`) is set. The endpoint is `/mcp`, stateless: each
 request stands alone, so a restart loses nothing and replicas need no affinity. The logs go to
 stdout as JSON.
 
 ```bash
-TRICORDER_MCP_ADDR=8787 bin/tricorder-mcp
+TRICORDER_MCP_ADDR=8787 bin/tricorder mcp
 claude mcp add --transport http tricorder http://127.0.0.1:8787/mcp
 ```
 
-| Variable | Meaning |
-|---|---|
-| `TRICORDER_MCP_ADDR` | Unset: serve stdio. `8787` or `:8787`: listen on `127.0.0.1:8787`, loopback only. `host:port`: listen on that host. A value that is not `[host:]port` with a port of 1 to 65535 fails at startup, as does a port already in use. |
+| Environment variable | File key | Meaning |
+|---|---|---|
+| `TRICORDER_MCP_ADDR` | `mcp.addr` | Unset: serve stdio. `8787` or `:8787`: listen on `127.0.0.1:8787`, loopback only. `host:port`: listen on that host. A value that is not `[host:]port` with a port of 1 to 65535 is a usage error (exit 2); a port already in use fails at startup (exit 1). |
+
+The file key goes in the [config file](usage.md#config-file).
 
 The listener is plaintext and has no authentication. Loopback is the default so the port is
 reachable from this machine only; when you expose it with a `host`, the server logs a Warn at
@@ -47,9 +49,9 @@ entry per skill: the `uri` of its `SKILL.md`, its `frontmatter` verbatim as JSON
 resource is error `-32602`. With MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli bin/tricorder-mcp --method skills/list
-npx @modelcontextprotocol/inspector --cli bin/tricorder-mcp --method skills/get --uri skill://tricorder-lint/SKILL.md
-npx @modelcontextprotocol/inspector --cli bin/tricorder-mcp --method resources/read --uri skill://tricorder-lint/references/RULES.md
+npx @modelcontextprotocol/inspector --cli bin/tricorder mcp --method skills/list
+npx @modelcontextprotocol/inspector --cli bin/tricorder mcp --method skills/get --uri skill://tricorder-lint/SKILL.md
+npx @modelcontextprotocol/inspector --cli bin/tricorder mcp --method resources/read --uri skill://tricorder-lint/references/RULES.md
 ```
 
 For HTTP, pass `http://127.0.0.1:8787/mcp --transport http` instead of the binary.
@@ -73,11 +75,17 @@ digests like any other file: `.sh` as `text/x-shellscript`, `.ps1` and `VERSION`
 only with the user's approval (the extension's security rules).
 
 The Go SDK's dependencies are in this module's `go.mod`, which the golangci-lint plugin build also
-reads. That is safe while none of them is newer than golangci-lint's own: `TestGoModPins` holds
-every require, and the `go` directive, to the real `go.mod` of the pinned golangci-lint release, committed as
+reads, and a plugin's dependency versions override the host binary's. The rule is therefore that no
+require is newer than golangci-lint's own: `TestGoModPins` holds every require, and the `go`
+directive, to the real `go.mod` of the pinned golangci-lint release, committed as
 `internal/repo/testdata/golangci-lint-<version>.go.mod` (the name is built from the version constant in
 `internal/repo/pins_test.go`, so a bump that forgets the file fails). A module that file lacks is exempt.
-How to refresh it on a golangci-lint bump is in [`docs/roadmap.md`](roadmap.md), "Bumping golangci-lint". The reasons and the decisions are in
-`docs/designs/2026-11-10-tricorder-mcp-design.md`.
+There is one allowed exception (owner ruling 2026-12-01): Viper, spf13/cast and subosito/gotenv,
+which the config file needs, at exactly the versions in `hostOverrides` in `internal/repo/pins_test.go`.
+Its effect on consumers' custom-gcl was measured, with no change in findings, linters or config
+verification. How to refresh the pins on a golangci-lint bump is in [`docs/roadmap.md`](roadmap.md),
+"Bumping golangci-lint". The reasons and the decisions are in
+`docs/designs/2026-11-10-tricorder-mcp-design.md` and
+[`designs/2026-12-01-tricorder-restructure-design.md`](designs/2026-12-01-tricorder-restructure-design.md).
 
 [← Back to README](../README.md)

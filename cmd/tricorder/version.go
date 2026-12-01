@@ -9,8 +9,8 @@ import (
 	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
-// versionInfo is what the version command prints and SARIF names as the tool
-// version.
+// versionInfo is what the version command prints, the MCP server reports and SARIF
+// names as the tool version.
 type versionInfo struct {
 	Version, Commit, Date string
 }
@@ -54,22 +54,21 @@ func newVersionCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "version",
-		Short: "Print the tricorder-module version",
-		Long: `Print the version, commit and build date of tricorder-module: one line of text,
-or with --json an object holding a message, the version, the commit and the
-date.
+		Short: "Print the tricorder version",
+		Long: `Print the version, commit and build date of tricorder: one line of text, or
+with --json an object holding a message, the version, the commit and the date.
 
-  tricorder-module version
-  tricorder-module version --json`,
-		Example: `  tricorder-module version
-  tricorder-module version --json`,
+  tricorder version
+  tricorder version --json`,
+		Example: `  tricorder version
+  tricorder version --json`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			v := currentVersion()
 			if asJSON {
-				return modcheck.EncodeJSON(cmd.OutOrStdout(), versionJSON{modcheck.ToolName + " " + v.Version, v.Version, v.Commit, v.Date})
+				return modcheck.EncodeJSON(cmd.OutOrStdout(), versionJSON{"tricorder " + v.Version, v.Version, v.Commit, v.Date})
 			}
-			_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s %s (commit %s, built %s)\n", modcheck.ToolName, v.Version, v.Commit, v.Date)
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "tricorder %s (commit %s, built %s)\n", v.Version, v.Commit, v.Date)
 			return err
 		},
 	}

@@ -47,7 +47,7 @@ func analyzerDocs() []ruleDoc {
 	return docs
 }
 
-// moduleDocs are tricorder-module's rules, in modrules.All() order.
+// moduleDocs are tricorder module's rules, in modrules.All() order.
 func moduleDocs() []ruleDoc {
 	var docs []ruleDoc
 	for _, r := range modrules.All() {

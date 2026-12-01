@@ -1,5 +1,5 @@
 <svg viewBox="0 0 880 448" xmlns="http://www.w3.org/2000/svg" role="img"
-     aria-label="Architecture: tricorder ships a baseline config, a golangci-lint plugin, the module rules and an MCP server. In your repository, you copy the baseline config to .golangci.yml, golangci-lint custom builds the plugin into bin/custom-gcl, which the copied config drives and which checks each package; go run starts tricorder-module, which checks the whole module; and a coding agent reads the Agent Skills from the MCP server over stdio or HTTP.">
+     aria-label="Architecture: tricorder ships a baseline config, a golangci-lint plugin, the module rules and an MCP server. In your repository, you copy the baseline config to .golangci.yml, golangci-lint custom builds the plugin into bin/custom-gcl, which the copied config drives and which checks each package; go run starts tricorder module, which checks the whole module; and a coding agent reads the Agent Skills from the MCP server over stdio or HTTP.">
   <defs>
     <marker id="head-tri" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 Z" fill="var(--tri)"/>
@@ -69,12 +69,12 @@
 
   <rect class="tri-box" x="456" y="88" width="172" height="84" rx="10"/>
   <text class="h" x="470" y="112">Module Rules</text>
-  <text class="b" x="470" y="132">cmd/tricorder-module/</text>
+  <text class="b" x="470" y="132">tricorder module</text>
   <text class="b" x="470" y="148">Need the whole module</text>
 
   <rect class="mcp-box" x="660" y="88" width="172" height="84" rx="10"/>
   <text class="h" x="674" y="112">MCP Server</text>
-  <text class="b" x="674" y="132">cmd/tricorder-mcp/</text>
+  <text class="b" x="674" y="132">tricorder mcp</text>
   <text class="b" x="674" y="148">Serves the Agent Skills</text>
 
   <!-- Your repository -->
@@ -93,7 +93,7 @@
   <text class="b" x="266" y="376">Checks each package</text>
 
   <rect class="run-box" x="456" y="316" width="172" height="84" rx="10"/>
-  <text class="h" x="470" y="340">tricorder-module</text>
+  <text class="h" x="470" y="340">tricorder module</text>
   <text class="b" x="470" y="360">Run from the module root</text>
   <text class="b" x="470" y="376">Checks the whole module</text>
 

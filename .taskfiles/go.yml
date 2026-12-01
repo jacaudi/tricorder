@@ -1,7 +1,7 @@
 # Go module — checks fail on drift, never fix it. From the github-actions-align template with two
 # deliberate deviations: lint and fmt run through bin/custom-gcl, the golangci-lint binary built
 # with the tricorder plugin, because the stock binary cannot load it (design D25); and lint also
-# runs tricorder-module, the module-wide command (D247).
+# runs tricorder module, the module-wide command (D247).
 version: '3'
 
 vars:
@@ -10,7 +10,7 @@ vars:
   # bin/custom-gcl command sets GOLANGCI_LINT_CACHE itself: a task env: loses to a value
   # already exported in the shell.
   GCL_CACHE: '{{.ROOT_DIR}}/bin/gcl-cache'
-  # tricorder-module and cgo:check judge the files the plugin judges (D247): run.build-tags, read with yq.
+  # tricorder module and cgo:check judge the files the plugin judges (D247): run.build-tags, read with yq.
   BUILD_TAGS:
     sh: yq -r '(.run."build-tags" // []) | join(",")' '{{.ROOT_DIR}}/.golangci.yml'
 
@@ -40,8 +40,7 @@ tasks:
       - exclude: 'e2e/**'
       - exclude: 'docs/**'
       # The plugin imports none of these: an edit to them must not rebuild custom-gcl (D247).
-      - exclude: 'cmd/tricorder-module/**'
-      - exclude: 'cmd/tricorder-mcp/**'
+      - exclude: 'cmd/tricorder/**'
       - exclude: 'internal/modcheck/**'
       - exclude: 'internal/modrules/**'
       - exclude: 'internal/skillserver/**'
@@ -60,12 +59,12 @@ tasks:
       - rm -rf '{{.GCL_CACHE}}'
 
   lint:
-    desc: golangci-lint with the tricorder plugin, then tricorder-module
+    desc: golangci-lint with the tricorder plugin, then tricorder module
     deps: [gcl:build]
     cmds:
       # -c: without it a missing .golangci.yml falls back to the defaults and passes (§8.5).
       - GOLANGCI_LINT_CACHE='{{.GCL_CACHE}}' bin/custom-gcl run -c .golangci.yml
-      - go run ./cmd/tricorder-module --tags '{{.BUILD_TAGS}}'
+      - go run ./cmd/tricorder module --tags '{{.BUILD_TAGS}}'
 
   fmt:
     desc: Format Go sources
@@ -181,8 +180,8 @@ tasks:
     desc: Build binaries into ./bin/
     vars:
       # Version injection (go-standards §9.2, Appendix G), scoped to this task so no other task needs
-      # git. Every main package with version, commit and date variables takes it: tricorder-module and
-      # tricorder-mcp; the others ignore the -X flags.
+      # git. Every main package with version, commit and date variables takes it: tricorder; the
+      # others ignore the -X flags.
       VERSION: {sh: git describe --tags --always --dirty}
       COMMIT: {sh: git rev-parse --short HEAD}
       DATE: {sh: date -u +%Y-%m-%dT%H:%M:%SZ}
