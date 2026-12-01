@@ -353,15 +353,15 @@ func TestEmbeddedSkillsAreServedCompletely(t *testing.T) {
 }
 
 // TestEmbeddedSkillsCarryTheReleaseVersion is #1's proof: skills/get returns our skills
-// with license MIT and metadata.version at the release .release-please-manifest.json holds.
+// with license MIT and metadata.version at the release .github/.release-please-manifest.json holds.
 func TestEmbeddedSkillsCarryTheReleaseVersion(t *testing.T) {
-	data, err := os.ReadFile("../../.release-please-manifest.json")
+	data, err := os.ReadFile("../../.github/.release-please-manifest.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var manifest map[string]string
 	if err := json.Unmarshal(data, &manifest); err != nil {
-		t.Fatalf("parse .release-please-manifest.json: %v", err)
+		t.Fatalf("parse .github/.release-please-manifest.json: %v", err)
 	}
 	cs := newClient(t, newTestServer(t, skills.FS))
 	for _, uri := range []string{"skill://tricorder-lint/SKILL.md", "skill://go-standards/SKILL.md"} {
