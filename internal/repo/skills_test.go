@@ -166,14 +166,11 @@ func standardsSections(doc string) map[string]string {
 	var name string
 	var owners []string // the file of each heading outside code fences, in order
 	var text strings.Builder
-	fenced := false
-	for line := range strings.Lines(doc) {
+	for line, fenced := range markdownLines(doc) {
 		title, isSection := strings.CutPrefix(line, "## ")
 		sub := subsectionHeading.FindStringSubmatch(line)
 		isSplit := len(sub) > 2 && slices.Contains(splitSections, sub[2])
 		switch {
-		case strings.HasPrefix(line, "```"):
-			fenced = !fenced
 		case fenced:
 		case isSection, isSplit, strings.HasPrefix(line, "# "):
 			if name != "" {
@@ -265,11 +262,7 @@ var heading = regexp.MustCompile(`^#{1,6} +(.*?)\s*$`)
 func headingSlugs(text string) []string {
 	var slugs []string
 	occurrences := map[string]int{}
-	fenced := false
-	for line := range strings.Lines(text) {
-		if strings.HasPrefix(line, "```") {
-			fenced = !fenced
-		}
+	for line, fenced := range markdownLines(text) {
 		if m := heading.FindStringSubmatch(line); m != nil && !fenced {
 			slug := strings.Map(func(r rune) rune {
 				switch {
@@ -314,13 +307,13 @@ func ruleRows(doc string) map[string]string {
 
 func TestStandardsSections(t *testing.T) {
 	doc := "# Title\n\nIntro.\n\n---\n\n## My Toolchain Preferences\n\nPick [A](#appendix-a-iota-enum-reference), [C](#81-conventions).\n\n" +
-		"## 8. Testing\n\n### 8.1 Conventions\n\n```markdown\n# not a title\n## not a section\n```\n\n" +
+		"## 8. Testing\n\n### 8.1 Conventions\n\n````markdown\n# not a title\n```\n## not a section\n```\n````\n\n" +
 		"## 10. Dependencies\n\nSee [B](#102-banned).\n\n### 10.1 Allowed\n\nKey.\n\n### 10.2 Banned\n\nKey in [§10.1](#101-allowed); [§10](#10-dependencies).\n\n" +
 		"# Appendices\n\nThese.\n\n## Appendix A: Iota Enum Reference\n\nEnum.\n"
 	got := standardsSections(doc)
 	want := map[string]string{
 		"my-toolchain-preferences.md": "## My Toolchain Preferences\n\nPick [A](appendix-a.md), [C](8.md#81-conventions).\n\n",
-		"8.md":                        "## 8. Testing\n\n### 8.1 Conventions\n\n```markdown\n# not a title\n## not a section\n```\n\n",
+		"8.md":                        "## 8. Testing\n\n### 8.1 Conventions\n\n````markdown\n# not a title\n```\n## not a section\n```\n````\n\n",
 		"10.md":                       "## 10. Dependencies\n\nSee [B](10.2.md).\n\n",
 		"10.1.md":                     "### 10.1 Allowed\n\nKey.\n\n",
 		"10.2.md":                     "### 10.2 Banned\n\nKey in [§10.1](10.1.md); [§10](10.md).\n\n",
@@ -357,6 +350,9 @@ func TestHeadingSlugs(t *testing.T) {
 		{"repeated", "## A\n\n## A\n", []string{"a", "a-1"}},
 		{"literal-collision", "## A\n## A\n## A-1\n## A\n", []string{"a", "a-1", "a-1-1", "a-2"}},
 		{"fenced", "## A\n```markdown\n## A\n```\n## A\n", []string{"a", "a-1"}},
+		{"indented-fence", "  ```\n## A\n  ```\n## B\n", []string{"b"}},
+		{"longer-fence", "````markdown\n```\n## A\n```\n````\n## B\n", []string{"b"}},
+		{"backtick-info", "```foo```\n## A\n", []string{"a"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -386,22 +382,10 @@ type relativeLink struct {
 // file: not a URL, not an anchor of text itself.
 func relativeLinks(text string) []relativeLink {
 	var links []relativeLink
-	var fence string // the backticks that opened the current code fence
 	n := 0
-	for line := range strings.Lines(text) {
+	for line, fenced := range markdownLines(text) {
 		n++
-		trimmed := strings.TrimLeft(line, " ")
-		if ticks := trimmed[:len(trimmed)-len(strings.TrimLeft(trimmed, "`"))]; len(ticks) >= 3 {
-			switch {
-			case fence == "" && !strings.Contains(trimmed[len(ticks):], "`"): // a backtick in the info string opens no fence
-				fence = ticks
-				continue
-			case strings.HasPrefix(ticks, fence) && strings.TrimSpace(trimmed[len(ticks):]) == "":
-				fence = ""
-				continue
-			}
-		}
-		if fence != "" {
+		if fenced {
 			continue
 		}
 		for _, m := range sectionLink.FindAllStringSubmatch(codeSpan.ReplaceAllString(line, ""), -1) {
@@ -432,7 +416,10 @@ func TestStandardsSectionLinksResolve(t *testing.T) {
 }
 
 func TestRelativeLinks(t *testing.T) {
-	doc := "See [a](a.md), [b](../b.md#x), [root](/RULES.md) and ![img](i.png).\n" +
+	tests := []struct {
+		name, doc string
+		want      []relativeLink
+	}{{"mixed", "See [a](a.md), [b](../b.md#x), [root](/RULES.md) and ![img](i.png).\n" +
 		"Skip [web](https://x.io/a.md), [mail](mailto:o@x.io), [here](#top).\n" +
 		"```markdown\n[fenced](gone.md)\n```\n" +
 		"  ````markdown\n  ```\n  [nested](gone.md)\n  ```\n  ````\n" +
@@ -440,15 +427,20 @@ func TestRelativeLinks(t *testing.T) {
 		"Titled [t](t.md \"Title\").\n" +
 		"A file:line [l](file.md:12) is no URL.\n" +
 		"```foo``` opens no fence: its info string holds a backtick.\n" +
-		"[after](after.md)\n"
-	got := relativeLinks(doc)
-	want := []relativeLink{
-		{1, "](a.md)", "a.md"}, {1, "](../b.md#x)", "../b.md"}, {1, "](/RULES.md)", "/RULES.md"}, {1, "](i.png)", "i.png"},
-		{11, "](c/)", "c/"}, {12, `](t.md "Title")`, "t.md"}, {13, "](file.md:12)", "file.md:12"},
-		{15, "](after.md)", "after.md"},
+		"[after](after.md)\n",
+		[]relativeLink{
+			{1, "](a.md)", "a.md"}, {1, "](../b.md#x)", "../b.md"}, {1, "](/RULES.md)", "/RULES.md"}, {1, "](i.png)", "i.png"},
+			{11, "](c/)", "c/"}, {12, `](t.md "Title")`, "t.md"}, {13, "](file.md:12)", "file.md:12"},
+			{15, "](after.md)", "after.md"},
+		}},
+		{"tilde-fence", "~~~\n[x](gone.md)\n~~~\n[y](y.md)\n", []relativeLink{{4, "](y.md)", "y.md"}}},
 	}
-	if !slices.Equal(got, want) {
-		t.Errorf("relativeLinks() = %v, want %v", got, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := relativeLinks(tt.doc); !slices.Equal(got, tt.want) {
+				t.Errorf("relativeLinks() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
