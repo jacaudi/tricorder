@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/version"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -37,6 +38,16 @@ var exactPins = []string{
 	"github.com/spf13/cobra",
 	"golang.org/x/tools",
 }
+
+// hostOverrides are the modules go.mod may require past golangci-lint's version, at
+// exactly the given version. Owner ruling 2026-12-01: Viper v1.21 for go-standards §10.3
+// in cmd/tricorder. golangci-lint v2.14.0, v2.15.0 and main require viper v1.12.0
+// (golangci-lint#3205 bumped it to 1.13 on 2022-09-11; #3280 reports linter-settings keys
+// lowercased under the newer Viper, and golangci-lint has stayed on 1.12.0). viper
+// v1.21.0 forces spf13/cast v1.10.0 and subosito/gotenv v1.6.0 past golangci-lint's too.
+// The effect on consumers' custom-gcl was measured before merge (see the PR) and showed
+// no change.
+var hostOverrides = map[string]string{}
 
 func TestGolangciVersionPinned(t *testing.T) {
 	want := regexp.MustCompile(`(?m)^version: ` + regexp.QuoteMeta(golangciVersion) + `$`)
@@ -150,8 +161,10 @@ func parseGoMod(t *testing.T, name, text string) *modfile.File {
 // host binary's in the custom build, so no require of ours, direct or indirect, may be
 // newer than the one theirs holds, and our go directive may not be newer than theirs.
 // A module theirs lacks is exempt: the build adds it without overriding anything. It
-// also reports each exactPins module that is not required at theirs' version.
-func checkPins(ours, theirs *modfile.File) []string {
+// A require at exactly its overrides version is allowed past theirs; an override ours does
+// not require at exactly that version is stale. It also reports each exactPins module
+// that is not required at theirs' version.
+func checkPins(ours, theirs *modfile.File, overrides map[string]string) []string {
 	limits := map[string]string{}
 	for _, r := range theirs.Require {
 		limits[r.Mod.Path] = r.Mod.Version
@@ -161,8 +174,13 @@ func checkPins(ours, theirs *modfile.File) []string {
 		problems = append(problems, fmt.Sprintf("go directive %s is newer than golangci-lint's %s", ours.Go.Version, theirs.Go.Version))
 	}
 	for _, r := range ours.Require {
-		if limit, shared := limits[r.Mod.Path]; shared && semver.Compare(r.Mod.Version, limit) > 0 {
+		if limit, shared := limits[r.Mod.Path]; shared && semver.Compare(r.Mod.Version, limit) > 0 && overrides[r.Mod.Path] != r.Mod.Version {
 			problems = append(problems, fmt.Sprintf("requires %s %s, newer than golangci-lint's %s: the custom build would override the host's version", r.Mod.Path, r.Mod.Version, limit))
+		}
+	}
+	for _, path := range slices.Sorted(maps.Keys(overrides)) {
+		if !slices.ContainsFunc(ours.Require, func(r *modfile.Require) bool { return r.Mod.Path == path && r.Mod.Version == overrides[path] }) {
+			problems = append(problems, fmt.Sprintf("stale override %s %s: go.mod does not require it at that version", path, overrides[path]))
 		}
 	}
 	for _, path := range exactPins {
@@ -180,25 +198,29 @@ func checkPins(ours, theirs *modfile.File) []string {
 }
 
 func TestCheckPins(t *testing.T) {
-	const theirs = "module host\n\ngo 1.26.0\n\nrequire (\n\tgithub.com/mgechev/revive v1.17.0\n\tgolang.org/x/tools v0.50.0\n\tgithub.com/spf13/cobra v1.10.2\n\tgithub.com/golangci/plugin-module-register v0.1.2\n)\n"
+	const theirs = "module host\n\ngo 1.26.0\n\nrequire (\n\tgithub.com/mgechev/revive v1.17.0\n\tgolang.org/x/tools v0.50.0\n\tgithub.com/spf13/cobra v1.10.2\n\tgithub.com/golangci/plugin-module-register v0.1.2\n\tgithub.com/spf13/viper v1.12.0\n)\n"
 	const base = "\trequire golang.org/x/tools v0.50.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n"
 	tests := []struct {
-		name string
-		ours string
-		want []string // a substring of each problem, in order
+		name      string
+		ours      string
+		overrides map[string]string
+		want      []string // a substring of each problem, in order
 	}{
-		{"matching", "module m\n\ngo 1.26.0\n" + base, nil},
-		{"module_absent_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/new/dep v1.9.9\n", nil},
-		{"older_than_upstream", "module m\n\ngo 1.25.0\n" + base + "\trequire github.com/mgechev/revive v1.16.0 // indirect\n", nil},
-		{"indirect_newer_than_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.17.1 // indirect\n", []string{"github.com/mgechev/revive v1.17.1"}},
-		{"prerelease_newer_than_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.18.0-rc.1\n", []string{"github.com/mgechev/revive v1.18.0-rc.1"}},
-		{"newer_go_directive", "module m\n\ngo 1.26.1\n" + base, []string{"go directive 1.26.1"}},
-		{"exact_pin_older", "module m\n\ngo 1.26.0\n\trequire golang.org/x/tools v0.49.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n", []string{"golang.org/x/tools"}},
-		{"exact_pin_missing", "module m\n\ngo 1.26.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n", []string{"golang.org/x/tools"}},
+		{"matching", "module m\n\ngo 1.26.0\n" + base, nil, nil},
+		{"module_absent_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/new/dep v1.9.9\n", nil, nil},
+		{"older_than_upstream", "module m\n\ngo 1.25.0\n" + base + "\trequire github.com/mgechev/revive v1.16.0 // indirect\n", nil, nil},
+		{"indirect_newer_than_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.17.1 // indirect\n", nil, []string{"github.com/mgechev/revive v1.17.1"}},
+		{"prerelease_newer_than_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.18.0-rc.1\n", nil, []string{"github.com/mgechev/revive v1.18.0-rc.1"}},
+		{"newer_go_directive", "module m\n\ngo 1.26.1\n" + base, nil, []string{"go directive 1.26.1"}},
+		{"exact_pin_older", "module m\n\ngo 1.26.0\n\trequire golang.org/x/tools v0.49.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n", nil, []string{"golang.org/x/tools"}},
+		{"exact_pin_missing", "module m\n\ngo 1.26.0\n\trequire github.com/spf13/cobra v1.10.2\n\trequire github.com/golangci/plugin-module-register v0.1.2\n", nil, []string{"golang.org/x/tools"}},
+		{"override_exact", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/spf13/viper v1.21.0\n", map[string]string{"github.com/spf13/viper": "v1.21.0"}, nil},
+		{"override_other_version", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/spf13/viper v1.20.0\n", map[string]string{"github.com/spf13/viper": "v1.21.0"}, []string{"github.com/spf13/viper v1.20.0", "stale override github.com/spf13/viper v1.21.0"}},
+		{"override_unused", "module m\n\ngo 1.26.0\n" + base, map[string]string{"github.com/spf13/viper": "v1.21.0"}, []string{"stale override github.com/spf13/viper v1.21.0"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := checkPins(parseGoMod(t, "ours", tt.ours), parseGoMod(t, "theirs", theirs))
+			got := checkPins(parseGoMod(t, "ours", tt.ours), parseGoMod(t, "theirs", theirs), tt.overrides)
 			if len(got) != len(tt.want) {
 				t.Fatalf("checkPins = %q, want %d problems containing %q", got, len(tt.want), tt.want)
 			}
@@ -220,7 +242,7 @@ func TestGoModPins(t *testing.T) {
 	if got, want := theirs.Module.Mod.Path, "github.com/golangci/golangci-lint/v2"; got != want {
 		t.Fatalf("%s declares module %s, want %s", golangciGoMod, got, want)
 	}
-	if problems := checkPins(ours, theirs); len(problems) > 0 {
+	if problems := checkPins(ours, theirs, hostOverrides); len(problems) > 0 {
 		t.Errorf("go.mod breaks the golangci-lint %s pins:\n%s", golangciVersion, strings.Join(problems, "\n"))
 	}
 }
