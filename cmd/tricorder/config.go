@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/pflag"
@@ -30,7 +31,8 @@ const (
 
 // mcpConfig is the mcp section: tricorder mcp's settings.
 type mcpConfig struct {
-	Addr string `mapstructure:"addr"`
+	Addr  string        `mapstructure:"addr"`
+	Drain time.Duration `mapstructure:"drain"`
 }
 
 // moduleConfig is the module section: tricorder module's settings.
@@ -57,7 +59,9 @@ type (
 // command's section cannot stop this one. The file is config.yaml, config.yml,
 // config.json or config.toml; any other config.* file is not tricorder's and counts
 // as none. A config file that cannot be read or parsed is a plain error; a value
-// that does not decode is a usageError naming the file it came from.
+// that does not decode is a usageError. When a file was read, its message names the
+// file and the TRICORDER_* environment, either of which the value came from;
+// otherwise it is "decode config: …".
 func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	var cfg T
 	v := newViper()
@@ -88,7 +92,7 @@ func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	))
 	if err := v.Unmarshal(&cfg, hook); err != nil {
 		if file != "" {
-			return cfg, usageError{fmt.Errorf("%s: decode config: %w", file, err)}
+			return cfg, usageError{fmt.Errorf("%s or the TRICORDER_* environment: decode config: %w", file, err)}
 		}
 		return cfg, usageError{fmt.Errorf("decode config: %w", err)}
 	}
@@ -103,6 +107,7 @@ func newViper() *viper.Viper {
 	v.SetEnvPrefix("TRICORDER")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // TRICORDER_MODULE_TAGS overrides module.tags
 	v.AutomaticEnv()
+	v.SetDefault("mcp.drain", "0s")
 	v.SetDefault("module.format", modcheck.FormatText)
 	return v
 }
@@ -114,9 +119,12 @@ func readable(file string) bool {
 	return slices.Contains([]string{"json", "toml", "yaml", "yml"}, strings.TrimPrefix(filepath.Ext(file), "."))
 }
 
-// validate reports the problem of the mcp section, which has one setting.
+// validate reports every problem of the mcp section at once.
 func (c mcpConfig) validate() error {
 	_, err := parseAddr(c.Addr)
+	if c.Drain < 0 {
+		err = errors.Join(err, fmt.Errorf("TRICORDER_MCP_DRAIN (mcp.drain) %s: want a duration of 0s or more, such as 5s", c.Drain))
+	}
 	return err
 }
 

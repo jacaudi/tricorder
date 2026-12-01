@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -57,7 +59,7 @@ func TestShutdownDrainsInFlightRequests(t *testing.T) {
 	var stopped atomic.Bool
 	stop := func() { stopped.Store(true) }
 	served := make(chan error, 1)
-	go func() { served <- serveHTTP(ctx, stop, srv, addr, slog.New(slog.DiscardHandler)) }()
+	go func() { served <- serveHTTP(ctx, stop, srv, mcpConfig{Addr: addr}, slog.New(slog.DiscardHandler)) }()
 
 	cs := connectHTTP(t.Context(), t, mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v0"}, nil), addr)
 	defer cs.Close()
@@ -153,7 +155,7 @@ func TestServeHTTPOnLoopbackLogsNoWarn(t *testing.T) {
 	defer cancel()
 	served := make(chan error, 1)
 	go func() {
-		served <- serveHTTP(ctx, cancel, mcp.NewServer(&mcp.Implementation{Name: "warn", Version: "v0"}, nil), addr, slog.New(slog.NewJSONHandler(&buf, nil)))
+		served <- serveHTTP(ctx, cancel, mcp.NewServer(&mcp.Implementation{Name: "warn", Version: "v0"}, nil), mcpConfig{Addr: addr}, slog.New(slog.NewJSONHandler(&buf, nil)))
 	}()
 	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if c, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", addr); err == nil {
@@ -167,5 +169,120 @@ func TestServeHTTPOnLoopbackLogsNoWarn(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), `"level":"WARN"`) {
 		t.Errorf("log = %q, want no Warn on loopback", buf.String())
+	}
+}
+
+// startHTTP runs serveHTTP with drain on a free loopback port until /healthz answers.
+// It returns the address, the cancel that stands for the first signal, the channel
+// serveHTTP's result arrives on, and whether serveHTTP has called stop.
+func startHTTP(t *testing.T, drain time.Duration) (string, context.CancelFunc, <-chan error, *atomic.Bool) {
+	t.Helper()
+	addr := freeAddr(t)
+	ctx, signalled := context.WithCancel(t.Context())
+	stopped := new(atomic.Bool)
+	served := make(chan error, 1)
+	go func() {
+		served <- serveHTTP(ctx, func() { stopped.Store(true) }, mcp.NewServer(&mcp.Implementation{Name: "health", Version: "v0"}, nil), mcpConfig{Addr: addr, Drain: drain}, slog.New(slog.DiscardHandler))
+	}()
+	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if _, _, _, err := probe(t, http.MethodGet, addr, "/healthz", ""); err == nil {
+			return addr, signalled, served, stopped
+		}
+	}
+	t.Fatal("the server never answered /healthz")
+	return "", nil, nil, nil
+}
+
+// probe sends one request to path on addr with a client that keeps no idle
+// connection, so Shutdown never waits on one. It returns the status, the
+// Content-Type and the body.
+func probe(t *testing.T, method, addr, path, body string) (code int, ctype, text string, err error) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, "http://"+addr+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+	}
+	resp, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: waitFor}).Do(req)
+	if err != nil {
+		return 0, "", "", err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, resp.Header.Get("Content-Type"), string(b), err
+}
+
+// wantText checks a probe's status and its plain-text body.
+func wantText(t *testing.T, addr, path string, code int, body string) {
+	t.Helper()
+	gotCode, ctype, got, err := probe(t, http.MethodGet, addr, path, "")
+	if err != nil || gotCode != code || got != body || ctype != "text/plain; charset=utf-8" {
+		t.Errorf("GET %s = %d %q (%s), %v; want %d %q (text/plain; charset=utf-8)", path, gotCode, got, ctype, err, code, body)
+	}
+}
+
+func TestHealthEndpoints(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	addr, signalled, served, _ := startHTTP(t, 0)
+	wantText(t, addr, "/healthz", http.StatusOK, "ok\n")
+	wantText(t, addr, "/readyz", http.StatusOK, "ok\n")
+	signalled()
+	if err := waitDone(t, served); err != nil {
+		t.Errorf("serveHTTP returned %v, want nil", err)
+	}
+}
+
+// TestReadyzDrainsBeforeShutdown covers go-standards §13.1 steps 1 and 2: from the
+// first signal /readyz answers 503 so a load balancer deregisters the pod, while
+// /healthz and /mcp keep serving until the drain ends.
+func TestReadyzDrainsBeforeShutdown(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	const drain = 2 * time.Second // wide, so a loaded machine still probes inside it
+	addr, signalled, served, stopped := startHTTP(t, drain)
+	signalled()
+	// serveHTTP sees the cancel on its own goroutine; wait for the flip, inside the drain.
+	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if code, _, _, err := probe(t, http.MethodGet, addr, "/readyz", ""); err != nil || code != http.StatusOK {
+			break
+		}
+	}
+	wantText(t, addr, "/readyz", http.StatusServiceUnavailable, "draining\n")
+	// stop comes right after the flip and before the drain wait, so a second signal
+	// ends a drain; wait well under drain for it.
+	for deadline := time.Now().Add(drain / 2); !stopped.Load() && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	}
+	if !stopped.Load() {
+		t.Error("serveHTTP did not call stop before the drain wait")
+	}
+	select {
+	case err := <-served:
+		t.Fatalf("serveHTTP returned %v during the drain", err)
+	default:
+	}
+	wantText(t, addr, "/healthz", http.StatusOK, "ok\n")
+	const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"v0"}}}`
+	if code, _, body, err := probe(t, http.MethodPost, addr, httpPath, initialize); err != nil || code != http.StatusOK {
+		t.Errorf("POST %s initialize during the drain = %d %q, %v; want 200", httpPath, code, body, err)
+	}
+	if err := waitDone(t, served); err != nil {
+		t.Errorf("serveHTTP returned %v after the drain, want nil", err)
+	}
+}
+
+// With drain 0, the default, the first signal shuts down at once.
+func TestDrainZeroStopsAtOnce(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	_, signalled, served, _ := startHTTP(t, 0)
+	start := time.Now()
+	signalled()
+	if err := waitDone(t, served); err != nil {
+		t.Errorf("serveHTTP returned %v, want nil", err)
+	}
+	// Far inside shutdownGrace: with no connection open, only a drain wait takes time.
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("shutdown took %v with drain 0, want no drain wait", took)
 	}
 }
