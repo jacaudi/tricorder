@@ -194,8 +194,25 @@ func TestConfigDecodeFailureIsUsageError(t *testing.T) {
 	if got := exitCode(err); got != 2 {
 		t.Errorf("exitCode = %d (error %v), want 2", got, err)
 	}
-	if want := filepath.Join(dir, "config.yaml") + ": decode config: "; err == nil || !strings.HasPrefix(err.Error(), want) { //nolint:tricorder // errstrcmp: the message must name the file to fix
+	if want := filepath.Join(dir, "config.yaml") + " or the TRICORDER_* environment: decode config: "; err == nil || !strings.HasPrefix(err.Error(), want) { //nolint:tricorder // errstrcmp: the message must name the file to fix
 		t.Errorf("error = %v, want one starting %q", err, want)
+	}
+}
+
+// A value that does not decode can come from the environment even when a file was
+// read, so the message names both places to look.
+func TestConfigDecodeFailureFromEnvNamesFileAndEnv(t *testing.T) {
+	dir := isolateConfig(t)
+	writeConfig(t, dir, "mcp: {addr: \"8787\"}\n")
+	t.Setenv("TRICORDER_MCP_DRAIN", "banana")
+	_, err := loadConfig[mcpSection](pflag.NewFlagSet("mcp", pflag.ContinueOnError))
+	if got := exitCode(err); got != 2 {
+		t.Errorf("exitCode = %d (error %v), want 2", got, err)
+	}
+	for _, want := range []string{"config.yaml", "TRICORDER_* environment"} {
+		if err == nil || !strings.Contains(err.Error(), want) { //nolint:tricorder // errstrcmp: the message must name where to fix the value
+			t.Errorf("error = %v, want one naming %q", err, want)
+		}
 	}
 }
 

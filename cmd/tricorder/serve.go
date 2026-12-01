@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -29,23 +30,23 @@ const (
 	shutdownGrace = 10 * time.Second
 )
 
-// run serves on addr, mcp.addr, until the client leaves (stdio) or a signal
+// run serves on cfg's address, mcp.addr, until the client leaves (stdio) or a signal
 // arrives. Logs go to stdout as JSON, the event stream (go-standards §7), except
 // over stdio, where stdout carries the protocol and the logs go to stderr.
-func run(cmd *cobra.Command, addr string) error {
-	addr, err := parseAddr(addr)
-	if err != nil {
+func run(cmd *cobra.Command, cfg mcpConfig) error {
+	var err error
+	if cfg.Addr, err = parseAddr(cfg.Addr); err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	transport, logOut := transportStdio, cmd.ErrOrStderr()
-	if addr != "" {
+	if cfg.Addr != "" {
 		transport, logOut = transportHTTP, cmd.OutOrStdout()
 	}
-	err = serve(ctx, stop, cmd, addr, slog.New(eventHandler(logOut, transport)))
-	if err != nil && addr != "" {
+	err = serve(ctx, stop, cmd, cfg, slog.New(eventHandler(logOut, transport)))
+	if err != nil && cfg.Addr != "" {
 		return httpError{err}
 	}
 	return err
@@ -68,17 +69,17 @@ type httpError struct{ err error }
 func (e httpError) Error() string { return e.err.Error() }
 func (e httpError) Unwrap() error { return e.err }
 
-// serve builds the server and runs it on stdio, or over HTTP at addr when it is not
-// empty.
-func serve(ctx context.Context, stop context.CancelFunc, cmd *cobra.Command, addr string, logger *slog.Logger) error {
+// serve builds the server and runs it on stdio, or over HTTP when cfg.Addr, already
+// parsed, is not empty.
+func serve(ctx context.Context, stop context.CancelFunc, cmd *cobra.Command, cfg mcpConfig, logger *slog.Logger) error {
 	srv, err := skillserver.New(skills.FS, currentVersion().Version, slog.New(warnAndUp{logger.Handler()}))
 	if err != nil {
 		return err
 	}
-	if addr == "" {
+	if cfg.Addr == "" {
 		return serveStdio(ctx, srv, cmd.InOrStdin(), cmd.OutOrStdout(), logger)
 	}
-	return serveHTTP(ctx, stop, srv, addr, logger)
+	return serveHTTP(ctx, stop, srv, cfg, logger)
 }
 
 // warnAndUp hands a handler only the Warn and Error records. The SDK logs each
@@ -132,25 +133,36 @@ func serveStdio(ctx context.Context, srv *mcp.Server, in io.Reader, out io.Write
 	}
 }
 
-// serveHTTP serves srv over Streamable HTTP on addr until ctx is cancelled, then
-// shuts down by the steps of go-standards §13.1 that apply to this server: stop the
-// listener (step 3), drain in-flight requests within shutdownGrace (steps 4 and 6)
-// and exit (7). The others do not apply in v1: there is no readiness state to mark
-// NOT READY and no drain delay (steps 1 and 2), because the server is stateless and
-// exposes no health endpoint, and no background work to cancel (step 5). stop
+// serveHTTP serves srv over Streamable HTTP on cfg.Addr, a host:port, beside GET /healthz and GET
+// /readyz, until ctx is cancelled, then shuts down by the steps of go-standards
+// §13.1 that apply to this server: mark NOT READY, so /readyz answers 503 (step 1),
+// wait cfg.Drain while load balancers deregister it (2), stop the listener (3), drain
+// in-flight requests within shutdownGrace (4 and 6) and exit (7). Step 5 does not
+// apply: the server is stateless and has no background work to cancel. stop
 // restores default signal handling once the first signal arrived, so a second one
 // ends a stuck drain.
 //
 // The listener is plaintext on purpose: the default host is loopback, and an
 // operator who exposes the port terminates TLS in front of it. Off loopback it logs
 // a Warn, because the endpoint has no authentication either.
-func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, addr string, logger *slog.Logger) error {
-	ln, err := new(net.ListenConfig).Listen(ctx, "tcp", addr)
+func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, cfg mcpConfig, logger *slog.Logger) error {
+	ln, err := new(net.ListenConfig).Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
-		return fmt.Errorf("listen on %s: %w", addr, err)
+		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	}
+	var ready atomic.Bool
+	ready.Store(true)
 	mux := http.NewServeMux()
 	mux.Handle(httpPath, skillserver.HTTPHandler(srv, logger))
+	// http.Error writes any status with a text/plain line, so it answers the 200s too.
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "ok", http.StatusOK) })
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
+		if ready.Load() {
+			http.Error(w, "ok", http.StatusOK)
+			return
+		}
+		http.Error(w, "draining", http.StatusServiceUnavailable)
+	})
 	hs := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -171,7 +183,12 @@ func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, ad
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
+	ready.Store(false)
+	logger.InfoContext(ctx, "draining", "drain", cfg.Drain.String())
 	stop()
+	timer := time.NewTimer(cfg.Drain)
+	defer timer.Stop()
+	<-timer.C
 	// ctx is already cancelled; WithoutCancel keeps its values so the drain gets its full grace.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownGrace)
 	defer cancel()

@@ -1,6 +1,6 @@
 # MCP Server
 
-This page is the reference for `tricorder mcp`: how to run it, its setting, and what it serves.
+This page is the reference for `tricorder mcp`: how to run it, its settings, and what it serves.
 
 `tricorder mcp` serves the [skills](skills.md) to MCP clients as the MCP Skills extension
 (`io.modelcontextprotocol/skills`, protocol 2026-07-28) defines. It is a command of
@@ -18,7 +18,9 @@ claude mcp add tricorder -- /path/to/bin/tricorder mcp
 
 **Streamable HTTP**, when `TRICORDER_MCP_ADDR` (`mcp.addr`) is set. The endpoint is `/mcp`, stateless: each
 request stands alone, so a restart loses nothing and replicas need no affinity. The logs go to
-stdout as JSON.
+stdout as JSON. Beside it, `GET /healthz` answers `200 ok` while the process serves (a liveness
+probe) and `GET /readyz` answers `200 ok` while the server is ready and `503 draining` from the first
+signal (a readiness probe), both as `text/plain`.
 
 ```bash
 TRICORDER_MCP_ADDR=8787 bin/tricorder mcp
@@ -28,8 +30,9 @@ claude mcp add --transport http tricorder http://127.0.0.1:8787/mcp
 | Environment variable | File key | Meaning |
 |---|---|---|
 | `TRICORDER_MCP_ADDR` | `mcp.addr` | Unset: serve stdio. `8787` or `:8787`: listen on `127.0.0.1:8787`, loopback only. `host:port`: listen on that host. A value that is not `[host:]port` with a port of 1 to 65535 is a usage error (exit 2); a port already in use fails at startup (exit 1). |
+| `TRICORDER_MCP_DRAIN` | `mcp.drain` | How long HTTP waits after the first signal, with `/readyz` at 503 and `/mcp` still serving, before it stops the listener, so a load balancer can deregister the server. Default `0s`: stop at once. Give it a unit, such as `5s`; a bare number in YAML is nanoseconds. A negative value, or one that is not a duration, is a usage error (exit 2). |
 
-The file key goes in the [config file](usage.md#config-file).
+The file keys go in the [config file](usage.md#config-file).
 
 The listener is plaintext and has no authentication. Loopback is the default so the port is
 reachable from this machine only; when you expose it with a `host`, the server logs a Warn at
@@ -37,8 +40,9 @@ startup, and you should terminate TLS and put authentication in front of it (an 
 proxy). The server rejects a cross-origin browser request (`Origin` or `Sec-Fetch-Site` marks it
 cross-origin) with 403, and the SDK rejects a request to a loopback listener whose `Host` header is
 not loopback (DNS rebinding). A failure that stops the server is one JSON Error event on stdout,
-and the exit status is non-zero. SIGINT or SIGTERM stops the listener and lets in-flight requests
-finish for up to 10 seconds.
+and the exit status is non-zero. SIGINT or SIGTERM marks the server not ready, waits
+`TRICORDER_MCP_DRAIN`, then stops the listener and lets in-flight requests finish for up to 10
+seconds; a second signal ends the process at once.
 
 **Listing the skills.** The server declares `capabilities.extensions["io.modelcontextprotocol/skills"]`
 and `capabilities.resources` in `server/discover`, and its `instructions` name each skill's

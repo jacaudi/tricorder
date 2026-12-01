@@ -34,7 +34,7 @@ func newTestRoot() *cobra.Command {
 // directory a fresh one, which holds no config file. It returns that directory.
 func isolateConfig(t *testing.T) string {
 	t.Helper()
-	for _, key := range []string{"TRICORDER_MCP_ADDR", "TRICORDER_MODULE_TAGS", "TRICORDER_MODULE_DISABLE", "TRICORDER_MODULE_FORMAT"} {
+	for _, key := range []string{"TRICORDER_MCP_ADDR", "TRICORDER_MCP_DRAIN", "TRICORDER_MODULE_TAGS", "TRICORDER_MODULE_DISABLE", "TRICORDER_MODULE_FORMAT"} {
 		t.Setenv(key, "")
 	}
 	dir := t.TempDir()
@@ -291,6 +291,22 @@ func TestBadAddrFailsBeforeServing(t *testing.T) {
 	}
 	if got := exitCode(err); got != 2 {
 		t.Errorf("exitCode = %d, want 2: a bad address is a usage error", got)
+	}
+}
+
+func TestDrainNegativeIsUsageError(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TRICORDER_MCP_DRAIN", "-1s")
+	cmd := newTestRoot()
+	cmd.SetIn(strings.NewReader("")) // were the value accepted, stdio would end at once on EOF
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	err := cmd.ExecuteContext(t.Context())
+	if want := "TRICORDER_MCP_DRAIN (mcp.drain)"; err == nil || !strings.Contains(err.Error(), want) { //nolint:tricorder // errstrcmp: the message must name the variable to fix
+		t.Fatalf("error = %v, want one naming %s", err, want)
+	}
+	if got := exitCode(err); got != 2 {
+		t.Errorf("exitCode = %d, want 2: a negative drain is a usage error", got)
 	}
 }
 
