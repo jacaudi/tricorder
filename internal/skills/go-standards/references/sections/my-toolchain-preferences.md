@@ -11,7 +11,7 @@ These preferences apply to greenfield work:
 | **CLI** | Cobra | All CLI tools |
 | **Logging (small)** | `log/slog` | Simple services, CLI tools; use `charm.land/log/v2` as slog handler for styled CLI output |
 | **Logging (large)** | Zap | Exception, not a default: only with a benchmark showing slog is the bottleneck (§7) |
-| **Config** | Viper | `viper.New()` instance, file + env, `SetDefault` for every key (§10) |
+| **Config** | Viper | Viper instance, file + env (§10.3) |
 | **Linting** | golangci-lint + tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
 | **Build** | Task (`taskfile.yml`, lowercase) | github-actions-align contract: `task ci` runs everything CI runs; `build`, `test`, `lint` |
 | **Testing** | stdlib `testing` | Table-driven tests preferred |

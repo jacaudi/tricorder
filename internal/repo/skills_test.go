@@ -159,14 +159,16 @@ var splitSections = []string{"10"}
 // otherwise. A section of splitSections also ends at its first ### <n>.<m> heading,
 // and each subsection is <n>.<m>.md, running to the next #, ## or ### <n>.<m> heading.
 // The text before the first ## heading and under a # heading is not in any.
-// A #anchor link to another file's heading is rewritten to that file (sectionLinks).
+// It records the file each heading lands in, "" for none, so sectionLinks can
+// rewrite a #anchor link, which uses the document-wide slug, to its file's slug.
 func standardsSections(doc string) map[string]string {
 	files := map[string]string{}
 	var name string
+	var owners []string // the file of each heading outside code fences, in order
 	var text strings.Builder
 	fenced := false
 	for line := range strings.Lines(doc) {
-		heading, isSection := strings.CutPrefix(line, "## ")
+		title, isSection := strings.CutPrefix(line, "## ")
 		sub := subsectionHeading.FindStringSubmatch(line)
 		isSplit := len(sub) > 2 && slices.Contains(splitSections, sub[2])
 		switch {
@@ -181,48 +183,60 @@ func standardsSections(doc string) map[string]string {
 			name = ""
 			switch {
 			case isSection:
-				name = sectionFile(line, heading)
+				name = sectionFile(line, title)
 			case isSplit:
 				name = sub[1] + ".md"
 			}
+		}
+		if !fenced && heading.MatchString(line) {
+			owners = append(owners, name)
 		}
 		text.WriteString(line)
 	}
 	if name != "" {
 		files[name] = text.String()
 	}
-	sectionLinks(files)
+	sectionLinks(files, headingSlugs(doc), owners)
 	return files
 }
 
 // anchorLink matches a markdown link to an #anchor of the same file.
 var anchorLink = regexp.MustCompile(`\]\(#([^)\s]+)\)`)
 
-// sectionLinks rewrites, in each of files, a link to an anchor that is not one of
-// its headings but is a heading of exactly one other file: to <file> for that
-// file's first heading (#appendix-a-… → appendix-a.md), else to <file>#<anchor>.
-func sectionLinks(files map[string]string) {
-	where := map[string]string{} // anchor → link target; "" when in several files
-	for name, text := range files {
-		for i, slug := range headingSlugs(text) {
-			target := name
-			if i > 0 {
-				target += "#" + slug
-			}
-			if _, seen := where[slug]; seen {
-				target = ""
-			}
-			where[slug] = target
+// sectionLinks rewrites, in each of files, a link to a heading's document-wide
+// slug (slugs, GitHub's anchors over the whole source) whose heading lands in a
+// file (owners, "" for none) to that heading's slug in its file: #<slug> in the
+// same file; <file> in another for its first heading (#appendix-a-… →
+// appendix-a.md), else <file>#<slug>. Any other link stays as written.
+func sectionLinks(files map[string]string, slugs, owners []string) {
+	type place struct {
+		file string
+		i    int // the heading's position among the file's headings
+	}
+	where := map[string]place{} // document-wide slug → its heading's place
+	n := map[string]int{}       // headings of each file so far
+	for i, file := range owners {
+		if file != "" {
+			where[slugs[i]] = place{file, n[file]}
+			n[file]++
 		}
 	}
+	local := map[string][]string{} // file → its own heading slugs
 	for name, text := range files {
-		own := headingSlugs(text)
+		local[name] = headingSlugs(text)
+	}
+	for name, text := range files {
 		files[name] = anchorLink.ReplaceAllStringFunc(text, func(link string) string {
-			slug := anchorLink.FindStringSubmatch(link)[1]
-			if target := where[slug]; target != "" && !slices.Contains(own, slug) {
-				return "](" + target + ")"
+			p, ok := where[anchorLink.FindStringSubmatch(link)[1]]
+			switch {
+			case !ok:
+				return link
+			case p.file == name:
+				return "](#" + local[name][p.i] + ")"
+			case p.i == 0:
+				return "](" + p.file + ")"
 			}
-			return link
+			return "](" + p.file + "#" + local[p.file][p.i] + ")"
 		})
 	}
 }
@@ -311,6 +325,23 @@ func TestStandardsSections(t *testing.T) {
 		"10.1.md":                     "### 10.1 Allowed\n\nKey.\n\n",
 		"10.2.md":                     "### 10.2 Banned\n\nKey in [§10.1](10.1.md); [§10](10.md).\n\n",
 		"appendix-a.md":               "## Appendix A: Iota Enum Reference\n\nEnum.\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("standardsSections() = %q, want %q", got, want)
+	}
+}
+
+// TestStandardsSectionsRepeatedHeadings checks that a link to a repeated heading is
+// resolved with GitHub's document-wide slug, then written with the slug of the file
+// the heading lands in.
+func TestStandardsSectionsRepeatedHeadings(t *testing.T) {
+	doc := "# Title\n\n### Example\n\nPreamble.\n\n" +
+		"## 8. Testing\n\n### Example\n\nSee [nine](#example-2), [own](#example-1), [title](#title).\n\n" +
+		"## 9. Build\n\n### Example\n\nSee [eight](#example-1), [own](#example-2), [top](#9-build).\n"
+	got := standardsSections(doc)
+	want := map[string]string{
+		"8.md": "## 8. Testing\n\n### Example\n\nSee [nine](9.md#example), [own](#example), [title](#title).\n\n",
+		"9.md": "## 9. Build\n\n### Example\n\nSee [eight](8.md#example), [own](#example), [top](#9-build).\n",
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("standardsSections() = %q, want %q", got, want)

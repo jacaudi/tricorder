@@ -21,7 +21,7 @@ These preferences apply to greenfield work:
 | **CLI** | Cobra | All CLI tools |
 | **Logging (small)** | `log/slog` | Simple services, CLI tools; use `charm.land/log/v2` as slog handler for styled CLI output |
 | **Logging (large)** | Zap | Exception, not a default: only with a benchmark showing slog is the bottleneck (§7) |
-| **Config** | Viper | `viper.New()` instance, file + env, `SetDefault` for every key (§10) |
+| **Config** | Viper | Viper instance, file + env (§10.3) |
 | **Linting** | golangci-lint + tricorder plugin | Custom binary built by `golangci-lint custom`; baseline `config/golangci.yml` (§8.5) |
 | **Build** | Task (`taskfile.yml`, lowercase) | github-actions-align contract: `task ci` runs everything CI runs; `build`, `test`, `lint` |
 | **Testing** | stdlib `testing` | Table-driven tests preferred |
@@ -620,9 +620,9 @@ depguard in `config/golangci.yml` denies these; a row marked planned is not in t
 | `github.com/sirupsen/logrus` | Structured logging | `log/slog` (§7) | v1.10.2 · 2026-08-25 | Maintenance |
 | `github.com/rs/zerolog` | Zero-alloc JSON logging | `log/slog` (§7) | v1.35.1 · 2026-04-20 | Active |
 | `log` (stdlib) | Unstructured logging | `log/slog` (D37) | Go release | Active |
-| `github.com/labstack/echo` | Web framework | Huma (§10) | v5.4.7 · 2026-11-20 | Active |
-| `github.com/gin-gonic/gin` | Web framework | Huma (§10) | v1.12.0 · 2026-02-28 | Active |
-| `github.com/gofiber/fiber` | fasthttp web framework, not `net/http` | Huma (§10) | v3.7.0 · 2026-11-09 | Active |
+| `github.com/labstack/echo` | Web framework | Huma (§10.5) | v5.4.7 · 2026-11-20 | Active |
+| `github.com/gin-gonic/gin` | Web framework | Huma (§10.5) | v1.12.0 · 2026-02-28 | Active |
+| `github.com/gofiber/fiber` | fasthttp web framework, not `net/http` | Huma (§10.5) | v3.7.0 · 2026-11-09 | Active |
 | `github.com/swaggo/*` | OpenAPI from comments | Huma generates OpenAPI | v2.0.0-rc6 · 2026-09-13 | Active (v2 still RC) |
 | `github.com/mattn/go-sqlite3` | SQLite via cgo | `modernc.org/sqlite` (§9.3) | v1.14.53 · 2026-11-05 | Active |
 | `gopkg.in/yaml` | YAML (`yaml.v2`, `yaml.v3`) | `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` or `/v4` for the Node API | last commit 2025-04-01 | Archived |
@@ -1267,6 +1267,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-30 | §15.1: an SDK's methods send requests through one unexported helper that builds, sends, decodes and wraps the error once with the operation; a method body validates, builds the path and makes one helper call (compiled in `docs/standards/snippets/sdk`; tricorder `reqboiler`) | nextdns v1.0.0 build; issue #6 |
 | 2026-11-30 | §13: no `context.AfterFunc` in a library constructor either, even with `stop` kept, since `stop` does not wait for `f` (tricorder `nogoinctor`; `gofatal` also reports a `t.Fatal` in its callback) | owner decision on issue #22 (2026-11-30) |
 | 2026-11-30 | §10's parts become subsections 10.1–10.5 (allowed and banned libraries, the Viper pattern, databases, the HTTP decision tree) and the `golang.org/x/*` paragraph moves to the section's start, and §10's intro lists them; no rule changes | tricorder #8: the go-standards skill serves each subsection as its own file |
+| 2026-12-01 | The toolchain Config row points at §10.3 instead of restating a Viper setup §10.3 had replaced (`viper.New()`, `SetDefault` for every key); the Banned echo, gin and fiber rows and the echo, gin, fiber and swaggo depguard messages name §10.5; no rule changes | tricorder #21 |
 
 ---
 ---

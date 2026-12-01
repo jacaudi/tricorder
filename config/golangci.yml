@@ -353,13 +353,13 @@ linters:
             - pkg: log$
               desc: use log/slog (go-standards §7; Effective Go, D37)
             - pkg: github.com/labstack/echo
-              desc: use Huma (go-standards §10)
+              desc: use Huma (go-standards §10.5)
             - pkg: github.com/gin-gonic/gin
-              desc: use Huma (go-standards §10)
+              desc: use Huma (go-standards §10.5)
             - pkg: github.com/gofiber/fiber
-              desc: fasthttp, non-stdlib handlers; use Huma (go-standards §10)
+              desc: fasthttp, non-stdlib handlers; use Huma (go-standards §10.5)
             - pkg: github.com/swaggo/
-              desc: Huma generates OpenAPI (go-standards §10)
+              desc: Huma generates OpenAPI (go-standards §10.5)
             - pkg: github.com/mattn/go-sqlite3
               desc: cgo; use modernc.org/sqlite (go-standards §9.3)
             # go.yaml.in/yaml/v3 and /v4, the maintained fork, stay allowed for the Node API (issue #7).
