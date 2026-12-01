@@ -2,57 +2,61 @@
 
 **Referenced by:** §11.1 (README structure)
 
-This shows the recommended README structure with all seven sections.
+This shows the §11.1 sections in order, for a CLI with a `docs/` folder and an upstream.
 
 ```markdown
 # projectname
 
-One-sentence description of what this project does and why it exists.
+projectname plans and applies a stack of resources in dependency order. It is
+not a provisioning service: it runs once, from your machine or CI.
+
+## What It Does
+
+You describe a stack once. projectname computes the plan, shows every change,
+and applies the resources in the order their dependencies need.
+
+## Features
+
+- **Dependency ordering** — applies resources in the order their
+  dependencies need.
+- **Dry runs** — `projectname plan` shows every change before it is made.
 
 ## Quick Start
+
+Requires Go 1.26 or later.
 
 \`\`\`bash
 go install github.com/acme/projectname/cmd/projectname@latest
 projectname init --name my-stack
 projectname plan
-projectname apply
 \`\`\`
 
-## Prerequisites
+`projectname plan` prints the resources it would create.
 
-- Go 1.22+
-- golangci-lint (for development)
-- Docker (for integration tests)
+## How It Works
 
-## Examples
+![The CLI reads the stack file, the planner computes the plan, and the executor applies it in dependency order.](docs/images/architecture.svg)
 
-See [`examples/`](./examples/) for runnable examples:
+| Component | Role |
+|---|---|
+| `cmd/projectname` | CLI entry point |
+| `internal/planner` | Plan computation |
+| `internal/executor` | Plan execution in dependency order |
 
-- [`examples/basic/`](./examples/basic/) — minimal setup
-- [`examples/advanced/`](./examples/advanced/) — multi-resource with dependencies
+## Documentation
 
-## Architecture
+- [Configuration](docs/configuration.md) — every setting and its default.
 
-\`\`\`
-cmd/projectname/     CLI entry point
-  core/              Types, interfaces, scheduler
-  internal/planner/  Plan computation
-  internal/executor/ Plan execution with dependency ordering
-\`\`\`
+**Project**
 
-## Installation
+- [Issues](https://github.com/acme/projectname/issues) — questions and bug reports.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup and guidelines.
 
-\`\`\`bash
-go install github.com/acme/projectname/cmd/projectname@latest
-\`\`\`
+## Credits
 
-Or build from source:
+- [upstream/planner](https://github.com/upstream/planner) — the planning engine this project forks.
 
-\`\`\`bash
-task build
-\`\`\`
+## License
 
-## Contributing
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and guidelines.
+[MIT](LICENSE) © 2026 acme
 ```

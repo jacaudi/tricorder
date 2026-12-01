@@ -81,7 +81,7 @@ All projects follow a consistent top-level layout. Variations are allowed but mu
   testdata/            # golden files, fixtures, sample inputs
   taskfile.yml         # lowercase; the github-actions-align CI contract (`task ci`)
   .taskfiles/          # repo.yml, go.yml (included by taskfile.yml)
-  README.md            # 1-sentence hook + Quick Start + link to examples
+  README.md            # the §11.1 sections, in order
   .claude/CLAUDE.md    # (optional) agent-specific guidance, separate from README
   go.mod
   .goreleaser.yml      # if the project ships binaries
@@ -749,15 +749,20 @@ The linters enforce the first four rules; the reasons are here.
 
 ### 11.1 README.md
 
-Every project's README opens with:
+The root README follows the README standard, which wins over this section and Appendix H on README and `docs/` layout and required content. This section restates its section order so the rule ships with these standards.
 
-1. **One-sentence hook**: what is this and why does it exist?
-2. **Quick Start**: a copy-pasteable example that produces a visible result in <30 seconds.
-3. **Prerequisites**: Go version, required tools, environment setup.
-4. **Link to `examples/`** for more.
-5. **Architecture overview** with a diagram (ASCII or linked image).
-6. **Installation / build** instructions.
-7. **Contributing** pointer.
+A product repo (anything others install, run or import) has these sections, in this order, and no other `##` sections:
+
+1. `# Name` and a description of at most two short paragraphs: what it is and the problem it solves, and what it is not if people commonly assume otherwise.
+2. `## What It Does`: two to four sentences of prose from the user's point of view.
+3. `## Features`: one bullet per feature: a **bold name**, an em dash, and what it gives you.
+4. `## Quick Start`: the simplest real path to a working install, its prerequisites (the minimum Go version, required tools) and how the reader knows it worked. A CLI uses `go install` or a release binary; a library, the import line and a ten-line example.
+5. `## How It Works`, with two or more components: an SVG diagram at `docs/images/architecture.svg`, then a table or short bullets naming each component. No ASCII or Mermaid diagrams.
+6. `## Documentation`, when `docs/` has pages: a link and a one-line blurb for each, ending with the issue tracker, and `CONTRIBUTING.md` and `SECURITY.md` when they exist.
+7. `## Credits`, when there is an upstream, a fork origin, or a bjw-s app-template or common chart (deployment manifests count): what each one gave the project.
+8. `## License`, always last: the SPDX name, a link to `LICENSE` and the owner.
+
+Headings use Title Case, and there is no in-page table of contents. Other repos (infrastructure, config, templates) use only the sections that fit. Detail beyond the quick start moves to `docs/`, and runnable programs to `examples/` (§11.4). The README standard also sets the line budget, the top alert, the screenshot and the diagram rules.
 
 See [Appendix H](#appendix-h-readme-template) for a reference README structure.
 
@@ -1268,6 +1273,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-30 | §13: no `context.AfterFunc` in a library constructor either, even with `stop` kept, since `stop` does not wait for `f` (tricorder `nogoinctor`; `gofatal` also reports a `t.Fatal` in its callback) | owner decision on issue #22 (2026-11-30) |
 | 2026-11-30 | §10's parts become subsections 10.1–10.5 (allowed and banned libraries, the Viper pattern, databases, the HTTP decision tree) and the `golang.org/x/*` paragraph moves to the section's start, and §10's intro lists them; no rule changes | tricorder #8: the go-standards skill serves each subsection as its own file |
 | 2026-12-01 | The toolchain Config row points at §10.3 instead of restating a Viper setup §10.3 had replaced (`viper.New()`, `SetDefault` for every key); the Banned echo, gin and fiber rows and the echo, gin, fiber and swaggo depguard messages name §10.5; no rule changes | tricorder #21 |
+| 2026-12-01 | §11.1 and Appendix H restate the README standard's section order (What It Does, Features, Quick Start, How It Works, Documentation, Credits, License), which wins over them on README layout; Prerequisites and Installation merge into Quick Start, Architecture becomes How It Works (SVG only), Contributing moves to Documentation's Project group, and the Examples section goes; `TestReadmeSectionsAgree` keeps §11.1, Appendix H and `readme:check` in step | issue #23 |
 
 ---
 ---
@@ -1938,57 +1944,61 @@ tasks:
 
 **Referenced by:** §11.1 (README structure)
 
-This shows the recommended README structure with all seven sections.
+This shows the §11.1 sections in order, for a CLI with a `docs/` folder and an upstream.
 
 ```markdown
 # projectname
 
-One-sentence description of what this project does and why it exists.
+projectname plans and applies a stack of resources in dependency order. It is
+not a provisioning service: it runs once, from your machine or CI.
+
+## What It Does
+
+You describe a stack once. projectname computes the plan, shows every change,
+and applies the resources in the order their dependencies need.
+
+## Features
+
+- **Dependency ordering** — applies resources in the order their
+  dependencies need.
+- **Dry runs** — `projectname plan` shows every change before it is made.
 
 ## Quick Start
+
+Requires Go 1.26 or later.
 
 \`\`\`bash
 go install github.com/acme/projectname/cmd/projectname@latest
 projectname init --name my-stack
 projectname plan
-projectname apply
 \`\`\`
 
-## Prerequisites
+`projectname plan` prints the resources it would create.
 
-- Go 1.22+
-- golangci-lint (for development)
-- Docker (for integration tests)
+## How It Works
 
-## Examples
+![The CLI reads the stack file, the planner computes the plan, and the executor applies it in dependency order.](docs/images/architecture.svg)
 
-See [`examples/`](./examples/) for runnable examples:
+| Component | Role |
+|---|---|
+| `cmd/projectname` | CLI entry point |
+| `internal/planner` | Plan computation |
+| `internal/executor` | Plan execution in dependency order |
 
-- [`examples/basic/`](./examples/basic/) — minimal setup
-- [`examples/advanced/`](./examples/advanced/) — multi-resource with dependencies
+## Documentation
 
-## Architecture
+- [Configuration](docs/configuration.md) — every setting and its default.
 
-\`\`\`
-cmd/projectname/     CLI entry point
-  core/              Types, interfaces, scheduler
-  internal/planner/  Plan computation
-  internal/executor/ Plan execution with dependency ordering
-\`\`\`
+**Project**
 
-## Installation
+- [Issues](https://github.com/acme/projectname/issues) — questions and bug reports.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup and guidelines.
 
-\`\`\`bash
-go install github.com/acme/projectname/cmd/projectname@latest
-\`\`\`
+## Credits
 
-Or build from source:
+- [upstream/planner](https://github.com/upstream/planner) — the planning engine this project forks.
 
-\`\`\`bash
-task build
-\`\`\`
+## License
 
-## Contributing
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and guidelines.
+[MIT](LICENSE) © 2026 acme
 ```

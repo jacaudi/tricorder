@@ -235,6 +235,11 @@ fleet templates with fleet integration. Slice 7e below builds them.
   case-insensitive, other sections allowed between the required ones, `## Examples` required only
   when `examples/` exists. No sampled README complies today; tricorder's is rewritten in 7e, the
   fleet's with fleet integration.
+- **README order follows the README standard (#23, 2026-12-01):** #22 moved tricorder's README and
+  `readme:check` to the README standard's order, which wins over §11.1 on README layout; §11.1,
+  Appendix H and GS-95 now restate it, and `TestReadmeSectionsAgree` keeps them and `readme:check`
+  in step. "§11.1's order" in this file means that order from here on; `## Examples` is no longer a
+  README section.
 - **Already enforced:** `go mod tidy -diff` (`tidy:check`) and `govulncheck` (`vuln`); they gain
   RULES.md GS rows only.
 
