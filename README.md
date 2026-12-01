@@ -112,11 +112,6 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 - [Roadmap](docs/roadmap.md) — what is done, what is next, and the maintenance
   procedures.
 
-**Project**
-
-- [Issues](https://github.com/jacaudi/tricorder/issues) — bug reports and
-  questions.
-
 ## Credits
 
 - **JetBrains** — the `use-modern-go` skill and the
