@@ -42,14 +42,16 @@ tasks:
       - task: go:build
 
   smoke:
-    desc: 'Smoke-test the image IMAGE (CONTAINER_CLI, default docker): version, then MCP initialize over stdio and HTTP'
+    desc: 'Smoke-test the image IMAGE (CONTAINER_CLI, default docker; SMOKE_PORT, the host port for HTTP, default 18080): version, then MCP initialize over stdio and HTTP'
     requires:
       vars: [IMAGE]
     vars:
       CONTAINER_CLI: '{{.CONTAINER_CLI | default "docker"}}'
+      SMOKE_PORT: '{{.SMOKE_PORT | default "18080"}}'
     env:
       IMAGE: '{{.IMAGE}}'
       CONTAINER_CLI: '{{.CONTAINER_CLI}}'
+      SMOKE_PORT: '{{.SMOKE_PORT}}'
     cmds:
       - |
         set -eu
@@ -58,15 +60,16 @@ tasks:
         printf '%s\n' "$out"
         printf '%s\n' "$out" | grep -Eq '^tricorder v[0-9]+\.[0-9]+\.[0-9]+' || { echo "version output is not 'tricorder vX.Y.Z'" >&2; exit 1; }
         init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}'
-        resp=$({ printf '%s\n' "$init"; sleep 2; } | $CLI run -i --rm "$IMAGE" mcp)
+        # The server answers only while stdin is open.
+        resp=$({ printf '%s\n' "$init"; sleep 10; } | $CLI run -i --rm "$IMAGE" mcp)
         printf '%s' "$resp" | head -n1 | jq -e '.result.serverInfo.name == "tricorder"'
-        id=$($CLI run -d --rm -e TRICORDER_MCP_ADDR=0.0.0.0:8080 -p 127.0.0.1:18080:8080 "$IMAGE")
+        id=$($CLI run -d --rm -e TRICORDER_MCP_ADDR=0.0.0.0:8080 -p "127.0.0.1:${SMOKE_PORT}:8080" "$IMAGE")
         trap '$CLI rm -f "$id" >/dev/null' EXIT
         i=0
-        until curl -fsS http://127.0.0.1:18080/healthz; do
+        until curl -fsS "http://127.0.0.1:${SMOKE_PORT}/healthz"; do
           i=$((i + 1))
           [ "$i" -lt 30 ] || { echo "/healthz did not answer in 30 s" >&2; exit 1; }
           sleep 1
         done
-        curl -fsS http://127.0.0.1:18080/readyz
-        curl -fsS -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data "$init" http://127.0.0.1:18080/mcp | jq -e '.result.serverInfo.name == "tricorder"'
+        curl -fsS "http://127.0.0.1:${SMOKE_PORT}/readyz"
+        curl -fsS -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data "$init" "http://127.0.0.1:${SMOKE_PORT}/mcp" | jq -e '.result.serverInfo.name == "tricorder"'
