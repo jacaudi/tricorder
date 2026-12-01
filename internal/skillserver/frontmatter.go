@@ -30,7 +30,7 @@ func isStringField(name string) bool {
 // other than the string written: null, a boolean (YAML 1.1 spells it y, n, yes, no,
 // on and off too), a number or a timestamp. Quote such a value to make it a string.
 //
-// The catalog is the one validator of a skill: tricorder-mcp refuses to start on a
+// The catalog is the one validator of a skill: tricorder mcp refuses to start on a
 // skill that fails it, and internal/repo's tests build the catalog from skills.FS.
 var yamlTyped = regexp.MustCompile(`(?i)^(?:|~|null|y|n|yes|no|true|false|on|off|` +
 	`[-+]?(?:0x[0-9a-f_]+|0o[0-7_]+|0b[01_]+|\d[\d_]*\.?(?:e[-+]?\d+)?|(?:\d[\d_]*)?\.\d[\d_]*(?:e[-+]?\d+)?|\.(?:inf|nan))|` +

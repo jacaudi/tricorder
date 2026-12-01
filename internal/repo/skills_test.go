@@ -296,7 +296,7 @@ func headingSlugs(text string) []string {
 	return slugs
 }
 
-// ruleAnchor matches a RULES.md row of a tricorder analyzer or tricorder-module rule.
+// ruleAnchor matches a RULES.md row of a tricorder analyzer or tricorder module rule.
 var ruleAnchor = regexp.MustCompile(`^\| <a id="(t[rm]-[^"]+)"></a>`)
 
 // ruleRows cuts RULES.md into one file per tr-<rule> and tm-<rule> row, named for its
@@ -644,7 +644,7 @@ func TestSplitIsCurrentFlagsStaleFiles(t *testing.T) {
 }
 
 // TestSkillsAreValid holds every skill under internal/skills to the Agent Skills
-// specification by building the catalog tricorder-mcp builds at startup, from the
+// specification by building the catalog tricorder mcp builds at startup, from the
 // skills.FS it serves: a skill the server would refuse fails here first. The rules live
 // in internal/skillserver and are tested there.
 func TestSkillsAreValid(t *testing.T) {
@@ -653,7 +653,7 @@ func TestSkillsAreValid(t *testing.T) {
 	}
 }
 
-// TestSkillsFSHoldsEveryFile proves skills.FS, the copy tricorder-mcp serves,
+// TestSkillsFSHoldsEveryFile proves skills.FS, the copy tricorder mcp serves,
 // holds every file under internal/skills/ and nothing else. Like //go:embed, it leaves out
 // files whose names begin with "." or "_".
 func TestSkillsFSHoldsEveryFile(t *testing.T) {

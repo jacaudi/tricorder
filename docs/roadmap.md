@@ -245,10 +245,10 @@ fleet templates with fleet integration. Slice 7e below builds them.
 
 ### Fleet Integration
 
-**Deferred by jacaudi (2026-11-09, follow-up B6).** `tricorder-module` runs only in tricorder for
+**Deferred by jacaudi (2026-11-09, follow-up B6).** `tricorder module` runs only in tricorder for
 now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
 - **Access:** `github.com/jacaudi/tricorder` is a private repository, so consumers' `golangci-lint
-  custom` (the plugin) and `go run …/cmd/tricorder-module@vX` need `GOPRIVATE` and a read credential
+  custom` (the plugin) and `go run …/cmd/tricorder@vX module` need `GOPRIVATE` and a read credential
   in every CI, plus Renovate host rules — or the repository made public. Undecided.
 - **Renovate:** a bare `go run …@vX` line in a taskfile is not bumped (verified, Renovate 44.7.1).
   Use an annotated `TRICORDER_VERSION` var plus a taskfile regex custom manager in
@@ -262,7 +262,7 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   once the pin moves to v2.15.0. A `path:` plugin still hits the subdirectory defect D171 works
   around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
 - **`templates/taskfiles/go.yml`:** adopt tricorder's D25 deviation (`lint` through `gcl:build`
-  and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder-module`
+  and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder module`
   line with the tags derived from `run.build-tags` (B1b), and the repo-structure tasks (slice 7e).
   Its `build` task should set `CGO_ENABLED=0` (§9.3).
 - **`templates/lint/.golangci.yml`:** replace it with, or generate it from, tricorder's
@@ -359,7 +359,7 @@ and 7d); 7e is independent.
     import) is not built in Phase 7: a per-package analyzer cannot tell whether the module builds a
     binary. jacaudi ruled on 2026-11-28 that H1 becomes a tricorder setting: `application: true`
     exempts `internal/` from libloglevel's Info+ check. Built 2026-11-29 in the review-adoptions
-    batch (`eda658c`). A `tricorder-module` rule follows after B6 (GitHub issue #19).
+    batch (`eda658c`). A `tricorder module` rule follows after B6 (GitHub issue #19).
   - `blankimport` reports the later blank imports of a group, which revive skips (C7). `linebreak`
     reports a header broken inside a call's arguments (C8: D218's text; self 0); RULES.md UP-98
     (PARTIAL while C8 was open) now has golden evidence for it.
@@ -413,7 +413,7 @@ Dropped as stated; the researched replacement was confirmed by Fable (evidence i
 
 ### Deferred by jacaudi (2026-11-09)
 
-- Fleet integration of `tricorder-module` (B6); see Fleet integration above.
+- Fleet integration of `tricorder module` (B6); see Fleet integration above.
 - Filing the golangci-lint `dirhash.go` cache-salt defect upstream (D9): kept not reported.
 
 ### Triggers
@@ -464,7 +464,7 @@ ruled by jacaudi; one line each, with the reason.
   `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
   `snippets/`. Edit them here, in the same commit as the rule or config change that follows from
   the edit. This is the only copy (jacaudi 2026-11-29, #32): tools outside the repo read it from
-  GitHub, or through the `go-standards` skill that `cmd/tricorder-mcp` serves. Do not install a copy
+  GitHub, or through the `go-standards` skill that `tricorder mcp` serves. Do not install a copy
   in `~/.config/reference/`: the agent image re-syncs that directory at every start, so a local copy
   is lost at the next restart.
 - **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds copies of
@@ -478,7 +478,7 @@ ruled by jacaudi; one line each, with the reason.
   install the newer plugin and run `task skills:sync` (`internal/gen/mggsync` re-copies the skill from the
   newest installed plugin and rewrites `PROVENANCE.md` with each file's sha256; it is not a
   `go:generate` step), then `go generate ./...`, then the `-update` command.
-- **tricorder-mcp:** `cmd/tricorder-mcp` is in the main module, so `task ci` covers it. Bump
+- **tricorder mcp:** `cmd/tricorder` is in the main module, so `task ci` covers it. Bump
   `github.com/modelcontextprotocol/go-sdk` deliberately: re-run the Inspector check in
   `docs/mcp-server.md`, and `TestGoModPins` must stay green (no require newer than golangci-lint's).
 - **Releasing (jacaudi 2026-11-29, #31):** releases come from release-please PRs, never a hand-cut

@@ -2,7 +2,7 @@
 
 Every rule tricorder's lint setup knows about: where it comes from, what enforces it, and how
 far. Enforcement comes from a linter in the baseline config (`config/golangci.yml`), from a
-tricorder analyzer, or from a rule of `tricorder-module`, the second command that checks the whole
+tricorder analyzer, or from a rule of `tricorder module`, the second command that checks the whole
 module. "go-standards" in the tables is the personal Go standards document, kept canonically in this
 repository at [`docs/standards/go-standards.md`](docs/standards/go-standards.md) with its companions
 [`modern-go-guidelines.md`](docs/standards/modern-go-guidelines.md) and
@@ -199,7 +199,7 @@ overwrites them.
 
 ## tricorder-module rules
 
-`tricorder-module` loads the whole Go module, test variants included, and runs the rules a
+`tricorder module` loads the whole Go module, test variants included, and runs the rules a
 one-package analyzer cannot judge. It sees only the files the build configuration selects
 (`--tags`, GOOS/GOARCH), so a use in an excluded file is invisible: pass the repo's
 `run.build-tags`. This table is generated from `modrules.All()` like the analyzer one, so

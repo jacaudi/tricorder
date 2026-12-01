@@ -11,7 +11,7 @@ metadata:
 
 tricorder is a golangci-lint v2 plugin, `tricorder`, plus a baseline config (`.golangci.yml`).
 It scans Go code for drift from the personal Go standards, modern Go idioms and the upstream
-idiomatic-Go canon. A second command, `tricorder-module`, runs the rules that need the whole
+idiomatic-Go canon. A second command, `tricorder module`, runs the rules that need the whole
 module (an interface with one implementation, for example).
 
 ## When
@@ -24,7 +24,7 @@ After editing Go code in a repo that carries `.custom-gcl.yml`, and before every
 task lint                      # when the repo has a taskfile: builds bin/custom-gcl if needed, then lints
 golangci-lint custom           # build bin/custom-gcl, golangci-lint with the plugin (first time, or after the plugin version changed)
 bin/custom-gcl run ./...       # the plugin and the baseline linters
-go run github.com/jacaudi/tricorder/cmd/tricorder-module@<ver> --tags <run.build-tags>
+go run github.com/jacaudi/tricorder/cmd/tricorder@<ver> module --tags <run.build-tags>
 ```
 
 - Lint only through `bin/custom-gcl`. The stock `golangci-lint` fails with
@@ -53,7 +53,7 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
   Review Comments, GD / GB / GG the Google Go Style decisions / best practices / guide, U Uber,
   EG Effective Go, TC Test Comments, DC Go Doc Comments.
 - The rule ID is the lookup key in [references/RULES.md](references/RULES.md): anchor `tr-<rule>` for
-  the plugin, `tm-<rule>` for `tricorder-module`. Each row is also a file of its own, so read only
+  the plugin, `tm-<rule>` for `tricorder module`. Each row is also a file of its own, so read only
   that: `references/rules/tr-<rule>.md` or `references/rules/tm-<rule>.md`
   ([references/rules/tr-ctxname.md](references/rules/tr-ctxname.md), for example). The row gives the
   rule, its sources, what enforces it and its status; RULES.md's opening explains the columns.
@@ -87,6 +87,6 @@ type Reader interface{ Read() Row }
 
 To switch a rule off for a whole repo, with a comment saying why: `disable: [<rule>]` under
 `linters.settings.custom.tricorder.settings` in `.golangci.yml`, or `--disable <rule>[,<rule>]` on
-`tricorder-module`. An unknown name fails the run and lists the valid rules. In a module that builds
+`tricorder module`. An unknown name fails the run and lists the valid rules. In a module that builds
 a binary, `application: true` in the same settings block makes `internal/` application code, which
 `libloglevel` lets log at Info and above (go-standards §7).
