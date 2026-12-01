@@ -141,8 +141,13 @@ jobs:
           CHART_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          # Local modification: Helm requires a SemVer 2 chart version, so strip
+          # the tag's v (helm lint --strict rejects v0.7.0, and a v-prefixed OCI
+          # tag is not found by --version 0.7.0, a range or "latest").
+          # nextdns-operator 305dd2b publishes v-prefixed.
+          version="${CHART_VERSION#v}"
           name=$(yq '.name' "${CHART_PATH}/Chart.yaml")
-          helm package "${CHART_PATH}" --version "${CHART_VERSION}" --destination /tmp
-          helm push "/tmp/${name}-${CHART_VERSION}.tgz" "${REGISTRY}"
-          echo "chart=${REGISTRY}/${name}:${CHART_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "pushed ${REGISTRY}/${name}:${CHART_VERSION}"
+          helm package "${CHART_PATH}" --version "${version}" --destination /tmp
+          helm push "/tmp/${name}-${version}.tgz" "${REGISTRY}"
+          echo "chart=${REGISTRY}/${name}:${version}" >> "$GITHUB_OUTPUT"
+          echo "pushed ${REGISTRY}/${name}:${version}"

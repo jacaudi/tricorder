@@ -6,7 +6,7 @@ serviceAccount:
   main:
     enabled: {{ .Values.serviceAccount.create }}
     {{- if .Values.serviceAccount.name }}
-    name: {{ .Values.serviceAccount.name }}
+    forceRename: {{ .Values.serviceAccount.name }}
     {{- end }}
     {{- with .Values.serviceAccount.annotations }}
     annotations:

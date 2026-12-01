@@ -1,7 +1,6 @@
 {{/*
 Build route structure from flat values. Every rule's backend is the API
-service port (identifier main, port http); /metrics is on the metrics port
-and stays off the route.
+service port (identifier main, port http).
 */}}
 {{- define "tricorder.values.route" -}}
 {{- if .Values.route.enabled }}
@@ -17,8 +16,9 @@ route:
     labels:
       {{- toYaml . | nindent 6 }}
     {{- end }}
+    {{- if not .Values.route.parentRefs }}{{ fail "route.parentRefs must name at least one Gateway when route.enabled is true" }}{{- end }}
     parentRefs:
-      {{- toYaml (required "route.parentRefs must name at least one Gateway when route.enabled is true" .Values.route.parentRefs) | nindent 6 }}
+      {{- toYaml .Values.route.parentRefs | nindent 6 }}
     {{- with .Values.route.hostnames }}
     hostnames:
       {{- toYaml . | nindent 6 }}

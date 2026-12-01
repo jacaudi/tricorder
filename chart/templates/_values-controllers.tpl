@@ -7,6 +7,10 @@ controllers:
     type: deployment
     replicas: {{ .Values.controller.replicas }}
     strategy: {{ .Values.controller.strategy }}
+    {{- if and (not .Values.serviceAccount.create) .Values.serviceAccount.name }}
+    serviceAccount:
+      name: {{ .Values.serviceAccount.name }}
+    {{- end }}
     containers:
       main:
         image:

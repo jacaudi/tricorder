@@ -1,6 +1,5 @@
 {{/*
-Build ingress structure from flat values. Only the http port is routed:
-/metrics is on the metrics port and stays off the ingress.
+Build ingress structure from flat values. Only the http port is routed.
 */}}
 {{- define "tricorder.values.ingress" -}}
 {{- if .Values.ingress.enabled }}

@@ -6,6 +6,11 @@
 # -- Global values
 global: {}
 
+# -- Overrides the chart name in resource names
+nameOverride: ""
+# -- Overrides the full resource name (default <release>-<chart>)
+fullnameOverride: ""
+
 # -- Container image configuration
 image:
   repository: ghcr.io/jacaudi/tricorder
@@ -45,6 +50,8 @@ resources:
 # its token is not mounted.
 serviceAccount:
   create: true
+  # -- With create, the created account's name; without, an existing account the
+  # pod uses. Empty: the generated name, or "default" without create.
   name: ""
   annotations: {}
 
