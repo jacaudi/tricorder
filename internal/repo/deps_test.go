@@ -58,9 +58,9 @@ func TestBannedTableCoversDepguard(t *testing.T) {
 // its row is marked planned.
 func bannedLibraries(t *testing.T, doc string) map[string]bool {
 	t.Helper()
-	_, table, ok := strings.Cut(doc, "\n### 10.2 Banned libraries\n")
+	_, table, ok := strings.Cut(doc, "\n### 10.2 Banned Libraries\n")
 	if !ok {
-		t.Fatalf("%s has no ### 10.2 Banned libraries heading", standardsDoc)
+		t.Fatalf("%s has no ### 10.2 Banned Libraries heading", standardsDoc)
 	}
 	banned := map[string]bool{}
 	inTable := false

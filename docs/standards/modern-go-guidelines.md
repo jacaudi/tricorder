@@ -70,7 +70,7 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
 ```
 <!-- END GENERATED -->
 
-## Local deltas
+## Local Deltas
 
 - **`b.Loop()` (Go 1.24).** Prefer it for benchmark loops. tricorder's `benchloop` reports a
   `b.N` loop with **no auto-fix** (design D7). Do not convert a loop that calls `b.StopTimer`,
@@ -121,3 +121,5 @@ time_since: Use time.Since(start) instead of time.Now().Sub(start).
   append-keys loop, sorted or not. Both functions return nil for an empty map, where a
   `make(…)` seed gives an empty slice. A `[]K{}` seed is not reported, for the same reason as
   `append([]T{}, …)`.
+
+[← Back to README](../../README.md)

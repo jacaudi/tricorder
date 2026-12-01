@@ -4,7 +4,7 @@
 
 The composable builder pattern addresses configs with tree-shaped structure: a parent config that composes independently-configured sub-structures. The key properties are progressive disclosure (simplest config first, features opt-in) and additive modification (new features = new lines, not changed lines).
 
-### Minimal config — two lines, working VPC
+### Minimal Config — Two Lines, Working VPC
 
 ```go
 nonroute := network.NonroutableGroup(routes.NAT).InAZs("a", "b")
@@ -20,7 +20,7 @@ _, err := network.NewConfig("my-vpc").
 
 `NonroutableGroup` encodes the domain constraint (always `10.255.0.0/16`). `PublicGroup` encodes its constraint (always IGW routing). The user decides only what matters: route mode and AZs.
 
-### Adding features incrementally
+### Adding Features Incrementally
 
 Start from the minimal config. Each feature is one more line — nothing moves, nothing breaks:
 
@@ -47,7 +47,7 @@ _, err := network.NewConfig("my-vpc").
     Build(stack)
 ```
 
-### Sub-builders for repeated structures
+### Sub-Builders for Repeated Structures
 
 When the parent has multiple instances of the same kind (node groups, pipeline stages), each instance gets its own sub-builder. The parent doesn't know or care about the sub-builder's internals:
 
@@ -76,7 +76,7 @@ _, err := eks.NewCluster("my-cluster").
 
 Adding a third node group is one variable definition + one `WithNodeGroup()` line. No existing lines change.
 
-### Pattern summary
+### Pattern Summary
 
 | Concern | How it's handled |
 |---------|-----------------|

@@ -4,7 +4,7 @@
 
 These preferences apply to greenfield work:
 
-### Standard (base — applies to all project types)
+### Standard (Base — Applies to All Project Types)
 
 | Concern | Standard | Notes |
 |---------|----------|-------|

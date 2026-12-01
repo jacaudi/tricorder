@@ -127,3 +127,5 @@ func main() {
 // Run as: myservice migrate --direction up
 // In K8s: initContainer runs "myservice migrate" before the main container starts.
 ```
+
+[← Back to README](../../README.md)
