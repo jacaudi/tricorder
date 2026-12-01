@@ -749,20 +749,20 @@ The linters enforce the first four rules; the reasons are here.
 
 ### 11.1 README.md
 
-The root README follows the README standard, which wins over this section and Appendix H on README and `docs/` layout. This section restates its section order so the rule ships with these standards.
+The root README follows the README standard, which wins over this section and Appendix H on README and `docs/` layout and required content. This section restates its section order so the rule ships with these standards.
 
 A product repo (anything others install, run or import) has these sections, in this order, and no other `##` sections:
 
-1. `# Name` and a description of at most two short paragraphs: what it is and the problem it solves.
+1. `# Name` and a description of at most two short paragraphs: what it is and the problem it solves, and what it is not if people commonly assume otherwise.
 2. `## What It Does`: two to four sentences of prose from the user's point of view.
 3. `## Features`: one bullet per feature: a **bold name**, an em dash, and what it gives you.
 4. `## Quick Start`: the simplest real path to a working install, its prerequisites (the minimum Go version, required tools) and how the reader knows it worked. A CLI uses `go install` or a release binary; a library, the import line and a ten-line example.
 5. `## How It Works`, with two or more components: an SVG diagram at `docs/images/architecture.svg`, then a table or short bullets naming each component. No ASCII or Mermaid diagrams.
 6. `## Documentation`, when `docs/` has pages: a link and a one-line blurb for each, ending with the issue tracker, and `CONTRIBUTING.md` and `SECURITY.md` when they exist.
-7. `## Credits`, when there is an upstream or a fork origin: what each one gave the project.
+7. `## Credits`, when there is an upstream, a fork origin, or a bjw-s app-template or common chart (deployment manifests count): what each one gave the project.
 8. `## License`, always last: the SPDX name, a link to `LICENSE` and the owner.
 
-Headings use Title Case, and there is no in-page table of contents. Other repos (infrastructure, config, templates) use only the sections that fit. Detail beyond the quick start moves to `docs/`, and runnable programs to `examples/` (§11.4). The README standard also sets the line budget, the top alert and the diagram rules.
+Headings use Title Case, and there is no in-page table of contents. Other repos (infrastructure, config, templates) use only the sections that fit. Detail beyond the quick start moves to `docs/`, and runnable programs to `examples/` (§11.4). The README standard also sets the line budget, the top alert, the screenshot and the diagram rules.
 
 See [Appendix H](#appendix-h-readme-template) for a reference README structure.
 
@@ -1273,7 +1273,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-30 | §13: no `context.AfterFunc` in a library constructor either, even with `stop` kept, since `stop` does not wait for `f` (tricorder `nogoinctor`; `gofatal` also reports a `t.Fatal` in its callback) | owner decision on issue #22 (2026-11-30) |
 | 2026-11-30 | §10's parts become subsections 10.1–10.5 (allowed and banned libraries, the Viper pattern, databases, the HTTP decision tree) and the `golang.org/x/*` paragraph moves to the section's start, and §10's intro lists them; no rule changes | tricorder #8: the go-standards skill serves each subsection as its own file |
 | 2026-12-01 | The toolchain Config row points at §10.3 instead of restating a Viper setup §10.3 had replaced (`viper.New()`, `SetDefault` for every key); the Banned echo, gin and fiber rows and the echo, gin, fiber and swaggo depguard messages name §10.5; no rule changes | tricorder #21 |
-| 2026-12-01 | §11.1 and Appendix H restate the README standard's section order (What It Does, Features, Quick Start, How It Works, Documentation, Credits, License), which wins over them on README layout; Prerequisites move into Quick Start, and the Examples, Architecture, Installation and Contributing sections go; `TestReadmeSectionsAgree` keeps §11.1, Appendix H and `readme:check` in step | issue #23 |
+| 2026-12-01 | §11.1 and Appendix H restate the README standard's section order (What It Does, Features, Quick Start, How It Works, Documentation, Credits, License), which wins over them on README layout; Prerequisites and Installation merge into Quick Start, Architecture becomes How It Works (SVG only), Contributing moves to Documentation's Project group, and the Examples section goes; `TestReadmeSectionsAgree` keeps §11.1, Appendix H and `readme:check` in step | issue #23 |
 
 ---
 ---
@@ -1949,17 +1949,18 @@ This shows the §11.1 sections in order, for a CLI with a `docs/` folder and an 
 ```markdown
 # projectname
 
-projectname plans and applies a stack of resources in dependency order. It is not a provisioning
-service: it runs once, from your machine or CI.
+projectname plans and applies a stack of resources in dependency order. It is
+not a provisioning service: it runs once, from your machine or CI.
 
 ## What It Does
 
-You describe a stack once. projectname computes the plan, shows every change, and applies the
-resources in the order their dependencies need.
+You describe a stack once. projectname computes the plan, shows every change,
+and applies the resources in the order their dependencies need.
 
 ## Features
 
-- **Dependency ordering** — applies resources in the order their dependencies need.
+- **Dependency ordering** — applies resources in the order their
+  dependencies need.
 - **Dry runs** — `projectname plan` shows every change before it is made.
 
 ## Quick Start

@@ -7,17 +7,18 @@ This shows the §11.1 sections in order, for a CLI with a `docs/` folder and an 
 ```markdown
 # projectname
 
-projectname plans and applies a stack of resources in dependency order. It is not a provisioning
-service: it runs once, from your machine or CI.
+projectname plans and applies a stack of resources in dependency order. It is
+not a provisioning service: it runs once, from your machine or CI.
 
 ## What It Does
 
-You describe a stack once. projectname computes the plan, shows every change, and applies the
-resources in the order their dependencies need.
+You describe a stack once. projectname computes the plan, shows every change,
+and applies the resources in the order their dependencies need.
 
 ## Features
 
-- **Dependency ordering** — applies resources in the order their dependencies need.
+- **Dependency ordering** — applies resources in the order their
+  dependencies need.
 - **Dry runs** — `projectname plan` shows every change before it is made.
 
 ## Quick Start

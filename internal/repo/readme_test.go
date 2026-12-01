@@ -15,16 +15,18 @@ var (
 	quotedHeading = regexp.MustCompile(`"(## [^"]+)"`)
 )
 
-// TestReadmeSectionsAgree checks that §11.1, the Appendix H template and readme:check list the
-// README sections in one order: the README standard wins on layout, and all three restate its
+// TestReadmeSectionsAgree checks that §11.1, the Appendix H template, readme:check and GS-95 list
+// the README sections in one order: the README standard wins on layout, and all four restate its
 // order, so they must not drift (issue #23).
 func TestReadmeSectionsAgree(t *testing.T) {
 	doc := readFile(t, standardsDoc)
 
 	var listed []string
 	for line := range strings.Lines(between(t, standardsDoc, doc, "\n### 11.1 README.md\n", "\n### 11.2 ")) {
-		if m := codeSpan.FindStringSubmatch(line); numberedItem.MatchString(line) && m != nil && strings.HasPrefix(m[1], "## ") {
-			listed = append(listed, m[1])
+		if numberedItem.MatchString(line) {
+			if m := codeSpan.FindStringSubmatch(line); len(m) == 2 && strings.HasPrefix(m[1], "## ") {
+				listed = append(listed, m[1])
+			}
 		}
 	}
 	if len(listed) == 0 {
@@ -45,14 +47,29 @@ func TestReadmeSectionsAgree(t *testing.T) {
 		t.Errorf("the Appendix H template of %s has the headings %q, but §11.1 of %s lists %q; make the template's ## headings match §11.1's list, in order", standardsDoc, template, standardsDoc, listed)
 	}
 
+	required := quotedHeading.FindAllStringSubmatch(between(t, readmeCheckConfig, readFile(t, readmeCheckConfig), "const required = [", "];"), -1)
+	if len(required) == 0 {
+		t.Fatalf(`the required array of %s has no "## …" string; readme:check would require no section`, readmeCheckConfig)
+	}
 	rest := listed
-	for _, m := range quotedHeading.FindAllStringSubmatch(between(t, readmeCheckConfig, readFile(t, readmeCheckConfig), "const required = [", "];"), -1) {
+	for _, m := range required {
 		i := slices.Index(rest, m[1])
 		if i < 0 {
 			t.Errorf("the required array of %s has %q, which §11.1 of %s does not list after the headings before it (%q); keep required an ordered subset of §11.1's list", readmeCheckConfig, m[1], standardsDoc, listed)
 			break
 		}
 		rest = rest[i+1:]
+	}
+
+	cell, _, _ := strings.Cut(between(t, rulesPath, readFile(t, rulesPath), "\n| GS-95 |", "\n"), "|")
+	for _, h := range listed {
+		name := strings.TrimPrefix(h, "## ")
+		i := strings.Index(cell, name)
+		if i < 0 {
+			t.Errorf("the Rule cell of GS-95 in %s does not name %q after the sections before it in §11.1 of %s (%q); name §11.1's sections in its order", rulesPath, name, standardsDoc, listed)
+			break
+		}
+		cell = cell[i+len(name):]
 	}
 }
 
