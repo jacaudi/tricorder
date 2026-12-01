@@ -14,6 +14,16 @@ runs, where the code lives, and how to add a rule.
 `task ci` runs everything CI runs. Build tricorder's own binaries into `bin/` with `task build`.
 What is done and what is next is in the [roadmap](roadmap.md).
 
+## Continuous Integration
+
+`.github/workflows/ci.yaml` runs on every branch push. `test` runs `task ci`. When the branch has
+an open pull request (a draft counts), or on `main`, `build` builds the multi-arch image to GHCR and
+`smoke` runs `task smoke` against it: `tricorder version`, then an MCP `initialize` over stdio and
+over HTTP, with `/healthz` and `/readyz`. On `main`, `release` runs release-please; when it cuts a
+release, the tagged image is built and smoked again. `ci` is the one check to require: it fails
+unless every stage passed. Run the smoke locally with
+`podman build -t localhost/tricorder:dev . && CONTAINER_CLI=podman IMAGE=localhost/tricorder:dev task smoke`.
+
 ## Repository Layout
 
 ```text

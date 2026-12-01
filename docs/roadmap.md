@@ -483,7 +483,8 @@ ruled by jacaudi; one line each, with the reason.
   `docs/mcp-server.md`, and `TestGoModPins` must stay green: no require newer than golangci-lint's,
   except the modules in `hostOverrides` (`internal/repo/pins_test.go`) at exactly their version.
 - **Releasing (jacaudi 2026-11-29, #31):** releases come from release-please PRs, never a hand-cut
-  tag. On each push to `main`, `.github/workflows/release.yml` opens or updates a release PR from the
+  tag. On each push to `main`, the `release` job of `.github/workflows/ci.yaml` (which replaced
+  `release.yml`; it runs only after `test`, `build` and `smoke` pass) opens or updates a release PR from the
   Conventional Commits since the last release; nothing is tagged until that PR is merged. Merging it
   creates the tag and GitHub release through the API, so release tags are unsigned (accepted). The
   PR writes `CHANGELOG.md`, `.github/.release-please-manifest.json` and the plugin `version:` in
