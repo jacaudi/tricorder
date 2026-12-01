@@ -467,8 +467,9 @@ ruled by jacaudi; one line each, with the reason.
   GitHub, or through the `go-standards` skill that `cmd/tricorder-mcp` serves. Do not install a copy
   in `~/.config/reference/`: the agent image re-syncs that directory at every start, so a local copy
   is lost at the next restart.
-- **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds byte-for-byte
-  copies of `RULES.md` and `docs/standards/*.md`. After editing a source, run
+- **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds copies of
+  `RULES.md` and `docs/standards/*.md` without a page's trailing `[← Back to README]` line, which
+  would point outside an installed skill. After editing a source, run
   `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
   commit. `internal/skills/use-modern-go/` is JetBrains' skill, unmodified (`SKILL.md`, `scripts/`);
   `references/` and the generated block of `docs/standards/modern-go-guidelines.md` come from

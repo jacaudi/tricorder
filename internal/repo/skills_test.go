@@ -465,7 +465,7 @@ func relativeLinks(text string) []relativeLink {
 // file to an anchor, or to another section file, names a heading of the file it
 // lands in.
 func TestStandardsSectionLinksResolve(t *testing.T) {
-	files := standardsSections(readFile(t, standardsDoc))
+	files := standardsSections(withoutBackLink(readFile(t, standardsDoc)))
 	for name, text := range files {
 		for _, m := range sectionLink.FindAllStringSubmatch(text, -1) {
 			file, anchor, _ := strings.Cut(m[1]+m[2], "#")

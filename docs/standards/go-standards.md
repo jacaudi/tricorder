@@ -109,7 +109,7 @@ All projects follow a consistent top-level layout. Variations are allowed but mu
 
 ## 4. Types & Constants
 
-### 4.1 Strong Typing over Strings
+### 4.1 Strong Typing Over Strings
 
 Wrap string constants in named types so the compiler catches misuse.
 
@@ -576,7 +576,7 @@ All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwi
 
 `golang.org/x/*` packages (`x/sync`, `x/text`, `x/crypto`, etc.) are treated as near-stdlib. They do not require the same justification bar as third-party dependencies, but should still be imported intentionally — not speculatively.
 
-Subsections: [10.1 Allowed libraries](#101-allowed-libraries), [10.2 Banned libraries](#102-banned-libraries), [10.3 Viper pattern](#103-viper-pattern-file--env), [10.4 Databases](#104-databases), [10.5 HTTP decision tree](#105-http-decision-tree).
+Subsections: [10.1 Allowed Libraries](#101-allowed-libraries), [10.2 Banned Libraries](#102-banned-libraries), [10.3 Viper Pattern](#103-viper-pattern-file--env), [10.4 Databases](#104-databases), [10.5 HTTP Decision Tree](#105-http-decision-tree).
 
 ### 10.1 Allowed Libraries
 
