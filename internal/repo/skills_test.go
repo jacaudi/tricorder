@@ -398,10 +398,10 @@ var urlScheme = regexp.MustCompile(`^(?:https?|mailto):`)
 
 // relativeLink is a link to a file of the repository, an inline link, an HTML
 // href or src, or a reference definition: its 1-based line, the link as written,
-// and its target without the #anchor.
+// its target without the #anchor, and the anchor without its # (empty when none).
 type relativeLink struct {
-	line         int
-	link, target string
+	line                 int
+	link, target, anchor string
 }
 
 // relativeLinks returns the links of markdown text outside code fences and code
@@ -422,8 +422,8 @@ func relativeLinks(text string) []relativeLink {
 					dest += block[m[g]:m[g+1]]
 				}
 			}
-			if target, _, _ := strings.Cut(dest, "#"); target != "" && !urlScheme.MatchString(target) {
-				links = append(links, relativeLink{first + strings.Count(block[:m[0]], "\n"), block[m[0]:m[1]], target})
+			if target, anchor, _ := strings.Cut(dest, "#"); target != "" && !urlScheme.MatchString(target) {
+				links = append(links, relativeLink{first + strings.Count(block[:m[0]], "\n"), block[m[0]:m[1]], target, anchor})
 			}
 		}
 	}
@@ -463,28 +463,30 @@ func TestRelativeLinks(t *testing.T) {
 		"```foo``` opens no fence: its info string holds a backtick.\n" +
 		"[after](after.md)\n",
 		[]relativeLink{
-			{1, "](a.md)", "a.md"}, {1, "](../b.md#x)", "../b.md"}, {1, "](/RULES.md)", "/RULES.md"}, {1, "](i.png)", "i.png"},
-			{11, "](c/)", "c/"}, {12, `](t.md "Title")`, "t.md"}, {13, "](file.md:12)", "file.md:12"},
-			{15, "](after.md)", "after.md"},
+			{1, "](a.md)", "a.md", ""}, {1, "](../b.md#x)", "../b.md", "x"}, {1, "](/RULES.md)", "/RULES.md", ""}, {1, "](i.png)", "i.png", ""},
+			{11, "](c/)", "c/", ""}, {12, `](t.md "Title")`, "t.md", ""}, {13, "](file.md:12)", "file.md:12", ""},
+			{15, "](after.md)", "after.md", ""},
 		}},
-		{"tilde-fence", "~~~\n[x](gone.md)\n~~~\n[y](y.md)\n", []relativeLink{{4, "](y.md)", "y.md"}}},
-		{"span-across-lines", "Call `m[k](arg) and\nmore` now; [a](a.md).\n", []relativeLink{{2, "](a.md)", "a.md"}}},
-		{"mismatched-runs", "Quote `` ` `` then [gone](gone.md) and `x`.\n", []relativeLink{{1, "](gone.md)", "gone.md"}}},
-		{"table-rows", "| a ` b |\n| [d](d.md) | e` |\n", []relativeLink{{2, "](d.md)", "d.md"}}}, // guard: passes before the change
-		{"list-items", "- a ` b\n- [d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md"}}},       // guard: passes before the change
-		{"blank-line", "a ` b\n\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},         // guard: passes before the change
-		{"heading", "## a ` b\n[d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md"}}},           // guard: passes before the change
-		{"thematic-break", "a ` b\n---\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},
-		{"setext-underline", "a ` b\n===\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},
-		{"star-break", "a ` b\n* * *\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},           // guard: passes before the change
-		{"heading-after-paragraph", "a ` b\n## [d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md"}}},  // guard: passes before the change
-		{"table-after-paragraph", "a ` b\n| [d](d.md) | e` |\n", []relativeLink{{2, "](d.md)", "d.md"}}}, // guard: passes before the change
-		{"angle-brackets", "[x](<docs/a b.md>) [y](<gone.md#s>)\n", []relativeLink{{1, "](<docs/a b.md>)", "docs/a b.md"}, {1, "](<gone.md#s>)", "gone.md"}}},
-		{"titles", "[a](a.md 'T') [b](b.md (T))\n", []relativeLink{{1, "](a.md 'T')", "a.md"}, {1, "](b.md (T))", "b.md"}}},
+		{"tilde-fence", "~~~\n[x](gone.md)\n~~~\n[y](y.md)\n", []relativeLink{{4, "](y.md)", "y.md", ""}}},
+		{"span-across-lines", "Call `m[k](arg) and\nmore` now; [a](a.md).\n", []relativeLink{{2, "](a.md)", "a.md", ""}}},
+		{"mismatched-runs", "Quote `` ` `` then [gone](gone.md) and `x`.\n", []relativeLink{{1, "](gone.md)", "gone.md", ""}}},
+		{"table-rows", "| a ` b |\n| [d](d.md) | e` |\n", []relativeLink{{2, "](d.md)", "d.md", ""}}}, // guard: passes before the change
+		{"list-items", "- a ` b\n- [d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md", ""}}},       // guard: passes before the change
+		{"blank-line", "a ` b\n\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md", ""}}},         // guard: passes before the change
+		{"heading", "## a ` b\n[d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md", ""}}},           // guard: passes before the change
+		{"thematic-break", "a ` b\n---\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md", ""}}},
+		{"setext-underline", "a ` b\n===\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md", ""}}},
+		{"star-break", "a ` b\n* * *\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md", ""}}},           // guard: passes before the change
+		{"heading-after-paragraph", "a ` b\n## [d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md", ""}}},  // guard: passes before the change
+		{"table-after-paragraph", "a ` b\n| [d](d.md) | e` |\n", []relativeLink{{2, "](d.md)", "d.md", ""}}}, // guard: passes before the change
+		{"angle-brackets", "[x](<docs/a b.md>) [y](<gone.md#s>)\n", []relativeLink{{1, "](<docs/a b.md>)", "docs/a b.md", ""}, {1, "](<gone.md#s>)", "gone.md", "s"}}},
+		{"titles", "[a](a.md 'T') [b](b.md (T))\n", []relativeLink{{1, "](a.md 'T')", "a.md", ""}, {1, "](b.md (T))", "b.md", ""}}},
 		{"html", "<a href=\"a.md\">a</a> <img src='i.png' alt=\"\"> <a href=\"https://x.io\">w</a> <a href=\"#top\">t</a>\n<a\n  href=\"b.md\">b</a>\n",
-			[]relativeLink{{1, "<a href=\"a.md\"", "a.md"}, {1, "<img src='i.png'", "i.png"}, {2, "<a\n  href=\"b.md\"", "b.md"}}},
+			[]relativeLink{{1, `<a href="a.md"`, "a.md", ""}, {1, "<img src='i.png'", "i.png", ""}, {2, "<a\n  href=\"b.md\"", "b.md", ""}}},
 		{"reference-definitions", "[x][r]\n\n[r]: gone.md\n[s]:\n  <a b.md> \"T\"\n[^1]: A footnote.\n",
-			[]relativeLink{{3, "[r]: gone.md", "gone.md"}, {4, "[s]:\n  <a b.md>", "a b.md"}}},
+			[]relativeLink{{3, "[r]: gone.md", "gone.md", ""}, {4, "[s]:\n  <a b.md>", "a b.md", ""}}},
+		{"anchors", "[a](a.md#x) [b](b.md?plain=1#L3)\n<a href=\"c.md#d\">c</a>\n\n[r]: e.md#f\n",
+			[]relativeLink{{1, "](a.md#x)", "a.md", "x"}, {1, "](b.md?plain=1#L3)", "b.md?plain=1", "L3"}, {2, `<a href="c.md#d"`, "c.md", "d"}, {4, "[r]: e.md#f", "e.md", "f"}}},
 		{"html-in-code", "`<a href=\"x.md\">` and\n```html\n<a href=\"y.md\">\n```\n", nil}, // guard: spans and fences hide HTML
 	}
 	for _, tt := range tests {
@@ -515,7 +517,9 @@ func TestLinkPath(t *testing.T) {
 // TestMarkdownLinksResolve checks that every relative link of every git-tracked
 // markdown file lands on a file or directory: from the repository root for a target
 // starting with /, as GitHub resolves it, from the skill's root for a file of a
-// skill, else from the linking file's directory. Anchors are not checked.
+// skill, else from the linking file's directory. A link's #anchor into another
+// markdown file must name a heading, an HTML id or name, or a line of it; an anchor
+// of the linking file itself is not checked.
 func TestMarkdownLinksResolve(t *testing.T) {
 	root := repoRoot(t)
 	cmd := exec.CommandContext(t.Context(), "git", "ls-files", "-z", "--", "*.md")
@@ -537,8 +541,12 @@ func TestMarkdownLinksResolve(t *testing.T) {
 			dir = skillsDir + "/" + skill
 		}
 		for _, l := range relativeLinks(readFile(t, name)) {
-			if _, err := os.Stat(repoPath(t, linkPath(dir, l.target))); err != nil {
+			rel := linkPath(dir, l.target)
+			info, err := os.Stat(repoPath(t, rel))
+			if err != nil {
 				t.Errorf("%s:%d: link %s lands on nothing", name, l.line, l.link)
+			} else if l.anchor != "" && info.Mode().IsRegular() && strings.HasSuffix(rel, ".md") && !hasAnchor(readFile(t, rel), l.anchor) {
+				t.Errorf("%s:%d: link %s names no heading, HTML id or line of %s", name, l.line, l.link, rel)
 			}
 		}
 	}

@@ -2,6 +2,7 @@ package repo
 
 import (
 	"iter"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -241,6 +242,64 @@ func TestStripCodeSpans(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := stripCodeSpans(tt.text); got != tt.want {
 				t.Errorf("stripCodeSpans(%q) = %q, want %q", tt.text, got, tt.want)
+			}
+		})
+	}
+}
+
+// hasAnchor reports whether the fragment anchor lands on a place in markdown text as
+// GitHub renders it: a heading slug, the id or name attribute of an HTML start tag on
+// a line outside code fences, or a line anchor, L<n> or L<n>-L<m>, which GitHub
+// accepts on a file view. The comparison is exact and case-sensitive.
+func hasAnchor(text, anchor string) bool {
+	if slices.Contains(headingSlugs(text), anchor) || lineAnchor.MatchString(anchor) {
+		return true
+	}
+	for line, fenced := range markdownLines(text) {
+		if fenced {
+			continue
+		}
+		for _, tag := range htmlStartTag.FindAllString(line, -1) {
+			for _, m := range htmlIDAttr.FindAllStringSubmatch(tag, -1) {
+				if m[1] == anchor || m[2] == anchor {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// lineAnchor matches the line anchors of a GitHub file view, L<n> and L<n>-L<m>.
+var lineAnchor = regexp.MustCompile(`^L\d+(?:-L\d+)?$`)
+
+// htmlStartTag matches an HTML start tag on one line, CommonMark 0.31.2, 6.6 Raw HTML.
+var htmlStartTag = regexp.MustCompile(`<[A-Za-z][^>]*>`)
+
+// htmlIDAttr matches an id or name attribute inside a start tag: group 1 is a
+// double-quoted value, group 2 a single-quoted one; an unquoted value is not recognised.
+var htmlIDAttr = regexp.MustCompile(`(?i)\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+
+func TestHasAnchor(t *testing.T) {
+	tests := []struct {
+		name, text, anchor string
+		want               bool
+	}{
+		{"heading", "## Quick Start\n", "quick-start", true},
+		{"repeated-heading", "## A\n## A\n", "a-1", true},
+		{"html-id", "| <a id=\"tr-x\"></a> | y |\n", "tr-x", true},
+		{"html-name", "<a name='n'></a>\n", "n", true},
+		{"line", "x\n", "L12", true},
+		{"line-range", "x\n", "L1-L3", true},
+		{"renamed-heading", "## tricorder analyzers\n", "go-tricorder-analyzers", false},
+		{"fenced-id", "```\n<a id=\"f\"></a>\n```\n", "f", false},
+		{"case", "## A\n", "A", false},
+		{"not-a-line", "x\n", "L", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := hasAnchor(tt.text, tt.anchor); got != tt.want {
+				t.Errorf("hasAnchor(%q, %q) = %t, want %t", tt.text, tt.anchor, got, tt.want)
 			}
 		})
 	}
