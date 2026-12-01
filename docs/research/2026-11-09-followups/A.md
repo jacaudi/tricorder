@@ -243,7 +243,7 @@ Checked on 2026-11-09 against tricorder `main` at d44891f (extracted to `/tmp/p6
   - Probes show the stated command misses cgo in several cases:
     - **Cgo turned off:** the `cmd/cgo` doc says cgo "is disabled by default when cross-compiling as well as when the CC environment variable is unset and the default C compiler … cannot be found". With `CGO_ENABLED=0`, the listing drops a cgo-only package entirely, and an optional cgo file moves to IgnoredGoFiles.
     - **Another GOOS:** on darwin, a `//go:build linux` file with `import "C"` is ignored.
-    - **Dependencies:** in a fleet-cli copy, `./...` CgoFiles is empty. But `go list -deps -f '{{if and (not .Standard) .CgoFiles}}…'` finds `github.com/1password/onepassword-sdk-go/internal [shared_lib_core_unix.go]`. fleet-cli sets `CGO_ENABLED: '1'`, and its README says "CGO is required (the the signing agent SDK forces it on darwin/linux)".
+    - **Dependencies:** in a fleet-cli copy, `./...` CgoFiles is empty. But `go list -deps -f '{{if and (not .Standard) .CgoFiles}}…'` finds `github.com/example-org/signing-agent-sdk-go/internal [shared_lib_core_unix.go]`. fleet-cli sets `CGO_ENABLED: '1'`, and its README says "CGO is required (the the signing agent SDK forces it on darwin/linux)".
     - **grep is no substitute:** a grouped import that includes `"C"` compiles, and `grep '^import "C"'` misses it.
     - **A11's matrix doesn't catch it either:** `CGO_ENABLED=0 go build ./...` skips an unimported cgo-only package and exits 0.
 - **What to do:**
