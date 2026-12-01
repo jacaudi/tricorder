@@ -26,7 +26,7 @@ const skillsDir = "internal/skills"
 
 // skillReferences are the generated copies under internal/skills/*/references/ and the
 // file each one copies. Their sources stay canonical; TestSkillReferencesAreCurrent
-// keeps the copies equal to them.
+// keeps the copies equal to them without their trailing back link (withoutBackLink).
 var skillReferences = []struct{ src, dst string }{
 	{"RULES.md", "internal/skills/tricorder-lint/references/RULES.md"},
 	{"docs/standards/go-standards.md", "internal/skills/go-standards/references/go-standards.md"},
@@ -62,19 +62,19 @@ func generatedCopy(name string) bool {
 }
 
 // TestSkillReferencesAreCurrent makes the standards and RULES.md the one place
-// that text is written: each internal/skills/*/references file is a byte-for-byte copy,
-// or a piece of one (skillSplits).
+// that text is written: each internal/skills/*/references file is a copy of its source
+// without the source's trailing back link (withoutBackLink), or a piece of one (skillSplits).
 // After a source changes, run `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`
 // and commit the copies.
 func TestSkillReferencesAreCurrent(t *testing.T) {
 	var stale []string
 	for _, ref := range skillReferences {
-		if !copyIsCurrent(t, ref.src, ref.dst) {
+		if !copyIsCurrent(t, withoutBackLink(readFile(t, ref.src)), ref.dst) {
 			stale = append(stale, ref.dst)
 		}
 	}
 	for _, s := range skillSplits {
-		if !splitIsCurrent(t, s.split(readFile(t, s.src)), repoPath(t, s.dir)) {
+		if !splitIsCurrent(t, s.split(withoutBackLink(readFile(t, s.src))), repoPath(t, s.dir)) {
 			stale = append(stale, s.dir)
 		}
 	}
@@ -83,11 +83,19 @@ func TestSkillReferencesAreCurrent(t *testing.T) {
 	}
 }
 
-// copyIsCurrent reports whether dst holds exactly src. Under -update it rewrites a
+// backLink matches a page's last line linking back to the root README, after a blank line.
+var backLink = regexp.MustCompile(`\n\n\[← Back to README\]\([^)\s]+\)\n$`)
+
+// withoutBackLink drops text's trailing back link, which the README standard (§4) puts
+// on every page: in an installed skill its relative path points outside the skill root.
+func withoutBackLink(text string) string {
+	return backLink.ReplaceAllString(text, "\n")
+}
+
+// copyIsCurrent reports whether dst holds exactly want. Under -update it rewrites a
 // differing dst and reports it current.
-func copyIsCurrent(t *testing.T, src, dst string) bool {
+func copyIsCurrent(t *testing.T, want, dst string) bool {
 	t.Helper()
-	want := readFile(t, src)
 	dstPath := repoPath(t, dst)
 	got, err := os.ReadFile(dstPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -361,6 +369,22 @@ func TestHeadingSlugs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := headingSlugs(tt.text); !slices.Equal(got, tt.want) {
 				t.Errorf("headingSlugs(%q) = %q, want %q", tt.text, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWithoutBackLink(t *testing.T) {
+	tests := []struct{ name, text, want string }{
+		{"root-readme", "# T\n\nBody.\n\n[← Back to README](../../README.md)\n", "# T\n\nBody.\n"},
+		{"any-relative-path", "# T\n\nBody.\n\n[← Back to README](../README.md)\n", "# T\n\nBody.\n"},
+		{"none", "# T\n\nBody.\n", "# T\n\nBody.\n"},
+		{"not-last-line", "[← Back to README](../README.md)\n\nMore.\n", "[← Back to README](../README.md)\n\nMore.\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := withoutBackLink(tt.text); got != tt.want {
+				t.Errorf("withoutBackLink(%q) = %q, want %q", tt.text, got, tt.want)
 			}
 		})
 	}
