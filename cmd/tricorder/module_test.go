@@ -297,7 +297,7 @@ func TestUsageErrorsExitTwoBeforeLoading(t *testing.T) {
 		{"a_flag_error_after_json", []string{"module", "--json", "--bogus"}, true, `unknown flag: --bogus`},
 		// pflag stops at --bogus before it reaches --json: the documented limit of parse order.
 		{"a_flag_error_before_json", []string{"module", "--bogus", "--json"}, false, `unknown flag: --bogus`},
-		{"an_unknown_format", []string{"module", "--format", "xml"}, false, `unknown --format "xml"; use one of: text, json, sarif`},
+		{"an_unknown_format", []string{"module", "--format", "xml"}, false, `unknown format "xml" \(from --format, TRICORDER_MODULE_FORMAT or module\.format\); use one of: text, json, sarif`},
 		{"json_with_another_format", []string{"module", "--json", "--format", "text"}, true, `--json and --format text disagree; give one`},
 		{"disabling_ignore", []string{"module", "--disable", "ignore"}, false, `unknown rule "ignore" in --disable; valid rules: .*`},
 		{"an_unknown_rule", []string{"module", "--disable", "nosuchrule"}, false, `unknown rule "nosuchrule" in --disable; valid rules: .*`},
@@ -338,7 +338,7 @@ func TestHelpMentionsTheIgnoreDirective(t *testing.T) {
 
 func TestJSONFailureLeavesAngleBracketsAsWritten(t *testing.T) {
 	res := runModule(t, t.TempDir(), "--json", "--format", "<x>&")
-	if !strings.Contains(res.stdout, `unknown --format \"<x>&\"`) {
+	if !strings.Contains(res.stdout, `unknown format \"<x>&\" (from --format`) {
 		t.Errorf("stdout = %q, want <, > and & as written, not escaped", res.stdout)
 	}
 }

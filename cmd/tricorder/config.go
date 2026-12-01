@@ -54,26 +54,25 @@ type (
 // loadConfig resolves T, one command's section of the config, by go-standards
 // §10.3: flags, then TRICORDER_* variables, then a file named config in the working
 // directory, then the defaults. Only T's keys are decoded, so a bad value in another
-// command's section cannot stop this one. A config.* file of a format Viper has no
-// decoder for is not tricorder's and counts as none. A config file that cannot be
-// read or parsed is a plain error; a value that does not decode is a usageError
-// naming the file it came from.
+// command's section cannot stop this one. The file is config.yaml, config.yml,
+// config.json or config.toml; any other config.* file is not tricorder's and counts
+// as none. A config file that cannot be read or parsed is a plain error; a value
+// that does not decode is a usageError naming the file it came from.
 func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	var cfg T
-	// ExperimentalBindStruct makes Unmarshal read every struct key from the environment,
-	// even one with no default; plain viper.New() silently drops env-only keys.
-	v := viper.NewWithOptions(viper.ExperimentalBindStruct())
-	v.SetEnvPrefix("TRICORDER")
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // TRICORDER_MODULE_TAGS overrides module.tags
-	v.AutomaticEnv()
-	v.SetDefault("module.format", modcheck.FormatText)
+	v := newViper()
 	v.SetConfigName("config")
 	v.AddConfigPath(".")
 	file := ""
-	if err := v.ReadInConfig(); err == nil {
-		file = v.ConfigFileUsed()
-	} else if _, notFound := errors.AsType[viper.ConfigFileNotFoundError](err); !notFound && decodable(v.ConfigFileUsed()) {
+	switch err := v.ReadInConfig(); {
+	case !readable(v.ConfigFileUsed()):
+		// No file, or one that is not tricorder's: Viper searches the readable formats
+		// first, so none exists. Drop whatever the other file set.
+		v = newViper()
+	case err != nil:
 		return cfg, fmt.Errorf("read config %s: %w", v.ConfigFileUsed(), err)
+	default:
+		file = v.ConfigFileUsed()
 	}
 	for key, flag := range map[string]string{"module.tags": "tags", "module.disable": "disable", "module.format": "format"} {
 		if f := flags.Lookup(flag); f != nil {
@@ -96,10 +95,23 @@ func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	return cfg, nil
 }
 
-// decodable reports whether Viper 1.21 has a decoder for file's extension. Its
-// search also finds config.ini, config.hcl and the like, which it cannot decode.
-func decodable(file string) bool {
-	return slices.Contains([]string{"yaml", "yml", "json", "toml", "env", "dotenv"}, strings.TrimPrefix(filepath.Ext(file), "."))
+// newViper returns a Viper with tricorder's environment and defaults, and no file.
+func newViper() *viper.Viper {
+	// ExperimentalBindStruct makes Unmarshal read every struct key from the environment,
+	// even one with no default; plain viper.New() silently drops env-only keys.
+	v := viper.NewWithOptions(viper.ExperimentalBindStruct())
+	v.SetEnvPrefix("TRICORDER")
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // TRICORDER_MODULE_TAGS overrides module.tags
+	v.AutomaticEnv()
+	v.SetDefault("module.format", modcheck.FormatText)
+	return v
+}
+
+// readable reports whether file is one tricorder reads: its extension is json, toml,
+// yaml or yml. Those come first in Viper 1.21's search (viper.go SupportedExts), so
+// a properties, hcl, tfvars, dotenv, env or ini file it finds never hides one.
+func readable(file string) bool {
+	return slices.Contains([]string{"json", "toml", "yaml", "yml"}, strings.TrimPrefix(filepath.Ext(file), "."))
 }
 
 // validate reports the problem of the mcp section, which has one setting.
@@ -112,7 +124,7 @@ func (c mcpConfig) validate() error {
 func (c moduleConfig) validate() error {
 	var errs []error
 	if !slices.Contains(modcheck.Formats(), c.Format) {
-		errs = append(errs, fmt.Errorf("unknown --format %q; use one of: %s", c.Format, strings.Join(modcheck.Formats(), ", ")))
+		errs = append(errs, fmt.Errorf("unknown format %q (from --format, TRICORDER_MODULE_FORMAT or module.format); use one of: %s", c.Format, strings.Join(modcheck.Formats(), ", ")))
 	}
 	if err := modcheck.CheckDisabled(modrules.All(), c.Disable); err != nil {
 		errs = append(errs, err)

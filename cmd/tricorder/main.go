@@ -118,8 +118,8 @@ func newRootCmd() *cobra.Command {
 module), serves tricorder's Agent Skills over MCP (tricorder mcp) and prints its
 version (tricorder version). Settings come from flags, then TRICORDER_*
 environment variables, then a config file in the working directory (config.yaml,
-config.yml, config.json, config.toml, config.env or config.dotenv; other config.*
-files are ignored), then the defaults.`,
+config.yml, config.json or config.toml; every other config.* file is ignored),
+then the defaults.`,
 		Example: `  tricorder module --tags integration,e2e
   tricorder mcp
   tricorder version --json`,

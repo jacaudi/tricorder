@@ -199,36 +199,54 @@ func TestConfigDecodeFailureIsUsageError(t *testing.T) {
 	}
 }
 
-// TestConfigUndecodableFileIsIgnored: a config.* file Viper finds but has no decoder
-// for is not tricorder's config; the load goes on as with no file, and a decodable
-// file next to it is still read.
+// TestConfigUndecodableFileIsIgnored: only config.yaml, config.yml, config.json and
+// config.toml are tricorder's config. Any other config.* file Viper finds is
+// ignored: the load goes on as with no file, and a readable file next to it is
+// still read.
 func TestConfigUndecodableFileIsIgnored(t *testing.T) {
+	const sarif = "module: {format: sarif}\n"
 	tests := []struct {
 		name   string
-		files  []string
-		format string // want module.format
+		files  map[string]string
+		code   int    // want exitCode of module's load and validate
+		format string // want module.format when code is 0
 	}{
-		{"ini", []string{"config.ini"}, "text"},
-		{"properties", []string{"config.properties"}, "text"},
-		{"hcl", []string{"config.hcl"}, "text"},
-		{"tfvars", []string{"config.tfvars"}, "text"},
-		{"yaml-beside-ini", []string{"config.ini", "config.yaml"}, "sarif"},
+		{"ini", map[string]string{"config.ini": sarif}, 0, "text"},
+		{"properties", map[string]string{"config.properties": sarif}, 0, "text"},
+		{"hcl", map[string]string{"config.hcl": sarif}, 0, "text"},
+		{"tfvars", map[string]string{"config.tfvars": sarif}, 0, "text"},
+		{"env", map[string]string{"config.env": "mcp.addr=bogus\n"}, 0, "text"},
+		{"dotenv", map[string]string{"config.dotenv": "mcp.addr=bogus\n"}, 0, "text"},
+		{"yaml-beside-ini", map[string]string{"config.ini": sarif, "config.yaml": sarif}, 0, "sarif"},
+		{"bad-yaml-beside-properties", map[string]string{"config.properties": "module.format=sarif\n", "config.yaml": "module: {format: xml}\n"}, 2, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := isolateConfig(t)
 			t.Setenv("TRICORDER_MODULE_TAGS", "a")
-			for _, name := range tt.files {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte("module: {format: sarif}\n"), 0o600); err != nil {
+			for name, text := range tt.files {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			cfg, err := loadConfig[moduleSection](moduleFlags(t))
-			if err != nil {
-				t.Fatalf("loadConfig = %v, want the file ignored", err)
+			mcp, err := loadConfig[mcpSection](pflag.NewFlagSet("mcp", pflag.ContinueOnError))
+			if err == nil {
+				err = mcp.MCP.validate()
 			}
-			if cfg.Module.Format != tt.format || !slices.Equal(cfg.Module.Tags, []string{"a"}) {
-				t.Errorf("module = %+v, want format %s and the env's tags [a]", cfg.Module, tt.format)
+			if err != nil {
+				t.Errorf("tricorder mcp: error = %v, want none", err)
+			}
+			module, err := loadConfig[moduleSection](moduleFlags(t))
+			if err == nil {
+				if verr := module.Module.validate(); verr != nil {
+					err = usageError{verr} // as module's PreRunE wraps it
+				}
+			}
+			if got := exitCode(err); got != tt.code {
+				t.Fatalf("tricorder module: exitCode = %d (error %v), want %d", got, err, tt.code)
+			}
+			if tt.code == 0 && (module.Module.Format != tt.format || !slices.Equal(module.Module.Tags, []string{"a"})) {
+				t.Errorf("module = %+v, want format %s and the env's tags [a]", module.Module, tt.format)
 			}
 		})
 	}

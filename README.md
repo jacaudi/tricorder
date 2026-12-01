@@ -85,8 +85,8 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 
 **Use**
 
-- [Usage](docs/usage.md) — upgrade, editor setup, and `tricorder module` flags
-  and exit codes.
+- [Usage](docs/usage.md) — upgrade, editor setup, configuration, and
+  `tricorder module` flags and exit codes.
 - [Rules](RULES.md) — every rule, its source, what enforces it, and how to
   suppress it.
 - [Skills](docs/skills.md) — the Agent Skills tricorder ships and how they are

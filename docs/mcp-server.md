@@ -29,6 +29,8 @@ claude mcp add --transport http tricorder http://127.0.0.1:8787/mcp
 |---|---|---|
 | `TRICORDER_MCP_ADDR` | `mcp.addr` | Unset: serve stdio. `8787` or `:8787`: listen on `127.0.0.1:8787`, loopback only. `host:port`: listen on that host. A value that is not `[host:]port` with a port of 1 to 65535 is a usage error (exit 2); a port already in use fails at startup (exit 1). |
 
+The file key goes in the [config file](usage.md#config-file).
+
 The listener is plaintext and has no authentication. Loopback is the default so the port is
 reachable from this machine only; when you expose it with a `host`, the server logs a Warn at
 startup, and you should terminate TLS and put authentication in front of it (an ingress or a
@@ -81,22 +83,5 @@ every require, and the `go` directive, to the real `go.mod` of the pinned golang
 pass golangci-lint's version at exactly the version named there.
 How to refresh it on a golangci-lint bump is in [`docs/roadmap.md`](roadmap.md), "Bumping golangci-lint". The reasons and the decisions are in
 `docs/designs/2026-11-10-tricorder-mcp-design.md`.
-
-## Config File
-
-tricorder reads its settings from flags, then `TRICORDER_*` environment variables, then a file
-named `config` in the working directory, then its defaults; the first that sets a key wins. The
-file may be any format Viper decodes: `config.yaml`, `config.yml`, `config.json`, `config.toml`,
-`config.env` or `config.dotenv`; any other `config.*` file is ignored. `mcp.*` keys are
-`tricorder mcp`'s and `module.*` keys are [`tricorder module`'s](usage.md#run-the-whole-module-checks);
-each command reads only its own section, so a bad value in the other one never stops it. A config
-file that cannot be read or parsed exits 1; a value that does not decode or validate exits 2.
-
-```yaml
-mcp:
-  addr: "8787"
-module:
-  tags: [integration, e2e]
-```
 
 [← Back to README](../README.md)
