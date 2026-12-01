@@ -1,0 +1,49 @@
+# tricorder's chart from its OCI registry, installed by Flux with the values of
+# helm-values.yaml. The server speaks plaintext HTTP with no authentication:
+# terminate TLS and authenticate at the ingress.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: tricorder
+spec:
+  interval: 1h
+  url: oci://ghcr.io/jacaudi/charts/tricorder
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: "0.7.0" # x-release-please-version
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tricorder
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: tricorder
+  values:
+    controller:
+      replicas: 2
+    env:
+      TRICORDER_MCP_DRAIN: "5s"
+      GOMEMLIMIT: "48MiB"
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    ingress:
+      enabled: true
+      className: nginx
+      hosts:
+        - host: tricorder.example.com
+          paths:
+            - path: /
+              pathType: Prefix
+      tls:
+        - secretName: tricorder-tls
+          hosts:
+            - tricorder.example.com

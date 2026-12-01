@@ -8,6 +8,12 @@ tasks:
     cmds:
       - go test -tags e2e -count=1 ./e2e/...
 
+  examples:check:
+    desc: Render the chart with docs/examples/helm-values.yaml
+    cmds:
+      - task: repo:chart:deps
+      - helm template t chart -f docs/examples/helm-values.yaml >/dev/null
+
   floor:check:
     desc: Assert config/golangci.yml is a superset of the fleet floor (design §8.1)
     cmds:

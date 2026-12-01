@@ -46,7 +46,7 @@ In the repository you want to lint:
 <!-- x-release-please-start-version -->
 ```bash
 git clone https://github.com/jacaudi/tricorder.git ../tricorder
-cp ../tricorder/config/custom-gcl.yml .custom-gcl.yml
+cp ../tricorder/docs/examples/custom-gcl.yml .custom-gcl.yml
 cp ../tricorder/config/golangci.yml .golangci.yml
 golangci-lint custom                     # builds bin/custom-gcl
 bin/custom-gcl run ./...
@@ -93,6 +93,8 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
   generated.
 - [MCP Server](docs/mcp-server.md) — run `tricorder mcp` over stdio or HTTP, and
   what it serves.
+- [Deployment](docs/deployment.md) — run `tricorder mcp` as a binary, a container,
+  or on Kubernetes with Helm or Flux.
 
 **Standards**
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/version"
 	"maps"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ var hostOverrides = map[string]string{
 
 func TestGolangciVersionPinned(t *testing.T) {
 	want := regexp.MustCompile(`(?m)^version: ` + regexp.QuoteMeta(golangciVersion) + `$`)
-	for _, path := range []string{".custom-gcl.yml", "config/custom-gcl.yml"} {
+	for _, path := range []string{".custom-gcl.yml", "docs/examples/custom-gcl.yml"} {
 		if !want.MatchString(readFile(t, path)) {
 			t.Errorf("%s does not pin golangci-lint %s", path, golangciVersion)
 		}
@@ -64,8 +65,8 @@ func TestGolangciVersionPinned(t *testing.T) {
 
 func TestConsumerTemplateImportsPlugin(t *testing.T) {
 	want := regexp.MustCompile(`(?m)^\s+import: ` + regexp.QuoteMeta(pluginImport) + `$`)
-	if !want.MatchString(readFile(t, "config/custom-gcl.yml")) {
-		t.Errorf("config/custom-gcl.yml does not import %s", pluginImport)
+	if !want.MatchString(readFile(t, "docs/examples/custom-gcl.yml")) {
+		t.Errorf("docs/examples/custom-gcl.yml does not import %s", pluginImport)
 	}
 }
 
@@ -74,10 +75,10 @@ func TestConsumerTemplateImportsPlugin(t *testing.T) {
 // marker, so the marker sits on the plugin's indented version: line and nowhere else. The
 // top-level version: is the golangci-lint pin, which release-please must not touch.
 func TestConsumerPluginPinAnnotated(t *testing.T) {
-	text := readFile(t, "config/custom-gcl.yml")
+	text := readFile(t, "docs/examples/custom-gcl.yml")
 	want := regexp.MustCompile(`(?m)^ +version: v\d+\.\d+\.\d+ # x-release-please-version$`)
 	if n := strings.Count(text, "x-release-please"); n != 1 || !want.MatchString(text) {
-		t.Errorf("config/custom-gcl.yml has %d x-release-please markers, want exactly one, on the plugin's version: line (%s)", n, want)
+		t.Errorf("docs/examples/custom-gcl.yml has %d x-release-please markers, want exactly one, on the plugin's version: line (%s)", n, want)
 	}
 }
 
@@ -182,6 +183,101 @@ func TestReadmePinsAnnotated(t *testing.T) {
 			t.Errorf("README.md:%d: %d semvers on one marked line; release-please rewrites only the first", i+1, len(pins))
 		}
 	}
+}
+
+// tricorderPinREs match a tricorder release pin in any file: a Go module or image ref
+// at vX.Y.Z, and the chart's --version after its OCI URL. filePinREs add a file's own
+// form. Third-party versions match none of them.
+var (
+	tricorderPinREs = []*regexp.Regexp{
+		regexp.MustCompile(`github\.com/jacaudi/tricorder(/[A-Za-z0-9_/.-]*)?@v\d+\.\d+\.\d+`),
+		regexp.MustCompile(`ghcr\.io/jacaudi/tricorder:v\d+\.\d+\.\d+`),
+		regexp.MustCompile(`oci://ghcr\.io/jacaudi/charts/tricorder .*--version \d+\.\d+\.\d+`),
+	}
+	filePinREs = map[string]*regexp.Regexp{
+		"docs/examples/custom-gcl.yml": regexp.MustCompile(`^ +version: v\d+\.\d+\.\d+`),
+		"docs/examples/flux.yaml":      regexp.MustCompile(`^ +tag: "?\d+\.\d+\.\d+"?`),
+	}
+)
+
+// tricorderPins returns how many lines of text, the file at path, hold a tricorder
+// pin, and the 1-based numbers of those release-please's generic updater would not
+// rewrite: no inline x-release-please-version marker and outside every
+// x-release-please-start-version block (its end line counts as inside).
+func tricorderPins(path, text string) (pins int, unmarked []int) {
+	inBlock := false
+	for i, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "x-release-please-start-version") {
+			inBlock = true
+			continue
+		}
+		updated := inBlock || strings.Contains(line, "x-release-please-version")
+		if strings.Contains(line, "x-release-please-end") {
+			inBlock = false
+		}
+		own := filePinREs[path]
+		if !slices.ContainsFunc(tricorderPinREs, func(re *regexp.Regexp) bool { return re.MatchString(line) }) && (own == nil || !own.MatchString(line)) {
+			continue
+		}
+		pins++
+		if !updated {
+			unmarked = append(unmarked, i+1)
+		}
+	}
+	return pins, unmarked
+}
+
+// TestTricorderPinsAnnotated holds the release-please contract for every page and
+// example a user copies a pin from: each tricorder pin sits on a line the generic
+// updater rewrites, and each file holding one is in extra-files. The cases prove
+// tricorderPins; the repo subtest applies it.
+func TestTricorderPinsAnnotated(t *testing.T) {
+	tests := []struct {
+		name         string
+		path, text   string
+		wantPins     int
+		wantUnmarked []int
+	}{
+		{"no-pin", "README.md", "golangci-lint v2.14.0\nactions/checkout@v7.0.1\n", 0, nil},
+		{"inline-marker", "README.md", "go run github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0 module # x-release-please-version\n", 1, nil},
+		{"in-block", "README.md", "<!-- x-release-please-start-version -->\ndocker run ghcr.io/jacaudi/tricorder:v0.7.0 mcp\n<!-- x-release-please-end -->\n", 1, nil},
+		{"unmarked-module-pin", "README.md", "x\ngo install github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0\n", 1, []int{2}},
+		{"unmarked-image-pin", "docs/deployment.md", "image: ghcr.io/jacaudi/tricorder:v0.7.0\n", 1, []int{1}},
+		{"unmarked-chart-pin", "docs/deployment.md", "helm install t oci://ghcr.io/jacaudi/charts/tricorder --version 0.7.0\n", 1, []int{1}},
+		{"after-the-block", "README.md", "<!-- x-release-please-start-version -->\n<!-- x-release-please-end -->\ngithub.com/jacaudi/tricorder@v0.7.0\n", 1, []int{3}},
+		{"unmarked-plugin-version", "docs/examples/custom-gcl.yml", "version: v2.14.0\nplugins:\n  - module: github.com/jacaudi/tricorder\n    version: v0.7.0\n", 1, []int{4}},
+		{"marked-flux-tag", "docs/examples/flux.yaml", "  ref:\n    tag: \"0.7.0\" # x-release-please-version\n", 1, nil},
+		{"unmarked-flux-tag", "docs/examples/flux.yaml", "  ref:\n    tag: 0.7.0\n", 1, []int{2}},
+		{"flux-tag-elsewhere", "docs/examples/helm-values.yaml", "  tag: 0.7.0\n", 0, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pins, unmarked := tricorderPins(tt.path, tt.text)
+			if pins != tt.wantPins || !slices.Equal(unmarked, tt.wantUnmarked) {
+				t.Errorf("tricorderPins = %d, %v, want %d, %v", pins, unmarked, tt.wantPins, tt.wantUnmarked)
+			}
+		})
+	}
+	t.Run("repo", func(t *testing.T) {
+		_, extraFiles := releasePlease(t)
+		paths := []string{"README.md", "docs/usage.md", "docs/mcp-server.md", "docs/deployment.md"}
+		examples, err := os.ReadDir(repoPath(t, "docs/examples"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range examples {
+			paths = append(paths, "docs/examples/"+e.Name())
+		}
+		for _, path := range paths {
+			pins, unmarked := tricorderPins(path, readFile(t, path))
+			for _, line := range unmarked {
+				t.Errorf("%s:%d: tricorder pin carries no release-please marker", path, line)
+			}
+			if pins > 0 && !slices.Contains(extraFiles, extraFile{"generic", path}) {
+				t.Errorf(".github/release-please-config.json extra-files lacks %s, which holds %d tricorder pins", path, pins)
+			}
+		}
+	})
 }
 
 // parseGoMod parses a go.mod, failing the test if it does not.

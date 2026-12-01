@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/pflag"
 )
@@ -307,5 +308,35 @@ func TestSectionsAreIndependent(t *testing.T) {
 				t.Errorf("tricorder %s: error = %v, want none", tt.command, err)
 			}
 		})
+	}
+}
+
+// TestExampleConfigLoads holds docs/examples/config.yaml to what it shows: both
+// sections load and validate, with the file's values.
+func TestExampleConfigLoads(t *testing.T) {
+	example, err := os.ReadFile(filepath.Join("..", "..", "docs", "examples", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeConfig(t, isolateConfig(t), string(example))
+	mcp, err := loadConfig[mcpSection](pflag.NewFlagSet("mcp", pflag.ContinueOnError))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mcp.MCP.validate(); err != nil {
+		t.Error(err)
+	}
+	if want := (mcpConfig{Addr: "127.0.0.1:8787", Drain: 5 * time.Second}); mcp.MCP != want {
+		t.Errorf("mcp = %+v, want %+v", mcp.MCP, want)
+	}
+	module, err := loadConfig[moduleSection](moduleFlags(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := module.Module.validate(); err != nil {
+		t.Error(err)
+	}
+	if got := module.Module; !slices.Equal(got.Tags, []string{"integration", "e2e"}) || len(got.Disable) != 0 || got.Format != "text" {
+		t.Errorf("module = %+v, want tags [integration e2e], no disable and format text", got)
 	}
 }

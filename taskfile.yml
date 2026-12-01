@@ -20,6 +20,7 @@ tasks:
     desc: Everything CI runs. Run this before pushing.
     cmds:
       - task: repo:ci
+      - task: examples:check
       - task: go:ci
       - task: floor:check
       - task: generate:check

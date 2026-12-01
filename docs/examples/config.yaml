@@ -1,0 +1,21 @@
+# tricorder's config file. Copy it to config.yaml in the directory you run tricorder from;
+# it reads only config.yaml, config.yml, config.json or config.toml there. A flag wins over
+# a TRICORDER_* variable (TRICORDER_MODULE_TAGS for module.tags), a variable over this file.
+
+# tricorder module: the whole-module checks.
+module:
+  # Build tags to load the module with: your linter's run.build-tags.
+  tags: [integration, e2e]
+  # Rules to switch off, by name (RULES.md).
+  disable: []
+  # text (the default), json or sarif.
+  format: text
+
+# tricorder mcp: the Agent Skills server.
+mcp:
+  # Unset: stdio. A bare port or :port listens on 127.0.0.1; host:port on that host.
+  # The listener is plaintext with no authentication.
+  addr: "127.0.0.1:8787"
+  # How long /readyz answers 503 after the first signal before the server stops.
+  # Give it a unit: a bare number is nanoseconds.
+  drain: 5s

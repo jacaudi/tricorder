@@ -35,11 +35,13 @@ If host port 18080 is busy, pick another with `SMOKE_PORT`, for example `SMOKE_P
 ## Repository Layout
 
 ```text
-config/                  the baseline golangci.yml and custom-gcl.yml that repos copy
+config/                  the baseline golangci.yml that repos copy
 plugin/                  the golangci-lint module plugin, tricorder: the one public package
 internal/analyzers/      one analyzer per rule, which the plugin runs
 cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/),
                          and tricorder mcp, an MCP server for the Agent Skills in internal/skills/
+docs/examples/           custom-gcl.yml and the config, CI and deployment examples; task examples:check
+                         renders the chart with helm-values.yaml
 docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
                          (kept beside the text it illustrates: a justified §2 variation)
 ```

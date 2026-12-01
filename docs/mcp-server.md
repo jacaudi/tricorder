@@ -16,6 +16,9 @@ logs go to stderr, so stdout carries only the protocol:
 claude mcp add tricorder -- /path/to/bin/tricorder mcp
 ```
 
+Other clients take [`examples/mcp.json`](examples/mcp.json). [Deployment](deployment.md) runs the
+server as a container or on Kubernetes.
+
 **Streamable HTTP**, when `TRICORDER_MCP_ADDR` (`mcp.addr`) is set. The endpoint is `/mcp`, stateless: each
 request stands alone, so a restart loses nothing and replicas need no affinity. The logs go to
 stdout as JSON. Beside it, `GET /healthz` answers `200 ok` while the process serves (a liveness

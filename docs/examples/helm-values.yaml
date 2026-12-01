@@ -1,0 +1,35 @@
+# Values for the tricorder chart (chart/values.yaml lists every key):
+#   helm install tricorder oci://ghcr.io/jacaudi/charts/tricorder --version <release> -f helm-values.yaml
+# The server speaks plaintext HTTP with no authentication: terminate TLS and
+# authenticate at the ingress.
+controller:
+  replicas: 2
+
+env:
+  # How long /readyz answers 503 before the server stops; keep it below
+  # terminationGracePeriodSeconds minus the server's 10 s shutdown grace.
+  TRICORDER_MCP_DRAIN: "5s"
+  # Keep below resources.limits.memory.
+  GOMEMLIMIT: "48MiB"
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 64Mi
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations: {}
+  # Add your controller's authentication annotations here.
+  hosts:
+    - host: tricorder.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: tricorder-tls
+      hosts:
+        - tricorder.example.com
