@@ -1,0 +1,246 @@
+package main
+
+import (
+	"net"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/spf13/pflag"
+)
+
+func TestParseAddr(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    string
+		wantErr bool
+	}{
+		{"unset-means-stdio", "", "", false},
+		{"a-bare-port-gets-the-loopback-host", "8080", "127.0.0.1:8080", false},
+		{"a-port-with-no-host-gets-the-loopback-host", ":8080", "127.0.0.1:8080", false},
+		{"an-explicit-host-is-kept", "0.0.0.0:9000", "0.0.0.0:9000", false},
+		{"a-hostname-is-kept", "localhost:8080", "localhost:8080", false},
+		{"an-IPv6-host-is-kept", "[::1]:8080", "[::1]:8080", false},
+		{"highest-port", "65535", "127.0.0.1:65535", false},
+		{"not-a-port", "abc", "", true},
+		{"port-with-a-suffix", "8080x", "", true},
+		{"host-without-a-port", "localhost:", "", true},
+		{"port-zero", "0", "", true},
+		{"port-too-large", "65536", "", true},
+		{"negative-port", "-1", "", true},
+		{"a-URL", "http://127.0.0.1:8080", "", true},
+		{"too-many-colons", "a:b:c", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseAddr(tt.raw)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("parseAddr(%q) error = %v, wantErr %v", tt.raw, err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("parseAddr(%q) = %q, want %q", tt.raw, got, tt.want)
+			}
+		})
+	}
+}
+
+// FuzzParseAddr holds parseAddr to what its comment promises: "" stays "" (stdio), and
+// anything else it accepts is a host:port with a non-empty host and a port of 1 to
+// 65535, which parses back to itself.
+func FuzzParseAddr(f *testing.F) {
+	for _, seed := range []string{
+		"", "8080", ":8080", "0.0.0.0:9000", "localhost:8080", "[::1]:8080", "65535",
+		"abc", "8080x", "localhost:", "0", "65536", "-1", "http://127.0.0.1:8080", "a:b:c",
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		got, err := parseAddr(raw)
+		if err != nil {
+			return
+		}
+		if raw == "" {
+			if got != "" {
+				t.Fatalf("parseAddr(%q) = %q, want stdio (empty)", raw, got)
+			}
+			return
+		}
+		host, portText, err := net.SplitHostPort(got)
+		if err != nil {
+			t.Fatalf("parseAddr(%q) = %q, which is not host:port: %v", raw, got, err)
+		}
+		if port, err := strconv.ParseUint(portText, 10, 16); err != nil || port == 0 {
+			t.Errorf("parseAddr(%q) = %q, want a port of 1 to 65535", raw, got)
+		}
+		if host == "" {
+			t.Errorf("parseAddr(%q) = %q, want a host", raw, got)
+		}
+		if again, err := parseAddr(got); err != nil || again != got {
+			t.Errorf("parseAddr(%q) = %q, which parses again as %q (%v)", raw, got, again, err)
+		}
+	})
+}
+
+// The one section each command decodes, as mcp and module declare it.
+type (
+	mcpSection struct {
+		MCP mcpConfig `mapstructure:"mcp"`
+	}
+	moduleSection struct {
+		Module moduleConfig `mapstructure:"module"`
+	}
+)
+
+// writeConfig writes config.yaml into dir, the working directory isolateConfig made.
+func writeConfig(t *testing.T, dir, text string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// moduleFlags returns the module command's flags, parsed from args.
+func moduleFlags(t *testing.T, args ...string) *pflag.FlagSet {
+	t.Helper()
+	cmd := newModuleCmd()
+	if err := cmd.ParseFlags(args); err != nil {
+		t.Fatal(err)
+	}
+	return cmd.Flags()
+}
+
+// TestConfigEnvOnlyNestedKey is go-standards §10.3's guard: a nested key set only in
+// the environment, with no default, no config file and no flag bound, decodes.
+func TestConfigEnvOnlyNestedKey(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TRICORDER_MODULE_TAGS", "a,b")
+	cfg, err := loadConfig[moduleSection](pflag.NewFlagSet("none", pflag.ContinueOnError))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a", "b"}; !slices.Equal(cfg.Module.Tags, want) {
+		t.Errorf("tags = %q, want %q", cfg.Module.Tags, want)
+	}
+}
+
+func TestConfigPrecedence(t *testing.T) {
+	tests := []struct {
+		name  string
+		flags []string
+		env   string
+		file  string
+		want  string
+	}{
+		{"flag-wins", []string{"--format", "sarif"}, "json", "module: {format: text}\n", "sarif"},
+		{"env-beats-file", nil, "json", "module: {format: text}\n", "json"},
+		{"file-alone", nil, "", "module: {format: json}\n", "json"},
+		{"default", nil, "", "", "text"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := isolateConfig(t)
+			t.Setenv("TRICORDER_MODULE_FORMAT", tt.env)
+			if tt.file != "" {
+				writeConfig(t, dir, tt.file)
+			}
+			cfg, err := loadConfig[moduleSection](moduleFlags(t, tt.flags...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Module.Format != tt.want {
+				t.Errorf("format = %q, want %q", cfg.Module.Format, tt.want)
+			}
+		})
+	}
+}
+
+func TestConfigFileInWorkingDirectory(t *testing.T) {
+	dir := isolateConfig(t)
+	writeConfig(t, dir, "module: {tags: [x]}\n")
+	cfg, err := loadConfig[moduleSection](moduleFlags(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"x"}; !slices.Equal(cfg.Module.Tags, want) {
+		t.Errorf("tags = %q, want %q", cfg.Module.Tags, want)
+	}
+}
+
+// tricorder's own root holds a config/ directory; it is not a config file.
+func TestConfigDirectoryIsNotAFile(t *testing.T) {
+	dir := isolateConfig(t)
+	if err := os.Mkdir(filepath.Join(dir, "config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := loadConfig[moduleSection](moduleFlags(t))
+	if err != nil {
+		t.Fatalf("loadConfig = %v, want the defaults", err)
+	}
+	if cfg.Module.Format != "text" || len(cfg.Module.Tags) != 0 {
+		t.Errorf("module = %+v, want the defaults", cfg.Module)
+	}
+}
+
+func TestConfigFileUnparsable(t *testing.T) {
+	dir := isolateConfig(t)
+	writeConfig(t, dir, "module: [\n")
+	_, err := loadConfig[moduleSection](moduleFlags(t))
+	if err == nil || !strings.Contains(err.Error(), "config.yaml") { //nolint:tricorder // errstrcmp: the message must name the file to fix
+		t.Fatalf("error = %v, want one naming config.yaml", err)
+	}
+	if got := exitCode(err); got != 1 {
+		t.Errorf("exitCode = %d, want 1", got)
+	}
+}
+
+func TestConfigDecodeFailureIsUsageError(t *testing.T) {
+	dir := isolateConfig(t)
+	writeConfig(t, dir, "module: {tags: {a: 1}}\n")
+	_, err := loadConfig[moduleSection](moduleFlags(t))
+	if got := exitCode(err); got != 2 {
+		t.Errorf("exitCode = %d (error %v), want 2", got, err)
+	}
+}
+
+// TestSectionsAreIndependent: each command decodes and validates only its own
+// section, so a bad value in the other one cannot stop it.
+func TestSectionsAreIndependent(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     string // TRICORDER_MODULE_FORMAT
+		file    string
+		command string // whose section loads and validates
+	}{
+		{"a-bad-module-format-leaves-mcp", "xml", "", "mcp"},
+		{"undecodable-module-tags-leave-mcp", "", "module: {tags: {a: 1}}\n", "mcp"},
+		{"an-undecodable-mcp-addr-leaves-module", "", "mcp: {addr: {a: 1}}\n", "module"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := isolateConfig(t)
+			t.Setenv("TRICORDER_MODULE_FORMAT", tt.env)
+			if tt.file != "" {
+				writeConfig(t, dir, tt.file)
+			}
+			var err error
+			if tt.command == "mcp" {
+				var cfg mcpSection
+				if cfg, err = loadConfig[mcpSection](pflag.NewFlagSet("mcp", pflag.ContinueOnError)); err == nil {
+					err = cfg.MCP.validate()
+				}
+			} else {
+				var cfg moduleSection
+				if cfg, err = loadConfig[moduleSection](moduleFlags(t)); err == nil {
+					err = cfg.Module.validate()
+				}
+			}
+			if err != nil {
+				t.Errorf("tricorder %s: error = %v, want none", tt.command, err)
+			}
+		})
+	}
+}

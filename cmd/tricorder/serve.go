@@ -29,11 +29,11 @@ const (
 	shutdownGrace = 10 * time.Second
 )
 
-// run reads the config, then serves until the client leaves (stdio) or a signal
+// run serves on addr, mcp.addr, until the client leaves (stdio) or a signal
 // arrives. Logs go to stdout as JSON, the event stream (go-standards §7), except
 // over stdio, where stdout carries the protocol and the logs go to stderr.
-func run(cmd *cobra.Command) error {
-	addr, err := parseAddr(os.Getenv(addrEnv))
+func run(cmd *cobra.Command, addr string) error {
+	addr, err := parseAddr(addr)
 	if err != nil {
 		return err
 	}

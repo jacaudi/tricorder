@@ -1,0 +1,120 @@
+package main
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"net"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/go-viper/mapstructure/v2"
+	"github.com/spf13/pflag"
+	"github.com/spf13/viper"
+
+	"github.com/jacaudi/tricorder/internal/modcheck"
+	"github.com/jacaudi/tricorder/internal/modrules"
+)
+
+const (
+	// addrEnv selects Streamable HTTP and the address it listens on. Unset, the
+	// server speaks MCP over stdio.
+	addrEnv = "TRICORDER_MCP_ADDR"
+
+	// loopbackHost is the host a bare port gets: a plaintext listener is reachable
+	// from this machine only unless the operator names another host.
+	loopbackHost = "127.0.0.1"
+)
+
+// mcpConfig is the mcp section: tricorder mcp's settings.
+type mcpConfig struct {
+	Addr string `mapstructure:"addr"`
+}
+
+// moduleConfig is the module section: tricorder module's settings.
+type moduleConfig struct {
+	Tags    []string `mapstructure:"tags"`
+	Disable []string `mapstructure:"disable"`
+	Format  string   `mapstructure:"format"`
+}
+
+// loadConfig resolves T, one command's section of the config, by go-standards
+// §10.3: flags, then TRICORDER_* variables, then a file named config in the working
+// directory, then the defaults. Only T's keys are decoded, so a bad value in another
+// command's section cannot stop this one. A config file that cannot be read or
+// parsed is a plain error; a value that does not decode is a usageError.
+func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
+	var cfg T
+	// ExperimentalBindStruct makes Unmarshal read every struct key from the environment,
+	// even one with no default; plain viper.New() silently drops env-only keys.
+	v := viper.NewWithOptions(viper.ExperimentalBindStruct())
+	v.SetEnvPrefix("TRICORDER")
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // TRICORDER_MODULE_TAGS overrides module.tags
+	v.AutomaticEnv()
+	v.SetDefault("module.format", modcheck.FormatText)
+	v.SetConfigName("config")
+	v.AddConfigPath(".")
+	if err := v.ReadInConfig(); err != nil {
+		if _, notFound := errors.AsType[viper.ConfigFileNotFoundError](err); !notFound {
+			return cfg, fmt.Errorf("read config %s: %w", v.ConfigFileUsed(), err)
+		}
+	}
+	for key, flag := range map[string]string{"module.tags": "tags", "module.disable": "disable", "module.format": "format"} {
+		if f := flags.Lookup(flag); f != nil {
+			if err := v.BindPFlag(key, f); err != nil {
+				return cfg, fmt.Errorf("bind --%s: %w", flag, err)
+			}
+		}
+	}
+	hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+		mapstructure.TextUnmarshallerHookFunc(),
+		mapstructure.StringToTimeDurationHookFunc(),
+		mapstructure.StringToSliceHookFunc(","), // DecodeHook replaces Viper's defaults; keep TRICORDER_MODULE_TAGS=a,b → [a b]
+	))
+	if err := v.Unmarshal(&cfg, hook); err != nil {
+		return cfg, usageError{fmt.Errorf("decode config: %w", err)}
+	}
+	return cfg, nil
+}
+
+// validate reports the problem of the mcp section, which has one setting.
+func (c mcpConfig) validate() error {
+	_, err := parseAddr(c.Addr)
+	return err
+}
+
+// validate reports every problem of the module section at once.
+func (c moduleConfig) validate() error {
+	var errs []error
+	if !slices.Contains(modcheck.Formats(), c.Format) {
+		errs = append(errs, fmt.Errorf("unknown --format %q; use one of: %s", c.Format, strings.Join(modcheck.Formats(), ", ")))
+	}
+	if err := modcheck.CheckDisabled(modrules.All(), c.Disable); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// parseAddr turns the value of TRICORDER_MCP_ADDR (mcp.addr) into a listen address:
+// "" for stdio, otherwise host:port, where a bare port or ":port" listens on loopback.
+func parseAddr(raw string) (string, error) {
+	if raw == "" {
+		return "", nil
+	}
+	hostPort := raw
+	if !strings.Contains(raw, ":") {
+		hostPort = ":" + raw
+	}
+	host, portText, err := net.SplitHostPort(hostPort)
+	if err == nil {
+		var port uint64
+		if port, err = strconv.ParseUint(portText, 10, 16); err == nil && port == 0 {
+			err = errors.New("port must be 1 to 65535")
+		}
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s (mcp.addr) %q: want [host:]port, such as 8080 or 127.0.0.1:8080: %w", addrEnv, raw, err)
+	}
+	return net.JoinHostPort(cmp.Or(host, loopbackHost), portText), nil
+}

@@ -18,9 +18,9 @@ const (
 // Formats returns the output formats Write renders, in the order help lists them.
 func Formats() []string { return []string{FormatText, FormatJSON, FormatSARIF} }
 
-// ToolName is the command's name, which is the name of its binary,
-// cmd/tricorder-module: the suffix of a text finding, SARIF's tool.driver.name,
-// the prefix of an error, the command's Use and its version line.
+// ToolName names tricorder module's findings: the suffix of a text finding and
+// SARIF's tool.driver.name. It keeps the old binary's name so finding output and
+// SARIF stay stable across the move to cmd/tricorder.
 const ToolName = "tricorder-module"
 
 // Write renders findings, as Report returned them, to w in the given format:

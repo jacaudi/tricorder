@@ -278,18 +278,18 @@ func TestMusttagCoversViperMethods(t *testing.T) {
 	t.Errorf("no musttag finding on (*viper.Viper).Unmarshal of an untagged struct; stderr:\n%s", out.stderr)
 }
 
-// moduleLines builds tricorder-module and runs it with --json in dir, a copy of
+// moduleLines builds tricorder and runs tricorder module --json in dir, a copy of
 // the upstream fixture module, and returns one "tricorder-module/<rule>
 // <path>:<line>" golden line per finding (D245). The command must exit 1.
 func moduleLines(t *testing.T, dir string) []string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "tricorder-module")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "./cmd/tricorder-module")
+	bin := filepath.Join(t.TempDir(), "tricorder")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "./cmd/tricorder")
 	build.Dir = repoPath(t)
 	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build tricorder-module: %v\n%s", err, out)
+		t.Fatalf("build tricorder: %v\n%s", err, out)
 	}
-	cmd := exec.CommandContext(t.Context(), bin, "--json")
+	cmd := exec.CommandContext(t.Context(), bin, "module", "--json")
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -299,7 +299,7 @@ func moduleLines(t *testing.T, dir string) []string {
 		t.Fatalf("run %s: %v", bin, err)
 	}
 	if !ok || exitErr.ExitCode() != 1 {
-		t.Fatalf("tricorder-module exit = %d, want 1 (findings)\nstdout:\n%s\nstderr:\n%s", cmd.ProcessState.ExitCode(), stdout.String(), stderr.String())
+		t.Fatalf("tricorder module exit = %d, want 1 (findings)\nstdout:\n%s\nstderr:\n%s", cmd.ProcessState.ExitCode(), stdout.String(), stderr.String())
 	}
 	var r struct {
 		Findings []struct {
@@ -309,7 +309,7 @@ func moduleLines(t *testing.T, dir string) []string {
 		} `json:"findings"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
-		t.Fatalf("decode tricorder-module JSON: %v\nstdout:\n%s", err, stdout.String())
+		t.Fatalf("decode tricorder module JSON: %v\nstdout:\n%s", err, stdout.String())
 	}
 	var lines []string
 	for _, f := range r.Findings {
@@ -320,7 +320,7 @@ func moduleLines(t *testing.T, dir string) []string {
 
 // upstreamLines lints a copy of the upstream fixture module and its nested
 // up124 module with the baseline config, pkgdocfile disabled (D222), runs
-// tricorder-module in the copy (not in up124: its test imports its own package,
+// tricorder module in the copy (not in up124: its test imports its own package,
 // so the module-wide load fails, D245), and returns the golden lines.
 func upstreamLines(t *testing.T) []string {
 	t.Helper()

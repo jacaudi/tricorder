@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,11 +34,20 @@ type result struct {
 	code           int
 }
 
-// run executes tricorder-module as main does, with dir as the working
-// directory, and returns what it printed and its exit code.
-func run(t *testing.T, dir string, args ...string) result {
+// runIn executes tricorder with args as main does, with no TRICORDER_* variable
+// set and dir as the working directory, and returns what it printed and its exit
+// code.
+func runIn(t *testing.T, dir string, args ...string) result {
 	t.Helper()
+	isolateConfig(t)
 	t.Chdir(dir)
+	return execIn(t, args...)
+}
+
+// execIn executes tricorder with args as main does, in the environment and working
+// directory the test set.
+func execIn(t *testing.T, args ...string) result {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
 	cmd := newRootCmd()
 	cmd.SetOut(&stdout)
@@ -47,6 +55,12 @@ func run(t *testing.T, dir string, args ...string) result {
 	cmd.SetArgs(append(make([]string, 0, len(args)), args...)) // never nil: Cobra would read os.Args
 	code := exitCode(execute(t.Context(), cmd))
 	return result{stdout.String(), stderr.String(), code}
+}
+
+// runModule is runIn of tricorder module with args.
+func runModule(t *testing.T, dir string, args ...string) result {
+	t.Helper()
+	return runIn(t, dir, append([]string{"module"}, args...)...)
 }
 
 // The one finding of the findings fixture: a.go line 3 is a directive that
@@ -83,7 +97,7 @@ func decode(t *testing.T, stdout string, into any) {
 }
 
 func TestFindingsPrintAndExitOne(t *testing.T) {
-	res := run(t, fixture("findings"))
+	res := runModule(t, fixture("findings"))
 	matches(t, "stdout", res.stdout, findingText)
 	if res.stderr != "" {
 		t.Errorf("stderr = %q, want nothing: the findings are the report", res.stderr)
@@ -96,7 +110,7 @@ func TestFindingsPrintAndExitOne(t *testing.T) {
 func TestJSONFindings(t *testing.T) {
 	for _, args := range [][]string{{"--json"}, {"--format", "json"}, {"--json", "--format", "json"}} {
 		t.Run(strings.Join(args, "_"), func(t *testing.T) {
-			res := run(t, fixture("findings"), args...)
+			res := runModule(t, fixture("findings"), args...)
 			var got jsonOut
 			decode(t, res.stdout, &got)
 			if got.Message != "1 findings" || len(got.Findings) != 1 {
@@ -126,7 +140,7 @@ func TestCleanModuleExitsZero(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res := run(t, fixture("clean"), tt.args...)
+			res := runModule(t, fixture("clean"), tt.args...)
 			matches(t, "stdout", res.stdout, tt.stdout)
 			if res.stderr != "" || res.code != 0 {
 				t.Errorf("stderr = %q, exit code = %d, want nothing and 0", res.stderr, res.code)
@@ -136,7 +150,7 @@ func TestCleanModuleExitsZero(t *testing.T) {
 }
 
 func TestSARIFFindings(t *testing.T) {
-	res := run(t, fixture("findings"), "--format", "sarif")
+	res := runModule(t, fixture("findings"), "--format", "sarif")
 	var got struct {
 		Version string `json:"version"`
 		Runs    []struct {
@@ -205,7 +219,7 @@ func TestSARIFFindings(t *testing.T) {
 
 // failure checks that res is one failure with the given exit code and a
 // message matching pattern, printed once: as {"message": ...} on stdout in
-// JSON mode, as "tricorder-module: ..." on stderr otherwise (D237).
+// JSON mode, as "tricorder: ..." on stderr otherwise (D237).
 func failure(t *testing.T, res result, code int, jsonMode bool, pattern string) {
 	t.Helper()
 	if res.code != code {
@@ -226,7 +240,7 @@ func failure(t *testing.T, res result, code int, jsonMode bool, pattern string) 
 	if res.stdout != "" {
 		t.Errorf("stdout = %q, want nothing in text mode", res.stdout)
 	}
-	matches(t, "stderr", res.stderr, `^tricorder-module: `+pattern+`\n$`)
+	matches(t, "stderr", res.stderr, `^tricorder: `+pattern+`\n$`)
 }
 
 func TestFailuresPrintOnceAndExitOne(t *testing.T) {
@@ -254,7 +268,7 @@ func TestFailuresPrintOnceAndExitOne(t *testing.T) {
 			{"sarif", []string{"--format", "sarif"}, false},
 		} {
 			t.Run(tt.name+"/"+mode.name, func(t *testing.T) {
-				failure(t, run(t, tt.dir, mode.args...), 1, mode.json, tt.pattern)
+				failure(t, runModule(t, tt.dir, mode.args...), 1, mode.json, tt.pattern)
 			})
 		}
 	}
@@ -262,8 +276,8 @@ func TestFailuresPrintOnceAndExitOne(t *testing.T) {
 
 func TestTagsReachTheLoad(t *testing.T) {
 	// clean/broken.go has a type error behind the broken tag.
-	failure(t, run(t, fixture("clean"), "--tags", "other,broken"), 1, false, `.*clean/broken\.go:5:13: cannot use "s" .*`)
-	if res := run(t, fixture("clean")); res.code != 0 {
+	failure(t, runModule(t, fixture("clean"), "--tags", "other,broken"), 1, false, `.*clean/broken\.go:5:13: cannot use "s" .*`)
+	if res := runModule(t, fixture("clean")); res.code != 0 {
 		t.Errorf("without the tag: exit code = %d, stderr %q, want 0", res.code, res.stderr)
 	}
 }
@@ -275,29 +289,29 @@ func TestUsageErrorsExitTwoBeforeLoading(t *testing.T) {
 		json    bool
 		pattern string
 	}{
-		{"an_argument", []string{"foo"}, false, `unexpected argument "foo"; tricorder-module takes no arguments`},
-		{"no_completion_command", []string{"completion"}, false, `unexpected argument "completion"; tricorder-module takes no arguments`},
-		{"an_argument_to_version", []string{"version", "foo"}, false, `unexpected argument "foo"; tricorder-module version takes no arguments`},
-		{"an_argument_to_version_under_json", []string{"version", "--json", "foo"}, true, `unexpected argument "foo"; tricorder-module version takes no arguments`},
-		{"an_unknown_flag", []string{"--bogus"}, false, `unknown flag: --bogus`},
-		{"a_flag_error_after_json", []string{"--json", "--bogus"}, true, `unknown flag: --bogus`},
+		{"an_argument", []string{"module", "foo"}, false, `unexpected argument "foo"; tricorder module takes no arguments`},
+		{"no_completion_command", []string{"completion"}, false, `unexpected argument "completion"; tricorder takes no arguments`},
+		{"an_argument_to_version", []string{"version", "foo"}, false, `unexpected argument "foo"; tricorder version takes no arguments`},
+		{"an_argument_to_version_under_json", []string{"version", "--json", "foo"}, true, `unexpected argument "foo"; tricorder version takes no arguments`},
+		{"an_unknown_flag", []string{"module", "--bogus"}, false, `unknown flag: --bogus`},
+		{"a_flag_error_after_json", []string{"module", "--json", "--bogus"}, true, `unknown flag: --bogus`},
 		// pflag stops at --bogus before it reaches --json: the documented limit of parse order.
-		{"a_flag_error_before_json", []string{"--bogus", "--json"}, false, `unknown flag: --bogus`},
-		{"an_unknown_format", []string{"--format", "xml"}, false, `unknown --format "xml"; use one of: text, json, sarif`},
-		{"json_with_another_format", []string{"--json", "--format", "text"}, true, `--json and --format text disagree; give one`},
-		{"disabling_ignore", []string{"--disable", "ignore"}, false, `unknown rule "ignore" in --disable; valid rules: .*`},
-		{"an_unknown_rule", []string{"--disable", "nosuchrule"}, false, `unknown rule "nosuchrule" in --disable; valid rules: .*`},
+		{"a_flag_error_before_json", []string{"module", "--bogus", "--json"}, false, `unknown flag: --bogus`},
+		{"an_unknown_format", []string{"module", "--format", "xml"}, false, `unknown --format "xml"; use one of: text, json, sarif`},
+		{"json_with_another_format", []string{"module", "--json", "--format", "text"}, true, `--json and --format text disagree; give one`},
+		{"disabling_ignore", []string{"module", "--disable", "ignore"}, false, `unknown rule "ignore" in --disable; valid rules: .*`},
+		{"an_unknown_rule", []string{"module", "--disable", "nosuchrule"}, false, `unknown rule "nosuchrule" in --disable; valid rules: .*`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Outside any module: a usage error that reached the load would exit 1.
-			failure(t, run(t, t.TempDir(), tt.args...), 2, tt.json, tt.pattern)
+			failure(t, runIn(t, t.TempDir(), tt.args...), 2, tt.json, tt.pattern)
 		})
 	}
 }
 
 func TestJSONWithTheSameFormatIsNotAUsageError(t *testing.T) {
-	if res := run(t, fixture("clean"), "--json", "--format", "json"); res.code != 0 {
+	if res := runModule(t, fixture("clean"), "--json", "--format", "json"); res.code != 0 {
 		t.Errorf("exit code = %d, stderr %q, want 0", res.code, res.stderr)
 	}
 }
@@ -307,35 +321,15 @@ func TestJSONWithTheSameFormatIsNotAUsageError(t *testing.T) {
 func TestDisableAcceptsEveryRule(t *testing.T) {
 	for _, r := range modrules.All() {
 		t.Run(r.Name, func(t *testing.T) {
-			if res := run(t, fixture("clean"), "--disable", r.Name); res.code != 0 || res.stderr != "" {
+			if res := runModule(t, fixture("clean"), "--disable", r.Name); res.code != 0 || res.stderr != "" {
 				t.Errorf("--disable %s: exit code = %d, stderr %q, want 0 and nothing", r.Name, res.code, res.stderr)
 			}
 		})
 	}
 }
 
-func TestExitCode(t *testing.T) {
-	tests := []struct {
-		name string
-		err  error
-		want int
-	}{
-		{"success", nil, 0},
-		{"findings", errFindings, 1},
-		{"wrapped_findings", fmt.Errorf("check: %w", errFindings), 1},
-		{"a_failure", errors.New("not inside a Go module"), 1},
-		{"a_usage_error", usageError{errors.New("bad flag")}, 2},
-		{"a_wrapped_usage_error", fmt.Errorf("run: %w", usageError{errors.New("bad flag")}), 2},
-	}
-	for _, tt := range tests {
-		if got := exitCode(tt.err); got != tt.want {
-			t.Errorf("%s: exitCode(%v) = %d, want %d", tt.name, tt.err, got, tt.want)
-		}
-	}
-}
-
 func TestHelpMentionsTheIgnoreDirective(t *testing.T) {
-	res := run(t, fixture("clean"), "--help")
+	res := runModule(t, fixture("clean"), "--help")
 	matches(t, "stdout", res.stdout, `//tricorder:ignore <rule> // <why>`)
 	if res.code != 0 {
 		t.Errorf("exit code = %d, want 0", res.code)
@@ -343,7 +337,7 @@ func TestHelpMentionsTheIgnoreDirective(t *testing.T) {
 }
 
 func TestJSONFailureLeavesAngleBracketsAsWritten(t *testing.T) {
-	res := run(t, t.TempDir(), "--json", "--format", "<x>&")
+	res := runModule(t, t.TempDir(), "--json", "--format", "<x>&")
 	if !strings.Contains(res.stdout, `unknown --format \"<x>&\"`) {
 		t.Errorf("stdout = %q, want <, > and & as written, not escaped", res.stdout)
 	}
@@ -354,14 +348,34 @@ func TestJSONFailureLeavesAngleBracketsAsWritten(t *testing.T) {
 func TestDisableRemovesThatRulesFindings(t *testing.T) {
 	// a.go:3 is an exported interface with one implementation.
 	const finding = `^a\.go:3:6: singleimpl: exported interface Port has one implementation in the module, Adapter; use the concrete type and add the interface when a second implementation appears, unless other modules use it: removing it is a breaking change for modules that name it \(personal Go standards §12\) \(tricorder-module\)\n\ta\.go:5:6: implementation Adapter\n$`
-	res := run(t, fixture("singleimpl"))
+	res := runModule(t, fixture("singleimpl"))
 	matches(t, "stdout", res.stdout, finding)
 	if res.stderr != "" || res.code != 1 {
 		t.Errorf("stderr = %q, exit code = %d, want nothing and 1", res.stderr, res.code)
 	}
 
-	res = run(t, fixture("singleimpl"), "--disable", "singleimpl")
+	res = runModule(t, fixture("singleimpl"), "--disable", "singleimpl")
 	if res.stdout != "" || res.stderr != "" || res.code != 0 {
 		t.Errorf("--disable singleimpl: stdout = %q, stderr = %q, exit code = %d, want nothing and 0", res.stdout, res.stderr, res.code)
 	}
+}
+
+// TestModuleJSONModeFromEnv: a format of json resolved from the environment puts
+// a failure on stdout as JSON, as --json does.
+func TestModuleJSONModeFromEnv(t *testing.T) {
+	dir := isolateConfig(t)
+	t.Setenv("TRICORDER_MODULE_FORMAT", "json")
+	for name, text := range map[string]string{"go.mod": "module m\n\ngo 1.26.0\n", "bad.go": "package m\n\nfunc {\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failure(t, execIn(t, "module"), 1, true, `(?s).*bad\.go:3:6: .*`)
+}
+
+// TestModuleJSONFallbackFromFlags: a config that does not resolve leaves the flags
+// to decide JSON mode.
+func TestModuleJSONFallbackFromFlags(t *testing.T) {
+	writeConfig(t, isolateConfig(t), "module: [\n")
+	failure(t, execIn(t, "module", "--json"), 1, true, `.*config\.yaml.*`)
 }

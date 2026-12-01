@@ -47,7 +47,11 @@ var exactPins = []string{
 // v1.21.0 forces spf13/cast v1.10.0 and subosito/gotenv v1.6.0 past golangci-lint's too.
 // The effect on consumers' custom-gcl was measured before merge (see the PR) and showed
 // no change.
-var hostOverrides = map[string]string{}
+var hostOverrides = map[string]string{
+	"github.com/spf13/viper":     "v1.21.0",
+	"github.com/spf13/cast":      "v1.10.0",
+	"github.com/subosito/gotenv": "v1.6.0",
+}
 
 func TestGolangciVersionPinned(t *testing.T) {
 	want := regexp.MustCompile(`(?m)^version: ` + regexp.QuoteMeta(golangciVersion) + `$`)

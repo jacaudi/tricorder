@@ -1,0 +1,135 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/jacaudi/tricorder/internal/modcheck"
+)
+
+// The defaults before -ldflags -X injection or the build info fills them in.
+const (
+	devVersion = "dev"
+	unknown    = "unknown"
+)
+
+// Set by -ldflags -X (go-standards §9.2).
+var (
+	version = devVersion
+	commit  = unknown
+	date    = unknown
+)
+
+// errFindings is what a module run that reported findings returns. execute does
+// not print it: the findings already are the report.
+var errFindings = errors.New("findings reported")
+
+// usageError is a mistake in the command line or the config: exit status 2.
+type usageError struct{ err error }
+
+func (e usageError) Error() string { return e.err.Error() }
+func (e usageError) Unwrap() error { return e.err }
+
+// jsonModeError is a failure of a command whose config resolved to JSON output:
+// reportError prints it as JSON whatever the flags say.
+type jsonModeError struct{ err error }
+
+func (e jsonModeError) Error() string { return e.err.Error() }
+func (e jsonModeError) Unwrap() error { return e.err }
+
+func main() {
+	os.Exit(exitCode(execute(context.Background(), newRootCmd())))
+}
+
+// execute runs cmd and prints a failure once. It returns the error for exitCode,
+// joined with any failure to print it.
+func execute(ctx context.Context, cmd *cobra.Command) error {
+	ran, err := cmd.ExecuteContextC(ctx)
+	return errors.Join(err, reportError(ctx, ran, err))
+}
+
+// exitCode maps the error a run returned to the exit status (go-standards §6.3):
+// 0 for none, 2 for a usage error, 1 for errFindings and every other failure.
+func exitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	if _, ok := errors.AsType[usageError](err); ok {
+		return 2
+	}
+	return 1
+}
+
+// reportError prints err once (go-standards §6.3). It prints nothing for
+// errFindings: the findings already are the report. An httpError is an Error
+// event on stdout, the event stream of the server over HTTP. Otherwise err is
+// {"message": "<error>"} on stdout when the command that ran is in JSON mode (its
+// config resolved to JSON, or, when it did not resolve, its --json or --format json
+// flag), and "tricorder: <error>" on stderr. A flag error pflag raises before it
+// reaches --json is printed as text: --json was not parsed yet. It returns a
+// failed write.
+func reportError(ctx context.Context, ran *cobra.Command, err error) error {
+	if err == nil || errors.Is(err, errFindings) {
+		return nil
+	}
+	if he, ok := errors.AsType[httpError](err); ok {
+		slog.New(eventHandler(ran.OutOrStdout(), transportHTTP)).ErrorContext(ctx, "server stopped with error", "error", he.err)
+		return nil
+	}
+	_, jsonMode := errors.AsType[jsonModeError](err)
+	if jsonMode || flagValue(ran, "json") == "true" || flagValue(ran, "format") == modcheck.FormatJSON {
+		return modcheck.EncodeJSON(ran.OutOrStdout(), struct {
+			Message string `json:"message"`
+		}{err.Error()})
+	}
+	_, werr := fmt.Fprintf(ran.ErrOrStderr(), "tricorder: %v\n", err)
+	return werr
+}
+
+// flagValue returns the value of cmd's flag, or "" when it has none by that name.
+func flagValue(cmd *cobra.Command, name string) string {
+	if f := cmd.Flags().Lookup(name); f != nil {
+		return f.Value.String()
+	}
+	return ""
+}
+
+// noArgs is the Args of every command: none take arguments. Cobra's legacyArgs
+// would reject an argument to the root as a plain error (exit 1, not a usage
+// error) and accept one to a command without subcommands (D235).
+func noArgs(cmd *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return usageError{fmt.Errorf("unexpected argument %q; %s takes no arguments", args[0], cmd.CommandPath())}
+	}
+	return nil
+}
+
+func newRootCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "tricorder",
+		Short: "Lint Go modules and serve tricorder's Agent Skills",
+		Long: `tricorder checks a Go module against tricorder's module-wide rules (tricorder
+module), serves tricorder's Agent Skills over MCP (tricorder mcp) and prints its
+version (tricorder version). Settings come from flags, then TRICORDER_*
+environment variables, then a file named config (config.yaml, config.json,
+config.toml, …) in the working directory, then the defaults.`,
+		Example: `  tricorder module --tags integration,e2e
+  tricorder mcp
+  tricorder version --json`,
+		Args:              noArgs,
+		SilenceUsage:      true,
+		SilenceErrors:     true, // execute prints a failure once, as text or as JSON (go-standards §6.3)
+		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmd.Help()
+		},
+	}
+	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
+	cmd.AddCommand(newMCPCmd(), newModuleCmd(), newVersionCmd())
+	return cmd
+}

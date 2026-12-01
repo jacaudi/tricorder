@@ -69,7 +69,7 @@ func New(fsys fs.FS, version string, logger *slog.Logger) (*mcp.Server, error) {
 	}
 	caps := &mcp.ServerCapabilities{Resources: &mcp.ResourceCapabilities{}}
 	caps.AddExtension(extensionID, nil)
-	srv := mcp.NewServer(&mcp.Implementation{Name: "tricorder-mcp", Version: version}, &mcp.ServerOptions{
+	srv := mcp.NewServer(&mcp.Implementation{Name: "tricorder", Version: version}, &mcp.ServerOptions{
 		Instructions: c.instructions(),
 		Logger:       logger,
 		Capabilities: caps,

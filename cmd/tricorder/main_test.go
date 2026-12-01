@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"runtime/debug"
 	"strings"
 	"syscall"
 	"testing"
@@ -21,12 +21,25 @@ import (
 
 const waitFor = 5 * time.Second
 
-// newTestRoot is newRootCmd with no arguments. A root command with none set parses
-// os.Args[1:], which here are the arguments of the test binary.
+// newTestRoot is newRootCmd running tricorder mcp. A root command with no arguments
+// set parses os.Args[1:], which here are the arguments of the test binary.
 func newTestRoot() *cobra.Command {
 	cmd := newRootCmd()
-	cmd.SetArgs([]string{}) //nolint:revive // enforce-slice-style: SetArgs(nil) makes cobra read os.Args, which is the bug
+	cmd.SetArgs([]string{"mcp"})
 	return cmd
+}
+
+// isolateConfig keeps a test's config resolution off the caller's: every
+// TRICORDER_* key empty (Viper reads an empty variable as unset) and the working
+// directory a fresh one, which holds no config file. It returns that directory.
+func isolateConfig(t *testing.T) string {
+	t.Helper()
+	for _, key := range []string{"TRICORDER_MCP_ADDR", "TRICORDER_MODULE_TAGS", "TRICORDER_MODULE_DISABLE", "TRICORDER_MODULE_FORMAT"} {
+		t.Setenv(key, "")
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	return dir
 }
 
 func TestExitCode(t *testing.T) {
@@ -39,6 +52,9 @@ func TestExitCode(t *testing.T) {
 		{"failure", errors.New("boom"), 1},
 		{"usage-error", usageError{errors.New("bad args")}, 2},
 		{"wrapped-usage-error", errors.Join(errors.New("ctx"), usageError{errors.New("bad args")}), 2},
+		{"findings", errFindings, 1},
+		{"wrapped-findings", fmt.Errorf("check: %w", errFindings), 1},
+		{"usage-error-in-json-mode", jsonModeError{usageError{errors.New("bad flag")}}, 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -50,77 +66,49 @@ func TestExitCode(t *testing.T) {
 }
 
 func TestUsageErrorsExitWithTwo(t *testing.T) {
-	for _, args := range [][]string{{"extra"}, {"--bogus"}, {"version", "extra"}} {
-		cmd := newRootCmd()
-		cmd.SetArgs(args)
-		cmd.SetOut(io.Discard)
-		cmd.SetErr(io.Discard)
-		err := cmd.ExecuteContext(t.Context())
-		if got := exitCode(err); got != 2 {
-			t.Errorf("tricorder-mcp %v: exitCode = %d (error %v), want 2", args, got, err)
-		}
-	}
-}
-
-func setVersion(t *testing.T, v, c, d string) {
-	t.Helper()
-	oldV, oldC, oldD := version, commit, date
-	version, commit, date = v, c, d
-	t.Cleanup(func() { version, commit, date = oldV, oldC, oldD })
-}
-
-func TestVersionCommand(t *testing.T) {
-	setVersion(t, "v1.2.3", "abc1234", "2026-01-02T03:04:05Z")
 	tests := []struct {
 		name string
+		env  map[string]string
 		args []string
-		want string
 	}{
-		{"text", []string{"version"}, "tricorder-mcp v1.2.3 (commit abc1234, built 2026-01-02T03:04:05Z)\n"},
-		{"json", []string{"version", "--json"}, "{\n  \"message\": \"tricorder-mcp v1.2.3\",\n  \"version\": \"v1.2.3\",\n  \"commit\": \"abc1234\",\n  \"date\": \"2026-01-02T03:04:05Z\"\n}\n"},
+		{"root-argument", nil, []string{"extra"}},
+		{"root-unknown-flag", nil, []string{"--bogus"}},
+		{"version-argument", nil, []string{"version", "extra"}},
+		{"mcp-argument", nil, []string{"mcp", "extra"}},
+		{"module-unknown-flag", nil, []string{"module", "--bogus"}},
+		{"module-json-and-another-format", nil, []string{"module", "--json", "--format", "sarif"}},
+		{"module-format-from-env", map[string]string{"TRICORDER_MODULE_FORMAT": "xml"}, []string{"module"}},
+		{"mcp-addr-from-env", map[string]string{"TRICORDER_MCP_ADDR": "0"}, []string{"mcp"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var out bytes.Buffer
+			isolateConfig(t)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
 			cmd := newRootCmd()
 			cmd.SetArgs(tt.args)
-			cmd.SetOut(&out)
+			cmd.SetOut(io.Discard)
 			cmd.SetErr(io.Discard)
-			if err := cmd.ExecuteContext(t.Context()); err != nil {
-				t.Fatalf("execute: %v", err)
-			}
-			if got := out.String(); got != tt.want {
-				t.Errorf("output = %q, want %q", got, tt.want)
+			err := cmd.ExecuteContext(t.Context())
+			if got := exitCode(err); got != 2 {
+				t.Errorf("tricorder %v: exitCode = %d (error %v), want 2", tt.args, got, err)
 			}
 		})
 	}
 }
 
-func TestWithBuildInfo(t *testing.T) {
-	info := func(version string, settings ...debug.BuildSetting) *debug.BuildInfo {
-		return &debug.BuildInfo{Main: debug.Module{Version: version}, Settings: settings}
+func TestUnknownSubcommandIsUsageError(t *testing.T) {
+	var stderr bytes.Buffer
+	cmd := newRootCmd()
+	cmd.SetArgs([]string{"bogus"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(&stderr)
+	if got := exitCode(execute(t.Context(), cmd)); got != 2 {
+		t.Errorf("tricorder bogus: exitCode = %d, want 2", got)
 	}
-	vcs := []debug.BuildSetting{{Key: "vcs.revision", Value: "abc123"}, {Key: "vcs.time", Value: "2026-11-08T10:00:00Z"}}
-	defaults := versionInfo{"dev", "unknown", "unknown"}
-	tests := []struct {
-		name string
-		from versionInfo
-		info *debug.BuildInfo
-		want versionInfo
-	}{
-		{"ldflags-win", versionInfo{"v1.2.3", "def456", "2026-01-01"}, info("v9.9.9", vcs...), versionInfo{"v1.2.3", "def456", "2026-01-01"}},
-		{"the-build-info-fills-the-defaults", defaults, info("v0.5.0", vcs...), versionInfo{"v0.5.0", "abc123", "2026-11-08T10:00:00Z"}},
-		{"a-devel-build-keeps-dev", defaults, info("(devel)", vcs...), versionInfo{"dev", "abc123", "2026-11-08T10:00:00Z"}},
-		{"an-empty-main-version-keeps-dev", defaults, info("", vcs...), versionInfo{"dev", "abc123", "2026-11-08T10:00:00Z"}},
-		{"no-vcs-settings", defaults, info("v0.5.0"), versionInfo{"v0.5.0", "unknown", "unknown"}},
-		{"no-build-info", defaults, nil, defaults},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.from.withBuildInfo(tt.info); got != tt.want {
-				t.Errorf("withBuildInfo = %+v, want %+v", got, tt.want)
-			}
-		})
+	if want := "tricorder: unexpected argument \"bogus\"; tricorder takes no arguments\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
 	}
 }
 
@@ -184,7 +172,7 @@ func waitDone(t *testing.T, done <-chan error) error {
 
 func TestStdioSession(t *testing.T) {
 	defer goleak.VerifyNone(t)
-	t.Setenv(addrEnv, "")
+	isolateConfig(t)
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	var stderr bytes.Buffer
@@ -250,6 +238,7 @@ func connectHTTP(ctx context.Context, t *testing.T, client *mcp.Client, addr str
 
 func TestStreamableHTTPSessionAndGracefulShutdown(t *testing.T) {
 	defer goleak.VerifyNone(t)
+	isolateConfig(t)
 	addr := freeAddr(t)
 	t.Setenv(addrEnv, addr)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -291,6 +280,7 @@ func TestStreamableHTTPSessionAndGracefulShutdown(t *testing.T) {
 }
 
 func TestBadAddrFailsBeforeServing(t *testing.T) {
+	isolateConfig(t)
 	t.Setenv(addrEnv, "not-a-port")
 	cmd := newTestRoot()
 	cmd.SetOut(io.Discard)
@@ -299,8 +289,8 @@ func TestBadAddrFailsBeforeServing(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), addrEnv) { //nolint:tricorder // errstrcmp: the message must name the variable to fix
 		t.Fatalf("error = %v, want one naming %s", err, addrEnv)
 	}
-	if got := exitCode(err); got != 1 {
-		t.Errorf("exitCode = %d, want 1", got)
+	if got := exitCode(err); got != 2 {
+		t.Errorf("exitCode = %d, want 2: a bad address is a usage error", got)
 	}
 }
 
@@ -310,6 +300,7 @@ func TestAddrInUseFailsFast(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
+	isolateConfig(t)
 	t.Setenv(addrEnv, ln.Addr().String())
 	cmd := newTestRoot()
 	cmd.SetOut(io.Discard)
@@ -326,7 +317,7 @@ func TestAddrInUseFailsFast(t *testing.T) {
 // holds and outlives the server after a signal (confirmed, go-sdk v1.8.0), so
 // VerifyNone would fail here for a goroutine this repository does not own.
 func TestStdioStopsOnSignal(t *testing.T) {
-	t.Setenv(addrEnv, "")
+	isolateConfig(t)
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -358,7 +349,7 @@ func TestStdioStopsOnSignal(t *testing.T) {
 }
 
 // A failure is reported once (go-standards §6.3): as {"message": ...} on stdout when
-// the command that ran is in JSON mode, and as "tricorder-mcp: <error>" on stderr
+// the command that ran is in JSON mode, and as "tricorder: <error>" on stderr
 // otherwise. Cobra's own "Error:" line and usage text are silenced.
 func TestExecuteReportsAFailureOnce(t *testing.T) {
 	tests := []struct {
@@ -367,10 +358,11 @@ func TestExecuteReportsAFailureOnce(t *testing.T) {
 		wantErr string // stderr, exactly
 		wantMsg string // the "message" of the JSON on stdout; "" for none
 	}{
-		{"root-usage-error", []string{"extra"}, "tricorder-mcp: unexpected argument \"extra\"; tricorder-mcp takes no arguments\n", ""},
-		{"unknown-flag", []string{"--bogus"}, "tricorder-mcp: unknown flag: --bogus\n", ""},
-		{"version-usage-error", []string{"version", "extra"}, "tricorder-mcp: unexpected argument \"extra\"; tricorder-mcp version takes no arguments\n", ""},
-		{"version-usage-error-in-json-mode", []string{"version", "--json", "extra"}, "", `unexpected argument "extra"; tricorder-mcp version takes no arguments`},
+		{"root-usage-error", []string{"extra"}, "tricorder: unexpected argument \"extra\"; tricorder takes no arguments\n", ""},
+		{"unknown-flag", []string{"--bogus"}, "tricorder: unknown flag: --bogus\n", ""},
+		{"mcp-usage-error", []string{"mcp", "extra"}, "tricorder: unexpected argument \"extra\"; tricorder mcp takes no arguments\n", ""},
+		{"version-usage-error", []string{"version", "extra"}, "tricorder: unexpected argument \"extra\"; tricorder version takes no arguments\n", ""},
+		{"version-usage-error-in-json-mode", []string{"version", "--json", "extra"}, "", `unexpected argument "extra"; tricorder version takes no arguments`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -411,6 +403,7 @@ func TestHTTPFatalErrorIsAnErrorEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
+	isolateConfig(t)
 	t.Setenv(addrEnv, ln.Addr().String())
 	var stdout, stderr bytes.Buffer
 	cmd := newTestRoot()

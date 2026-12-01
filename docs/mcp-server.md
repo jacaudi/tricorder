@@ -4,7 +4,7 @@ This page is the reference for `tricorder-mcp`: how to run it, its setting, and 
 
 `tricorder-mcp` serves the [skills](skills.md) to MCP clients as the MCP Skills extension
 (`io.modelcontextprotocol/skills`, protocol 2026-07-28) defines. It is
-[`cmd/tricorder-mcp`](../cmd/tricorder-mcp/), built on the official Go SDK
+[`cmd/tricorder`](../cmd/tricorder/), built on the official Go SDK
 (`github.com/modelcontextprotocol/go-sdk` v1.8.0), with the skills read from `skills.FS`.
 `task go:build` writes `bin/tricorder-mcp`, or install it with
 `go install github.com/jacaudi/tricorder/cmd/tricorder-mcp@vX.Y.Z`.
