@@ -264,24 +264,26 @@ func headingSlugs(text string) []string {
 	var slugs []string
 	occurrences := map[string]int{}
 	for line, fenced := range markdownLines(text) {
-		if m := heading.FindStringSubmatch(line); m != nil && !fenced {
-			slug := strings.Map(func(r rune) rune {
-				switch {
-				case r == ' ':
-					return '-'
-				case r == '-', r == '_', unicode.IsLetter(r), unicode.IsDigit(r):
-					return r
-				}
-				return -1
-			}, strings.ToLower(m[1]))
-			original := slug
-			for _, taken := occurrences[slug]; taken; _, taken = occurrences[slug] {
-				occurrences[original]++
-				slug = fmt.Sprintf("%s-%d", original, occurrences[original])
-			}
-			occurrences[slug] = 0
-			slugs = append(slugs, slug)
+		m := heading.FindStringSubmatch(line)
+		if m == nil || fenced {
+			continue
 		}
+		slug := strings.Map(func(r rune) rune {
+			switch {
+			case r == ' ':
+				return '-'
+			case r == '-', r == '_', unicode.IsLetter(r), unicode.IsDigit(r):
+				return r
+			}
+			return -1
+		}, strings.ToLower(m[1]))
+		original := slug
+		for _, taken := occurrences[slug]; taken; _, taken = occurrences[slug] {
+			occurrences[original]++
+			slug = fmt.Sprintf("%s-%d", original, occurrences[original])
+		}
+		occurrences[slug] = 0
+		slugs = append(slugs, slug)
 	}
 	return slugs
 }
@@ -370,26 +372,30 @@ func TestHeadingSlugs(t *testing.T) {
 // with <, holds no space or control character and no )); either may be empty. The
 // destination is m[1]+m[2], with the file part and the #anchor split at the first #.
 // The optional title is "…", '…' or (…), after white space. Simplifications: a bare
-// destination holds no parentheses, even balanced ones, and the white space around
-// the title is any run, not one line ending at most (inline blocks hold no blank line).
-var sectionLink = regexp.MustCompile(`\]\((?:<([^<>\r\n]*)>|([^<\s\x00-\x1f)][^\s\x00-\x1f)]*)?)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)`)
+// destination ends at its first ), so balanced parentheses are not supported (a loud
+// false failure); titles with escaped quotes and <…> destinations with an escaped >
+// are not matched; and the white space around the title is any run, not one line
+// ending at most (inline blocks hold no blank line).
+var sectionLink = regexp.MustCompile(`\]\((?:<([^<>\r\n]*)>|([^<\x00-\x20\x7f)][^\x00-\x20\x7f)]*)?)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)`)
 
 // htmlLink matches an href or src attribute of an HTML start tag, as in CommonMark
 // 0.31.2, 6.6 Raw HTML: < and an ASCII letter, then up to the attribute, which may
 // be on a later line. Group 1 is a double-quoted value, group 2 a single-quoted one;
-// an unquoted value is not recognised.
+// an unquoted value is not recognised, and a > inside an earlier attribute value ends
+// the tag.
 var htmlLink = regexp.MustCompile(`(?i)<[a-z][^>]*?\s(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')`)
 
 // linkDefinition matches a link reference definition, CommonMark 0.31.2, 4.7 Link
 // reference definitions: up to three spaces, [label]:, white space with at most one
 // line ending, then the destination, <…> (group 1) or bare (group 2). A label that
 // starts with ^ is a GFM footnote definition (GFM 0.29-gfm, Footnotes), not a link.
-// The title is not matched. Simplification: a definition is recognised on any line of
-// a block, not only where the spec lets one start.
+// The title is not matched. Simplifications: a definition is recognised on any line of
+// a block, not only where the spec lets one start, and one inside a block quote or
+// indented four or more spaces is not matched.
 var linkDefinition = regexp.MustCompile(`(?m)^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*\n?[ \t]*(?:<([^<>\n]*)>|([^<\s]\S*))`)
 
 // linkForms are the shapes of a link in markdown text; the destination of each is
-// the concatenation of its groups.
+// its one matched group.
 var linkForms = []*regexp.Regexp{sectionLink, htmlLink, linkDefinition}
 
 // urlScheme matches a link target that starts with a URL scheme the repository's
@@ -419,7 +425,8 @@ func relativeLinks(text string) []relativeLink {
 			var dest string
 			for g := 2; g < len(m); g += 2 {
 				if m[g] >= 0 {
-					dest += block[m[g]:m[g+1]]
+					dest = block[m[g]:m[g+1]]
+					break
 				}
 			}
 			if target, anchor, _ := strings.Cut(dest, "#"); target != "" && !urlScheme.MatchString(target) {
@@ -518,8 +525,9 @@ func TestLinkPath(t *testing.T) {
 // markdown file lands on a file or directory: from the repository root for a target
 // starting with /, as GitHub resolves it, from the skill's root for a file of a
 // skill, else from the linking file's directory. A link's #anchor into another
-// markdown file must name a heading, an HTML id or name, or a line of it; an anchor
-// of the linking file itself is not checked.
+// markdown file must name a heading, an HTML id or name, or a line of it; an
+// anchor-only link (#y) is not checked (a link naming its own file, usage.md#y
+// inside usage.md, is).
 func TestMarkdownLinksResolve(t *testing.T) {
 	root := repoRoot(t)
 	cmd := exec.CommandContext(t.Context(), "git", "ls-files", "-z", "--", "*.md")

@@ -209,7 +209,7 @@ func isListItem(line string) bool {
 // setext heading underline.
 func isRule(line string) bool {
 	s := strings.TrimRight(line, " \t\r\n")
-	if s == "" || strings.Trim(s, "=") == "" || strings.Trim(s, "-") == "" {
+	if strings.Trim(s, "=") == "" || strings.Trim(s, "-") == "" {
 		return true
 	}
 	c := strings.ReplaceAll(strings.ReplaceAll(s, " ", ""), "\t", "")
@@ -236,7 +236,7 @@ func TestStripCodeSpans(t *testing.T) {
 		{"unclosed", "a ` b", "a ` b"},       // guard: passes against an identity stub
 		{"unequal-runs", "``a` b", "``a` b"}, // guard: passes against an identity stub
 		{"escaped", "\\`a` b", "\\`a` b"},    // guard: passes against an identity stub
-		{"escaped-backslash", "\\\\`a`", "\\\\   "},
+		{"escaped-backslash", "\\\\`a`", `\\   `},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -248,18 +248,15 @@ func TestStripCodeSpans(t *testing.T) {
 }
 
 // hasAnchor reports whether the fragment anchor lands on a place in markdown text as
-// GitHub renders it: a heading slug, the id or name attribute of an HTML start tag on
-// a line outside code fences, or a line anchor, L<n> or L<n>-L<m>, which GitHub
-// accepts on a file view. The comparison is exact and case-sensitive.
+// GitHub renders it: a heading slug, the id or name attribute of an HTML start tag
+// outside code fences and code spans, or a line anchor, L<n> or L<n>-L<m>, which
+// GitHub accepts on a file view. The comparison is exact and case-sensitive.
 func hasAnchor(text, anchor string) bool {
 	if slices.Contains(headingSlugs(text), anchor) || lineAnchor.MatchString(anchor) {
 		return true
 	}
-	for line, fenced := range markdownLines(text) {
-		if fenced {
-			continue
-		}
-		for _, tag := range htmlStartTag.FindAllString(line, -1) {
+	for _, block := range inlineBlocks(text) {
+		for _, tag := range htmlStartTag.FindAllString(stripCodeSpans(block), -1) {
 			for _, m := range htmlIDAttr.FindAllStringSubmatch(tag, -1) {
 				if m[1] == anchor || m[2] == anchor {
 					return true
@@ -293,6 +290,7 @@ func TestHasAnchor(t *testing.T) {
 		{"line-range", "x\n", "L1-L3", true},
 		{"renamed-heading", "## tricorder analyzers\n", "go-tricorder-analyzers", false},
 		{"fenced-id", "```\n<a id=\"f\"></a>\n```\n", "f", false},
+		{"code-span-id", "See `<a id=\"x\"></a>` here.\n", "x", false},
 		{"case", "## A\n", "A", false},
 		{"not-a-line", "x\n", "L", false},
 	}
