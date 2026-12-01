@@ -59,8 +59,9 @@ type (
 // command's section cannot stop this one. The file is config.yaml, config.yml,
 // config.json or config.toml; any other config.* file is not tricorder's and counts
 // as none. A config file that cannot be read or parsed is a plain error; a value
-// that does not decode is a usageError naming the file and the environment, where
-// it came from.
+// that does not decode is a usageError. When a file was read, its message names the
+// file and the TRICORDER_* environment, either of which the value came from;
+// otherwise it is "decode config: …".
 func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	var cfg T
 	v := newViper()

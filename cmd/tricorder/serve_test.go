@@ -173,23 +173,24 @@ func TestServeHTTPOnLoopbackLogsNoWarn(t *testing.T) {
 }
 
 // startHTTP runs serveHTTP with drain on a free loopback port until /healthz answers.
-// It returns the address, the cancel that stands for the first signal, and the
-// channel serveHTTP's result arrives on.
-func startHTTP(t *testing.T, drain time.Duration) (string, context.CancelFunc, <-chan error) {
+// It returns the address, the cancel that stands for the first signal, the channel
+// serveHTTP's result arrives on, and whether serveHTTP has called stop.
+func startHTTP(t *testing.T, drain time.Duration) (string, context.CancelFunc, <-chan error, *atomic.Bool) {
 	t.Helper()
 	addr := freeAddr(t)
 	ctx, signalled := context.WithCancel(t.Context())
+	stopped := new(atomic.Bool)
 	served := make(chan error, 1)
 	go func() {
-		served <- serveHTTP(ctx, signalled, mcp.NewServer(&mcp.Implementation{Name: "health", Version: "v0"}, nil), mcpConfig{Addr: addr, Drain: drain}, slog.New(slog.DiscardHandler))
+		served <- serveHTTP(ctx, func() { stopped.Store(true) }, mcp.NewServer(&mcp.Implementation{Name: "health", Version: "v0"}, nil), mcpConfig{Addr: addr, Drain: drain}, slog.New(slog.DiscardHandler))
 	}()
 	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if _, _, _, err := probe(t, http.MethodGet, addr, "/healthz", ""); err == nil {
-			return addr, signalled, served
+			return addr, signalled, served, stopped
 		}
 	}
 	t.Fatal("the server never answered /healthz")
-	return "", nil, nil
+	return "", nil, nil, nil
 }
 
 // probe sends one request to path on addr with a client that keeps no idle
@@ -225,7 +226,7 @@ func wantText(t *testing.T, addr, path string, code int, body string) {
 
 func TestHealthEndpoints(t *testing.T) {
 	defer goleak.VerifyNone(t)
-	addr, signalled, served := startHTTP(t, 0)
+	addr, signalled, served, _ := startHTTP(t, 0)
 	wantText(t, addr, "/healthz", http.StatusOK, "ok\n")
 	wantText(t, addr, "/readyz", http.StatusOK, "ok\n")
 	signalled()
@@ -239,7 +240,8 @@ func TestHealthEndpoints(t *testing.T) {
 // /healthz and /mcp keep serving until the drain ends.
 func TestReadyzDrainsBeforeShutdown(t *testing.T) {
 	defer goleak.VerifyNone(t)
-	addr, signalled, served := startHTTP(t, 500*time.Millisecond)
+	const drain = 2 * time.Second // wide, so a loaded machine still probes inside it
+	addr, signalled, served, stopped := startHTTP(t, drain)
 	signalled()
 	// serveHTTP sees the cancel on its own goroutine; wait for the flip, inside the drain.
 	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
@@ -248,6 +250,18 @@ func TestReadyzDrainsBeforeShutdown(t *testing.T) {
 		}
 	}
 	wantText(t, addr, "/readyz", http.StatusServiceUnavailable, "draining\n")
+	// stop comes right after the flip and before the drain wait, so a second signal
+	// ends a drain; wait well under drain for it.
+	for deadline := time.Now().Add(drain / 2); !stopped.Load() && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	}
+	if !stopped.Load() {
+		t.Error("serveHTTP did not call stop before the drain wait")
+	}
+	select {
+	case err := <-served:
+		t.Fatalf("serveHTTP returned %v during the drain", err)
+	default:
+	}
 	wantText(t, addr, "/healthz", http.StatusOK, "ok\n")
 	const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"v0"}}}`
 	if code, _, body, err := probe(t, http.MethodPost, addr, httpPath, initialize); err != nil || code != http.StatusOK {
@@ -261,7 +275,7 @@ func TestReadyzDrainsBeforeShutdown(t *testing.T) {
 // With drain 0, the default, the first signal shuts down at once.
 func TestDrainZeroStopsAtOnce(t *testing.T) {
 	defer goleak.VerifyNone(t)
-	_, signalled, served := startHTTP(t, 0)
+	_, signalled, served, _ := startHTTP(t, 0)
 	start := time.Now()
 	signalled()
 	if err := waitDone(t, served); err != nil {
