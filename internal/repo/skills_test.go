@@ -364,29 +364,65 @@ func TestHeadingSlugs(t *testing.T) {
 	}
 }
 
-// sectionLink matches a markdown link target: an optional file, then an optional
-// #anchor, then an optional "title".
-var sectionLink = regexp.MustCompile(`\]\(([^)\s#]*)(?:#([^)\s]*))?(?:\s+"[^"]*")?\)`)
+// sectionLink matches the tail of an inline link, ](destination title?), as in
+// CommonMark 0.31.2, 6.3 Links. Group 1 is a <…> destination without its brackets
+// (no line ending, < or > inside); group 2 is a bare destination (it does not start
+// with <, holds no space or control character and no )); either may be empty. The
+// destination is m[1]+m[2], with the file part and the #anchor split at the first #.
+// The optional title is "…", '…' or (…), after white space. Simplifications: a bare
+// destination holds no parentheses, even balanced ones, and the white space around
+// the title is any run, not one line ending at most (inline blocks hold no blank line).
+var sectionLink = regexp.MustCompile(`\]\((?:<([^<>\r\n]*)>|([^<\s\x00-\x1f)][^\s\x00-\x1f)]*)?)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)`)
+
+// htmlLink matches an href or src attribute of an HTML start tag, as in CommonMark
+// 0.31.2, 6.6 Raw HTML: < and an ASCII letter, then up to the attribute, which may
+// be on a later line. Group 1 is a double-quoted value, group 2 a single-quoted one;
+// an unquoted value is not recognised.
+var htmlLink = regexp.MustCompile(`(?i)<[a-z][^>]*?\s(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+
+// linkDefinition matches a link reference definition, CommonMark 0.31.2, 4.7 Link
+// reference definitions: up to three spaces, [label]:, white space with at most one
+// line ending, then the destination, <…> (group 1) or bare (group 2). A label that
+// starts with ^ is a GFM footnote definition (GFM 0.29-gfm, Footnotes), not a link.
+// The title is not matched. Simplification: a definition is recognised on any line of
+// a block, not only where the spec lets one start.
+var linkDefinition = regexp.MustCompile(`(?m)^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*\n?[ \t]*(?:<([^<>\n]*)>|([^<\s]\S*))`)
+
+// linkForms are the shapes of a link in markdown text; the destination of each is
+// the concatenation of its groups.
+var linkForms = []*regexp.Regexp{sectionLink, htmlLink, linkDefinition}
 
 // urlScheme matches a link target that starts with a URL scheme the repository's
 // markdown uses; any other colon, as in file.md:12, is part of a path.
 var urlScheme = regexp.MustCompile(`^(?:https?|mailto):`)
 
-// relativeLink is a link to a file of the repository: its 1-based line, the link as
-// written, and its target without the #anchor.
+// relativeLink is a link to a file of the repository, an inline link, an HTML
+// href or src, or a reference definition: its 1-based line, the link as written,
+// and its target without the #anchor.
 type relativeLink struct {
 	line         int
 	link, target string
 }
 
-// relativeLinks returns the links of markdown text outside code fences that name a
-// file: not a URL, not an anchor of text itself.
+// relativeLinks returns the links of markdown text outside code fences and code
+// spans, in document order, that name a file: not a URL, not an anchor of text itself.
 func relativeLinks(text string) []relativeLink {
 	var links []relativeLink
 	for first, block := range inlineBlocks(text) {
 		block = stripCodeSpans(block)
-		for _, m := range sectionLink.FindAllStringSubmatchIndex(block, -1) {
-			if target := block[m[2]:m[3]]; target != "" && !urlScheme.MatchString(target) {
+		var found [][]int
+		for _, form := range linkForms {
+			found = append(found, form.FindAllStringSubmatchIndex(block, -1)...)
+		}
+		slices.SortFunc(found, func(a, b []int) int { return cmp.Compare(a[0], b[0]) })
+		for _, m := range found {
+			var dest string
+			for g := 2; g < len(m); g += 2 {
+				if m[g] >= 0 {
+					dest += block[m[g]:m[g+1]]
+				}
+			}
+			if target, _, _ := strings.Cut(dest, "#"); target != "" && !urlScheme.MatchString(target) {
 				links = append(links, relativeLink{first + strings.Count(block[:m[0]], "\n"), block[m[0]:m[1]], target})
 			}
 		}
@@ -401,8 +437,9 @@ func TestStandardsSectionLinksResolve(t *testing.T) {
 	files := standardsSections(readFile(t, standardsDoc))
 	for name, text := range files {
 		for _, m := range sectionLink.FindAllStringSubmatch(text, -1) {
-			target, anchor := cmp.Or(m[1], name), m[2]
-			if _, ok := files[target]; !ok || m[1] == "" && anchor == "" {
+			file, anchor, _ := strings.Cut(m[1]+m[2], "#")
+			target := cmp.Or(file, name)
+			if _, ok := files[target]; !ok || file == "" && anchor == "" {
 				continue // not a section link
 			}
 			if anchor != "" && !slices.Contains(headingSlugs(files[target]), anchor) {
@@ -442,6 +479,13 @@ func TestRelativeLinks(t *testing.T) {
 		{"star-break", "a ` b\n* * *\n[d](d.md) e`\n", []relativeLink{{3, "](d.md)", "d.md"}}},           // guard: passes before the change
 		{"heading-after-paragraph", "a ` b\n## [d](d.md) e`\n", []relativeLink{{2, "](d.md)", "d.md"}}},  // guard: passes before the change
 		{"table-after-paragraph", "a ` b\n| [d](d.md) | e` |\n", []relativeLink{{2, "](d.md)", "d.md"}}}, // guard: passes before the change
+		{"angle-brackets", "[x](<docs/a b.md>) [y](<gone.md#s>)\n", []relativeLink{{1, "](<docs/a b.md>)", "docs/a b.md"}, {1, "](<gone.md#s>)", "gone.md"}}},
+		{"titles", "[a](a.md 'T') [b](b.md (T))\n", []relativeLink{{1, "](a.md 'T')", "a.md"}, {1, "](b.md (T))", "b.md"}}},
+		{"html", "<a href=\"a.md\">a</a> <img src='i.png' alt=\"\"> <a href=\"https://x.io\">w</a> <a href=\"#top\">t</a>\n<a\n  href=\"b.md\">b</a>\n",
+			[]relativeLink{{1, "<a href=\"a.md\"", "a.md"}, {1, "<img src='i.png'", "i.png"}, {2, "<a\n  href=\"b.md\"", "b.md"}}},
+		{"reference-definitions", "[x][r]\n\n[r]: gone.md\n[s]:\n  <a b.md> \"T\"\n[^1]: A footnote.\n",
+			[]relativeLink{{3, "[r]: gone.md", "gone.md"}, {4, "[s]:\n  <a b.md>", "a b.md"}}},
+		{"html-in-code", "`<a href=\"x.md\">` and\n```html\n<a href=\"y.md\">\n```\n", nil}, // guard: spans and fences hide HTML
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
