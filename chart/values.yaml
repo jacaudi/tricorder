@@ -1,0 +1,97 @@
+# tricorder Helm chart: the MCP skills server over Streamable HTTP.
+# Built on the bjw-s common library chart.
+# The server speaks plaintext HTTP and has no authentication: terminate TLS and
+# authenticate at the ingress or gateway.
+
+# -- Global values
+global: {}
+
+# -- Overrides the chart name in resource names
+nameOverride: ""
+# -- Overrides the full resource name (default <release>-<chart>)
+fullnameOverride: ""
+
+# -- Container image configuration
+image:
+  repository: ghcr.io/jacaudi/tricorder
+  # -- Overrides the image tag (default is v<appVersion>, the release tag)
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# -- Controller/Deployment configuration
+controller:
+  replicas: 1
+  strategy: RollingUpdate
+
+# -- Environment variables. The chart sets TRICORDER_MCP_ADDR to 0.0.0.0:8080 and
+# ignores it here.
+env:
+  # How long /readyz answers 503 before the server stops.
+  TRICORDER_MCP_DRAIN: "5s"
+  # Keep below resources.limits.memory.
+  GOMEMLIMIT: "48MiB"
+
+# -- Environment sources (ConfigMap or Secret references)
+envFrom: []
+
+# -- Seconds Kubernetes waits after SIGTERM before SIGKILL: at least
+# TRICORDER_MCP_DRAIN plus the server's 10 s shutdown grace.
+terminationGracePeriodSeconds: 30
+
+# -- Resource requests and limits
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 64Mi
+
+# -- Service account configuration. tricorder never calls the Kubernetes API, so
+# its token is not mounted.
+serviceAccount:
+  create: true
+  # -- With create, the created account's name; without, an existing account the
+  # pod uses. Empty: the generated name, or "default" without create.
+  name: ""
+  annotations: {}
+
+# -- Service configuration
+service:
+  type: ClusterIP
+  # -- HTTP port: /mcp, /healthz, /readyz
+  port: 8080
+
+# -- Ingress. The server is plaintext with no authentication: terminate TLS and
+# authenticate here.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: tricorder.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  # - secretName: tricorder-tls
+  #   hosts:
+  #     - tricorder.example.com
+
+# -- Gateway API HTTPRoute. Needs the Gateway API CRDs and an existing Gateway.
+# The server is plaintext with no authentication: terminate TLS and authenticate
+# at the gateway.
+route:
+  enabled: false
+  annotations: {}
+  labels: {}
+  # -- Gateways to attach to (required when enabled)
+  parentRefs: []
+  # - name: gateway
+  #   namespace: gateway-system
+  #   sectionName: https
+  # -- Hostnames to match
+  hostnames: []
+  # - tricorder.example.com
+  # -- Rules. Each rule may set matches, filters and timeouts; its backend is always
+  # the HTTP port. Empty means one rule matching PathPrefix /.
+  rules: []

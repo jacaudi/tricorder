@@ -125,6 +125,24 @@ jobs:
     with:
       image: ${{ needs.release-image.outputs.image }}
 
+  # Publishes the chart at chart/ after release-image and release-smoke
+  # succeed, so a chart never ships pointing at an image that failed to boot.
+  # Local modification (from towonel-operator). The chart releases in LOCKSTEP
+  # with the app: one release-please package, chart version = app tag, so this
+  # keys on the app release rather than a separate chart package's outputs.
+  # Runs only after the release image exists and has booted.
+  release-chart:
+    needs: [release, release-image, release-smoke]
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci-chart.yml
+    with:
+      chart-path: chart
+      version: ${{ needs.release.outputs.tag_name }}
+      ref: ${{ needs.release.outputs.tag_name }}   # package the TAG, not this run's commit
+
   # THE single required status check — point every ruleset at `ci` and nothing else.
   ci:
     # `context` MUST be here. Without it, a failing context skips build and

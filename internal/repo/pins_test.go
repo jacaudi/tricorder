@@ -85,13 +85,61 @@ func TestConsumerPluginPinAnnotated(t *testing.T) {
 // skills we write (#1): one marker, on that line, at the release in
 // .github/.release-please-manifest.json, and the file in extra-files so release-please bumps it.
 func TestSkillVersionsFollowRelease(t *testing.T) {
+	release, extraFiles := releasePlease(t)
+	want := regexp.MustCompile(`(?m)^  version: "(\d+\.\d+\.\d+)" # x-release-please-version$`)
+	for _, skill := range []string{"tricorder-lint", "go-standards"} {
+		path := "internal/skills/" + skill + "/SKILL.md"
+		text := readFile(t, path)
+		m := want.FindStringSubmatch(text)
+		switch n := strings.Count(text, "x-release-please"); {
+		case n != 1 || m == nil:
+			t.Errorf("%s has %d x-release-please markers, want exactly one, on its metadata version: line (%s)", path, n, want)
+		case m[1] != release:
+			t.Errorf("%s metadata.version = %s, want the release %s from .github/.release-please-manifest.json", path, m[1], release)
+		}
+		if !slices.Contains(extraFiles, extraFile{"generic", path}) {
+			t.Errorf(".github/release-please-config.json extra-files lacks %s; add it so release-please bumps its version", path)
+		}
+	}
+}
+
+// TestChartVersionFollowsRelease holds the same contract for the Helm chart: exactly two
+// markers, on version: and appVersion:, both at the release, and the file in extra-files.
+func TestChartVersionFollowsRelease(t *testing.T) {
+	const path = "chart/Chart.yaml"
+	release, extraFiles := releasePlease(t)
+	text := readFile(t, path)
+	if n := strings.Count(text, "x-release-please"); n != 2 {
+		t.Errorf("%s has %d x-release-please markers, want exactly two, on version: and appVersion:", path, n)
+	}
+	for _, want := range []*regexp.Regexp{
+		regexp.MustCompile(`(?m)^version: (\d+\.\d+\.\d+) # x-release-please-version$`),
+		regexp.MustCompile(`(?m)^appVersion: "(\d+\.\d+\.\d+)" # x-release-please-version$`),
+	} {
+		switch m := want.FindStringSubmatch(text); {
+		case m == nil:
+			t.Errorf("%s has no line matching %s", path, want)
+		case m[1] != release:
+			t.Errorf("%s: %s, want the release %s from .github/.release-please-manifest.json", path, m[0], release)
+		}
+	}
+	if !slices.Contains(extraFiles, extraFile{"generic", path}) {
+		t.Errorf(".github/release-please-config.json extra-files lacks %s; add it so release-please bumps its version", path)
+	}
+}
+
+type extraFile struct {
+	Type string `json:"type"`
+	Path string `json:"path"`
+}
+
+// releasePlease returns the release in .github/.release-please-manifest.json and the root
+// package's extra-files from .github/release-please-config.json.
+func releasePlease(t *testing.T) (string, []extraFile) {
+	t.Helper()
 	var manifest map[string]string
 	if err := json.Unmarshal([]byte(readFile(t, ".github/.release-please-manifest.json")), &manifest); err != nil {
 		t.Fatalf("parse .github/.release-please-manifest.json: %v", err)
-	}
-	type extraFile struct {
-		Type string `json:"type"`
-		Path string `json:"path"`
 	}
 	var config struct {
 		Packages map[string]struct {
@@ -101,21 +149,7 @@ func TestSkillVersionsFollowRelease(t *testing.T) {
 	if err := json.Unmarshal([]byte(readFile(t, ".github/release-please-config.json")), &config); err != nil {
 		t.Fatalf("parse .github/release-please-config.json: %v", err)
 	}
-	want := regexp.MustCompile(`(?m)^  version: "(\d+\.\d+\.\d+)" # x-release-please-version$`)
-	for _, skill := range []string{"tricorder-lint", "go-standards"} {
-		path := "internal/skills/" + skill + "/SKILL.md"
-		text := readFile(t, path)
-		m := want.FindStringSubmatch(text)
-		switch n := strings.Count(text, "x-release-please"); {
-		case n != 1 || m == nil:
-			t.Errorf("%s has %d x-release-please markers, want exactly one, on its metadata version: line (%s)", path, n, want)
-		case m[1] != manifest["."]:
-			t.Errorf("%s metadata.version = %s, want the release %s from .github/.release-please-manifest.json", path, m[1], manifest["."])
-		}
-		if !slices.Contains(config.Packages["."].ExtraFiles, extraFile{"generic", path}) {
-			t.Errorf(".github/release-please-config.json extra-files lacks %s; add it so release-please bumps its version", path)
-		}
-	}
+	return manifest["."], config.Packages["."].ExtraFiles
 }
 
 // TestReadmePinsAnnotated holds the same contract for README.md: every tricorder

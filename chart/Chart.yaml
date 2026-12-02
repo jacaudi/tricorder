@@ -1,0 +1,20 @@
+apiVersion: v2
+name: tricorder
+description: MCP server for tricorder's Agent Skills (Streamable HTTP)
+type: application
+version: 0.7.0 # x-release-please-version
+appVersion: "0.7.0" # x-release-please-version
+kubeVersion: ">=1.31.0-0"
+keywords:
+  - mcp
+  - golang
+  - linter
+home: https://github.com/jacaudi/tricorder
+sources:
+  - https://github.com/jacaudi/tricorder
+maintainers:
+  - name: jacaudi
+dependencies:
+  - name: common
+    repository: https://bjw-s-labs.github.io/helm-charts
+    version: 5.3.0
