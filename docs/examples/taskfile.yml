@@ -7,7 +7,7 @@ tasks:
     deps: [lint:build]
     cmds:
       - bin/custom-gcl run ./...
-      - go run github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0 module # x-release-please-version
+      - go run github.com/jacaudi/tricorder/cmd/tricorder@v0.8.0 module # x-release-please-version
 
   lint:build:
     desc: Build bin/custom-gcl (golangci-lint with the tricorder plugin) when .custom-gcl.yml changes
