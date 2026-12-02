@@ -21,7 +21,11 @@
         {"type": "ci", "section": "Continuous Integration", "hidden": true}
       ],
       "extra-files": [
-        { "type": "generic", "path": "config/custom-gcl.yml" },
+        { "type": "generic", "path": "docs/examples/custom-gcl.yml" },
+        { "type": "generic", "path": "docs/examples/taskfile.yml" },
+        { "type": "generic", "path": "docs/examples/github-actions.yml" },
+        { "type": "generic", "path": "docs/examples/flux.yaml" },
+        { "type": "generic", "path": "docs/deployment.md" },
         { "type": "generic", "path": "README.md" },
         { "type": "generic", "path": "internal/skills/tricorder-lint/SKILL.md" },
         { "type": "generic", "path": "internal/skills/go-standards/SKILL.md" },

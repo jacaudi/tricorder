@@ -6,7 +6,7 @@ whole-module checks, and configure it.
 
 ## Upgrade
 
-`config/custom-gcl.yml` pins the tricorder release in its plugin `version:` line. To upgrade,
+[`examples/custom-gcl.yml`](examples/custom-gcl.yml) pins the tricorder release in its plugin `version:` line. To upgrade,
 change that line in your `.custom-gcl.yml` and the `@vX` of your `tricorder module` line
 together, then rebuild with `golangci-lint custom`.
 
@@ -52,6 +52,11 @@ mcp:
 module:
   tags: [integration, e2e]
 ```
+
+[`examples/config.yaml`](examples/config.yaml) shows every key with its meaning.
+[`examples/taskfile.yml`](examples/taskfile.yml) and
+[`examples/github-actions.yml`](examples/github-actions.yml) run the lint and the whole-module
+checks from Task and from GitHub Actions; the workflow uploads the module findings as SARIF.
 
 ## Suppress or Disable a Rule
 

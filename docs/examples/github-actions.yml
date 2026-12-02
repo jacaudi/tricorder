@@ -1,0 +1,58 @@
+# An example GitHub Actions workflow for a repository that copied docs/examples/custom-gcl.yml
+# to .custom-gcl.yml: lint every package, run the whole-module checks and upload their
+# findings to code scanning. Copy it to .github/workflows/.
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    # A pull request from a fork gets a read-only token, without security-events: write,
+    # so its upload fails.
+    permissions:
+      actions: read # upload-sarif reads the workflow run in a private repository
+      contents: read
+      security-events: write # upload-sarif
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install golangci-lint
+        env:
+          VERSION: 2.15.0
+        run: |
+          set -euo pipefail
+          curl -sSfL "https://github.com/golangci/golangci-lint/releases/download/v${VERSION}/golangci-lint-${VERSION}-linux-amd64.tar.gz" \
+            | sudo tar xz --strip-components=1 -C /usr/local/bin "golangci-lint-${VERSION}-linux-amd64/golangci-lint"
+
+      - name: Build bin/custom-gcl
+        run: golangci-lint custom
+
+      - name: Lint
+        run: bin/custom-gcl run ./...
+
+      # Set the build tags in config.yaml (module.tags) or TRICORDER_MODULE_TAGS.
+      # Runs even when Lint fails, so both report.
+      - name: Whole-module checks
+        if: ${{ !cancelled() }}
+        run: go run github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0 module --format sarif > tricorder-module.sarif # x-release-please-version
+
+      # Findings exit 1, so upload them whatever the checks' outcome.
+      - name: Upload the module findings
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: tricorder-module.sarif
+          category: tricorder-module

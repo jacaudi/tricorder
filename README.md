@@ -35,6 +35,10 @@ implementation.
   go-standards section, Effective Go, or an upstream style guide.
 - **Agent Skills** *(optional)* — `tricorder mcp` serves the standards and the
   rule list to coding agents over stdio or HTTP.
+- **Container image** — `ghcr.io/jacaudi/tricorder` runs `tricorder mcp` over
+  stdio or HTTP; published from 0.8.0.
+- **Helm chart** — `oci://ghcr.io/jacaudi/charts/tricorder` serves it on
+  Kubernetes; published from 0.8.0. See [Deployment](docs/deployment.md).
 
 ## Quick Start
 
@@ -46,7 +50,7 @@ In the repository you want to lint:
 <!-- x-release-please-start-version -->
 ```bash
 git clone https://github.com/jacaudi/tricorder.git ../tricorder
-cp ../tricorder/config/custom-gcl.yml .custom-gcl.yml
+cp ../tricorder/docs/examples/custom-gcl.yml .custom-gcl.yml
 cp ../tricorder/config/golangci.yml .golangci.yml
 golangci-lint custom                     # builds bin/custom-gcl
 bin/custom-gcl run ./...
@@ -93,6 +97,8 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
   generated.
 - [MCP Server](docs/mcp-server.md) — run `tricorder mcp` over stdio or HTTP, and
   what it serves.
+- [Deployment](docs/deployment.md) — run `tricorder mcp` as a binary, a container,
+  or on Kubernetes with Helm or Flux.
 
 **Standards**
 

@@ -255,7 +255,7 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   jacaudi/renovate-config. The fleet's existing `# renovate:` annotations are not extracted under
   the shared presets either.
 - **Release:** published. `v0.1.0`–`v0.7.0` were tagged by hand; later releases come from
-  release-please (see Maintenance, "Releasing"). The live consumer test of `config/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
+  release-please (see Maintenance, "Releasing"). The live consumer test of `docs/examples/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
   still to run.
 - **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned plugin
   (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade
@@ -488,17 +488,20 @@ ruled by jacaudi; one line each, with the reason.
   Conventional Commits since the last release; nothing is tagged until that PR is merged. Merging it
   creates the tag and GitHub release through the API, so release tags are unsigned (accepted). The
   PR writes `CHANGELOG.md`, `.github/.release-please-manifest.json` and the plugin `version:` in
-  `config/custom-gcl.yml`, the line marked `x-release-please-version` (the generic updater;
+  `docs/examples/custom-gcl.yml`, the line marked `x-release-please-version` (the generic updater;
   `TestConsumerPluginPinAnnotated` keeps the marker on that line alone), README.md's pins, each
   in an `x-release-please-start-version` block or behind an inline marker (`TestReadmePinsAnnotated`
-  fails on an unmarked pin), and the `metadata.version` line of the `tricorder-lint` and
+  fails on an unmarked pin), the tricorder pins of `docs/deployment.md` and `docs/examples/`, marked
+  the same way (`TestTricorderPinsAnnotated` fails on an unmarked pin or a file missing from
+  `extra-files`), and the `metadata.version` line of the `tricorder-lint` and
   `go-standards` SKILL.md files, marked `x-release-please-version` (`TestSkillVersionsFollowRelease`
   holds it to the manifest). `bump-minor-pre-major`
   makes a breaking change before v1.0.0 bump the minor version, so v1.0.0 stays a deliberate
   `Release-As` commit. The workflow uses a GitHub App token when the `APP_ID` and `APP_PRIVATE_KEY`
   secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.
-- **Bumping golangci-lint:** update the top-level `version:` of `config/custom-gcl.yml` by hand
-  (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, the `go.mod`
+- **Bumping golangci-lint:** update the top-level `version:` of `docs/examples/custom-gcl.yml` by hand
+  (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, the golangci-lint
+  `VERSION:` in `docs/examples/github-actions.yml`, the `go.mod`
   `x/tools` pin, the `golangciVersion` constant in `internal/repo/pins_test.go` and the copy of
   golangci-lint's own `go.mod` at `internal/repo/testdata/golangci-lint-<version>.go.mod` together. Fetch
   the copy with `gh api -H 'Accept: application/vnd.github.raw' 'repos/golangci/golangci-lint/contents/go.mod?ref=<version>' > internal/repo/testdata/golangci-lint-<version>.go.mod`
