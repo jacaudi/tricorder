@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1.7
+
+# The tricorder image: runs the MCP skills server (stdio by default, HTTP with
+# TRICORDER_MCP_ADDR). Context is the repository root.
+#
+# go.mod's toolchain line is go1.27.4 and the build runs with GOTOOLCHAIN=local,
+# so the builder's own Go builds it rather than downloading a toolchain.
+# golang:1.27 tracks the latest 1.27 patch.
+ARG VERSION=development
+ARG COMMIT=
+ARG DATE=
+
+# The builder always runs on the build host's platform and cross-compiles
+# (CGO_ENABLED=0), so a multi-arch build never emulates the Go toolchain.
+FROM --platform=$BUILDPLATFORM golang:1.27 AS builder
+ARG VERSION
+ARG COMMIT
+ARG DATE
+ARG TARGETOS
+ARG TARGETARCH
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
+      -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${DATE}" \
+      -o /tricorder ./cmd/tricorder
+
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=builder /tricorder /tricorder
+COPY LICENSE /
+
+EXPOSE 8080
+
+ENTRYPOINT ["/tricorder"]
+CMD ["mcp"]

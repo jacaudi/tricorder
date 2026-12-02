@@ -1,0 +1,71 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>jacaudi/renovate-config:base",
+    "github>jacaudi/renovate-config:go",
+    "github>jacaudi/renovate-config:helm"
+  ],
+  "semanticCommitType": "deps",
+  "semanticCommitScope": null,
+  "commitMessagePrefix": "deps:",
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/vendor/**",
+    "**/examples/**",
+    "**/__tests__/**",
+    "**/test/**",
+    "**/tests/**",
+    "**/__fixtures__/**",
+    "**/testdata/**"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tool pins annotated `# renovate: datasource=<ds> depName=<name>` (setup action: actionlint, golangci-lint, govulncheck, hadolint; ci-chart.yml: helm). Any number of `#` lines may sit between the annotation and the `KEY: value` line. From jacaudi/stormglass#295.",
+      "managerFilePatterns": [
+        "/\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n(?:\\s*#[^\\n]*\\n)*\\s*\\w+: ['\"]?(?:[\\w-]+@)?(?<currentValue>[^\\s'\"]+)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass.",
+      "matchDepNames": [
+        "golangci/golangci-lint",
+        "golang.org/x/vuln"
+      ],
+      "groupName": "go-toolchain"
+    },
+    {
+      "description": "golangci-lint pins these exactly, or TestGoModPins caps them at golangci-lint's version (internal/repo/pins_test.go): a bump past it overrides golangci-lint's modules in consumers' custom-gcl. They move by hand with a golangci-lint bump.",
+      "matchPackageNames": [
+        "github.com/spf13/viper",
+        "github.com/spf13/cast",
+        "github.com/subosito/gotenv",
+        "github.com/spf13/cobra",
+        "golang.org/x/tools",
+        "github.com/golangci/plugin-module-register"
+      ],
+      "enabled": false
+    },
+    {
+      "matchDepTypes": [
+        "toolchain"
+      ],
+      "allowedVersions": "<1.28"
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "golang"
+      ],
+      "allowedVersions": "<1.28"
+    }
+  ]
+}
