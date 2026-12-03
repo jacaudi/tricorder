@@ -98,17 +98,29 @@ func TestUsageErrorsExitWithTwo(t *testing.T) {
 	}
 }
 
+// An unknown subcommand is a usage error that suggests the close ones as cobra does.
 func TestUnknownSubcommandIsUsageError(t *testing.T) {
-	var stderr bytes.Buffer
-	cmd := newRootCmd()
-	cmd.SetArgs([]string{"bogus"})
-	cmd.SetOut(io.Discard)
-	cmd.SetErr(&stderr)
-	if got := exitCode(execute(t.Context(), cmd)); got != 2 {
-		t.Errorf("tricorder bogus: exitCode = %d, want 2", got)
+	tests := []struct {
+		arg, want string // want is stderr, exactly
+	}{
+		{"bogus", "tricorder: unexpected argument \"bogus\"; tricorder takes no arguments\n"},
+		{"modul", "tricorder: unexpected argument \"modul\"; tricorder takes no arguments\n\nDid you mean this?\n\tmodule\n\n"},
+		{"moduel", "tricorder: unexpected argument \"moduel\"; tricorder takes no arguments\n\nDid you mean this?\n\tmodule\n\n"},
 	}
-	if want := "tricorder: unexpected argument \"bogus\"; tricorder takes no arguments\n"; stderr.String() != want {
-		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	for _, tt := range tests {
+		t.Run(tt.arg, func(t *testing.T) {
+			var stderr bytes.Buffer
+			cmd := newRootCmd()
+			cmd.SetArgs([]string{tt.arg})
+			cmd.SetOut(io.Discard)
+			cmd.SetErr(&stderr)
+			if got := exitCode(execute(t.Context(), cmd)); got != 2 {
+				t.Errorf("tricorder %s: exitCode = %d, want 2", tt.arg, got)
+			}
+			if stderr.String() != tt.want {
+				t.Errorf("stderr = %q, want %q", stderr.String(), tt.want)
+			}
+		})
 	}
 }
 
