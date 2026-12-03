@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/goleak"
 )
@@ -142,7 +143,7 @@ func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
 // shutdownGrace is a constant.
 func TestStdioDrainGivesUpAfterGrace(t *testing.T) {
 	const grace = 100 * time.Millisecond
-	d := &stdioDrain{in: strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}` + "\n"), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[any]int)}
+	d := &stdioDrain{in: strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}` + "\n"), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int)}
 	start := time.Now()
 	read := make(chan error, 1)
 	go func() { _, err := io.ReadAll(d); read <- err }()
@@ -162,23 +163,33 @@ func TestStdioDrainBalancesCalls(t *testing.T) {
 		answer = `{"jsonrpc":"2.0","id":1,"result":{}}`
 		batch  = `[` + ping + `,{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":2,"method":"ping"}]` + "\n"
 	)
+	id := func(v any) jsonrpc.ID {
+		id, err := jsonrpc.MakeID(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
 	tests := []struct {
 		name, read, written string
-		want                map[any]int // the calls still open, by id
+		want                map[jsonrpc.ID]int // the calls still open
 	}{
 		{"answered", ping + "\n", answer + "\n", nil},
-		{"unanswered", ping + "\n", "", map[any]int{1.0: 1}},
+		{"unanswered", ping + "\n", "", map[jsonrpc.ID]int{id(1.0): 1}},
 		{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil},
 		{"batch", batch, `[` + answer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil},
-		{"batch-half-answered", batch, answer + "\n", map[any]int{2.0: 1}},
-		{"server-request-same-id", ping + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[any]int{1.0: 1}},
+		{"batch-half-answered", batch, answer + "\n", map[jsonrpc.ID]int{id(2.0): 1}},
+		{"server-request-same-id", ping + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[jsonrpc.ID]int{id(1.0): 1}},
 		{"client-response", answer + "\n", "", nil},
 		{"last-line-answered-first", ping, answer + "\n", nil},
 		{"object-id", `{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", "", nil},
+		{"fractional-id", `{"jsonrpc":"2.0","id":1.5,"method":"ping"}` + "\n", answer + "\n", nil}, // the SDK answers id 1
+		{"id-key-case", `{"jsonrpc":"2.0","Id":1,"method":"ping"}` + "\n", "", nil},                // the SDK sees a notification
+		{"empty-method", `{"jsonrpc":"2.0","id":1,"method":""}` + "\n", answer + "\n", nil},        // still a call to the SDK
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			d := &stdioDrain{in: strings.NewReader(tt.read), out: io.Discard, done: t.Context().Done(), pending: make(map[any]int)}
+			d := &stdioDrain{in: strings.NewReader(tt.read), out: io.Discard, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int)}
 			if _, err := d.Read(make([]byte, 4096)); err != nil {
 				t.Fatalf("read: %v", err)
 			}

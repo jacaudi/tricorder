@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
@@ -122,8 +123,8 @@ type stdioDrain struct {
 	tail  []byte // read, but its line not yet ended
 
 	mu      sync.Mutex
-	pending map[any]int   // call id: calls read minus responses written
-	drained chan struct{} // closed when pending empties while an EOF waits
+	pending map[jsonrpc.ID]int // call id: calls read minus responses written
+	drained chan struct{}      // closed when pending empties while an EOF waits
 }
 
 func (d *stdioDrain) Read(p []byte) (int, error) {
@@ -181,33 +182,31 @@ func (d *stdioDrain) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// note adds delta to the count of each call id in line, one message or a batch
-// (go-sdk accepts batches before protocol 2025-06-18): +1 for the calls read,
-// -1 for the responses written. It expects d.mu held.
+// note adds delta to the count of each call in line, decoded the way go-sdk
+// decodes it: one message, or a batch (accepted before protocol 2025-06-18).
+// +1 for each call read, -1 for each response written. It expects d.mu held.
 func (d *stdioDrain) note(line []byte, delta int) {
-	type message struct {
-		ID     any    `json:"id"`
-		Method string `json:"method"`
+	var raws []json.RawMessage
+	if json.Unmarshal(line, &raws) != nil {
+		raws = []json.RawMessage{line}
 	}
-	var msgs []message
-	if json.Unmarshal(line, &msgs) != nil {
-		var m message
-		if json.Unmarshal(line, &m) != nil {
-			return
+	for _, raw := range raws {
+		msg, err := jsonrpc.DecodeMessage(raw)
+		if err != nil {
+			continue // the SDK rejects it too
 		}
-		msgs = []message{m}
-	}
-	for _, m := range msgs {
-		switch m.ID.(type) {
-		case float64, string: // the id types JSON-RPC allows; anything else is no call
-		default:
+		var id jsonrpc.ID // stays invalid for a notification, a client's response, or the server's own request
+		if req, ok := msg.(*jsonrpc.Request); ok && delta > 0 {
+			id = req.ID
+		}
+		if resp, ok := msg.(*jsonrpc.Response); ok && delta < 0 {
+			id = resp.ID
+		}
+		if !id.IsValid() {
 			continue
 		}
-		if (m.Method != "") != (delta > 0) {
-			continue // a client's response read, or the server's own request written
-		}
-		if d.pending[m.ID] += delta; d.pending[m.ID] == 0 {
-			delete(d.pending, m.ID)
+		if d.pending[id] += delta; d.pending[id] == 0 {
+			delete(d.pending, id)
 		}
 	}
 }
@@ -219,7 +218,7 @@ func serveStdio(ctx context.Context, srv *mcp.Server, in io.Reader, out io.Write
 	logger.InfoContext(ctx, "serving MCP over stdio")
 	ctx, cancel := context.WithCancel(ctx) // ends a drain still waiting once the session is over
 	defer cancel()
-	d := &stdioDrain{in: in, out: out, grace: shutdownGrace, done: ctx.Done(), pending: make(map[any]int)}
+	d := &stdioDrain{in: in, out: out, grace: shutdownGrace, done: ctx.Done(), pending: make(map[jsonrpc.ID]int)}
 	ss, err := srv.Connect(ctx, &mcp.IOTransport{Reader: io.NopCloser(d), Writer: nopWriteCloser{d}}, nil)
 	if err != nil {
 		return fmt.Errorf("serve stdio: %w", err)
