@@ -4,12 +4,8 @@ This page is a task guide: run `tricorder mcp`, the Agent Skills server, as a bi
 container, or on Kubernetes. [MCP Server](mcp-server.md) is the reference for its settings and
 what it serves.
 
-The pins below name the current release, but `cmd/tricorder`, the container image
-`ghcr.io/jacaudi/tricorder` and the Helm chart `oci://ghcr.io/jacaudi/charts/tricorder` are
-published from the first release after 0.7.0 (0.8.0). Until then, build from a clone of this
-repository: `go build -o bin/tricorder ./cmd/tricorder` instead of `go install …@v…`,
-`go run ./cmd/tricorder` instead of `go run …/cmd/tricorder@v…`,
-`docker build -t localhost/tricorder:dev .` for the image, and `chart/` for the chart. The commands use `docker`; `podman` takes the same arguments.
+The pins below name the current release. The commands use `docker`; `podman` takes the same
+arguments.
 
 The HTTP listener is plaintext and has no authentication: terminate TLS and authenticate in front
 of it.

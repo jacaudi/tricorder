@@ -501,7 +501,8 @@ ruled by jacaudi; one line each, with the reason.
   secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.
 - **Bumping golangci-lint:** update the top-level `version:` of `docs/examples/custom-gcl.yml` by hand
   (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, the golangci-lint
-  `VERSION:` in `docs/examples/github-actions.yml`, the `go.mod`
+  `VERSION:` in `docs/examples/github-actions.yml` (`TestExampleInstallerPinned` holds it to the setup
+  action's Renovate-moved pin), the `go.mod`
   `x/tools` pin, the `golangciVersion` constant in `internal/repo/pins_test.go` and the copy of
   golangci-lint's own `go.mod` at `internal/repo/testdata/golangci-lint-<version>.go.mod` together. Fetch
   the copy with `gh api -H 'Accept: application/vnd.github.raw' 'repos/golangci/golangci-lint/contents/go.mod?ref=<version>' > internal/repo/testdata/golangci-lint-<version>.go.mod`

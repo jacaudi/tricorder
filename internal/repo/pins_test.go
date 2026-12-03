@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
+	"sigs.k8s.io/yaml"
 )
 
 // golangciVersion is the golangci-lint release the plugin builds into (design §4.4,
@@ -61,6 +62,59 @@ func TestGolangciVersionPinned(t *testing.T) {
 			t.Errorf("%s does not pin golangci-lint %s", path, golangciVersion)
 		}
 	}
+}
+
+// installStep is the part of a workflow or composite-action step TestExampleInstallerPinned reads.
+type installStep struct {
+	Name string `json:"name"`
+	Env  struct {
+		VERSION string `json:"VERSION"`
+	} `json:"env"`
+}
+
+// TestExampleInstallerPinned holds the example workflow's golangci-lint installer to the
+// setup action's, which Renovate moves; Renovate ignores docs/examples (#44). This is the
+// golangci-lint CLI that runs `golangci-lint custom`, not golangciVersion, the release the
+// plugin builds into (the version: in custom-gcl.yml).
+func TestExampleInstallerPinned(t *testing.T) {
+	const source, example = ".github/actions/setup/action.yml", "docs/examples/github-actions.yml"
+	var action struct {
+		Runs struct {
+			Steps []installStep `json:"steps"`
+		} `json:"runs"`
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []installStep `json:"steps"`
+		} `json:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(readFile(t, source)), &action); err != nil {
+		t.Fatalf("%s: %v", source, err)
+	}
+	if err := yaml.Unmarshal([]byte(readFile(t, example)), &workflow); err != nil {
+		t.Fatalf("%s: %v", example, err)
+	}
+	var steps []installStep
+	for _, name := range slices.Sorted(maps.Keys(workflow.Jobs)) {
+		steps = append(steps, workflow.Jobs[name].Steps...)
+	}
+	want, got := installerPin(t, source, action.Runs.Steps), installerPin(t, example, steps)
+	if want != "" && got != "" && got != want {
+		t.Errorf("%s installs golangci-lint %s, %s installs %s; keep them equal", example, got, source, want)
+	}
+}
+
+// installerPin returns the env.VERSION of the step named "Install golangci-lint", or reports
+// it missing from path and returns "".
+func installerPin(t *testing.T, path string, steps []installStep) string {
+	t.Helper()
+	for _, s := range steps {
+		if s.Name == "Install golangci-lint" && s.Env.VERSION != "" {
+			return s.Env.VERSION
+		}
+	}
+	t.Errorf("%s: no env.VERSION in an Install golangci-lint step", path)
+	return ""
 }
 
 func TestConsumerTemplateImportsPlugin(t *testing.T) {
