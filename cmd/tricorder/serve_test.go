@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -138,58 +139,68 @@ func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
 	}
 }
 
-// A call never answered holds the client's EOF for the grace, serveStdio's
-// shutdownGrace, and no longer. The drain is built here with a short grace, since
-// shutdownGrace is a constant.
+// A call never answered holds the client's EOF for exactly shutdownGrace, on the
+// bubble's fake clock.
 func TestStdioDrainGivesUpAfterGrace(t *testing.T) {
-	const grace = 100 * time.Millisecond
-	d := &stdioDrain{in: strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}` + "\n"), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int)}
-	start := time.Now()
-	read := make(chan error, 1)
-	go func() { _, err := io.ReadAll(d); read <- err }()
-	if err := waitDone(t, read); err != nil {
-		t.Fatalf("read: %v", err)
-	}
-	if took := time.Since(start); took < grace {
-		t.Errorf("EOF after %v, want it held for the grace of %v", took, grace)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		d := newTestDrain(t, drainPing+"\n", shutdownGrace)
+		start := time.Now()
+		if _, err := io.ReadAll(d); err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		if took := time.Since(start); took != shutdownGrace {
+			t.Errorf("EOF after %v, want it held for exactly %v", took, shutdownGrace)
+		}
+	})
+}
+
+func newTestDrain(t *testing.T, input string, grace time.Duration) *stdioDrain {
+	t.Helper()
+	return &stdioDrain{in: strings.NewReader(input), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int)}
+}
+
+const (
+	drainPing   = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+	drainAnswer = `{"jsonrpc":"2.0","id":1,"result":{}}`
+	drainBatch  = `[` + drainPing + `,{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":2,"method":"ping"}]` + "\n"
+)
+
+// drainCases are the inputs the drain reads, the replies it then writes, and the
+// calls left open, by raw id. They also seed FuzzStdioDrainNote.
+var drainCases = []struct {
+	name, read, written string
+	want                map[any]int
+}{
+	{"answered", drainPing + "\n", drainAnswer + "\n", nil},
+	{"unanswered", drainPing + "\n", "", map[any]int{1.0: 1}},
+	{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil},
+	// go-sdk v1.8.0 never writes the reply to a batch holding a notification
+	// (mcp/transport.go:713-722, fixed in v1.9.0 by #1277): these rows test the counting only.
+	{"batch", drainBatch, `[` + drainAnswer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil},
+	{"batch-half-answered", drainBatch, drainAnswer + "\n", map[any]int{2.0: 1}},
+	{"server-request-same-id", drainPing + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[any]int{1.0: 1}},
+	{"client-response", drainAnswer + "\n", "", nil},
+	{"last-line-answered-first", drainPing, drainAnswer + "\n", nil},
+	{"object-id", `{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", "", nil},
+	{"fractional-id", `{"jsonrpc":"2.0","id":1.5,"method":"ping"}` + "\n", drainAnswer + "\n", nil}, // the SDK answers id 1
+	{"id-key-case", `{"jsonrpc":"2.0","Id":1,"method":"ping"}` + "\n", "", nil},                     // the SDK sees a notification
+	{"empty-method", `{"jsonrpc":"2.0","id":1,"method":""}` + "\n", drainAnswer + "\n", nil},        // still a call to the SDK
 }
 
 // The drain counts each call read until its response is written. It reads the
-// input, writes written, then meets EOF, and checks how many calls stay open.
+// input, writes written, then meets EOF, and checks which calls stay open.
 func TestStdioDrainBalancesCalls(t *testing.T) {
-	const (
-		ping   = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
-		answer = `{"jsonrpc":"2.0","id":1,"result":{}}`
-		batch  = `[` + ping + `,{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":2,"method":"ping"}]` + "\n"
-	)
-	id := func(v any) jsonrpc.ID {
-		id, err := jsonrpc.MakeID(v)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return id
-	}
-	tests := []struct {
-		name, read, written string
-		want                map[jsonrpc.ID]int // the calls still open
-	}{
-		{"answered", ping + "\n", answer + "\n", nil},
-		{"unanswered", ping + "\n", "", map[jsonrpc.ID]int{id(1.0): 1}},
-		{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil},
-		{"batch", batch, `[` + answer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil},
-		{"batch-half-answered", batch, answer + "\n", map[jsonrpc.ID]int{id(2.0): 1}},
-		{"server-request-same-id", ping + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[jsonrpc.ID]int{id(1.0): 1}},
-		{"client-response", answer + "\n", "", nil},
-		{"last-line-answered-first", ping, answer + "\n", nil},
-		{"object-id", `{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", "", nil},
-		{"fractional-id", `{"jsonrpc":"2.0","id":1.5,"method":"ping"}` + "\n", answer + "\n", nil}, // the SDK answers id 1
-		{"id-key-case", `{"jsonrpc":"2.0","Id":1,"method":"ping"}` + "\n", "", nil},                // the SDK sees a notification
-		{"empty-method", `{"jsonrpc":"2.0","id":1,"method":""}` + "\n", answer + "\n", nil},        // still a call to the SDK
-	}
-	for _, tt := range tests {
+	for _, tt := range drainCases {
 		t.Run(tt.name, func(t *testing.T) {
-			d := &stdioDrain{in: strings.NewReader(tt.read), out: io.Discard, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int)}
+			want := make(map[jsonrpc.ID]int)
+			for raw, n := range tt.want {
+				id, err := jsonrpc.MakeID(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want[id] = n
+			}
+			d := newTestDrain(t, tt.read, 0)
 			if _, err := d.Read(make([]byte, 4096)); err != nil {
 				t.Fatalf("read: %v", err)
 			}
@@ -199,11 +210,36 @@ func TestStdioDrainBalancesCalls(t *testing.T) {
 			if _, err := d.Read(make([]byte, 4096)); !errors.Is(err, io.EOF) {
 				t.Fatalf("read = %v, want EOF", err)
 			}
-			if !maps.Equal(d.pending, tt.want) {
-				t.Errorf("open calls = %v, want %v", d.pending, tt.want)
+			if !maps.Equal(d.pending, want) {
+				t.Errorf("open calls = %v, want %v", d.pending, want)
 			}
 		})
 	}
+}
+
+// FuzzStdioDrainNote feeds untrusted bytes through the drain in small reads, with
+// a write of more untrusted bytes after the first: it must not panic, and its
+// reads must end in EOF.
+func FuzzStdioDrainNote(f *testing.F) {
+	for _, tt := range drainCases {
+		f.Add([]byte(tt.read), []byte(tt.written))
+	}
+	f.Fuzz(func(t *testing.T, read, written []byte) {
+		d := newTestDrain(t, string(read), 0)
+		buf := make([]byte, 7) // small, so lines span reads
+		var err error
+		for i := 0; err == nil; i++ {
+			_, err = d.Read(buf)
+			if i == 0 {
+				if _, werr := d.Write(written); werr != nil {
+					t.Fatalf("write: %v", werr)
+				}
+			}
+		}
+		if !errors.Is(err, io.EOF) {
+			t.Fatalf("read = %v, want EOF", err)
+		}
+	})
 }
 
 // slog.Logger.With and WithGroup build a new handler from the old one; the filter
