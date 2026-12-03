@@ -141,5 +141,24 @@ then the defaults.`,
 	}
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
 	cmd.AddCommand(newMCPCmd(), newModuleCmd(), newVersionCmd())
+	// Cobra's help command keeps its text and completion; RunE, which cobra runs in
+	// preference to Run, replaces its run.
+	cmd.InitDefaultHelpCmd()
+	for _, sub := range cmd.Commands() {
+		if sub.Name() == "help" {
+			sub.RunE = helpRun
+		}
+	}
 	return cmd
+}
+
+// helpRun is the run of tricorder help: cobra's, except that an unknown topic is a
+// usage error where cobra's prints the root's usage and exits 0.
+func helpRun(cmd *cobra.Command, args []string) error {
+	topic, rest, err := cmd.Root().Find(args)
+	if err != nil || len(rest) > 0 {
+		return usageError{fmt.Errorf("unknown help topic %q", strings.Join(args, " "))}
+	}
+	topic.InitDefaultHelpFlag() // as cobra's does, so the topic's help lists -h, --help
+	return topic.Help()
 }

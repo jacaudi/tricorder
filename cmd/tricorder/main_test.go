@@ -124,6 +124,41 @@ func TestUnknownSubcommandIsUsageError(t *testing.T) {
 	}
 }
 
+// help prints what --help prints for a known topic, and an unknown topic is a usage error.
+func TestHelpCommand(t *testing.T) {
+	run := func(args ...string) (code int, stdout, stderr string) {
+		var out, errOut bytes.Buffer
+		cmd := newRootCmd()
+		cmd.SetArgs(args)
+		cmd.SetOut(&out)
+		cmd.SetErr(&errOut)
+		return exitCode(execute(t.Context(), cmd)), out.String(), errOut.String()
+	}
+	tests := []struct {
+		args   []string
+		code   int
+		same   []string // the arguments whose stdout stdout must equal; nil for none
+		stderr string
+	}{
+		{[]string{"help"}, 0, []string{"--help"}, ""},
+		{[]string{"help", "module"}, 0, []string{"module", "--help"}, ""},
+		{[]string{"help", "bogus"}, 2, nil, "tricorder: unknown help topic \"bogus\"\n"},
+		{[]string{"help", "module", "extra"}, 2, nil, "tricorder: unknown help topic \"module extra\"\n"},
+	}
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			code, stdout, stderr := run(tt.args...)
+			want := ""
+			if tt.same != nil {
+				_, want, _ = run(tt.same...)
+			}
+			if code != tt.code || stdout != want || stderr != tt.stderr {
+				t.Errorf("tricorder %v: exit %d, stdout %q, stderr %q; want exit %d, stdout %q, stderr %q", tt.args, code, stdout, stderr, tt.code, want, tt.stderr)
+			}
+		})
+	}
+}
+
 // skillsProbe lists the skills over a connected session: the three shipped skills,
 // each with a SKILL.md that reads back, from a server that reports the release.
 func skillsProbe(t *testing.T, cs *mcp.ClientSession) {
