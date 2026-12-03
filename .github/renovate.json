@@ -3,11 +3,16 @@
   "extends": [
     "github>jacaudi/renovate-config:base",
     "github>jacaudi/renovate-config:go",
-    "github>jacaudi/renovate-config:helm"
+    "github>jacaudi/renovate-config:helm",
+    "github>jacaudi/renovate-config:automerge"
   ],
   "semanticCommitType": "deps",
   "semanticCommitScope": null,
   "commitMessagePrefix": "deps:",
+  "separateMinorPatch": true,
+  "vulnerabilityAlerts": {
+    "branchTopic": "{{{datasource}}}-{{{depNameSanitized}}}-{{{updateType}}}-vulnerability"
+  },
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**",
@@ -79,6 +84,21 @@
         "golang"
       ],
       "allowedVersions": "<1.28"
+    },
+    {
+      "description": "Digest updates automerge, each group's on its own digest-<group> branch so a digest never shares an auto-merge PR with a minor or major. minimumReleaseAge does not protect them: a force-pushed tag ages from its original release date (key-concepts/minimum-release-age.md).",
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "automerge": true,
+      "minimumReleaseAge": "3 days",
+      "groupSlug": "digest-{{{groupName}}}"
+    },
+    {
+      "description": "Under SemVer 2.0.0 §4 anything may change in a 0.x version, so 0.x dependencies never automerge, on zero- branches of their own so they never join an auto-merge branch. Last, so it overrides the automerge rules above.",
+      "matchCurrentVersion": "/^v?0\\./",
+      "automerge": false,
+      "additionalBranchPrefix": "zero-"
     }
   ]
 }
