@@ -63,7 +63,9 @@ Decided by jacaudi, 2026-11-10. It amends Phase 1 §4.4 and Phase 6 D250 (below)
   (steps 1 and 2): the server is stateless and has no health or readiness endpoint, so there is no probe
   for a load balancer to observe. It has no background work to cancel (step 5). Add a readiness
   endpoint and the first two steps when the server is deployed behind a load balancer that needs them
-  (§13.2).
+  (§13.2). Superseded by the restructure design's
+  [§3.3](2026-12-01-tricorder-restructure-design.md#33-health-and-drain-for-kubernetes): `/healthz`,
+  `/readyz` with a NOT READY state, and `mcp.drain` shipped in #39.
 - **No authentication on the HTTP listener**, as above: loopback by default, a Warn off loopback.
 
 ## Amendment of §4.4 and D250
