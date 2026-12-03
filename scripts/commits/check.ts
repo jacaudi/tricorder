@@ -5,8 +5,9 @@
 // in step with ci-release.yml).
 // Known limits: an extra paragraph that itself fails to parse is dropped silently, not reported; a
 // SHA whose changelog entry was fixed with BEGIN_COMMIT_OVERRIDE stays red if its main run is re-run.
-// Usage: bun check.ts <base>                  every commit in <base>..HEAD
-//        bun check.ts --message-file <path>   one message, such as a squash message before merging
+// Usage: bun check.ts <base>                  every commit in <base>..HEAD; a body under a subject
+//                                             that is not conventional is read as a squash copies it
+//        bun check.ts --message-file <path>   one squash message, subject on line 1, before merging
 import { parseConventionalCommits } from "release-please/build/src/commit";
 import config from "../../.github/release-please-config.json";
 
@@ -75,13 +76,34 @@ export function problems(label: string, message: string, types: Set<string>): st
   return out;
 }
 
+const conventional = (subject: string) => parse(subject).commits.length > 0;
+
+// A squash message from a file: release-please drops the whole commit unless line 1 is a
+// conventional subject, so that is checked first; a body alone (gh pr merge --body-file) fails it.
+export function checkMessage(file: string, message: string, types: Set<string>): string[] {
+  const subject = message.split(/\r?\n/)[0];
+  if (!conventional(subject)) {
+    return [`${file} line 1: "${subject}" is not a conventional commit subject; release-please would drop the whole commit; put the squash subject on line 1`];
+  }
+  return problems(file, message, types);
+}
+
+// A branch commit. One without a conventional subject (wip, "Apply suggestions from code review",
+// a merge) still lends its body to a squash, which puts it under the PR title: check the body under
+// a hidden-type placeholder subject that adds no entry itself, keeping the commit's line numbers.
+export function commitProblems(sha: string, message: string, types: Set<string>): string[] {
+  const lines = message.split(/\r?\n/);
+  if (conventional(lines[0])) return problems(sha, message, types);
+  return problems(`${sha} (body as a squash copies it)`, ["chore: squash", ...lines.slice(1)].join("\n"), types);
+}
+
 if (import.meta.main) {
   const types = entryTypes();
   let found: string[] = [];
   let summary: string;
   if (process.argv[2] === "--message-file") {
     const file = process.argv[3];
-    found = problems(file, await Bun.file(file).text(), types);
+    found = checkMessage(file, await Bun.file(file).text(), types);
     summary = `${file}: release-please reads the message, and no body line becomes a changelog entry`;
   } else {
     const base = process.argv[2];
@@ -90,7 +112,7 @@ if (import.meta.main) {
     const records = log.stdout.toString().split("\0").filter(Boolean);
     for (const record of records) {
       const i = record.indexOf("\n");
-      found.push(...problems(record.slice(0, i), record.slice(i + 1), types));
+      found.push(...commitProblems(record.slice(0, i), record.slice(i + 1), types));
     }
     summary = `${records.length} commit(s) in ${base}..HEAD: release-please reads every message, and no body line becomes a changelog entry`;
   }

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { entryTypes, extraEntries, parseFailure, problems } from "./check";
+import { checkMessage, commitProblems, entryTypes, extraEntries, parseFailure, problems } from "./check";
 
 const types = entryTypes();
 
@@ -158,4 +158,48 @@ test("--message-file passes a clean message", async () => {
   const file = `${tmpdir()}/commits-check-clean.txt`;
   await Bun.write(file, "feat: add a rule\n\nSome prose.\n\nRefs #54\n");
   expect(cli(file).exitCode).toBe(0);
+});
+
+// #41's body alone, as `gh pr merge --body-file` takes it.
+const pr41Body = pr41.split("\n").slice(2).join("\n");
+const notSubject = (file: string, text: string) =>
+  `${file} line 1: "${text}" is not a conventional commit subject; release-please would drop the whole commit; put the squash subject on line 1`;
+
+test("a squash message file that is only a body fails on line 1", () => {
+  expect(checkMessage("m.txt", pr41Body, types)).toEqual([
+    notSubject("m.txt", "tricorder adopts nextdns-operator's pipeline (305dd2b): ci.yaml runs task ci on every branch push,"),
+  ]);
+});
+
+test("a squash message file with a subject that is not conventional fails on line 1", () => {
+  expect(checkMessage("m.txt", `Adopt the pipeline (#41)\n\n${pr41Body}`, types)).toEqual([notSubject("m.txt", "Adopt the pipeline (#41)")]);
+});
+
+test("a squash message file with a conventional subject gets both rules", () => {
+  expect(checkMessage("m.txt", `ci: adopt the pipeline (#41)\n\n${pr41Body}`, types)).toEqual([
+    'm.txt line 9: "deps: prefix, holds for the modules TestGoModPins caps; no automerge yet)." would become an extra "deps" changelog entry; reword or rewrap so the line does not start with "deps"',
+  ]);
+});
+
+test("a commit with a conventional subject is checked as it is", () => {
+  expect(commitProblems("87b0c08", pr41, types)).toEqual([
+    '87b0c08 line 9: "deps: prefix, holds for the modules TestGoModPins caps; no automerge yet)." would become an extra "deps" changelog entry; reword or rewrap so the line does not start with "deps"',
+  ]);
+});
+
+test("a commit without a conventional subject has its body checked as a squash would copy it", () => {
+  expect(commitProblems("abc1234", "wip\n\nSome prose that wraps\nfix: onto this line.\n", types)).toEqual([
+    'abc1234 (body as a squash copies it) line 4: "fix: onto this line." would become an extra "fix" changelog entry; reword or rewrap so the line does not start with "fix"',
+  ]);
+});
+
+test("an unparsable body under a subject that is not conventional is reported", () => {
+  const message = "Apply suggestions from code review\n\nstrings.Contains(pair()) has one argument, a multi-value call, so the\n";
+  expect(commitProblems("abc1234", message, types)).toEqual([
+    `abc1234 (body as a squash copies it) line 3: release-please cannot parse this message ("unexpected token '(' at 3:22, valid tokens [)]"), so the commit would be dropped from the release; reword the line`,
+  ]);
+});
+
+test("a commit without a conventional subject and a clean body passes", () => {
+  expect(commitProblems("abc1234", "wip\n\nSome prose.\n", types)).toEqual([]);
 });
