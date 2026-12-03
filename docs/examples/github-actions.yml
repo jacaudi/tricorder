@@ -47,7 +47,7 @@ jobs:
       # Runs even when Lint fails, so both report.
       - name: Whole-module checks
         if: ${{ !cancelled() }}
-        run: go run github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0 module --format sarif > tricorder-module.sarif # x-release-please-version
+        run: go run github.com/jacaudi/tricorder/cmd/tricorder@v0.8.0 module --format sarif > tricorder-module.sarif # x-release-please-version
 
       # Findings exit 1, so upload them whatever the checks' outcome.
       - name: Upload the module findings
