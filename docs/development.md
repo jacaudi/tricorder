@@ -22,7 +22,7 @@ an open pull request (a draft counts), or on `main`, `build` builds the multi-ar
 over HTTP, with `/healthz` and `/readyz`. On `main`, `release` runs release-please; when it cuts a
 release, the tagged image is built and smoked again. `ci` is the one check to require: it fails
 unless every stage passed, or build and smoke were skipped because no PR is open. Run the smoke
-locally with a release-shaped version (the Dockerfile's default, `development`, fails the smoke's
+locally with a release-shaped version (main.go's default, `dev`, fails the smoke's
 version check):
 
 ```sh

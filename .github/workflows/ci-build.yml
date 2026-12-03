@@ -89,9 +89,10 @@ jobs:
           [ "${WANT}" = "${have}" ] || { echo "::error::refusing to publish ${WANT} from a checkout that reports ${have}"; exit 1; }
 
       # M1 — local modification (from diyddns / towonel-operator). The template
-      # passes no build-args, so a released image would report v0.0.0-dev from
-      # `manager --version`. Derived HERE rather than in each calling job: the
-      # callers restating how the version is computed is duplicated knowledge.
+      # passes no build-args, so a released image would report the binary's dev
+      # default (`dev`, unknown commit and date) from `tricorder version`.
+      # Derived HERE rather than in each calling job: the callers restating how
+      # the version is computed is duplicated knowledge.
       - name: Derive build args
         id: stamp
         env:
@@ -127,6 +128,10 @@ jobs:
             type=semver,pattern=v{{version}},value=${{ inputs.version }}
             type=semver,pattern=v{{major}}.{{minor}},value=${{ inputs.version }}
             type=semver,pattern=v{{major}},value=${{ inputs.version }}
+          # The version label must equal what `tricorder version` prints; otherwise the highest-priority tag (latest)
+          # wins. See metadata-action README "Overwrite labels and annotations" and OCI image-spec annotations.md.
+          labels: |
+            org.opencontainers.image.version=${{ steps.stamp.outputs.version }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
