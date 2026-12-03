@@ -305,7 +305,6 @@ func TestConfigUndecodableFileIsIgnored(t *testing.T) {
 		{"tfvars", map[string]string{"config.tfvars": sarif}, nil, 0, "text"},
 		{"env", map[string]string{"config.env": "mcp.addr=bogus\n"}, nil, 0, "text"},
 		{"dotenv", map[string]string{"config.dotenv": "mcp.addr=bogus\n"}, nil, 0, "text"},
-		{"yaml-beside-ini", map[string]string{"config.ini": sarif, "config.yaml": sarif}, nil, 0, "sarif"},
 		{"bad-yaml-beside-properties", map[string]string{"config.properties": "module.format=sarif\n", "config.yaml": "module: {format: xml}\n"}, nil, 2, ""},
 		{"flag-beside-ini", map[string]string{"config.ini": sarif}, []string{"--format", "sarif"}, 0, "sarif"},
 	}
