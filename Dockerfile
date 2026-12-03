@@ -6,7 +6,7 @@
 # go.mod's toolchain line is go1.27.4 and the build runs with GOTOOLCHAIN=local,
 # so the builder's own Go builds it rather than downloading a toolchain.
 # golang:1.27 tracks the latest 1.27 patch.
-ARG VERSION=development
+ARG VERSION=
 ARG COMMIT=
 ARG DATE=
 
@@ -23,10 +23,10 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
-# An empty COMMIT or DATE passes no -X, so main.go's "unknown" default stands.
+# An empty VERSION, COMMIT or DATE passes no -X, so main.go's default ("dev" or "unknown") stands.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
-      -ldflags "-s -w -X main.version=${VERSION} ${COMMIT:+-X main.commit=${COMMIT}} ${DATE:+-X main.date=${DATE}}" \
+      -ldflags "-s -w ${VERSION:+-X main.version=${VERSION}} ${COMMIT:+-X main.commit=${COMMIT}} ${DATE:+-X main.date=${DATE}}" \
       -o /tricorder ./cmd/tricorder
 
 FROM gcr.io/distroless/static-debian13:nonroot
