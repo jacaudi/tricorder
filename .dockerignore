@@ -60,3 +60,5 @@ chart/
 e2e/
 .superpowers/
 .task/
+# The managed node_modules above matches only the context root; scripts/commits has its own.
+**/node_modules
