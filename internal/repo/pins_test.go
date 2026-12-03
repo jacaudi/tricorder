@@ -369,8 +369,8 @@ func parseGoMod(t *testing.T, name, text string) *modfile.File {
 // newer than the one theirs holds, and our go directive may not be newer than theirs.
 // A module theirs lacks is exempt: the build adds it without overriding anything. A
 // require at exactly its overrides version is allowed past theirs; an override ours does
-// not require at exactly that version is stale, and one theirs requires at or above that
-// version is redundant. It also reports each exactPins module
+// not require at exactly that version is stale, and one for a module theirs lacks or
+// requires at or above that version is redundant. It also reports each exactPins module
 // that is not required at theirs' version.
 func checkPins(ours, theirs *modfile.File, overrides map[string]string) []string {
 	limits := map[string]string{}
@@ -390,7 +390,10 @@ func checkPins(ours, theirs *modfile.File, overrides map[string]string) []string
 		if !slices.ContainsFunc(ours.Require, func(r *modfile.Require) bool { return r.Mod.Path == path && r.Mod.Version == overrides[path] }) {
 			problems = append(problems, fmt.Sprintf("stale override %s %s: go.mod does not require it at that version", path, overrides[path]))
 		}
-		if limit, shared := limits[path]; shared && semver.Compare(limit, overrides[path]) >= 0 {
+		switch limit, shared := limits[path]; {
+		case !shared:
+			problems = append(problems, fmt.Sprintf("redundant override %s %s: golangci-lint does not require it", path, overrides[path]))
+		case semver.Compare(limit, overrides[path]) >= 0:
 			problems = append(problems, fmt.Sprintf("redundant override %s %s: golangci-lint already requires %s", path, overrides[path], limit))
 		}
 	}
@@ -429,6 +432,7 @@ func TestCheckPins(t *testing.T) {
 		{"override_other_version", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/spf13/viper v1.20.0\n", map[string]string{"github.com/spf13/viper": "v1.21.0"}, []string{"github.com/spf13/viper v1.20.0", "stale override github.com/spf13/viper v1.21.0"}},
 		{"override_unused", "module m\n\ngo 1.26.0\n" + base, map[string]string{"github.com/spf13/viper": "v1.21.0"}, []string{"stale override github.com/spf13/viper v1.21.0"}},
 		{"override_caught_up", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.17.0\n", map[string]string{"github.com/mgechev/revive": "v1.17.0"}, []string{"redundant override github.com/mgechev/revive v1.17.0: golangci-lint already requires v1.17.0"}},
+		{"override_absent_upstream", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/new/dep v1.9.9\n", map[string]string{"github.com/new/dep": "v1.9.9"}, []string{"redundant override github.com/new/dep v1.9.9: golangci-lint does not require it"}},
 		{"override_overtaken", "module m\n\ngo 1.26.0\n" + base + "\trequire github.com/mgechev/revive v1.16.0\n", map[string]string{"github.com/mgechev/revive": "v1.16.0"}, []string{"redundant override github.com/mgechev/revive v1.16.0: golangci-lint already requires v1.17.0"}},
 	}
 	for _, tt := range tests {
