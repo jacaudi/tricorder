@@ -8,6 +8,8 @@ runs, where the code lives, and how to add a rule.
 - Go 1.26 or later.
 - [Task](https://taskfile.dev) 3.x, yq v4, govulncheck, yamllint, Node.js (`npx`), and the
   network.
+- [Bun](https://bun.sh), the version `packageManager` names in `scripts/commits/package.json`:
+  `task ci` installs and tests the commit message check with it.
 
 ## Build and Test
 
@@ -16,7 +18,8 @@ What is done and what is next is in the [roadmap](roadmap.md).
 
 ## Continuous Integration
 
-`.github/workflows/ci.yaml` runs on every branch push. `test` runs `task ci`. When the branch has
+`.github/workflows/ci.yaml` runs on every branch push. `commits` runs first and checks the
+branch's commit messages (see [Commit Messages](#commit-messages)). `test` runs `task ci`. When the branch has
 an open pull request (a draft counts), or on `main`, `build` builds the multi-arch image to GHCR and
 `smoke` runs `task smoke` against it: `tricorder version`, then an MCP `initialize` over stdio and
 over HTTP, with `/healthz` and `/readyz`. On `main`, `release` runs release-please; when it cuts a
@@ -31,6 +34,14 @@ CONTAINER_CLI=podman IMAGE=localhost/tricorder:dev task smoke
 ```
 
 If host port 18080 is busy, pick another with `SMOKE_PORT`, for example `SMOKE_PORT=18081`.
+
+## Commit Messages
+
+release-please builds the changelog from main's commit messages with its own parser. No body
+line may be one that parser reads as a commit header, and every message must parse, or the
+changelog gains an entry or loses one. `task repo:commits:check` checks a branch's commits;
+main gets the squash message written at merge time, so save that subject and body to a file and
+run `task repo:commits:check-message FILE=<file>` on it before `gh pr merge`.
 
 ## Repository Layout
 
