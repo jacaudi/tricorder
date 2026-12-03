@@ -63,6 +63,29 @@ func TestGolangciVersionPinned(t *testing.T) {
 	}
 }
 
+// TestExampleInstallerPinned holds the example workflow's golangci-lint installer to the
+// setup action's, which Renovate moves; Renovate ignores docs/examples (#44).
+func TestExampleInstallerPinned(t *testing.T) {
+	step := regexp.MustCompile(`(?s)- name: Install golangci-lint\n(.*?)(?:\n\s*- |\z)`)
+	pin := regexp.MustCompile(`(?m)^\s+VERSION: (\S+)$`)
+	const source, example = ".github/actions/setup/action.yml", "docs/examples/github-actions.yml"
+	var got [2]string
+	for i, path := range []string{source, example} {
+		var m []string
+		if s := step.FindStringSubmatch(readFile(t, path)); s != nil {
+			m = pin.FindStringSubmatch(s[1])
+		}
+		if m == nil {
+			t.Errorf("%s: no VERSION: in its Install golangci-lint step", path)
+			continue
+		}
+		got[i] = m[1]
+	}
+	if !t.Failed() && got[0] != got[1] {
+		t.Errorf("%s installs golangci-lint %s, %s installs %s; keep them equal", example, got[1], source, got[0])
+	}
+}
+
 func TestConsumerTemplateImportsPlugin(t *testing.T) {
 	want := regexp.MustCompile(`(?m)^\s+import: ` + regexp.QuoteMeta(pluginImport) + `$`)
 	if !want.MatchString(readFile(t, "docs/examples/custom-gcl.yml")) {
