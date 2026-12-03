@@ -36,7 +36,10 @@ find_real() {
 shallowest() { awk '{ n = gsub("/", "/"); print n, $0 }' | sort -k1,1n -k2,2 | head -1 | cut -d' ' -f2-; }
 
 gomod=$(find_real -name go.mod | shallowest || true)
-node=$(find_real -name package.json | sort | head -1 || true)
+# Local modification: a package.json beside a bun.lock is bun's (scripts/commits, #54), not
+# Node's; counting it as Node sends setup-node after a .node-version the repo does not have.
+bunlock=$(find_real -name bun.lock | sort | head -1 || true)
+node=$(find_real -name package.json | while IFS= read -r p; do [ -f "${p%package.json}bun.lock" ] || echo "${p}"; done | sort | head -1 || true)
 lock=$(find_real -name package-lock.json | sort | head -1 || true)
 py=$(find_real -name pyproject.toml -o -name requirements.txt | sort | head -1 || true)
 rust=$(find_real -name Cargo.toml | sort | head -1 || true)
@@ -51,6 +54,9 @@ echo "gomod=${gomod#./}"
 echo "go=$(b "${gomod}")"
 echo "node=$(b "${node}")"
 echo "nodelock=$(b "${lock}")"
+echo "bun=$(b "${bunlock}")"
+bunlock=${bunlock#./}
+echo "bunpkg=${bunlock:+${bunlock%bun.lock}package.json}"
 echo "python=$(b "${py}")"
 echo "rust=$(b "${rust}")"
 echo "chart=$(b "${chart}")"
