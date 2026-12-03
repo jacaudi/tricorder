@@ -217,6 +217,31 @@ func TestConfigDecodeFailureFromEnvNamesFileAndEnv(t *testing.T) {
 	}
 }
 
+// TestDrainEnvNeedsAUnitExceptZero: time.ParseDuration takes a bare 0 but no other
+// number without a unit, as docs/mcp-server.md says.
+func TestDrainEnvNeedsAUnitExceptZero(t *testing.T) {
+	tests := []struct {
+		env  string
+		code int // want exitCode of the load
+	}{
+		{"0", 0},
+		{"5", 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.env, func(t *testing.T) {
+			isolateConfig(t)
+			t.Setenv("TRICORDER_MCP_DRAIN", tt.env)
+			cfg, err := loadConfig[mcpSection](pflag.NewFlagSet("mcp", pflag.ContinueOnError))
+			if got := exitCode(err); got != tt.code {
+				t.Fatalf("exitCode = %d (error %v), want %d", got, err, tt.code)
+			}
+			if got := cfg.MCP.Drain; got != 0 {
+				t.Errorf("drain = %v, want 0", got)
+			}
+		})
+	}
+}
+
 // TestConfigUndecodableFileIsIgnored: only config.yaml, config.yml, config.json and
 // config.toml are tricorder's config. Any other config.* file Viper finds is
 // ignored: the load goes on as with no file, and a readable file next to it is
