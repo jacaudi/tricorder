@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/spf13/pflag"
+	"github.com/spf13/viper"
 )
 
 func TestParseAddr(t *testing.T) {
@@ -102,6 +104,33 @@ func moduleFlags(t *testing.T, args ...string) *pflag.FlagSet {
 		t.Fatal(err)
 	}
 	return cmd.Flags()
+}
+
+// TestModuleHelpNamesUnboundFlags: module's help names every flag loadConfig does not
+// bind, the ones with no TRICORDER_MODULE_<FLAG> and no module.<flag>.
+func TestModuleHelpNamesUnboundFlags(t *testing.T) {
+	isolateConfig(t)
+	unset, err := loadConfig[moduleSection](moduleFlags(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var unbound []string
+	newModuleCmd().Flags().VisitAll(func(f *pflag.Flag) {
+		value := "x"
+		if f.Value.Type() == "bool" {
+			value = "true"
+		}
+		got, err := loadConfig[moduleSection](moduleFlags(t, "--"+f.Name+"="+value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reflect.DeepEqual(got, unset) {
+			unbound = append(unbound, "--"+f.Name)
+		}
+	})
+	if want := "Each flag but " + strings.Join(unbound, ", ") + " also reads"; !strings.Contains(newModuleCmd().Long, want) {
+		t.Errorf("module's help does not say %q", want)
+	}
 }
 
 // TestConfigEnvOnlyNestedKey is go-standards §10.3's guard: a nested key set only in
@@ -262,22 +291,29 @@ func TestConfigDecodeFailureFromEnvWithoutFileNamesEnv(t *testing.T) {
 // still read.
 func TestConfigUndecodableFileIsIgnored(t *testing.T) {
 	const sarif = "module: {format: sarif}\n"
-	tests := []struct {
+	type row struct {
 		name   string
 		files  map[string]string
 		flags  []string // module's flags
 		code   int      // want exitCode of module's load and validate
 		format string   // want module.format when code is 0
-	}{
+	}
+	tests := []row{
 		{"ini", map[string]string{"config.ini": sarif}, nil, 0, "text"},
 		{"properties", map[string]string{"config.properties": sarif}, nil, 0, "text"},
 		{"hcl", map[string]string{"config.hcl": sarif}, nil, 0, "text"},
 		{"tfvars", map[string]string{"config.tfvars": sarif}, nil, 0, "text"},
 		{"env", map[string]string{"config.env": "mcp.addr=bogus\n"}, nil, 0, "text"},
 		{"dotenv", map[string]string{"config.dotenv": "mcp.addr=bogus\n"}, nil, 0, "text"},
-		{"yaml-beside-ini", map[string]string{"config.ini": sarif, "config.yaml": sarif}, nil, 0, "sarif"},
 		{"bad-yaml-beside-properties", map[string]string{"config.properties": "module.format=sarif\n", "config.yaml": "module: {format: xml}\n"}, nil, 2, ""},
 		{"flag-beside-ini", map[string]string{"config.ini": sarif}, []string{"--format", "sarif"}, 0, "sarif"},
+	}
+	// Every ignored extension Viper searches, beside a readable file: a Viper that
+	// searched one before the readable four would hide config.yaml.
+	for _, ext := range viper.SupportedExts {
+		if !readable("config." + ext) {
+			tests = append(tests, row{ext + "-beside-yaml", map[string]string{"config." + ext: "module.format=json\n", "config.yaml": sarif}, nil, 0, "sarif"})
+		}
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

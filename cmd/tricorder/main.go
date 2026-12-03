@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -102,12 +103,17 @@ func flagValue(cmd *cobra.Command, name string) string {
 
 // noArgs is the Args of every command: none take arguments. Cobra's legacyArgs
 // would reject an argument to the root as a plain error (exit 1, not a usage
-// error) and accept one to a command without subcommands (D235).
+// error) and accept one to a command without subcommands (D235). Like legacyArgs,
+// it suggests the subcommands close to the argument, in cobra's findSuggestions text.
 func noArgs(cmd *cobra.Command, args []string) error {
-	if len(args) > 0 {
-		return usageError{fmt.Errorf("unexpected argument %q; %s takes no arguments", args[0], cmd.CommandPath())}
+	if len(args) == 0 {
+		return nil
 	}
-	return nil
+	msg := fmt.Sprintf("unexpected argument %q; %s takes no arguments", args[0], cmd.CommandPath())
+	if names := cmd.SuggestionsFor(args[0]); len(names) > 0 && !cmd.DisableSuggestions {
+		msg += "\n\nDid you mean this?\n\t" + strings.Join(names, "\n\t") + "\n"
+	}
+	return usageError{errors.New(msg)}
 }
 
 func newRootCmd() *cobra.Command {
@@ -127,11 +133,34 @@ then the defaults.`,
 		SilenceUsage:      true,
 		SilenceErrors:     true, // execute prints a failure once, as text or as JSON (go-standards §6.3)
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
+		// Cobra's default, which only its unexported findSuggestions sets.
+		SuggestionsMinimumDistance: 2,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 	}
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
 	cmd.AddCommand(newMCPCmd(), newModuleCmd(), newVersionCmd())
+	// Cobra's help command keeps its text and completion; RunE, which cobra runs in
+	// preference to Run, replaces its run.
+	cmd.InitDefaultHelpCmd()
+	for _, sub := range cmd.Commands() {
+		if sub.Name() == "help" {
+			sub.RunE = helpRun
+		}
+	}
 	return cmd
+}
+
+// helpRun is the run of tricorder help: cobra's, except that an unknown topic is a
+// usage error where cobra's prints the root's usage and exits 0.
+// It skips cobra's passing of the context to topic and its InitDefaultVersionFlag:
+// safe while the root sets no Version and no help template reads the context.
+func helpRun(cmd *cobra.Command, args []string) error {
+	topic, rest, err := cmd.Root().Find(args)
+	if err != nil || len(rest) > 0 {
+		return usageError{fmt.Errorf("unknown help topic %q", strings.Join(args, " "))}
+	}
+	topic.InitDefaultHelpFlag() // as cobra's does, so the topic's help lists -h, --help
+	return topic.Help()
 }

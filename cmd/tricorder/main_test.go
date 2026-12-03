@@ -98,17 +98,64 @@ func TestUsageErrorsExitWithTwo(t *testing.T) {
 	}
 }
 
+// An unknown subcommand is a usage error that suggests the close ones as cobra does.
 func TestUnknownSubcommandIsUsageError(t *testing.T) {
-	var stderr bytes.Buffer
-	cmd := newRootCmd()
-	cmd.SetArgs([]string{"bogus"})
-	cmd.SetOut(io.Discard)
-	cmd.SetErr(&stderr)
-	if got := exitCode(execute(t.Context(), cmd)); got != 2 {
-		t.Errorf("tricorder bogus: exitCode = %d, want 2", got)
+	tests := []struct {
+		arg, want string // want is stderr, exactly
+	}{
+		{"bogus", "tricorder: unexpected argument \"bogus\"; tricorder takes no arguments\n"},
+		{"modul", "tricorder: unexpected argument \"modul\"; tricorder takes no arguments\n\nDid you mean this?\n\tmodule\n\n"},
+		{"moduel", "tricorder: unexpected argument \"moduel\"; tricorder takes no arguments\n\nDid you mean this?\n\tmodule\n\n"},
 	}
-	if want := "tricorder: unexpected argument \"bogus\"; tricorder takes no arguments\n"; stderr.String() != want {
-		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	for _, tt := range tests {
+		t.Run(tt.arg, func(t *testing.T) {
+			var stderr bytes.Buffer
+			cmd := newRootCmd()
+			cmd.SetArgs([]string{tt.arg})
+			cmd.SetOut(io.Discard)
+			cmd.SetErr(&stderr)
+			if got := exitCode(execute(t.Context(), cmd)); got != 2 {
+				t.Errorf("tricorder %s: exitCode = %d, want 2", tt.arg, got)
+			}
+			if stderr.String() != tt.want {
+				t.Errorf("stderr = %q, want %q", stderr.String(), tt.want)
+			}
+		})
+	}
+}
+
+// help prints what --help prints for a known topic, and an unknown topic is a usage error.
+func TestHelpCommand(t *testing.T) {
+	run := func(args ...string) (code int, stdout, stderr string) {
+		var out, errOut bytes.Buffer
+		cmd := newRootCmd()
+		cmd.SetArgs(args)
+		cmd.SetOut(&out)
+		cmd.SetErr(&errOut)
+		return exitCode(execute(t.Context(), cmd)), out.String(), errOut.String()
+	}
+	tests := []struct {
+		args   []string
+		code   int
+		same   []string // the arguments whose stdout stdout must equal; nil for none
+		stderr string
+	}{
+		{[]string{"help"}, 0, []string{"--help"}, ""},
+		{[]string{"help", "module"}, 0, []string{"module", "--help"}, ""},
+		{[]string{"help", "bogus"}, 2, nil, "tricorder: unknown help topic \"bogus\"\n"},
+		{[]string{"help", "module", "extra"}, 2, nil, "tricorder: unknown help topic \"module extra\"\n"},
+	}
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			code, stdout, stderr := run(tt.args...)
+			want := ""
+			if tt.same != nil {
+				_, want, _ = run(tt.same...)
+			}
+			if code != tt.code || stdout != want || stderr != tt.stderr {
+				t.Errorf("tricorder %v: exit %d, stdout %q, stderr %q; want exit %d, stdout %q, stderr %q", tt.args, code, stdout, stderr, tt.code, want, tt.stderr)
+			}
+		})
 	}
 }
 
