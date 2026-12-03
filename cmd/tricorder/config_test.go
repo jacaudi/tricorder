@@ -242,6 +242,20 @@ func TestDrainEnvNeedsAUnitExceptZero(t *testing.T) {
 	}
 }
 
+// With no file, the environment is the only place a value that does not decode can
+// come from: each bound flag has its field's type and the defaults decode.
+func TestConfigDecodeFailureFromEnvWithoutFileNamesEnv(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TRICORDER_MCP_DRAIN", "banana")
+	_, err := loadConfig[mcpSection](pflag.NewFlagSet("mcp", pflag.ContinueOnError))
+	if got := exitCode(err); got != 2 {
+		t.Errorf("exitCode = %d (error %v), want 2", got, err)
+	}
+	if want := "the TRICORDER_* environment: decode config: "; err == nil || !strings.HasPrefix(err.Error(), want) { //nolint:tricorder // errstrcmp: the message must name where to fix the value
+		t.Errorf("error = %v, want one starting %q", err, want)
+	}
+}
+
 // TestConfigUndecodableFileIsIgnored: only config.yaml, config.yml, config.json and
 // config.toml are tricorder's config. Any other config.* file Viper finds is
 // ignored: the load goes on as with no file, and a readable file next to it is
