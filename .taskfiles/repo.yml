@@ -11,6 +11,23 @@ tasks:
       - task: yaml
       - task: docker
       - task: helm
+      - task: commits:test
+
+  commits:check:
+    desc: 'Fail when a commit body line in BASE..HEAD (BASE default origin/main) would become an extra release-please changelog entry (#54)'
+    dir: scripts/commits
+    env:
+      BASE: '{{.BASE | default "origin/main"}}'
+    cmds:
+      - bun install --frozen-lockfile
+      - bun check.ts "${BASE}"
+
+  commits:test:
+    desc: Test the commit body check against release-please's parser
+    dir: scripts/commits
+    cmds:
+      - bun install --frozen-lockfile
+      - bun test
 
   taskfile:check:
     desc: Assert the taskfile contract (go-standards §2, D11)
