@@ -14,7 +14,7 @@ tasks:
       - task: commits:test
 
   commits:check:
-    desc: 'Fail when a commit body line in BASE..HEAD (BASE default origin/main) would become an extra release-please changelog entry (#54)'
+    desc: 'Fail when a commit in BASE..HEAD (BASE default origin/main) has a body line release-please would read as an extra changelog entry (#54), or a message it cannot parse and would drop (#66)'
     dir: scripts/commits
     env:
       BASE: '{{.BASE | default "origin/main"}}'

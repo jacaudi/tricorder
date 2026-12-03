@@ -1,0 +1,285 @@
+feat(lint): add boolassert, nolintdupl and reqboiler; share the release scan; treat AfterFunc as a spawner (#44)
+
+* fix(lockdefer,txrollback): share the release scan in stmtident.Held
+
+Lift lockdefer's held/releasedAt scan into stmtident.Held, parameterised
+by each rule's release and ownership predicates, and use it from both
+rules. txrollback now counts a goto to a later label that ends the tx and
+a defer in a bare block as releases, as lockdefer already did.
+
+EveryBranch looks through labels, so a labeled switch that releases in
+every branch no longer reports. The backward goto was real (probed with
+gotoLoop: reported at the goto): a goto back to a label after the Lock or
+Begin is not an exit, because the scan covers the statements from that
+label on. A goto back to the Lock itself stays reported.
+
+Closes #36
+
+* docs(standards): a goroutine's error reaches the caller through errgroup (§13)
+
+The #18 corpus probe (a go/ast search over the owner's Go repos under
+~/projects/github and ~/projects/gitlab, skipping fork/, .worktrees/,
+vendor/ and testdata/) found the narrow shape, wg.Go with an err != nil
+branch that logs and cancels in a function returning error, 0 times. The
+issue's bar for the narrow analyzer is more than twice, so this takes
+option 3: §13 gets the gatus-sidecar shape as an anti-pattern with the
+errgroup form, RULES.md records it as GS-102 (DECLINED, citing the probe),
+and §17 logs the change.
+
+Closes #18
+
+* feat(boolassert): report bool assertions that hide the failing value
+
+New tricorder rule boolassert, gotwant's sibling for assertions that print
+no message: matryer/is's True and testify's assert/require True given an
+== comparison, a != of two non-constant operands, strings.Contains,
+strings.HasPrefix or slices.Contains (negated or not), or an && condition.
+The advice names the assertion that prints the value (Equal, NotEqual,
+Contains, NotContains; an if with t.Errorf for matryer/is). Equal,
+NotEqual and Contains compare with reflect.DeepEqual, so they are advised
+for numbers, strings and bools only: for a pointer the advice would turn
+an identity check into a deep one. A != against a constant or nil hides
+nothing and is allowed, as is a testify True given a message.
+
+A second check reports matryer/is's True whose argument's source text
+has a %, which it prints garbled; matryer/is#63 was still open and
+unmerged on 2026-11-29.
+
+go-standards §8.2 gets the issue's paragraph, §17 a row, RULES.md the
+TR-boolassert row; the shared testify stubs gain True. On
+jacaudi/nextdns-go at 62c9e13 (the issue's line numbers) it reports
+request_test.go:173 and :175, request_test.go:265 and secret_test.go:75.
+
+Closes #4
+
+* feat(nolintdupl): the dupl twin pattern, its twin-lock snippet and rule
+
+go-standards §8.5 states that dupl ignores identifiers, so its
+suppression scope is the file, and adds "twins by design": one
+//nolint:dupl on the line before package whose reason names the twin
+and its twin-lock test, or says the shapes match by coincidence.
+
+docs/standards/snippets/twin holds denylist.go and allowlist.go (large
+enough that dupl reports them without the directive) and the twin-lock
+test, shown verbatim in §8.5 and checked by docs_test.go.
+TestTwinDiffReportsAOneSidedEdit proves the lock fails on a one-sided
+edit.
+
+New tricorder rule nolintdupl reports a //nolint:dupl off the line
+before package, or one whose reason names no other .go file of the
+package and does not say by coincidence. On jacaudi/nextdns-go
+feat/v1-nextdns (eb70219) the denylist/allowlist twins pass; the two
+by-coincidence files are reported because their directive trails on the
+package line.
+
+Closes #5
+
+* feat(reqboiler): report SDK packages that build and send requests inline
+
+New tricorder rule reqboiler reports, once per package, 3 or more
+functions that each build a request (http.NewRequest*, or the package's
+own newRequest) and send it (a Do, do or send method given a
+*http.Request) in their own body. An unexported build-and-send function
+called from elsewhere in the package is the helper and is not counted;
+an exported one is API even when another function calls it (diyddns's
+DeviceCodeEnroll calls OIDCDeviceStart and OIDCDevicePoll). Methods are
+named with their receiver type, (*T).M or T.M. _test.go files are not
+counted.
+
+go-standards §15.1 gets the one-request-helper text and the compiled
+snippet in docs/standards/snippets/sdk (lint-clean under the baseline,
+shown verbatim); §17 and RULES.md get their rows.
+
+Read-only probe: nextdns-go feat/v1-nextdns (eb70219) is silent, since
+call is the helper and only Download and Stream build inline; diyddns
+internal/client/enroll reports 3; cwd internal/sources reports 5;
+kiwix-operator is silent (1 inline function in total).
+
+Closes #6
+
+* feat(gofatal,nogoinctor): treat context.AfterFunc as a goroutine spawner
+
+objident.Spawner matches context.AfterFunc, whose f (argument 1, the
+last) runs in its own goroutine. gofatal now reports a t.Fatal or other
+test-stopping call inside its callback.
+
+nogoinctor reports a context.AfterFunc in a library constructor, kept
+stop or not: stop does not wait for f, so nothing can wait for the
+goroutine (owner decision on #22, 2026-11-30: Google and Uber goroutine
+lifetimes, go-standards §13). Its message names AfterFunc and points at
+an explicit Start/Stop (or Close) that calls stop and coordinates with
+f, or a justified //nolint:tricorder // nogoinctor: <why>. main packages
+and non-constructor functions stay silent.
+
+§13 names AfterFunc in the constructor rule; §17, TR-gofatal,
+TR-nogoinctor and UP-62 are updated. Read-only check of the owner's 11
+context.AfterFunc call sites in 6 repos: 0 new findings (all in main
+packages or a per-call method).
+
+Closes #22
+
+* fix(boolassert): give no advice for a multi-value call argument
+
+strings.Contains(pair()) has one argument, a multi-value call, so the
+basic-operand check read call.Args[1] and panicked. A value call is now
+advised on only with its two operands written out; the multi-value form
+is silent in both libraries.
+
+* fix(boolassert): convert a constant operand in Equal and Contains advice
+
+Equal and Contains take any, so an untyped constant arrives with its
+default type: assert.Equal(t, 5, n64) fails where n64 == 5 holds, and
+the same for a named string type and slices.Contains of []Kind or
+[]int64. With a constant operand the advice is now the whole call, the
+constant converted to its type where its default differs, written with
+the package name: assert.Equal(t, int64(5), n64), Kind("x"),
+time.Duration(0), assert.Contains(t, ns, int64(2)). A typed constant
+(KindX, time.Second), a conversion and a default-typed constant are left
+as written; a rune literal defaults to rune.
+
+The review's p-bool probe runs each advised form against testify
+v1.11.1 and matryer/is v1.4.1 on passing and failing inputs: all agree
+with the original.
+
+* fix(boolassert): advise an && split that cannot panic under assert
+
+"One assertion per condition" turned err != nil &&
+strings.Contains(err.Error(), …) into a nil dereference under testify's
+assert, which does not stop: the second assertion runs after the first
+fails. The advice now depends on the library: for assert, one require
+assertion per condition, or the later ones nested in
+if assert.True(t, first) { … }; for matryer/is, the split is safe with
+is.New, which stops, not is.NewRelaxed; require keeps the plain split.
+
+The review's p-bool probe on a nil err: the old split panics; the
+require split, the nested if and the is.New split each fail cleanly.
+
+* fix(boolassert): advise t.Fatalf in the matryer/is if
+
+is.New stops at the first failure, so the if that replaces an is.True
+calls t.Fatalf, not t.Errorf: the != and value-call advice and the %
+check's message.
+
+* test(boolassert,lockdefer): pin the two clauses that survived mutation
+
+c.True(0 != got), a constant on the left of a !=, is silent: dropping the
+constant(e.X) test now fails boolassert. A labeled bare block holding the
+deferred unlock releases the lock: scanning the block without unlabel now
+fails lockdefer.
+
+* perf(stmtident): scan the statements from each goto label once per Held
+
+Held re-scanned rest[k:] for every forward goto to label k, so a chain of
+n forward gotos took 2^n scans. With 26 gotos (the review's p-exp probe
+and a Begin variant of it), lockdefer took 127.3 s and txrollback
+150.9 s. The result for the statements from a label depends only on
+those statements, so one Held call now keeps it per label: 0.227 s and
+0.278 s on the same probes.
+
+TestHeldChainedGotos bounds 30 chained gotos at 2 s; it fails at the
+bound without the memo.
+
+* fix(lockdefer): a deferred unlock in a loop is no release
+
+Since #36 lockdefer counts a deferred unlock in every branch of an
+if/else chain as a release, which is right at function level but made a
+defer in every branch of an if inside a for silent: the defer runs at
+function return, not at the end of the iteration, so the second Lock
+deadlocks. When the Lock is in a loop a deferred unlock is no longer a
+release, alone (the review's B3, silent before #36 too) or in every
+branch; outside a loop it still is. Both loop shapes now get the
+function-or-closure advice.
+
+The Doc no longer says both that every-branch defers count and that a
+defer in an if body does not; the RULES row says what counts. The
+review's p-held probe: B1 silent, B2 and B3 reported.
+
+* fix(nolintdupl): a twin may be another platform's file
+
+pass.Files holds only the files this build selects, so conn_linux.go's
+reason naming conn_darwin.go was reported as naming no file of the
+package. The names of pass.IgnoredFiles count too.
+
+* test(stmtident): check the call before reading it in TestHeld's release
+
+The release helper read call.Fun before checking that the expression
+statement is a call, so a body with one that is not (x; g()) panicked.
+TestHeld gains that case.
+
+* docs(standards): for twin files, dupl's suppression scope is the file
+
+golangci-lint's range expansion can scope a //nolint to a node, so the
+scope is the file only for the twin case: a directive on the line before
+package (§8.5 and its §17 row). The skill copy is regenerated.
+
+* docs(rules): record reqboiler's nextdns-go count before the helper
+
+The TR-reqboiler row now says nextdns-go reports 63 functions at
+9ce209c^, before it adopted the call helper, and is silent from 9ce209c
+on.
+
+* fix(nogoinctor): give time.AfterFunc the AfterFunc message
+
+time.Timer.Stop does not wait for f either (go doc time.Timer.Stop:
+"Stop does not wait for f to complete before returning"), so a
+time.AfterFunc in a constructor now gets the context.AfterFunc message:
+it names Timer.Stop and points at a Start/Stop (or Close) that calls
+Stop and coordinates with f, or a justified nolint.
+
+* fix(nogoinctor): name the AfterFunc stoppers in a function, not a global
+
+91e6244 added a package-level map, which gochecknoglobals reports; a
+switch in a function holds the same two entries.
+
+* fix(lockdefer): a deferred unlock in a loop releases where the loop is left
+
+31643a7 made every deferred unlock in a loop no release, which reported
+correct code that locks, defers the unlock and leaves the loop:
+for … { if ok { mu.Lock(); defer mu.Unlock(); return v } } and
+for { mu.Lock(); defer mu.Unlock(); break }. A deferred unlock in the
+Lock's list now releases the lock when every path after it leaves the
+loop (stmtident.LeavesLoop): a return, a panic, a break of the loop or of
+a statement around it, or a goto out of it, with no other jump landing
+back in the loop. At a continue or the end of the iteration it is still
+held, and a defer in every branch of an if in a loop still is too.
+
+stmtident gains Loop (InLoop wraps it), LeavesLoop and exports Unlabel.
+The re-review's p-loop probe is now silent (L1, L4); p-held still reports
+B2 and B3.
+
+* fix(boolassert): read an untyped rune constant's default type off the constant
+
+The conversion advice read a constant's default type from its value's
+kind, so an untyped rune constant that is not a literal (const r = 'x',
+'w'+1, kinds.Untyped) was taken as an int and written without its
+conversion: assert.Equal(t, r, n) fails where n == r holds. A constant
+identifier now gets types.Default of its type, a literal its token's, a
+unary +, -, ^ or ! its operand's, and any other constant expression
+always gets the conversion; a typed constant and a conversion keep their
+type.
+
+The re-review's p-conv probe against testify v1.11.1: the advised
+int(r), int('w' + 1) and int(k2.Untyped), and byte('x'), each agree with
+the original on passing and failing inputs; the old forms fail.
+
+* fix(boolassert): name the converted type as the test file can
+
+The conversion advice qualified a type with its package's own name, so a
+file importing it under an alias got kinds.Kind("a") where it needs
+k2.Kind("a"), and an unexported type of another package (kinds.level)
+was written although no other package can name it. The type is now
+qualified with the name the file's import binds, alias included; where
+the file cannot name the type (its package is not imported there, or it
+is unexported, as a type or an alias, and of another package) the advice
+drops the whole call: Equal, or Contains, with the constant converted.
+
+The re-review's p-conv probe: P4 is advised as k2.Kind("a"), which agrees
+with the original against testify v1.11.1; P5 gets the advice without
+the call.
+
+* fix(nolintdupl): say the suppression covers the file for twin files
+
+Aligns the Analyzer Doc, the misplaced-directive message and the package
+doc with go-standards §8.5 (74e2770): golangci-lint's range expansion can
+scope a //nolint to a node, so it is for twin files, with the directive
+on the line before package, that the suppression covers the file.

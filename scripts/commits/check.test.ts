@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { entryTypes, extraEntries } from "./check";
+import { entryTypes, extraEntries, parseFailure } from "./check";
 
 const types = entryTypes();
 
@@ -68,4 +68,33 @@ test("a breaking hidden type is an entry, under BREAKING CHANGES", () => {
   expect(extraEntries("feat: add a rule\n\nSome prose that wraps\nchore!: onto this line.\n", types)).toEqual([
     { line: 4, type: "chore", text: "chore!: onto this line." },
   ]);
+});
+
+test("a subject with spacing the parser normalises is its own entry, not an extra", () => {
+  expect(extraEntries("fix:  a bug\n\nSome prose.\n", types)).toEqual([]);
+});
+
+// f858dac, #44's squash commit on main: line 123 stops the parser, so release-please dropped the whole commit.
+test("#44's message is unparsable at line 123, losing its feat entry", async () => {
+  expect(parseFailure(await Bun.file(`${import.meta.dir}/testdata/f858dac.txt`).text())).toEqual({
+    line: 123,
+    type: "feat",
+    error: "unexpected token '(' at 123:22, valid tokens [)]",
+  });
+});
+
+test("an unparsable subject paragraph is a failure even when a later paragraph parses", () => {
+  expect(parseFailure("feat: add a rule\n\nstrings.Contains(pair()) has one argument.\n\nfeat(cmd): a second change\n")).toEqual({
+    line: 3,
+    type: "feat",
+    error: "unexpected token '(' at 3:22, valid tokens [)]",
+  });
+});
+
+test("an unparsable message with a subject that is not conventional is not a failure", () => {
+  expect(parseFailure("Merge pull request #1 from jacaudi/topic\n\nstrings.Contains(pair()) has one argument.\n")).toBeUndefined();
+});
+
+test("a parsable message is not a failure", () => {
+  expect(parseFailure("feat: add a rule\n\nSome prose.\n")).toBeUndefined();
 });
