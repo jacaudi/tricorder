@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,10 +13,12 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
@@ -26,7 +30,8 @@ const (
 	// httpPath is where Streamable HTTP serves the MCP endpoint.
 	httpPath = "/mcp"
 
-	// shutdownGrace bounds how long in-flight requests get to finish after a signal.
+	// shutdownGrace bounds how long in-flight requests get to finish after a signal,
+	// or after a stdio client closes stdin.
 	shutdownGrace = 10 * time.Second
 )
 
@@ -106,12 +111,118 @@ type nopWriteCloser struct{ io.Writer }
 
 func (nopWriteCloser) Close() error { return nil }
 
+// stdioDrain sits between stdio and the SDK and holds the client's EOF until every
+// call it read has been answered, grace passes or done closes. A stdio client
+// closes stdin and then waits for the server to exit (MCP lifecycle, shutdown),
+// but go-sdk v1.8.0 cancels the calls in flight when it reads EOF and drops their
+// replies. A call is noted before the SDK sees its line, so no reply can outrun it.
+type stdioDrain struct {
+	in    io.Reader
+	out   io.Writer
+	grace time.Duration
+	done  <-chan struct{}
+	tail  []byte // read, but its line not yet ended
+
+	mu      sync.Mutex
+	pending map[jsonrpc.ID]int // call id: calls read minus responses written
+	drained chan struct{}      // closed when pending empties while an EOF waits
+}
+
+func (d *stdioDrain) Read(p []byte) (int, error) {
+	n, err := d.in.Read(p)
+	d.mu.Lock()
+	d.tail = append(d.tail, p[:n]...)
+	for {
+		line, rest, ok := bytes.Cut(d.tail, []byte{'\n'})
+		if !ok {
+			break
+		}
+		d.note(line, 1)
+		d.tail = rest
+	}
+	if !errors.Is(err, io.EOF) {
+		d.mu.Unlock()
+		return n, err
+	}
+	if n > 0 {
+		d.mu.Unlock()
+		return n, nil // these bytes first; the next Read meets EOF again (io.Reader)
+	}
+	// A last line with no newline went to the SDK already, so its reply may have
+	// been written first: the count goes to zero either way.
+	d.note(d.tail, 1)
+	d.tail = nil
+	if len(d.pending) == 0 {
+		d.mu.Unlock()
+		return 0, io.EOF
+	}
+	d.drained = make(chan struct{})
+	drained := d.drained
+	d.mu.Unlock()
+	timer := time.NewTimer(d.grace)
+	defer timer.Stop()
+	select {
+	case <-drained:
+	case <-timer.C:
+	case <-d.done:
+	}
+	return 0, io.EOF
+}
+
+// Write relies on go-sdk v1.8.0 writing each message, or batch, as one line in one
+// call (ioConn.Write), and on every call read getting a reply: v1.9.0 (#1267) sends
+// none for a cancelled request on 2026-07-28 stdio sessions, so there a client that
+// cancels and then closes stdin waits the full grace. Recheck both on an SDK upgrade.
+func (d *stdioDrain) Write(p []byte) (int, error) {
+	n, err := d.out.Write(p)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.note(p, -1)
+	if len(d.pending) == 0 && d.drained != nil {
+		close(d.drained)
+		d.drained = nil
+	}
+	return n, err
+}
+
+// note adds delta to the count of each call in line, decoded the way go-sdk
+// decodes it: one message, or a batch (accepted before protocol 2025-06-18).
+// +1 for each call read, -1 for each response written. It expects d.mu held.
+func (d *stdioDrain) note(line []byte, delta int) {
+	var raws []json.RawMessage
+	if json.Unmarshal(line, &raws) != nil {
+		raws = []json.RawMessage{line}
+	}
+	for _, raw := range raws {
+		msg, err := jsonrpc.DecodeMessage(raw)
+		if err != nil {
+			continue // the SDK rejects it too
+		}
+		var id jsonrpc.ID // stays invalid for a notification, a client's response, or the server's own request
+		if req, ok := msg.(*jsonrpc.Request); ok && delta > 0 {
+			id = req.ID
+		}
+		if resp, ok := msg.(*jsonrpc.Response); ok && delta < 0 {
+			id = resp.ID
+		}
+		if !id.IsValid() {
+			continue
+		}
+		if d.pending[id] += delta; d.pending[id] == 0 {
+			delete(d.pending, id)
+		}
+	}
+}
+
 // serveStdio serves one MCP session on in and out until the client closes its end
 // or ctx is cancelled, which is a clean stop. It is mcp.Server.Run without its
 // Error record for that cancellation: the log is not told of an ordinary signal.
 func serveStdio(ctx context.Context, srv *mcp.Server, in io.Reader, out io.Writer, logger *slog.Logger) error {
 	logger.InfoContext(ctx, "serving MCP over stdio")
-	ss, err := srv.Connect(ctx, &mcp.IOTransport{Reader: io.NopCloser(in), Writer: nopWriteCloser{out}}, nil)
+	ctx, cancel := context.WithCancel(ctx) // ends a drain still waiting once the session is over
+	defer cancel()
+	d := &stdioDrain{in: in, out: out, grace: shutdownGrace, done: ctx.Done(), pending: make(map[jsonrpc.ID]int)}
+	ss, err := srv.Connect(ctx, &mcp.IOTransport{Reader: io.NopCloser(d), Writer: nopWriteCloser{d}}, nil)
 	if err != nil {
 		return fmt.Errorf("serve stdio: %w", err)
 	}

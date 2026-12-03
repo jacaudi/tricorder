@@ -3,16 +3,20 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/goleak"
 )
@@ -100,6 +104,142 @@ func TestShutdownDrainsInFlightRequests(t *testing.T) {
 	if err := waitDone(t, served); err != nil {
 		t.Errorf("serveHTTP returned %v after the drain, want nil", err)
 	}
+}
+
+const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"v0"}}}`
+
+// TestStdioAnswersCallsReadBeforeEOF covers #40: a stdio client closes stdin and
+// then waits for the server to exit (MCP lifecycle, shutdown), so a call read
+// before the EOF must still be answered. go-sdk v1.8.0 cancels such a call when it
+// reads the EOF and drops its reply; the handler here answers once cancelled or
+// after hold, whichever comes first, so without a drain the reply is lost every run.
+func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	const hold = 500 * time.Millisecond
+	srv := mcp.NewServer(&mcp.Implementation{Name: "slow", Version: "v0"}, nil)
+	srv.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			select {
+			case <-ctx.Done():
+			case <-time.After(hold):
+			}
+			return next(context.WithoutCancel(ctx), method, req)
+		}
+	})
+	var out bytes.Buffer
+	served := make(chan error, 1)
+	go func() {
+		served <- serveStdio(t.Context(), srv, strings.NewReader(initialize+"\n"), &out, slog.New(slog.DiscardHandler))
+	}()
+	if err := waitDone(t, served); err != nil {
+		t.Fatalf("serveStdio returned %v, want nil", err)
+	}
+	if got := out.String(); !strings.Contains(got, `"id":1,"result"`) || !strings.Contains(got, `"serverInfo"`) {
+		t.Errorf("stdout = %q, want the initialize result for id 1", got)
+	}
+}
+
+// A call never answered holds the client's EOF for exactly shutdownGrace, on the
+// bubble's fake clock.
+func TestStdioDrainGivesUpAfterGrace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newTestDrain(t, drainPing+"\n", shutdownGrace)
+		start := time.Now()
+		if _, err := io.ReadAll(d); err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		if took := time.Since(start); took != shutdownGrace {
+			t.Errorf("EOF after %v, want it held for exactly %v", took, shutdownGrace)
+		}
+	})
+}
+
+func newTestDrain(t *testing.T, input string, grace time.Duration) *stdioDrain {
+	t.Helper()
+	return &stdioDrain{in: strings.NewReader(input), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int)}
+}
+
+const (
+	drainPing   = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+	drainAnswer = `{"jsonrpc":"2.0","id":1,"result":{}}`
+	drainBatch  = `[` + drainPing + `,{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":2,"method":"ping"}]` + "\n"
+)
+
+// drainCases are the inputs the drain reads, the replies it then writes, and the
+// calls left open, by raw id. They also seed FuzzStdioDrainNote.
+var drainCases = []struct {
+	name, read, written string
+	want                map[any]int
+}{
+	{"answered", drainPing + "\n", drainAnswer + "\n", nil},
+	{"unanswered", drainPing + "\n", "", map[any]int{1.0: 1}},
+	{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil},
+	// go-sdk v1.8.0 never writes the reply to a batch holding a notification
+	// (mcp/transport.go:713-722, fixed in v1.9.0 by #1277): these rows test the counting only.
+	{"batch", drainBatch, `[` + drainAnswer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil},
+	{"batch-half-answered", drainBatch, drainAnswer + "\n", map[any]int{2.0: 1}},
+	{"server-request-same-id", drainPing + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[any]int{1.0: 1}},
+	{"client-response", drainAnswer + "\n", "", nil},
+	{"last-line-answered-first", drainPing, drainAnswer + "\n", nil},
+	{"object-id", `{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", "", nil},
+	{"fractional-id", `{"jsonrpc":"2.0","id":1.5,"method":"ping"}` + "\n", drainAnswer + "\n", nil}, // the SDK answers id 1
+	{"id-key-case", `{"jsonrpc":"2.0","Id":1,"method":"ping"}` + "\n", "", nil},                     // the SDK sees a notification
+	{"empty-method", `{"jsonrpc":"2.0","id":1,"method":""}` + "\n", drainAnswer + "\n", nil},        // still a call to the SDK
+}
+
+// The drain counts each call read until its response is written. It reads the
+// input, writes written, then meets EOF, and checks which calls stay open.
+func TestStdioDrainBalancesCalls(t *testing.T) {
+	for _, tt := range drainCases {
+		t.Run(tt.name, func(t *testing.T) {
+			want := make(map[jsonrpc.ID]int)
+			for raw, n := range tt.want {
+				id, err := jsonrpc.MakeID(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want[id] = n
+			}
+			d := newTestDrain(t, tt.read, 0)
+			if _, err := d.Read(make([]byte, 4096)); err != nil {
+				t.Fatalf("read: %v", err)
+			}
+			if _, err := d.Write([]byte(tt.written)); err != nil {
+				t.Fatalf("write: %v", err)
+			}
+			if _, err := d.Read(make([]byte, 4096)); !errors.Is(err, io.EOF) {
+				t.Fatalf("read = %v, want EOF", err)
+			}
+			if !maps.Equal(d.pending, want) {
+				t.Errorf("open calls = %v, want %v", d.pending, want)
+			}
+		})
+	}
+}
+
+// FuzzStdioDrainNote feeds untrusted bytes through the drain in small reads, with
+// a write of more untrusted bytes after the first: it must not panic, and its
+// reads must end in EOF.
+func FuzzStdioDrainNote(f *testing.F) {
+	for _, tt := range drainCases {
+		f.Add([]byte(tt.read), []byte(tt.written))
+	}
+	f.Fuzz(func(t *testing.T, read, written []byte) {
+		d := newTestDrain(t, string(read), 0)
+		buf := make([]byte, 7) // small, so lines span reads
+		var err error
+		for i := 0; err == nil; i++ {
+			_, err = d.Read(buf)
+			if i == 0 {
+				if _, werr := d.Write(written); werr != nil {
+					t.Fatalf("write: %v", werr)
+				}
+			}
+		}
+		if !errors.Is(err, io.EOF) {
+			t.Fatalf("read = %v, want EOF", err)
+		}
+	})
 }
 
 // slog.Logger.With and WithGroup build a new handler from the old one; the filter
@@ -263,7 +403,6 @@ func TestReadyzDrainsBeforeShutdown(t *testing.T) {
 	default:
 	}
 	wantText(t, addr, "/healthz", http.StatusOK, "ok\n")
-	const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"v0"}}}`
 	if code, _, body, err := probe(t, http.MethodPost, addr, httpPath, initialize); err != nil || code != http.StatusOK {
 		t.Errorf("POST %s initialize during the drain = %d %q, %v; want 200", httpPath, code, body, err)
 	}
