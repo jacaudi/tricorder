@@ -24,9 +24,13 @@ an open pull request (a draft counts), or on `main`, `build` builds the multi-ar
 `smoke` runs `task smoke` against it: `tricorder version`, then an MCP `initialize` over stdio and
 over HTTP, with `/healthz` and `/readyz`. On `main`, `release` runs release-please; when it cuts a
 release, the tagged image is built and smoked again. `ci` is the one check to require: it fails
-unless every stage passed, or build and smoke were skipped because no PR is open. Run the smoke
-locally with a release-shaped version (main.go's default, `dev`, fails the smoke's
-version check):
+unless every stage passed, or build and smoke were skipped because no PR is open. Renovate puts patch
+updates and digest updates of 1.0+ versions on branches of their own, never with a minor or major
+update, and turns on GitHub auto-merge for them, so GitHub merges each PR as soon as `ci` passes
+and the branch is up to date; 0.x, minor and major updates wait for the owner. Patch updates wait
+three days after release, but that minimum release age does not protect digest updates: a
+force-pushed tag ages from its original release date. Run the smoke locally with a release-shaped
+version (main.go's default, `dev`, fails the smoke's version check):
 
 ```sh
 podman build --build-arg VERSION=v0.0.0-dev -t localhost/tricorder:dev .
