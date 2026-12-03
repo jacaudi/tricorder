@@ -16,6 +16,9 @@ logs go to stderr, so stdout carries only the protocol:
 claude mcp add tricorder -- /path/to/bin/tricorder mcp
 ```
 
+SIGINT or SIGTERM ends the session once the calls in flight finish; a second signal ends the
+process at once.
+
 Other clients take [`examples/mcp.json`](examples/mcp.json). [Deployment](deployment.md) runs the
 server as a container or on Kubernetes.
 

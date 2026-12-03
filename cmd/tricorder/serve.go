@@ -82,7 +82,8 @@ func serve(ctx context.Context, stop context.CancelFunc, cmd *cobra.Command, cfg
 		return err
 	}
 	if cfg.Addr == "" {
-		return serveStdio(ctx, srv, cmd.InOrStdin(), cmd.OutOrStdout(), logger)
+		logger.InfoContext(ctx, "serving MCP over stdio")
+		return serveStdio(ctx, stop, srv, cmd.InOrStdin(), cmd.OutOrStdout())
 	}
 	return serveHTTP(ctx, stop, srv, cfg, logger)
 }
@@ -217,8 +218,9 @@ func (d *stdioDrain) note(line []byte, delta int) {
 // serveStdio serves one MCP session on in and out until the client closes its end
 // or ctx is cancelled, which is a clean stop. It is mcp.Server.Run without its
 // Error record for that cancellation: the log is not told of an ordinary signal.
-func serveStdio(ctx context.Context, srv *mcp.Server, in io.Reader, out io.Writer, logger *slog.Logger) error {
-	logger.InfoContext(ctx, "serving MCP over stdio")
+// stop restores default signal handling once the first signal arrived, so a second
+// one ends a session stuck in a call.
+func serveStdio(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, in io.Reader, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx) // ends a drain still waiting once the session is over
 	defer cancel()
 	d := &stdioDrain{in: in, out: out, grace: shutdownGrace, done: ctx.Done(), pending: make(map[jsonrpc.ID]int)}
@@ -230,6 +232,7 @@ func serveStdio(ctx context.Context, srv *mcp.Server, in io.Reader, out io.Write
 	go func() { ended <- ss.Wait() }()
 	select {
 	case <-ctx.Done():
+		stop()
 		closeErr := ss.Close()
 		<-ended
 		if closeErr != nil {
