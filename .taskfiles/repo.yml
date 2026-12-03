@@ -11,6 +11,34 @@ tasks:
       - task: yaml
       - task: docker
       - task: helm
+      - task: commits:test
+
+  commits:check:
+    desc: 'Fail when a commit in BASE..HEAD (BASE default origin/main) has a body line release-please would read as an extra changelog entry (#54), or a message it cannot parse and would drop (#66)'
+    dir: scripts/commits
+    env:
+      BASE: '{{.BASE | default "origin/main"}}'
+    cmds:
+      - bun install --frozen-lockfile
+      - bun check.ts "${BASE}"
+
+  commits:check-message:
+    desc: 'Run the commits:check rules on one message in FILE, such as a squash subject and body before gh pr merge'
+    dir: '{{.USER_WORKING_DIR}}'   # FILE is relative to where task runs
+    requires:
+      vars: [FILE]
+    env:
+      FILE: '{{.FILE}}'
+    cmds:
+      - bun install --cwd '{{.ROOT_DIR}}/scripts/commits' --frozen-lockfile
+      - bun '{{.ROOT_DIR}}/scripts/commits/check.ts' --message-file "${FILE}"
+
+  commits:test:
+    desc: Test the commit body check against release-please's parser
+    dir: scripts/commits
+    cmds:
+      - bun install --frozen-lockfile
+      - bun test
 
   taskfile:check:
     desc: Assert the taskfile contract (go-standards §2, D11)

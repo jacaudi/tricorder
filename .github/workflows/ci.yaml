@@ -22,6 +22,48 @@ permissions:
   contents: read
 
 jobs:
+  # The earliest job, with no needs: fails when a commit body line would become
+  # an extra release-please changelog entry, as #41's wrapped `deps: prefix, …`
+  # line did (#54). On a branch it checks every commit the branch adds to
+  # origin/main, which is the PR's commit set for a PR into main whether or not
+  # the PR is open yet. On main it checks the pushed squash message as a whole.
+  commits:
+    name: commits
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # origin/main and the branch's whole history
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: scripts/commits/package.json
+
+      - name: Set up Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: 3.x
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check commit bodies
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            # main is squash-only, so the push is one commit: the message check
+            # finds all the range check would, and also fails a subject that is
+            # not conventional (a bad PR title), which the range check reads
+            # under a placeholder.
+            git log -1 --format=%B > "${RUNNER_TEMP}/msg"
+            task repo:commits:check-message FILE="${RUNNER_TEMP}/msg"
+          else
+            task repo:commits:check BASE=origin/main
+          fi
+
   # Decides whether this push warrants building an image. Code testing always
   # runs; building does not — most feature-branch commits are WIP, and a
   # multi-arch build plus smoke on each is the bulk of the runner time and
@@ -148,7 +190,7 @@ jobs:
     # `context` MUST be here. Without it, a failing context skips build and
     # smoke, this gate accepts `skipped`, and the required check goes GREEN on a
     # PR whose image was never built or tested.
-    needs: [context, test, build, smoke]
+    needs: [commits, context, test, build, smoke]
     if: ${{ !cancelled() }}   # required: else this is SKIPPED on failure, which can satisfy protection
     runs-on: ubuntu-latest
     permissions:
@@ -157,6 +199,7 @@ jobs:
     steps:
       - name: Assert required stages
         env:
+          COMMITS: ${{ needs.commits.result }}
           CONTEXT: ${{ needs.context.result }}
           TEST: ${{ needs.test.result }}
           BUILD: ${{ needs.build.result }}
@@ -164,7 +207,7 @@ jobs:
         run: |
           set -euo pipefail
           fail=0
-          for stage in context:"${CONTEXT}" test:"${TEST}"; do
+          for stage in commits:"${COMMITS}" context:"${CONTEXT}" test:"${TEST}"; do
             name="${stage%%:*}"; result="${stage##*:}"
             printf '%-8s %s (must be success)\n' "${name}" "${result}"
             [ "${result}" = "success" ] || fail=1

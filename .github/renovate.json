@@ -53,6 +53,19 @@
       "enabled": false
     },
     {
+      "description": "scripts/commits runs release-please's own parser at the version googleapis/release-please-action (ci-release.yml) resolves in its lockfile, so the check reads commits as the release does. It moves only by hand with that action's pin.",
+      "matchManagers": [
+        "bun"
+      ],
+      "matchPackageNames": [
+        "release-please"
+      ],
+      "matchFileNames": [
+        "scripts/commits/**"
+      ],
+      "enabled": false
+    },
+    {
       "matchDepTypes": [
         "toolchain"
       ],
