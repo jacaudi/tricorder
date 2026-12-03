@@ -166,11 +166,11 @@ func TestStdioStopsSignalHandlingOnFirstSignal(t *testing.T) {
 	t.Cleanup(func() { _ = inW.Close() })
 	ctx, signalled := context.WithCancel(t.Context())
 	defer signalled()
-	var stopped atomic.Bool
+	stopped := make(chan struct{})
 	served := make(chan error, 1)
 	go func() {
 		srv := stuckServer(func() { close(started); <-release })
-		served <- serveStdio(ctx, func() { stopped.Store(true) }, srv, io.MultiReader(strings.NewReader(initialize+"\n"), inR), io.Discard)
+		served <- serveStdio(ctx, sync.OnceFunc(func() { close(stopped) }), srv, io.MultiReader(strings.NewReader(initialize+"\n"), inR), io.Discard)
 	}()
 	select {
 	case <-started:
@@ -179,9 +179,9 @@ func TestStdioStopsSignalHandlingOnFirstSignal(t *testing.T) {
 	}
 
 	signalled()
-	for deadline := time.Now().Add(waitFor); !stopped.Load() && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-	}
-	if !stopped.Load() {
+	select {
+	case <-stopped:
+	case <-time.After(waitFor):
 		t.Error("serveStdio did not call stop after the first signal")
 	}
 	close(release)
@@ -193,11 +193,13 @@ func TestStdioStopsSignalHandlingOnFirstSignal(t *testing.T) {
 const stuckChildEnv = "TRICORDER_TEST_STUCK_STDIO_CHILD"
 
 // #60 with real signals: a child process serves stdio as run wires it, with one
-// call stuck in a handler that ignores cancellation. The first SIGINT starts the
-// shutdown, which cannot finish; a later SIGINT must kill the child at once, well
-// inside shutdownGrace. A SIGINT that lands before serveStdio calls stop is
+// call stuck in a handler that ignores cancellation. The first SIGTERM starts the
+// shutdown, which cannot finish; a later SIGTERM must kill the child at once, well
+// inside shutdownGrace. A SIGTERM that lands before serveStdio calls stop is
 // swallowed by design (NotifyContext's channel), and nothing outside the child
-// shows when stop has run, so the parent repeats SIGINT until the child exits.
+// shows when stop has run, so the parent repeats SIGTERM until the child exits.
+// SIGTERM, not SIGINT: Go keeps a SIGINT ignored at exec (a shell's & without job
+// control), so after stop SIGINT would be ignored again; SIGTERM always gets Go's handler.
 func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
 	if os.Getenv(stuckChildEnv) != "" {
 		// run's two lines, mirrored: run builds the real server, which cannot be made to hang.
@@ -207,10 +209,11 @@ func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
 		_ = serveStdio(ctx, stop, srv, os.Stdin, os.Stdout)
 		return
 	}
-	if runtime.GOOS != "linux" {
-		t.Skip("the child's exit by signal is read as a Linux wait status")
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cannot send SIGTERM to a process, and its wait status never reports a signal")
 	}
-	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStdioSecondSignalEndsAStuckShutdown$")
+	// -test.timeout ends a child whose parent was killed before its cleanup ran.
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStdioSecondSignalEndsAStuckShutdown$", "-test.timeout=30s")
 	cmd.Env = append(os.Environ(), stuckChildEnv+"=1")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -224,6 +227,7 @@ func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	exited := make(chan error, 1)
+	// Wait before the stderr reads end is wrong per os/exec, but harmless here: "in flight" comes before any signal, and nothing after the exit is read.
 	go func() { exited <- cmd.Wait() }()
 	t.Cleanup(func() {
 		_ = cmd.Process.Kill()
@@ -250,18 +254,18 @@ func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()
 	for start := time.Now(); time.Since(start) < 3*time.Second; {
-		_ = cmd.Process.Signal(os.Interrupt) // fails only once the child is gone, which the select sees
+		_ = cmd.Process.Signal(syscall.SIGTERM) // fails only once the child is gone, which the select sees
 		select {
 		case <-exited:
-			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !ws.Signaled() || ws.Signal() != syscall.SIGINT {
-				t.Errorf("child exited with %v, want killed by SIGINT", cmd.ProcessState)
+			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !ws.Signaled() || ws.Signal() != syscall.SIGTERM {
+				t.Errorf("child exited with %v, want killed by SIGTERM", cmd.ProcessState)
 			}
 			exited <- nil // for the cleanup
 			return
 		case <-tick.C:
 		}
 	}
-	t.Error("the child still runs 3s after the first SIGINT: a later signal must end a stuck shutdown at once")
+	t.Error("the child still runs 3s after the first SIGTERM: a later signal must end a stuck shutdown at once")
 }
 
 // A call never answered holds the client's EOF for exactly shutdownGrace, on the
