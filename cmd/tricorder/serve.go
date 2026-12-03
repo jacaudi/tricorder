@@ -187,7 +187,6 @@ func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, cf
 	logger.InfoContext(ctx, "draining", "drain", cfg.Drain.String())
 	stop()
 	timer := time.NewTimer(cfg.Drain)
-	defer timer.Stop()
 	<-timer.C
 	// ctx is already cancelled; WithoutCancel keeps its values so the drain gets its full grace.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownGrace)
