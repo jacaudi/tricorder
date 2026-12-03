@@ -154,6 +154,8 @@ then the defaults.`,
 
 // helpRun is the run of tricorder help: cobra's, except that an unknown topic is a
 // usage error where cobra's prints the root's usage and exits 0.
+// It skips cobra's passing of the context to topic and its InitDefaultVersionFlag:
+// safe while the root sets no Version and no help template reads the context.
 func helpRun(cmd *cobra.Command, args []string) error {
 	topic, rest, err := cmd.Root().Find(args)
 	if err != nil || len(rest) > 0 {
