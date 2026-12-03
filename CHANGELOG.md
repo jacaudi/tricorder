@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.1](https://github.com/jacaudi/tricorder/compare/v0.8.0...v0.8.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cmd:** name the environment when a value without a config file does not decode ([#62](https://github.com/jacaudi/tricorder/issues/62)) ([f93577a](https://github.com/jacaudi/tricorder/commit/f93577af4995552dc841000077515ee1c869fde1)), closes [#57](https://github.com/jacaudi/tricorder/issues/57)
+* **cmd:** suggest close subcommands, exit 2 on unknown help topics and name module's unbound flag ([#56](https://github.com/jacaudi/tricorder/issues/56)) ([b407823](https://github.com/jacaudi/tricorder/commit/b407823c7276ffc1d0682f829f0e82928678b620)), closes [#36](https://github.com/jacaudi/tricorder/issues/36)
+* **image:** label the image with its stamped version and keep unknown local build stamps ([#55](https://github.com/jacaudi/tricorder/issues/55)) ([1c7ebcf](https://github.com/jacaudi/tricorder/commit/1c7ebcf075d63e6fcba6bc4fa1de92b49df271d0)), closes [#40](https://github.com/jacaudi/tricorder/issues/40)
+* **mcp:** answer requests already read before ending a stdio session on EOF ([#61](https://github.com/jacaudi/tricorder/issues/61)) ([4af9944](https://github.com/jacaudi/tricorder/commit/4af9944442b67aa752c3a048c46748b6218491f5)), closes [#40](https://github.com/jacaudi/tricorder/issues/40)
+* **mcp:** let a second signal end a stuck stdio shutdown ([#63](https://github.com/jacaudi/tricorder/issues/63)) ([5bd6da3](https://github.com/jacaudi/tricorder/commit/5bd6da3e86983ec83efa7672b03a0d480b62525c))
+
 ## [0.8.0](https://github.com/jacaudi/tricorder/compare/v0.7.0...v0.8.0) (2026-12-02)
 
 
