@@ -368,10 +368,10 @@ func parseGoMod(t *testing.T, name, text string) *modfile.File {
 // host binary's in the custom build, so no require of ours, direct or indirect, may be
 // newer than the one theirs holds, and our go directive may not be newer than theirs.
 // A module theirs lacks is exempt: the build adds it without overriding anything. A
-// require at exactly its overrides version is allowed past theirs; an override ours does
-// not require at exactly that version is stale, and one for a module theirs lacks or
-// requires at or above that version is redundant. It also reports each exactPins module
-// that is not required at theirs' version.
+// require at exactly its overrides version is allowed past theirs; an override ours
+// does not require at exactly that version is stale, and one for a module theirs lacks
+// or requires at or above that version is redundant. It also reports each exactPins
+// module that is not required at theirs' version.
 func checkPins(ours, theirs *modfile.File, overrides map[string]string) []string {
 	limits := map[string]string{}
 	for _, r := range theirs.Require {

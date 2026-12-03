@@ -509,9 +509,9 @@ ruled by jacaudi; one line each, with the reason.
   and delete the old one; `TestGoModPins` derives its limits from it, so it fails on a missing file or on
   any require newer than the new release's, except the modules in `hostOverrides`
   (`internal/repo/pins_test.go`) at exactly their version. Drop each override `TestGoModPins` reports
-  as redundant (golangci-lint now requires it at or above that version), and re-measure the consumer
-  effect of the overrides left as `docs/designs/2026-12-01-tricorder-restructure-design.md` describes.
-  Then re-run the modernize-overlap check (Phase 4, D150) and `task e2e`.
+  as redundant (golangci-lint now requires it at or above that version, or not at all), and re-measure
+  the consumer effect of the overrides left as `docs/designs/2026-12-01-tricorder-restructure-design.md`
+  describes. Then re-run the modernize-overlap check (Phase 4, D150) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Write the analyzer's
   `Doc` as a one-sentence title, a blank line and the detail (clauses, exemptions, known false
   positives, citations); add the rule's `RULES.md` row with its Source(s), Status and Phase
