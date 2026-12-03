@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/spf13/pflag"
+	"github.com/spf13/viper"
 )
 
 func TestParseAddr(t *testing.T) {
@@ -262,13 +263,14 @@ func TestConfigDecodeFailureFromEnvWithoutFileNamesEnv(t *testing.T) {
 // still read.
 func TestConfigUndecodableFileIsIgnored(t *testing.T) {
 	const sarif = "module: {format: sarif}\n"
-	tests := []struct {
+	type row struct {
 		name   string
 		files  map[string]string
 		flags  []string // module's flags
 		code   int      // want exitCode of module's load and validate
 		format string   // want module.format when code is 0
-	}{
+	}
+	tests := []row{
 		{"ini", map[string]string{"config.ini": sarif}, nil, 0, "text"},
 		{"properties", map[string]string{"config.properties": sarif}, nil, 0, "text"},
 		{"hcl", map[string]string{"config.hcl": sarif}, nil, 0, "text"},
@@ -278,6 +280,13 @@ func TestConfigUndecodableFileIsIgnored(t *testing.T) {
 		{"yaml-beside-ini", map[string]string{"config.ini": sarif, "config.yaml": sarif}, nil, 0, "sarif"},
 		{"bad-yaml-beside-properties", map[string]string{"config.properties": "module.format=sarif\n", "config.yaml": "module: {format: xml}\n"}, nil, 2, ""},
 		{"flag-beside-ini", map[string]string{"config.ini": sarif}, []string{"--format", "sarif"}, 0, "sarif"},
+	}
+	// Every ignored extension Viper searches, beside a readable file: a Viper that
+	// searched one before the readable four would hide config.yaml.
+	for _, ext := range viper.SupportedExts {
+		if !readable("config." + ext) {
+			tests = append(tests, row{ext + "-beside-yaml", map[string]string{"config." + ext: "module.format=json\n", "config.yaml": sarif}, nil, 0, "sarif"})
+		}
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
