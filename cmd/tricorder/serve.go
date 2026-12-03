@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -106,12 +109,118 @@ type nopWriteCloser struct{ io.Writer }
 
 func (nopWriteCloser) Close() error { return nil }
 
+// stdioDrain sits between stdio and the SDK and holds the client's EOF until every
+// call it read has been answered, grace passes or done closes. A stdio client
+// closes stdin and then waits for the server to exit (MCP lifecycle, shutdown),
+// but go-sdk v1.8.0 cancels the calls in flight when it reads EOF and drops their
+// replies. A call is noted before the SDK sees its line, so no reply can outrun it.
+type stdioDrain struct {
+	in    io.Reader
+	out   io.Writer
+	grace time.Duration
+	done  <-chan struct{}
+	tail  []byte // read, but its line not yet ended
+
+	mu      sync.Mutex
+	pending map[any]int   // call id: calls read minus responses written
+	drained chan struct{} // closed when pending empties while an EOF waits
+}
+
+func (d *stdioDrain) Read(p []byte) (int, error) {
+	n, err := d.in.Read(p)
+	d.mu.Lock()
+	d.tail = append(d.tail, p[:n]...)
+	for {
+		line, rest, ok := bytes.Cut(d.tail, []byte{'\n'})
+		if !ok {
+			break
+		}
+		d.note(line, 1)
+		d.tail = rest
+	}
+	if !errors.Is(err, io.EOF) {
+		d.mu.Unlock()
+		return n, err
+	}
+	if n > 0 {
+		d.mu.Unlock()
+		return n, nil // these bytes first; the next Read meets EOF again (io.Reader)
+	}
+	// A last line with no newline went to the SDK already, so its reply may have
+	// been written first: the count goes to zero either way.
+	d.note(d.tail, 1)
+	d.tail = nil
+	if len(d.pending) == 0 {
+		d.mu.Unlock()
+		return 0, io.EOF
+	}
+	d.drained = make(chan struct{})
+	drained := d.drained
+	d.mu.Unlock()
+	timer := time.NewTimer(d.grace)
+	defer timer.Stop()
+	select {
+	case <-drained:
+	case <-timer.C:
+	case <-d.done:
+	}
+	return 0, io.EOF
+}
+
+// Write relies on the SDK writing each message, or batch, as one line in one call
+// (go-sdk v1.8.0 ioConn.Write); recheck that on an SDK upgrade.
+func (d *stdioDrain) Write(p []byte) (int, error) {
+	n, err := d.out.Write(p)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.note(p, -1)
+	if len(d.pending) == 0 && d.drained != nil {
+		close(d.drained)
+		d.drained = nil
+	}
+	return n, err
+}
+
+// note adds delta to the count of each call id in line, one message or a batch
+// (go-sdk accepts batches before protocol 2025-06-18): +1 for the calls read,
+// -1 for the responses written. It expects d.mu held.
+func (d *stdioDrain) note(line []byte, delta int) {
+	type message struct {
+		ID     any    `json:"id"`
+		Method string `json:"method"`
+	}
+	var msgs []message
+	if json.Unmarshal(line, &msgs) != nil {
+		var m message
+		if json.Unmarshal(line, &m) != nil {
+			return
+		}
+		msgs = []message{m}
+	}
+	for _, m := range msgs {
+		switch m.ID.(type) {
+		case float64, string: // the id types JSON-RPC allows; anything else is no call
+		default:
+			continue
+		}
+		if (m.Method != "") != (delta > 0) {
+			continue // a client's response read, or the server's own request written
+		}
+		if d.pending[m.ID] += delta; d.pending[m.ID] == 0 {
+			delete(d.pending, m.ID)
+		}
+	}
+}
+
 // serveStdio serves one MCP session on in and out until the client closes its end
 // or ctx is cancelled, which is a clean stop. It is mcp.Server.Run without its
 // Error record for that cancellation: the log is not told of an ordinary signal.
 func serveStdio(ctx context.Context, srv *mcp.Server, in io.Reader, out io.Writer, logger *slog.Logger) error {
 	logger.InfoContext(ctx, "serving MCP over stdio")
-	ss, err := srv.Connect(ctx, &mcp.IOTransport{Reader: io.NopCloser(in), Writer: nopWriteCloser{out}}, nil)
+	ctx, cancel := context.WithCancel(ctx) // ends a drain still waiting once the session is over
+	defer cancel()
+	d := &stdioDrain{in: in, out: out, grace: shutdownGrace, done: ctx.Done(), pending: make(map[any]int)}
+	ss, err := srv.Connect(ctx, &mcp.IOTransport{Reader: io.NopCloser(d), Writer: nopWriteCloser{d}}, nil)
 	if err != nil {
 		return fmt.Errorf("serve stdio: %w", err)
 	}

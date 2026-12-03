@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
@@ -99,6 +101,97 @@ func TestShutdownDrainsInFlightRequests(t *testing.T) {
 	}
 	if err := waitDone(t, served); err != nil {
 		t.Errorf("serveHTTP returned %v after the drain, want nil", err)
+	}
+}
+
+const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"v0"}}}`
+
+// TestStdioAnswersCallsReadBeforeEOF covers #40: a stdio client closes stdin and
+// then waits for the server to exit (MCP lifecycle, shutdown), so a call read
+// before the EOF must still be answered. go-sdk v1.8.0 cancels such a call when it
+// reads the EOF and drops its reply; the handler here answers once cancelled or
+// after hold, whichever comes first, so without a drain the reply is lost every run.
+func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	const hold = 500 * time.Millisecond
+	srv := mcp.NewServer(&mcp.Implementation{Name: "slow", Version: "v0"}, nil)
+	srv.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			select {
+			case <-ctx.Done():
+			case <-time.After(hold):
+			}
+			return next(context.WithoutCancel(ctx), method, req)
+		}
+	})
+	var out bytes.Buffer
+	served := make(chan error, 1)
+	go func() {
+		served <- serveStdio(t.Context(), srv, strings.NewReader(initialize+"\n"), &out, slog.New(slog.DiscardHandler))
+	}()
+	if err := waitDone(t, served); err != nil {
+		t.Fatalf("serveStdio returned %v, want nil", err)
+	}
+	if got := out.String(); !strings.Contains(got, `"id":1,"result"`) || !strings.Contains(got, `"serverInfo"`) {
+		t.Errorf("stdout = %q, want the initialize result for id 1", got)
+	}
+}
+
+// A call never answered holds the client's EOF for the grace, serveStdio's
+// shutdownGrace, and no longer. The drain is built here with a short grace, since
+// shutdownGrace is a constant.
+func TestStdioDrainGivesUpAfterGrace(t *testing.T) {
+	const grace = 100 * time.Millisecond
+	d := &stdioDrain{in: strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}` + "\n"), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[any]int)}
+	start := time.Now()
+	read := make(chan error, 1)
+	go func() { _, err := io.ReadAll(d); read <- err }()
+	if err := waitDone(t, read); err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if took := time.Since(start); took < grace {
+		t.Errorf("EOF after %v, want it held for the grace of %v", took, grace)
+	}
+}
+
+// The drain counts each call read until its response is written. It reads the
+// input, writes written, then meets EOF, and checks how many calls stay open.
+func TestStdioDrainBalancesCalls(t *testing.T) {
+	const (
+		ping   = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+		answer = `{"jsonrpc":"2.0","id":1,"result":{}}`
+		batch  = `[` + ping + `,{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":2,"method":"ping"}]` + "\n"
+	)
+	tests := []struct {
+		name, read, written string
+		want                map[any]int // the calls still open, by id
+	}{
+		{"answered", ping + "\n", answer + "\n", nil},
+		{"unanswered", ping + "\n", "", map[any]int{1.0: 1}},
+		{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil},
+		{"batch", batch, `[` + answer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil},
+		{"batch-half-answered", batch, answer + "\n", map[any]int{2.0: 1}},
+		{"server-request-same-id", ping + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[any]int{1.0: 1}},
+		{"client-response", answer + "\n", "", nil},
+		{"last-line-answered-first", ping, answer + "\n", nil},
+		{"object-id", `{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := &stdioDrain{in: strings.NewReader(tt.read), out: io.Discard, done: t.Context().Done(), pending: make(map[any]int)}
+			if _, err := d.Read(make([]byte, 4096)); err != nil {
+				t.Fatalf("read: %v", err)
+			}
+			if _, err := d.Write([]byte(tt.written)); err != nil {
+				t.Fatalf("write: %v", err)
+			}
+			if _, err := d.Read(make([]byte, 4096)); !errors.Is(err, io.EOF) {
+				t.Fatalf("read = %v, want EOF", err)
+			}
+			if !maps.Equal(d.pending, tt.want) {
+				t.Errorf("open calls = %v, want %v", d.pending, tt.want)
+			}
+		})
 	}
 }
 
@@ -263,7 +356,6 @@ func TestReadyzDrainsBeforeShutdown(t *testing.T) {
 	default:
 	}
 	wantText(t, addr, "/healthz", http.StatusOK, "ok\n")
-	const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"v0"}}}`
 	if code, _, body, err := probe(t, http.MethodPost, addr, httpPath, initialize); err != nil || code != http.StatusOK {
 		t.Errorf("POST %s initialize during the drain = %d %q, %v; want 200", httpPath, code, body, err)
 	}
