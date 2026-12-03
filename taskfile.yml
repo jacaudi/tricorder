@@ -61,8 +61,8 @@ tasks:
         printf '%s\n' "$out"
         printf '%s\n' "$out" | grep -Eq '^tricorder v[0-9]+\.[0-9]+\.[0-9]+' || { echo "version output is not 'tricorder vX.Y.Z'" >&2; exit 1; }
         init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}'
-        # The server answers only while stdin is open.
-        resp=$({ printf '%s\n' "$init"; sleep 10; } | $CLI run -i --rm "$IMAGE" mcp)
+        # stdin closes right after the request; the server answers it before it exits.
+        resp=$(printf '%s\n' "$init" | $CLI run -i --rm "$IMAGE" mcp)
         printf '%s' "$resp" | head -n1 | jq -e '.result.serverInfo.name == "tricorder"'
         id=$($CLI run -d --rm -e TRICORDER_MCP_ADDR=0.0.0.0:8080 -p "127.0.0.1:${SMOKE_PORT}:8080" "$IMAGE")
         trap '$CLI rm -f "$id" >/dev/null' EXIT
