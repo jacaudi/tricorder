@@ -1,17 +1,24 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
 	"net"
 	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -129,7 +136,7 @@ func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
 	var out bytes.Buffer
 	served := make(chan error, 1)
 	go func() {
-		served <- serveStdio(t.Context(), srv, strings.NewReader(initialize+"\n"), &out, slog.New(slog.DiscardHandler))
+		served <- serveStdio(t.Context(), func() {}, srv, strings.NewReader(initialize+"\n"), &out)
 	}()
 	if err := waitDone(t, served); err != nil {
 		t.Fatalf("serveStdio returned %v, want nil", err)
@@ -137,6 +144,124 @@ func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
 	if got := out.String(); !strings.Contains(got, `"id":1,"result"`) || !strings.Contains(got, `"serverInfo"`) {
 		t.Errorf("stdout = %q, want the initialize result for id 1", got)
 	}
+}
+
+// stuckServer answers no call: each runs hold, which ignores cancellation.
+func stuckServer(hold func()) *mcp.Server {
+	srv := mcp.NewServer(&mcp.Implementation{Name: "stuck", Version: "v0"}, nil)
+	srv.AddReceivingMiddleware(func(mcp.MethodHandler) mcp.MethodHandler {
+		return func(context.Context, string, mcp.Request) (mcp.Result, error) {
+			hold()
+			return nil, errors.New("released")
+		}
+	})
+	return srv
+}
+
+// #60: once the first signal arrives with a call stuck in its handler, serveStdio
+// must call stop at once, as serveHTTP does, so a second signal ends the process.
+func TestStdioStopsSignalHandlingOnFirstSignal(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	inR, inW := io.Pipe() // never written: the session's input stays open after the call
+	t.Cleanup(func() { _ = inW.Close() })
+	ctx, signalled := context.WithCancel(t.Context())
+	defer signalled()
+	var stopped atomic.Bool
+	served := make(chan error, 1)
+	go func() {
+		srv := stuckServer(func() { close(started); <-release })
+		served <- serveStdio(ctx, func() { stopped.Store(true) }, srv, io.MultiReader(strings.NewReader(initialize+"\n"), inR), io.Discard)
+	}()
+	select {
+	case <-started:
+	case <-time.After(waitFor):
+		t.Fatal("the call never reached the handler")
+	}
+
+	signalled()
+	for deadline := time.Now().Add(waitFor); !stopped.Load() && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	}
+	if !stopped.Load() {
+		t.Error("serveStdio did not call stop after the first signal")
+	}
+	close(release)
+	if err := waitDone(t, served); err != nil {
+		t.Errorf("serveStdio returned %v, want nil", err)
+	}
+}
+
+const stuckChildEnv = "TRICORDER_TEST_STUCK_STDIO_CHILD"
+
+// #60 with real signals: a child process serves stdio as run wires it, with one
+// call stuck in a handler that ignores cancellation. The first SIGINT starts the
+// shutdown, which cannot finish; a later SIGINT must kill the child at once, well
+// inside shutdownGrace. A SIGINT that lands before serveStdio calls stop is
+// swallowed by design (NotifyContext's channel), and nothing outside the child
+// shows when stop has run, so the parent repeats SIGINT until the child exits.
+func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
+	if os.Getenv(stuckChildEnv) != "" {
+		// run's two lines, mirrored: run builds the real server, which cannot be made to hang.
+		ctx, stop := signal.NotifyContext(t.Context(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		srv := stuckServer(func() { fmt.Fprintln(os.Stderr, "in flight"); select {} })
+		_ = serveStdio(ctx, stop, srv, os.Stdin, os.Stdout)
+		return
+	}
+	if runtime.GOOS != "linux" {
+		t.Skip("the child's exit by signal is read as a Linux wait status")
+	}
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStdioSecondSignalEndsAStuckShutdown$")
+	cmd.Env = append(os.Environ(), stuckChildEnv+"=1")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		<-exited
+	})
+	inFlight := make(chan struct{})
+	go func() {
+		sc := bufio.NewScanner(stderr)
+		for sc.Scan() {
+			if sc.Text() == "in flight" {
+				close(inFlight)
+			}
+		}
+	}()
+	if _, err := io.WriteString(stdin, initialize+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-inFlight:
+	case <-time.After(waitFor):
+		t.Fatal("the call never reached the handler")
+	}
+
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for start := time.Now(); time.Since(start) < 3*time.Second; {
+		_ = cmd.Process.Signal(os.Interrupt) // fails only once the child is gone, which the select sees
+		select {
+		case <-exited:
+			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !ws.Signaled() || ws.Signal() != syscall.SIGINT {
+				t.Errorf("child exited with %v, want killed by SIGINT", cmd.ProcessState)
+			}
+			exited <- nil // for the cleanup
+			return
+		case <-tick.C:
+		}
+	}
+	t.Error("the child still runs 3s after the first SIGINT: a later signal must end a stuck shutdown at once")
 }
 
 // A call never answered holds the client's EOF for exactly shutdownGrace, on the
