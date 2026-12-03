@@ -24,9 +24,9 @@ permissions:
 jobs:
   # The earliest job, with no needs: fails when a commit body line would become
   # an extra release-please changelog entry, as #41's wrapped `deps: prefix, …`
-  # line did (#54). On main it checks the pushed commit; on a branch, every
-  # commit the branch adds to origin/main, which is the PR's commit set for a PR
-  # into main whether or not the PR is open yet.
+  # line did (#54). On a branch it checks every commit the branch adds to
+  # origin/main, which is the PR's commit set for a PR into main whether or not
+  # the PR is open yet. On main it checks the pushed squash message as a whole.
   commits:
     name: commits
     runs-on: ubuntu-latest
@@ -53,9 +53,16 @@ jobs:
       - name: Check commit bodies
         run: |
           set -euo pipefail
-          base=origin/main
-          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then base=HEAD~1; fi
-          task repo:commits:check BASE="${base}"
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            # main is squash-only, so the push is one commit: the message check
+            # finds all the range check would, and also fails a subject that is
+            # not conventional (a bad PR title), which the range check reads
+            # under a placeholder.
+            git log -1 --format=%B > "${RUNNER_TEMP}/msg"
+            task repo:commits:check-message FILE="${RUNNER_TEMP}/msg"
+          else
+            task repo:commits:check BASE=origin/main
+          fi
 
   # Decides whether this push warrants building an image. Code testing always
   # runs; building does not — most feature-branch commits are WIP, and a

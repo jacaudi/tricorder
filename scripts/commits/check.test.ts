@@ -203,3 +203,10 @@ test("an unparsable body under a subject that is not conventional is reported", 
 test("a commit without a conventional subject and a clean body passes", () => {
   expect(commitProblems("abc1234", "wip\n\nSome prose.\n", types)).toEqual([]);
 });
+
+test.each(["BREAKING CHANGE: the config key moved", "BREAKING-CHANGE: the config key moved", "Release-As: 1.2.3"])(
+  "footer %p under a subject that is not conventional is not reported",
+  (footer) => {
+    expect(commitProblems("abc1234", `wip\n\nSome prose.\n\n${footer}\n`, types)).toEqual([]);
+  },
+);
