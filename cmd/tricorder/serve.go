@@ -30,7 +30,8 @@ const (
 	// httpPath is where Streamable HTTP serves the MCP endpoint.
 	httpPath = "/mcp"
 
-	// shutdownGrace bounds how long in-flight requests get to finish after a signal.
+	// shutdownGrace bounds how long in-flight requests get to finish after a signal,
+	// or after a stdio client closes stdin.
 	shutdownGrace = 10 * time.Second
 )
 
@@ -168,8 +169,10 @@ func (d *stdioDrain) Read(p []byte) (int, error) {
 	return 0, io.EOF
 }
 
-// Write relies on the SDK writing each message, or batch, as one line in one call
-// (go-sdk v1.8.0 ioConn.Write); recheck that on an SDK upgrade.
+// Write relies on go-sdk v1.8.0 writing each message, or batch, as one line in one
+// call (ioConn.Write), and on every call read getting a reply: v1.9.0 (#1267) sends
+// none for a cancelled request on 2026-07-28 stdio sessions, so there a client that
+// cancels and then closes stdin waits the full grace. Recheck both on an SDK upgrade.
 func (d *stdioDrain) Write(p []byte) (int, error) {
 	n, err := d.out.Write(p)
 	d.mu.Lock()
