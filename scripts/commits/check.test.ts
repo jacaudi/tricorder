@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { entryTypes, extraEntries, parseFailure } from "./check";
+import { tmpdir } from "node:os";
+import { entryTypes, extraEntries, parseFailure, problems } from "./check";
 
 const types = entryTypes();
 
@@ -32,6 +33,9 @@ test.each([
   "Refs #40",
   "Closes #12",
   "Release-As: 1.2.3",
+  "Co-authored-by: Claude Opus <noreply@anthropic.com>",
+  "BREAKING-CHANGE: the config key moved",
+  "Fixes: #12",
 ])("footer %p is not an entry", (footer) => {
   expect(extraEntries(`feat: add a rule\n\nSome prose.\n\n${footer}\n`, types)).toEqual([]);
 });
@@ -58,9 +62,17 @@ test("a type in another case is an entry", () => {
   ]);
 });
 
-test("an entry on no line of its own is reported on line 0 with its parsed header", () => {
+test("a nested commit is reported on its own line", () => {
   expect(extraEntries("feat: add a rule\n\nBEGIN_NESTED_COMMIT\n  fix: an indented nested commit\nEND_NESTED_COMMIT\n", types)).toEqual([
-    { line: 0, type: "fix", text: "fix: an indented nested commit" },
+    { line: 4, type: "fix", text: "  fix: an indented nested commit" },
+  ]);
+});
+
+test("an entry on no line of its own is reported on line 0 with its parsed header", () => {
+  const twice = "BEGIN_NESTED_COMMITfix: twice END_NESTED_COMMIT BEGIN_NESTED_COMMITfix: twice END_NESTED_COMMIT";
+  expect(extraEntries(`feat: add a rule\n\n${twice}\n`, types)).toEqual([
+    { line: 3, type: "fix", text: twice },
+    { line: 0, type: "fix", text: "fix: twice" },
   ]);
 });
 
@@ -97,4 +109,53 @@ test("an unparsable message with a subject that is not conventional is not a fai
 
 test("a parsable message is not a failure", () => {
   expect(parseFailure("feat: add a rule\n\nSome prose.\n")).toBeUndefined();
+});
+
+test("a type line in the middle of a paragraph is not an entry", () => {
+  expect(extraEntries("feat: add a rule\n\nSome prose\nfix: in the middle\nmore prose.\n", types)).toEqual([]);
+});
+
+test("an entry is reported on the line release-please reads, not an earlier mid-paragraph one", () => {
+  expect(extraEntries("feat: a\n\nprose\nfix: mid line\nmore prose\n\nother prose\nfix: ends para\n", types)).toEqual([
+    { line: 8, type: "fix", text: "fix: ends para" },
+  ]);
+});
+
+test("a hidden type carrying a Release-As note is an entry", () => {
+  expect(extraEntries("feat: add a rule\n\nSome prose.\n\nchore: tidy\n\nRelease-As: 1.2.3\n", types)).toEqual([
+    { line: 5, type: "chore", text: "chore: tidy" },
+  ]);
+});
+
+test("an extra entry's problem names the label, the line and the type token", () => {
+  expect(problems("msg.txt", "feat: add a rule\n\nSome prose.\n\nfeat(cmd): a second change\n", types)).toEqual([
+    'msg.txt line 5: "feat(cmd): a second change" would become an extra "feat" changelog entry; reword or rewrap so the line does not start with "feat"',
+  ]);
+});
+
+test("an unparsable message with a shown subject type loses its changelog entry", async () => {
+  expect(problems("f858dac", await Bun.file(`${import.meta.dir}/testdata/f858dac.txt`).text(), types)).toEqual([
+    `f858dac line 123: release-please cannot parse this message ("unexpected token '(' at 123:22, valid tokens [)]"), so the commit and its own "feat" entry would be dropped from the changelog; reword the line`,
+  ]);
+});
+
+test("an unparsable message with a hidden subject type is dropped from the release", () => {
+  expect(problems("x", "chore: tidy\n\nstrings.Contains(pair()) has one argument.\n", types)).toEqual([
+    `x line 3: release-please cannot parse this message ("unexpected token '(' at 3:22, valid tokens [)]"), so the commit would be dropped from the release; reword the line`,
+  ]);
+});
+
+const cli = (file: string) =>
+  Bun.spawnSync(["bun", "check.ts", "--message-file", file], { cwd: import.meta.dir, stdout: "pipe", stderr: "pipe" });
+
+test("--message-file fails on a message release-please misreads, naming the file", () => {
+  const run = cli("testdata/f858dac.txt");
+  expect(run.exitCode).toBe(1);
+  expect(run.stderr.toString()).toStartWith("testdata/f858dac.txt line 123: release-please cannot parse this message");
+});
+
+test("--message-file passes a clean message", async () => {
+  const file = `${tmpdir()}/commits-check-clean.txt`;
+  await Bun.write(file, "feat: add a rule\n\nSome prose.\n\nRefs #54\n");
+  expect(cli(file).exitCode).toBe(0);
 });

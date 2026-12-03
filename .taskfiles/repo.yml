@@ -22,6 +22,17 @@ tasks:
       - bun install --frozen-lockfile
       - bun check.ts "${BASE}"
 
+  commits:check-message:
+    desc: 'Run the commits:check rules on one message in FILE, such as a squash subject and body before gh pr merge'
+    dir: '{{.USER_WORKING_DIR}}'   # FILE is relative to where task runs
+    requires:
+      vars: [FILE]
+    env:
+      FILE: '{{.FILE}}'
+    cmds:
+      - bun install --cwd '{{.ROOT_DIR}}/scripts/commits' --frozen-lockfile
+      - bun '{{.ROOT_DIR}}/scripts/commits/check.ts' --message-file "${FILE}"
+
   commits:test:
     desc: Test the commit body check against release-please's parser
     dir: scripts/commits
