@@ -61,8 +61,8 @@ type (
 // as none. A config file that cannot be read or parsed is a plain error; a value
 // that does not decode is a usageError. When a file was read, its message names the
 // file and the TRICORDER_* environment, either of which the value came from;
-// otherwise it names the environment alone, the only source left: flags are
-// type-checked before this and the defaults decode.
+// otherwise it names the environment alone, the only source left: each bound flag
+// has its field's type and the defaults decode.
 func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	var cfg T
 	v := newViper()

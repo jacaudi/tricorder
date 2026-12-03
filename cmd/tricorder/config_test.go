@@ -243,7 +243,7 @@ func TestDrainEnvNeedsAUnitExceptZero(t *testing.T) {
 }
 
 // With no file, the environment is the only place a value that does not decode can
-// come from: flags are type-checked earlier and the defaults decode.
+// come from: each bound flag has its field's type and the defaults decode.
 func TestConfigDecodeFailureFromEnvWithoutFileNamesEnv(t *testing.T) {
 	isolateConfig(t)
 	t.Setenv("TRICORDER_MCP_DRAIN", "banana")
