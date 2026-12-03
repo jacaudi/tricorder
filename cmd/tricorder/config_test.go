@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,6 +104,33 @@ func moduleFlags(t *testing.T, args ...string) *pflag.FlagSet {
 		t.Fatal(err)
 	}
 	return cmd.Flags()
+}
+
+// TestModuleHelpNamesUnboundFlags: module's help names every flag loadConfig does not
+// bind, the ones with no TRICORDER_MODULE_<FLAG> and no module.<flag>.
+func TestModuleHelpNamesUnboundFlags(t *testing.T) {
+	isolateConfig(t)
+	unset, err := loadConfig[moduleSection](moduleFlags(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var unbound []string
+	newModuleCmd().Flags().VisitAll(func(f *pflag.Flag) {
+		value := "x"
+		if f.Value.Type() == "bool" {
+			value = "true"
+		}
+		got, err := loadConfig[moduleSection](moduleFlags(t, "--"+f.Name+"="+value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reflect.DeepEqual(got, unset) {
+			unbound = append(unbound, "--"+f.Name)
+		}
+	})
+	if want := "Each flag but " + strings.Join(unbound, ", ") + " also reads"; !strings.Contains(newModuleCmd().Long, want) {
+		t.Errorf("module's help does not say %q", want)
+	}
 }
 
 // TestConfigEnvOnlyNestedKey is go-standards §10.3's guard: a nested key set only in

@@ -26,9 +26,9 @@ across packages. It takes no arguments; run it inside the module.
 A finding is suppressed with a //tricorder:ignore <rule> // <why> directive,
 trailing the reported line or alone on the line above it. The reason is required.
 
-Each flag also reads TRICORDER_MODULE_<FLAG> and module.<flag> in a config.yaml,
-config.yml, config.json or config.toml in the working directory; a flag wins over
-the variable, and the variable over the file.
+Each flag but --json also reads TRICORDER_MODULE_<FLAG> and module.<flag> in a
+config.yaml, config.yml, config.json or config.toml in the working directory; a
+flag wins over the variable, and the variable over the file.
 
 Exit status: 0 no findings, 1 findings, a failure to load the module or an
 unreadable or unparsable config file, 2 a usage error.
