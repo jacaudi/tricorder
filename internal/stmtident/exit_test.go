@@ -165,30 +165,3 @@ func TestHeldChainedGotos(t *testing.T) {
 		t.Fatal("Held over 30 chained gotos took more than 2s; each label must be scanned once")
 	}
 }
-
-func TestInLoop(t *testing.T) {
-	tests := []struct {
-		body string
-		want bool
-	}{
-		{"g()", false},
-		{"for { g() }", true},
-		{"for range x { if x > 0 { g() } }", true},
-		{"for { func() { g() }() }", false},
-	}
-	for _, tt := range tests {
-		file, body, _ := parseBody(t, tt.body)
-		var call ast.Node
-		ast.Inspect(body, func(n ast.Node) bool {
-			if c, ok := n.(*ast.CallExpr); ok && call == nil {
-				if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "g" {
-					call = c
-				}
-			}
-			return call == nil
-		})
-		if got := InLoop(file, call); got != tt.want {
-			t.Errorf("InLoop(%q) = %v, want %v", tt.body, got, tt.want)
-		}
-	}
-}

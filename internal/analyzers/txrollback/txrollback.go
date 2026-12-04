@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/ast/astutil"
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
@@ -36,13 +37,39 @@ test-stopping call or a break / continue that leaves the checked statements,
 or at the end of its statement list. Released by a statement that calls
 tx.Commit or tx.Rollback (also through an embedded field: sqlx's
 tx.Tx.Commit), a deferred one (defer tx.Rollback(), defer tx.Rollback(ctx),
-or a deferred closure that calls it), or an if/else chain ending in else,
+or a deferred closure that calls it; a deferred closure before an = Begin
+covers the exits after it, a direct defer there binds a nil tx), or an
+if/else chain ending in else,
 switch with default or select, labeled or not, that releases in every
 branch, as lockdefer counts an unlock: one in a bare block { … } counts, and
 a goto is not an exit when it jumps back to a label after Begin (a goto
 loop) or ahead to a label from which tx is released; the if err !=
 nil (or nil != err), or test stop given err (require.NoError(t, err)), right
-after Begin is skipped. go tx.Commit() and go tx.Rollback() do not release:
+after Begin is skipped. In a loop a deferred Rollback or Commit runs at
+function return, not at the end of the iteration, so the transaction keeps
+its connection: it ends tx only as a statement of Begin's list after which
+every path leaves every loop around Begin in its function, as lockdefer
+counts a deferred unlock: a return, a call that never returns (panic,
+runtime.Goexit, a test stop that always stops such as t.Fatal or
+require.FailNow, or a process exit, os.Exit, syscall.Exit or log.Fatal*,
+after which no iteration runs), a break of the outermost loop or of a
+statement around it, or an if/else chain ending in else, switch with default or select that leaves in every branch (a
+clause ending in fallthrough leaves when the next one does) and that no
+break leaves. Otherwise it covers only an exit after it that leaves every
+loop when taken: a return, panic, runtime.Goexit or test stop (a
+require.NoError that stops runs the deferred Rollback), or a break of the
+outermost loop or of a statement around it (one in every branch of an
+if/else chain, switch or select, in a bare block or labeled covers none: a
+known false report, as is a block after it that ends in a switch, an
+if/else or a panic rather than a plain return, reported by the end of its
+block). A continue, a break of an inner loop or of that switch or select, a
+require assertion such as require.NoError last (it returns when it holds),
+a fallthrough or the end of the iteration after it leaves tx open. In a
+function that contains a goto, the loop rule and a deferred closure before
+an assigned Begin are not applied; such a function is judged as a single
+straight list as before (issue #85 moves path questions to
+golang.org/x/tools/go/cfg); a goto in a nested function literal belongs to
+that literal. go tx.Commit() and go tx.Rollback() do not release:
 the call can run after the function returns, and so after its caller
 expects the work committed. Not checked: a tx used other than as tx.<method>
 (returned, stored, passed to a call, also as an embedded field such as
@@ -206,17 +233,60 @@ func (t tx) check(pass *analysis.Pass, file *ast.File, rest []ast.Stmt) {
 	}
 	name := t.v.Name()
 	advice := fmt.Sprintf("defer a Rollback right after %s that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer %s.Rollback(%s) //nolint:errcheck // a no-op once Commit has run", t.begin, name, t.ctx)
-	if stmtident.InLoop(file, t.call) {
+	loop := stmtident.Loop(file, t.call)
+	if loop != nil {
 		advice = "move the transaction into a function that defers a Rollback that handles its error (a defer in the loop would run only when the function returns)"
 	}
-	ends := func(s ast.Stmt) bool { return t.ends(info, s) }
-	owned := func(n ast.Node, stack []ast.Node) bool { return !t.endedBefore(info, n, stack) }
+	// A function with a goto is judged as one straight list, as before the
+	// loop rule: no loop rule and no walk outside the checked statement
+	// (issue #85 moves path questions to go/cfg).
+	plain := ownGoto(file, t.call)
+	if plain {
+		loop = nil
+	}
+	leaving := stmtident.LeavingDefer(info, file, loop, rest, func(s ast.Stmt) bool { return t.defers(info, s) })
+	ends := func(s ast.Stmt) bool {
+		return t.ends(info, s) || t.defers(info, s) && (loop == nil || s == leaving)
+	}
+	owned := t.owned(info, file, loop, plain)
 	switch exit, kind, held := stmtident.Held(info, rest, ends, owned); {
 	case exit != nil:
 		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10)", name, t.begin, kind, pass.Fset.Position(exit.Pos()).Line, advice)
-	case held:
+	case held && !endsInReturn(rest):
 		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back by the end of its block; %s (go-standards §10)", name, t.begin, advice)
 	}
+}
+
+// endsInReturn reports whether list ends in a return: its end is not
+// reached, and Held has judged the return as an exit.
+func endsInReturn(list []ast.Stmt) bool {
+	if len(list) == 0 {
+		return false
+	}
+	_, ok := list[len(list)-1].(*ast.ReturnStmt)
+	return ok
+}
+
+// ownGoto reports whether the function around n, the innermost declaration
+// or literal, has a goto of its own: one in a function literal nested in it
+// belongs to that literal.
+func ownGoto(file *ast.File, n ast.Node) bool {
+	path, _ := astutil.PathEnclosingInterval(file, n.Pos(), n.End())
+	i := slices.IndexFunc(path, func(p ast.Node) bool {
+		_, decl := p.(*ast.FuncDecl)
+		_, lit := p.(*ast.FuncLit)
+		return decl || lit
+	})
+	found := false
+	ast.Inspect(path[i], func(m ast.Node) bool {
+		if _, lit := m.(*ast.FuncLit); lit && m != path[i] {
+			return false
+		}
+		b, ok := m.(*ast.BranchStmt)
+		found = found || ok && b.Tok == token.GOTO
+		return !found
+	})
+	return found
 }
 
 // errCheck reports whether stmt checks Begin's error, where tx is not open:
@@ -318,8 +388,8 @@ func (t tx) escapes(info *types.Info, rest []ast.Stmt) bool {
 }
 
 // ends reports whether stmt ends tx when it runs: it calls tx.Commit or
-// tx.Rollback (an if or switch in its header), or defers one. A go statement
-// does not: its call may run after the function returns.
+// tx.Rollback (an if or switch in its header). A go statement does not: its
+// call may run after the function returns.
 func (t tx) ends(info *types.Info, stmt ast.Stmt) bool {
 	switch s := stmt.(type) {
 	case *ast.ExprStmt, *ast.AssignStmt, *ast.ReturnStmt, *ast.DeclStmt:
@@ -328,23 +398,58 @@ func (t tx) ends(info *types.Info, stmt ast.Stmt) bool {
 		return t.calls(info, s.Init) || t.calls(info, s.Cond)
 	case *ast.SwitchStmt:
 		return t.calls(info, s.Init) || t.calls(info, s.Tag)
-	case *ast.DeferStmt:
-		lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit)
-		return t.release(info, s.Call) || ok && t.calls(info, lit.Body)
 	}
 	return false
 }
 
-// endedBefore reports whether tx is ended at the exit n: n or a statement
-// enclosing it ends tx, or an earlier statement does in a list holding n.
-func (t tx) endedBefore(info *types.Info, n ast.Node, stack []ast.Node) bool {
+// defers reports whether stmt defers tx.Commit or tx.Rollback after Begin,
+// or a function literal that calls one. A direct one before an = Begin binds
+// tx's value at the defer, nil (Go spec, "Defer statements").
+func (t tx) defers(info *types.Info, stmt ast.Stmt) bool {
+	s, ok := stmt.(*ast.DeferStmt)
+	if !ok {
+		return false
+	}
+	lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit)
+	return s.Pos() > t.call.Pos() && t.release(info, s.Call) || ok && t.calls(info, lit.Body)
+}
+
+// owned returns Held's owned predicate: whether tx is still open at an exit
+// (endedBefore). In plain, a function with a goto, an end counts only in the
+// exit and in the checked statement's nodes around it, deferred or not.
+func (t tx) owned(info *types.Info, file *ast.File, loop ast.Stmt, plain bool) func(ast.Node, []ast.Node) bool {
+	if plain {
+		return func(n ast.Node, stack []ast.Node) bool {
+			return !endedIn(n, stack, func(s ast.Stmt) bool { return t.ends(info, s) || t.defers(info, s) })
+		}
+	}
+	return func(n ast.Node, _ []ast.Node) bool { return !t.endedBefore(info, file, loop, n) }
+}
+
+// endedBefore reports whether tx is ended at the exit n in a function with
+// no goto: n or a statement enclosing it ends tx, or an earlier statement
+// does in a list holding n, in its function (a deferred closure before an =
+// Begin runs at n too). A deferred end runs at function return: for a Begin
+// in loop, the outermost loop around it, it covers n only when n leaves loop
+// (stmtident.ExitLeavesLoop), even where it is no release.
+func (t tx) endedBefore(info *types.Info, file *ast.File, loop ast.Stmt, n ast.Node) bool {
+	covers := loop == nil || stmtident.ExitLeavesLoop(info, file, loop, n)
+	path, _ := astutil.PathEnclosingInterval(file, n.Pos(), n.End())
+	stack := slices.Clone(path[slices.Index(path, n)+1:])
+	slices.Reverse(stack)
+	return endedIn(n, stack, func(s ast.Stmt) bool { return t.ends(info, s) || covers && t.defers(info, s) })
+}
+
+// endedIn reports whether ended holds for n, a statement of stack enclosing
+// it, or an earlier statement in a list of stack holding n.
+func endedIn(n ast.Node, stack []ast.Node, ended func(ast.Stmt) bool) bool {
 	for _, a := range append(slices.Clip(stack), n) {
-		if s, ok := a.(ast.Stmt); ok && t.ends(info, s) {
+		if s, ok := a.(ast.Stmt); ok && ended(s) {
 			return true
 		}
 	}
 	for before := range stmtident.Earlier(n, stack) {
-		if slices.ContainsFunc(before, func(s ast.Stmt) bool { return t.ends(info, s) }) {
+		if slices.ContainsFunc(before, ended) {
 			return true
 		}
 	}

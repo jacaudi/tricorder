@@ -198,3 +198,19 @@ func RollbackInGoroutine(db *sql.DB) error {
 	go tx.Rollback()
 	return nil
 }
+
+// A direct defer evaluates its receiver at the defer statement (Go spec,
+// "Defer statements"): tx is nil there, so it rolls back nothing.
+func DirectDeferBeforeAssignedBegin(db *sql.DB, bad bool) error {
+	var tx *sql.Tx
+	defer tx.Rollback() //nolint:errcheck // x
+	var err error
+	tx, err = db.Begin() // want `^tx from Begin is neither committed nor rolled back at the return on line 213;`
+	if err != nil {
+		return err
+	}
+	if bad {
+		return errBad
+	}
+	return tx.Commit()
+}

@@ -272,3 +272,67 @@ func AssignedThroughPointer(db *sql.DB) error {
 	}
 	return (*p).Commit()
 }
+
+func DeferBeforeAssignedBegin(db *sql.DB, bad bool) error {
+	var tx *sql.Tx
+	defer func() { _ = tx.Rollback() }()
+	var err error
+	tx, err = db.Begin()
+	if err != nil {
+		return err
+	}
+	if bad {
+		return errBad
+	}
+	return tx.Commit()
+}
+
+func DeferBeforeAssignedBeginReturnNil(db *sql.DB, bad bool) error {
+	var tx *sql.Tx
+	defer func() { _ = tx.Rollback() }()
+	var err error
+	tx, err = db.Begin()
+	if err != nil {
+		return err
+	}
+	if bad {
+		return errBad
+	}
+	_, _ = tx.Exec("x")
+	return nil
+}
+
+// The closure before Begin rolls tx back at return, but a function with a
+// goto is judged as on main: it does not count (a false report; issue #85).
+func ClosureBeforeBeginLabeledReturn(db *sql.DB, bad bool) (err error) {
+	var tx *sql.Tx
+	defer func() { _ = tx.Rollback() }()
+	tx, err = db.Begin() // want `at the goto on line 315;`
+	if err != nil {
+		return err
+	}
+	if bad {
+		goto done
+	}
+	_, _ = tx.Exec("x")
+done:
+	return nil
+}
+
+// A direct Rollback before an = Begin runs on a nil tx and panics there
+// (database/sql's (*Tx).rollback reads tx.done on the nil receiver, sql.go
+// lines 2331-2332; sqlx, bun and pgx wrap the same or are interfaces), so
+// Begin is never reached: the check does not report it.
+func DirectRollbackBeforeAssignedBegin(db *sql.DB, bad bool) error {
+	var tx *sql.Tx
+	var err error
+	_ = tx.Rollback()
+	tx, err = db.Begin()
+	if err != nil {
+		return err
+	}
+	if bad {
+		return errBad
+	}
+	return tx.Commit()
+}
