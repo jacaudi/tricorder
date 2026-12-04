@@ -375,11 +375,9 @@ func TestAddrInUseFailsFast(t *testing.T) {
 }
 
 // TestStdioStopsOnSignal covers SIGINT or SIGTERM over stdio: the client still
-// holds the pipe, and the server must stop anyway. It has no goleak check, unlike
-// TestStdioSession: the SDK's reader goroutine blocks on the pipe the client still
-// holds and outlives the server after a signal (confirmed, go-sdk v1.8.0), so
-// VerifyNone would fail here for a goroutine this repository does not own.
+// holds the pipe, and the server must stop anyway.
 func TestStdioStopsOnSignal(t *testing.T) {
+	defer goleak.VerifyNone(t)
 	isolateConfig(t)
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
