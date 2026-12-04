@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.8.2](https://github.com/jacaudi/tricorder/compare/v0.8.1...v0.8.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** raise golang.org/x/text to v0.41.0 for GO-2026-5970 and GO-2026-6629 ([#77](https://github.com/jacaudi/tricorder/issues/77)) ([cb2aa2c](https://github.com/jacaudi/tricorder/commit/cb2aa2c7329253781ad535d4ae1e8ea64318142f))
+* **mcp:** stop holding a stdio client's EOF for a call it cancelled ([#80](https://github.com/jacaudi/tricorder/issues/80)) ([7794498](https://github.com/jacaudi/tricorder/commit/77944986a2394d257dff436e274076d4210eb37f))
+
+
+### Dependencies
+
+* upgrading actions/setup-node from v7.1.0 to v7.2.0 ([#48](https://github.com/jacaudi/tricorder/issues/48)) ([77d53b3](https://github.com/jacaudi/tricorder/commit/77d53b386695e6e5848ebab95f16a72cf1b876cd))
+* upgrading docker/dockerfile from 1.7 to 1.29 ([#47](https://github.com/jacaudi/tricorder/issues/47)) ([e5b6813](https://github.com/jacaudi/tricorder/commit/e5b681385b17d14f8e10bb49cbfc854dc8ef18e2))
+* upgrading github.com/modelcontextprotocol/go-sdk from v1.8.0 to v1.9.0 ([#49](https://github.com/jacaudi/tricorder/issues/49)) ([cd7fefd](https://github.com/jacaudi/tricorder/commit/cd7fefd2dbfbfc1fefd763104601bf892ee35e4d))
+
 ## [0.8.1](https://github.com/jacaudi/tricorder/compare/v0.8.0...v0.8.1) (2026-12-03)
 
 
