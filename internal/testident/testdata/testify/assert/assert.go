@@ -136,3 +136,9 @@ func True(t TestingT, value bool, msgAndArgs ...any) bool { return false }
 
 // True marks the test failed when value is false.
 func (a *Assertions) True(value bool, msgAndArgs ...any) bool { return false }
+
+// False marks the test failed when value is true.
+func False(t TestingT, value bool, msgAndArgs ...any) bool { return false }
+
+// False marks the test failed when value is true.
+func (a *Assertions) False(value bool, msgAndArgs ...any) bool { return false }

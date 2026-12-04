@@ -25,15 +25,19 @@ var Analyzer = &analysis.Analyzer{
 
 matryer/is's True, and testify's assert.True and require.True (function or
 *Assertions method), given an == comparison, a != comparison of two
-non-constant operands, strings.Contains, strings.HasPrefix or
-slices.Contains (negated or not), or an && condition: the failure prints
-only the source text or "Should be true", never the value. The advice
+non-constant operands, strings.Contains, strings.HasPrefix,
+strings.HasSuffix or slices.Contains (negated or not), or an && condition:
+the failure prints only the source text or "Should be true" ("Should be
+false"), never the value. testify's assert.False and require.False are
+checked as True of the negated argument: False(a == b) as True(a != b),
+False(a != b) as True(a == b), False(strings.Contains(…)) as
+True(!strings.Contains(…)); a False of an && or || is allowed. The advice
 names the assertion that prints it: Equal, NotEqual, Contains or
 NotContains, an if that calls t.Fatalf for matryer/is (is.New stops at the
-first failure, and t.Fatalf keeps that), testify's True with
-a message for HasPrefix, and one assertion per condition for && (for
-testify's assert, which does not stop, a require per condition or the
-later ones nested in if assert.True(t, first) { … }, since a later
+first failure, and t.Fatalf keeps that), testify's True or False with a
+message for HasPrefix and HasSuffix, and one assertion per condition for
+&& (for testify's assert, which does not stop, a require per condition or
+the later ones nested in if assert.True(t, first) { … }, since a later
 condition may rely on an earlier one: err != nil && err.Error() …; for
 matryer/is, safe with is.New, which stops, not is.NewRelaxed). Equal,
 NotEqual and Contains compare with reflect.DeepEqual, which is == only for
@@ -51,9 +55,10 @@ unexported and of another package) the advice is Equal or Contains with
 the constant converted, without the whole call. Allowed:
 a named bool, a call with no compared value, a != against a constant or
 nil (its failure shows the value), other comparisons, ||, and a testify
-True given a message. Also reports matryer/is's True whose argument's
-source text has a %: matryer/is uses that text as a format string and
-prints it garbled (matryer/is#63, open). Checks _test.go files only.
+True or False given a message. Also reports matryer/is's True whose
+argument's source text has a %: matryer/is uses that text as a format
+string and prints it garbled (matryer/is#63, open). Checks _test.go files
+only.
 
 (Go code review: useful test failures)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-boolassert",
@@ -75,11 +80,11 @@ func run(pass *analysis.Pass) (any, error) {
 // check reports call when it is a bool assertion that hides its value, or
 // a matryer/is True whose argument has a %.
 func check(pass *analysis.Pass, file *ast.File, call *ast.CallExpr) {
-	arg, is, ok := trueArg(pass.TypesInfo, call)
+	arg, is, ok := boolArg(pass.TypesInfo, call)
 	if !ok {
 		return
 	}
-	sel, _ := ast.Unparen(call.Fun).(*ast.SelectorExpr) // trueArg resolved a selector
+	sel, _ := ast.Unparen(call.Fun).(*ast.SelectorExpr) // boolArg resolved a selector
 	name := exprident.Callee(call.Fun)
 	a := assertion{x: exprident.Print(sel.X), is: is, pkg: pass.Pkg, imports: map[string]string{}}
 	for _, spec := range file.Imports {
@@ -87,7 +92,8 @@ func check(pass *analysis.Pass, file *ast.File, call *ast.CallExpr) {
 			a.imports[pn.Imported().Path()] = pn.Name() // the alias, if any
 		}
 	}
-	fn, _ := typeutil.Callee(pass.TypesInfo, call).(*types.Func) // trueArg resolved it
+	fn, _ := typeutil.Callee(pass.TypesInfo, call).(*types.Func) // boolArg resolved it
+	a.fn = fn.Name()
 	if !is && fn.Signature().Recv() == nil {
 		a.t = exprident.Print(call.Args[0]) // a testify function's TestingT
 	}
@@ -104,13 +110,14 @@ func check(pass *analysis.Pass, file *ast.File, call *ast.CallExpr) {
 	}
 }
 
-// trueArg returns the argument of call when call is matryer/is's
-// (*I).True, or testify's assert or require True, function or method,
-// given no message (which may print the value); is reports matryer/is.
-func trueArg(info *types.Info, call *ast.CallExpr) (arg ast.Expr, is, ok bool) {
+// boolArg returns the argument of call when call is matryer/is's
+// (*I).True, or testify's assert or require True or False, function or
+// method, given no message (which may print the value); is reports
+// matryer/is, which has no False.
+func boolArg(info *types.Info, call *ast.CallExpr) (arg ast.Expr, is, ok bool) {
 	_, isSel := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 	fn, isFunc := typeutil.Callee(info, call).(*types.Func)
-	if !isSel || !isFunc || fn.Name() != "True" || fn.Pkg() == nil || len(call.Args) == 0 {
+	if !isSel || !isFunc || fn.Name() != "True" && fn.Name() != "False" || fn.Pkg() == nil || len(call.Args) == 0 {
 		return nil, false, false
 	}
 	method := fn.Signature().Recv() != nil
@@ -127,9 +134,10 @@ func trueArg(info *types.Info, call *ast.CallExpr) (arg ast.Expr, is, ok bool) {
 	return nil, false, false
 }
 
-// assertion is the True call being checked, as its advice names it.
+// assertion is the True or False call being checked, as its advice names it.
 type assertion struct {
 	x       string // its package or receiver: assert, a, c
+	fn      string // True or False
 	t       string // a testify function's TestingT argument, or ""
 	is      bool   // matryer/is, which has no Contains or NotEqual
 	stops   bool   // testify's require, which stops at the first failure
@@ -146,40 +154,48 @@ func (a assertion) call(method string, args ...string) string {
 	return a.x + "." + method + "(" + strings.Join(args, ", ") + ")"
 }
 
-// hidden returns what arg, a True assertion's argument, is when its failure
-// hides a value, and the advice naming the assertion that prints it. Equal,
-// NotEqual and Contains are advised only for basic operands.
+// hidden returns what arg, a True or False assertion's argument, is when its
+// failure hides a value, and the advice naming the assertion that prints it.
+// False(x) is checked as True(!x). Equal, NotEqual and Contains are advised
+// only for basic operands.
 func hidden(info *types.Info, arg ast.Expr, a assertion) (what, advice string) {
+	negated := a.fn == "False"
 	e := ast.Unparen(arg)
 	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.NOT {
 		if call, ok := ast.Unparen(u.X).(*ast.CallExpr); ok {
-			return callForm(info, call, a, true)
+			return callForm(info, call, a, !negated)
 		}
 		return "", "" // a negated comparison
 	}
 	switch e := e.(type) {
 	case *ast.BinaryExpr:
-		return comparison(info, e, a)
+		op := e.Op
+		if negated { // && and || negated have no one-assertion form: ILLEGAL
+			op = map[token.Token]token.Token{token.EQL: token.NEQ, token.NEQ: token.EQL}[op]
+		}
+		return comparison(info, e, op, a)
 	case *ast.CallExpr:
-		return callForm(info, e, a, false)
+		return callForm(info, e, a, negated)
 	}
 	return "", ""
 }
 
-// comparison is hidden for an && condition or an == or != comparison. An ==
+// comparison is hidden for an && condition or an == or != comparison, op
+// being e's operator as the assertion checks it (False negates it). An ==
 // with a constant operand is advised as the whole call, the constant
 // converted where its default type differs (typed).
-func comparison(info *types.Info, e *ast.BinaryExpr, a assertion) (what, advice string) {
+func comparison(info *types.Info, e *ast.BinaryExpr, op token.Token, a assertion) (what, advice string) {
+	what = map[token.Token]string{token.LAND: "an && condition", token.EQL: "an == comparison", token.NEQ: "a != comparison"}[e.Op]
 	switch {
-	case e.Op == token.LAND:
-		return "an && condition", a.split(e)
-	case e.Op == token.EQL && basic(info, e.X):
-		return "an == comparison", equal(info, e, a)
-	case e.Op != token.NEQ || constant(info, e.X) || constant(info, e.Y):
+	case op == token.LAND:
+		return what, a.split(e)
+	case op == token.EQL && basic(info, e.X):
+		return what, equal(info, e, a)
+	case op != token.NEQ || constant(info, e.X) || constant(info, e.Y):
 	case a.is:
-		return "a != comparison", "use an if that calls t.Fatalf with both values"
+		return what, "use an if that calls t.Fatalf with both values"
 	case basic(info, e.X):
-		return "a != comparison", "use " + a.x + ".NotEqual"
+		return what, "use " + a.x + ".NotEqual"
 	}
 	return "", ""
 }
@@ -237,8 +253,8 @@ func callForm(info *types.Info, call *ast.CallExpr, a assertion, negated bool) (
 	case fn == "", len(call.Args) != 2: // a multi-value call, strings.Contains(pair()), has no operands to name
 	case a.is:
 		return fn, "use an if that calls t.Fatalf with the values"
-	case fn == "strings.HasPrefix":
-		return fn, "pass " + a.x + ".True a message that prints the values"
+	case fn == "strings.HasPrefix", fn == "strings.HasSuffix":
+		return fn, "pass " + a.x + "." + a.fn + " a message that prints the values"
 	case !basic(info, call.Args[1]):
 	case constant(info, call.Args[1]):
 		if v, ok := a.typed(info, call.Args[1]); ok {
@@ -332,9 +348,10 @@ func constAsAny(info *types.Info, id *ast.Ident) (types.Type, bool) {
 }
 
 // valueCall returns the name of the function call invokes when that is
-// strings.Contains, strings.HasPrefix or slices.Contains, or "".
+// strings.Contains, strings.HasPrefix, strings.HasSuffix or slices.Contains,
+// or "".
 func valueCall(info *types.Info, call *ast.CallExpr) string {
-	if fn := objident.PkgFunc(info, call, "strings"); fn == "Contains" || fn == "HasPrefix" {
+	if fn := objident.PkgFunc(info, call, "strings"); fn == "Contains" || fn == "HasPrefix" || fn == "HasSuffix" {
 		return "strings." + fn
 	}
 	if objident.PkgFunc(info, call, "slices") == "Contains" {

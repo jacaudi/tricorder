@@ -19,6 +19,8 @@ func TestTestify(t *testing.T) {
 	assert.True(t, !strings.Contains(s, "y")) // want `^assert\.True on strings\.Contains prints no value when it fails; use assert\.NotContains`
 	assert.True(t, slices.Contains(xs, "y"))  // want `^assert\.True on slices\.Contains prints no value when it fails; use assert\.Contains`
 	assert.True(t, strings.HasPrefix(s, "y")) // want `^assert\.True on strings\.HasPrefix prints no value when it fails; pass assert\.True a message that prints the values`
+	assert.True(t, strings.HasSuffix(s, "y"))  // want `^assert\.True on strings\.HasSuffix prints no value when it fails; pass assert\.True a message that prints the values \(Go code review`
+	assert.True(t, !strings.HasSuffix(s, "y")) // want `^assert\.True on strings\.HasSuffix prints no value when it fails; pass assert\.True a message that prints the values \(Go code review`
 	assert.True(t, got == want && s == "")    // want `^assert\.True on an && condition prints no value when it fails; use one require assertion per condition, which stops at the first failure, or nest the later ones in if assert\.True\(t, got == want\) \{ … \}: assert does not stop, so a later condition that relies on an earlier one would run anyway \(Go code review: useful test failures\)$`
 	require.True(t, got == want && s == "")   // want `^require\.True on an && condition prints no value when it fails; use one assertion per condition \(Go code review: useful test failures\)$`
 
