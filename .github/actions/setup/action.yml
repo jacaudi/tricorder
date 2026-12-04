@@ -120,17 +120,23 @@ runs:
         VERSION: v1.10.0
       run: go install "golang.org/x/vuln/cmd/govulncheck@${VERSION}"
 
+    # Local modification: the exact asset name, verified against the SHA-256 from
+    # the release's checksums.sha256 before install (#40).
     - name: Install hadolint
       if: ${{ inputs.lint-tools == 'true' && steps.d.outputs.docker == 'true' }}
       shell: bash
       env:
         # renovate: datasource=github-releases depName=hadolint/hadolint
         VERSION: 2.15.1
+        # A VERSION bump must update this in the same commit, from that release's checksums.sha256.
+        SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
       run: |
         set -euo pipefail
-        sudo curl -sSfLo /usr/local/bin/hadolint \
-          "https://github.com/hadolint/hadolint/releases/download/v${VERSION}/hadolint-Linux-x86_64"
-        sudo chmod +x /usr/local/bin/hadolint
+        tmp=$(mktemp)
+        curl -sSfLo "${tmp}" \
+          "https://github.com/hadolint/hadolint/releases/download/v${VERSION}/hadolint-linux-x86_64"
+        echo "${SHA256}  ${tmp}" | sha256sum -c -
+        sudo install -m 0755 "${tmp}" /usr/local/bin/hadolint
         hadolint --version
 
     - name: Install cargo-audit
