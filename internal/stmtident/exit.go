@@ -8,10 +8,12 @@ import (
 	"slices"
 
 	"golang.org/x/tools/go/ast/astutil"
+	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/testident"
+	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
 // FirstExit returns the first exit in stmt (Exit), in source order, nested
@@ -246,47 +248,107 @@ func everyClause(body *ast.BlockStmt, done func([]ast.Stmt) bool) bool {
 	return hasDefault
 }
 
-// InLoop reports whether n's innermost enclosing loop, not crossing a
-// function literal, is in the same function: a defer there runs only when
-// the function returns, after every iteration.
+// InLoop reports whether n is in a loop, not crossing a function literal,
+// in the same function: a defer there runs only when the function returns,
+// after every iteration.
 func InLoop(file *ast.File, n ast.Node) bool { return Loop(file, n) != nil }
 
-// Loop returns n's innermost enclosing for or range statement in the same
+// Loop returns n's outermost enclosing for or range statement in the same
 // function, not crossing a function literal, or nil.
 func Loop(file *ast.File, n ast.Node) ast.Stmt {
+	var loop ast.Stmt
 	path, _ := astutil.PathEnclosingInterval(file, n.Pos(), n.End())
 	for _, n := range path {
 		switch n := n.(type) {
 		case *ast.ForStmt:
-			return n
+			loop = n
 		case *ast.RangeStmt:
-			return n
+			loop = n
 		case *ast.FuncLit, *ast.FuncDecl:
-			return nil
+			return loop
 		}
 	}
-	return nil
+	return loop
 }
 
 // LeavesLoop reports whether every path through tail, statements inside
-// loop, leaves loop before the iteration ends: tail's last statement is a
-// return, a panic, a break of loop or of a statement around it, or a goto
-// to a label outside it, and no jump in tail lands elsewhere in loop. A defer before tail then runs at function return
-// before loop can start another iteration.
+// loop, the outermost loop in its function (Loop), leaves loop before the
+// iteration ends: tail ends leaving (endsLeaving), and no jump in tail lands
+// elsewhere in loop. A defer before tail then runs at function return before
+// loop can start another iteration.
 func LeavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, tail []ast.Stmt) bool {
-	if len(tail) == 0 || !jumpsStayOrLeave(info, file, loop, tail) {
+	return jumpsStayOrLeave(info, file, loop, tail) && endsLeaving(info, file, loop, tail)
+}
+
+// endsLeaving reports whether list's last statement leaves loop: a return, a
+// call that never returns (panic, runtime.Goexit, a test stop that always
+// stops, ProcessExit), a break of loop or of a statement around it, a goto
+// past it, or an if/else chain, switch or select every branch of which ends
+// leaving it (EveryBranch). A switch or select with a break that refers to
+// it does not (Go spec, "Terminating statements"), and a clause ending in
+// fallthrough leaves when the next clause does.
+func endsLeaving(info *types.Info, file *ast.File, loop ast.Stmt, list []ast.Stmt) bool {
+	if len(list) == 0 {
 		return false
 	}
-	switch last := Unlabel(tail[len(tail)-1]).(type) {
+	switch last := Unlabel(list[len(list)-1]).(type) {
 	case *ast.ReturnStmt:
 		return true
 	case *ast.ExprStmt:
 		call, ok := ast.Unparen(last.X).(*ast.CallExpr)
-		return ok && objident.Builtin(info, call, "panic")
+		return ok && (objident.Builtin(info, call, "panic") || objident.PkgFunc(info, call, "runtime") == "Goexit" ||
+			testident.AlwaysStops(info, call) || ProcessExit(info, call))
 	case *ast.BranchStmt:
-		return leavesLoop(info, file, loop, last)
+		return last.Tok != token.FALLTHROUGH && leavesLoop(info, file, loop, last)
+	case *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt:
+		if brokenOutOf(info, file, last) {
+			return false
+		}
 	}
-	return false
+	return EveryBranch(list[len(list)-1], func(l []ast.Stmt) bool {
+		return endsFallthrough(l) || endsLeaving(info, file, loop, l)
+	})
+}
+
+// endsFallthrough reports whether list, a switch clause's statements, ends
+// in a fallthrough: the next clause decides.
+func endsFallthrough(list []ast.Stmt) bool {
+	if len(list) == 0 {
+		return false
+	}
+	b, ok := Unlabel(list[len(list)-1]).(*ast.BranchStmt)
+	return ok && b.Tok == token.FALLTHROUGH
+}
+
+// brokenOutOf reports whether a break in stmt, a switch or select, refers to
+// it: control then goes on after stmt.
+func brokenOutOf(info *types.Info, file *ast.File, stmt ast.Stmt) bool {
+	found := false
+	ast.Inspect(stmt, func(n ast.Node) bool {
+		b, ok := n.(*ast.BranchStmt)
+		found = found || ok && b.Tok == token.BREAK && jumpTarget(info, file, b) == ast.Node(stmt)
+		return !found
+	})
+	return found
+}
+
+// ProcessExit reports whether call ends the process: os.Exit, syscall.Exit,
+// log.Fatal* or (*log.Logger).Fatal*. No deferred call runs, so Exit does
+// not name it.
+func ProcessExit(info *types.Info, call *ast.CallExpr) bool {
+	if objident.PkgFunc(info, call, "os") == "Exit" || objident.PkgFunc(info, call, "syscall") == "Exit" || isFatal(objident.PkgFunc(info, call, "log")) {
+		return true
+	}
+	fn := typeutil.StaticCallee(info, call)
+	if fn == nil || !isFatal(fn.Name()) {
+		return false
+	}
+	recv := fn.Signature().Recv()
+	return recv != nil && typeident.IsOrPtr(recv.Type(), "log", "Logger")
+}
+
+func isFatal(name string) bool {
+	return name == "Fatal" || name == "Fatalf" || name == "Fatalln"
 }
 
 // jumpsStayOrLeave reports whether every break, continue and goto in tail
@@ -308,8 +370,9 @@ func jumpsStayOrLeave(info *types.Info, file *ast.File, loop ast.Stmt, tail []as
 }
 
 // leavesLoop reports whether b, a break or goto, jumps out of loop: a break
-// of loop or of a statement around it, or a goto to a label outside it. A
-// continue never does: it starts another iteration of some loop.
+// of loop or of a statement around it, or a goto to a label after it (one
+// before it, or loop's own, enters it again). A continue never does: it
+// starts another iteration of some loop.
 func leavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, b *ast.BranchStmt) bool {
 	t := jumpTarget(info, file, b)
 	within := func(n, outer ast.Node) bool { return outer.Pos() <= n.Pos() && n.End() <= outer.End() }
@@ -317,7 +380,7 @@ func leavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, b *ast.BranchSt
 	case t == nil, b.Tok == token.CONTINUE:
 		return false
 	case b.Tok == token.GOTO:
-		return !within(t, loop)
+		return t.Pos() >= loop.End()
 	}
 	return t == ast.Node(loop) || within(loop, t)
 }

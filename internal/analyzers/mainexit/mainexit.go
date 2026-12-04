@@ -13,7 +13,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/scope"
-	"github.com/jacaudi/tricorder/internal/typeident"
+	"github.com/jacaudi/tricorder/internal/stmtident"
 )
 
 // Analyzer reports a func main that exits in more than one place, and a
@@ -156,25 +156,11 @@ func isOSExit(info *types.Info, call *ast.CallExpr) bool {
 	return objident.PkgFunc(info, call, "os") == "Exit"
 }
 
-// isExit reports whether call ends the process: os.Exit, syscall.Exit,
-// log.Fatal*, (*log.Logger).Fatal* or cobra.CheckErr.
+// isExit reports whether call ends the process (stmtident.ProcessExit:
+// os.Exit, syscall.Exit, log.Fatal*, (*log.Logger).Fatal*) or is
+// cobra.CheckErr.
 func isExit(info *types.Info, call *ast.CallExpr) bool {
-	if isOSExit(info, call) || objident.PkgFunc(info, call, "syscall") == "Exit" {
-		return true
-	}
-	if objident.PkgFunc(info, call, cobraident.Path) == "CheckErr" || isFatal(objident.PkgFunc(info, call, "log")) {
-		return true
-	}
-	fn := typeutil.StaticCallee(info, call)
-	if fn == nil || !isFatal(fn.Name()) {
-		return false
-	}
-	recv := fn.Signature().Recv()
-	return recv != nil && typeident.IsOrPtr(recv.Type(), "log", "Logger")
-}
-
-func isFatal(name string) bool {
-	return name == "Fatal" || name == "Fatalf" || name == "Fatalln"
+	return stmtident.ProcessExit(info, call) || objident.PkgFunc(info, call, cobraident.Path) == "CheckErr"
 }
 
 // isExecute reports whether call is Execute, ExecuteC or ExecuteContext on a

@@ -1,5 +1,5 @@
 // Package require stubs the parts of testify's require that the testident,
-// oncefunc, errstrcmp, txrollback and boolassert testdata use. Every
+// oncefunc, errstrcmp, txrollback, boolassert and lockdefer testdata use. Every
 // function stops the test on failure.
 package require
 
@@ -8,6 +8,12 @@ type TestingT interface {
 	Errorf(format string, args ...any)
 	FailNow()
 }
+
+// Fail stops the test.
+func Fail(t TestingT, failureMessage string, msgAndArgs ...any) {}
+
+// FailNow stops the test.
+func FailNow(t TestingT, failure string, msgAndArgs ...any) {}
 
 // NoError stops the test when err is not nil.
 func NoError(t TestingT, err error, msgAndArgs ...any) {}

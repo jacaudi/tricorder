@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // t.Fatal and the other test-stopping calls, and runtime.Goexit, end the
@@ -18,7 +20,7 @@ var testprog struct {
 }
 
 func buildTestProg(t *testing.T) string {
-	testprog.Lock() // want `^testprog.Lock is still held at the t.Fatalf on line 25; call defer testprog.Unlock\(\) right after it`
+	testprog.Lock() // want `^testprog.Lock is still held at the t.Fatalf on line 27; call defer testprog.Unlock\(\) right after it`
 	if testprog.dir == "" {
 		dir, err := os.MkdirTemp("", "go-build")
 		if err != nil {
@@ -31,7 +33,7 @@ func buildTestProg(t *testing.T) string {
 }
 
 func (s *store) goexit(k string) {
-	s.mu.Lock() // want `^s.mu.Lock is still held at the runtime.Goexit on line 36;`
+	s.mu.Lock() // want `^s.mu.Lock is still held at the runtime.Goexit on line 38;`
 	if k == "" {
 		runtime.Goexit()
 	}
@@ -58,4 +60,79 @@ func (s *store) exitsProcess(k string) {
 		log.Fatal("fatal key")
 	}
 	s.mu.Unlock()
+}
+
+// In a loop, a test stop or runtime.Goexit after the deferred unlock leaves
+// the loop: Goexit runs the deferred calls (issue #15).
+
+func (s *store) fatalAfterDeferInLoop(t *testing.T, keys []string) {
+	for _, k := range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		t.Fatalf("key %s", k)
+	}
+}
+
+func (s *store) goexitAfterDeferInLoop(keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		runtime.Goexit()
+	}
+}
+
+// Only a call that always stops leaves: a require assertion returns when it
+// holds, and the next iteration locks again.
+
+func (s *store) requireNoErrorAfterDeferInLoop(t *testing.T, keys []string) {
+	for _, k := range keys {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the require.NoError on line 92; move the locked section`
+		defer s.mu.Unlock()
+		_, err := os.Stat(k)
+		require.NoError(t, err)
+	}
+}
+
+func (s *store) requireEqualAfterDeferInLoop(t *testing.T, keys []string) {
+	for _, k := range keys {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the require.Equal on line 100; move the locked section`
+		defer s.mu.Unlock()
+		require.Equal(t, 1, s.m[k])
+	}
+}
+
+func (s *store) requireFailNowAfterDeferInLoop(t *testing.T, keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		require.FailNow(t, "stop")
+	}
+}
+
+// A process exit leaves the loop: no later iteration runs.
+
+func (s *store) exitAfterDeferInLoop(keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		os.Exit(1)
+	}
+}
+
+func (s *store) fatalfAfterDeferInLoop(keys []string) {
+	for _, k := range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		log.Fatalf("key %s", k)
+	}
+}
+
+func (s *store) exitOneBranchAfterDeferInLoop(keys []string) {
+	for _, k := range keys {
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section`
+		defer s.mu.Unlock()
+		if k == "" {
+			os.Exit(1)
+		}
+	}
 }

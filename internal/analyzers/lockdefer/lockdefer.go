@@ -31,9 +31,17 @@ if/else chain ending in else, switch with default or select, labeled or
 not, that does either in every branch. In a loop a deferred unlock runs at
 function return, not at the end of the iteration, so the next Lock blocks:
 it is a release only as a statement of the Lock's list after which every
-path leaves the loop (a return, a panic, a break of the loop or of a
-statement around it, or a goto out of it); a continue or the end of the
-iteration after it, or one in every branch, holds the lock. The advice
+path leaves every loop around the Lock in its function: a return, a call
+that never returns (panic, runtime.Goexit, a test stop that always stops
+such as t.Fatal or require.FailNow, or a process exit, os.Exit,
+syscall.Exit or log.Fatal*, after which no iteration runs), a break of the
+outermost loop or of a statement around it, a goto to a label after it, or
+an if/else chain ending in else, switch with default or select that leaves
+in every branch (a clause ending in fallthrough leaves when the next one
+does) and that no break leaves. A continue, a break of an inner loop or of
+that switch or select, a require assertion such as require.NoError (it
+returns when it holds), a goto back into the loop, a fallthrough or the end
+of the iteration after it, or one in every branch, holds the lock. The advice
 there is a function or closure that defers the unlock. In a statement list holding the exit, the nearest earlier unlock or
 re-Lock decides: an unlock releases the lock, and a re-Lock checked on its
 own owns the exit. A re-Lock that restores a lock
@@ -122,7 +130,7 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 	}
 	// In a loop a deferred unlock runs at function return, not at the end of
 	// the iteration, so the next Lock blocks: it is a release only where every
-	// path after it leaves the loop.
+	// path after it leaves loop, the outermost loop around the Lock.
 	leaving := l.leavingDefer(info, file, loop, rest)
 	release := func(s ast.Stmt) bool {
 		return l.unlocks(info, s) || l.defers(info, s) && (loop == nil || s == leaving)
@@ -137,9 +145,9 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 	}
 }
 
-// leavingDefer returns, for a Lock in loop, the first statement of rest,
-// labels removed, that defers l's unlock, when every path after it leaves
-// loop (stmtident.LeavesLoop), or nil.
+// leavingDefer returns, for a Lock in loop, the outermost loop around it,
+// the first statement of rest, labels removed, that defers l's unlock, when
+// every path after it leaves loop (stmtident.LeavesLoop), or nil.
 func (l lock) leavingDefer(info *types.Info, file *ast.File, loop ast.Stmt, rest []ast.Stmt) ast.Stmt {
 	if loop == nil {
 		return nil

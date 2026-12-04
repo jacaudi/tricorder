@@ -138,6 +138,18 @@ func Stops(info *types.Info, call *ast.CallExpr) bool {
 	return fn.Pkg().Path() != RequirePath || fn.Name() != "New"
 }
 
+// AlwaysStops reports whether call stops the running test on every path:
+// a stopping testing method (Stops), or testify's require.Fail, FailNow and
+// their f forms, as function or method, or assert's FailNow or FailNowf. A
+// require assertion (NoError, Equal) returns when it holds.
+func AlwaysStops(info *types.Info, call *ast.CallExpr) bool {
+	if recv, name := Method(info, call); recv != "" {
+		return stopsName(name)
+	}
+	fn, ok := typeutil.Callee(info, call).(*types.Func)
+	return ok && testifyStops(fn) && strings.HasPrefix(fn.Name(), "Fail")
+}
+
 // StopsVia reports whether sel names a function or method that may stop the
 // test with runtime.Goexit: any method of package testing or testify's
 // require, reached through any value (an embedded testing.TB or *testing.T
