@@ -511,7 +511,10 @@ ruled by jacaudi; one line each, with the reason.
   (`internal/repo/pins_test.go`) at exactly their version. Drop each override `TestGoModPins` reports
   as redundant (golangci-lint now requires it at or above that version, or not at all), and re-measure
   the consumer effect of the overrides left as `docs/designs/2026-12-01-tricorder-restructure-design.md`
-  describes. Then re-run the modernize-overlap check (Phase 4, D150) and `task e2e`.
+  describes. Renovate leaves the capped modules alone (the `enabled: false` rule for the golangci-lint pins
+  in `.github/renovate.json`), so raise the direct requires it lists toward the new release's versions by
+  hand, add any module `TestRenovateSkipsCappedModules` names to that rule, and drop the entries
+  golangci-lint no longer requires. Then re-run the modernize-overlap check (Phase 4, D150) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Write the analyzer's
   `Doc` as a one-sentence title, a blank line and the detail (clauses, exemptions, known false
   positives, citations); add the rule's `RULES.md` row with its Source(s), Status and Phase
