@@ -463,3 +463,99 @@ func TestGoModPins(t *testing.T) {
 		t.Errorf("go.mod breaks the golangci-lint %s pins:\n%s", golangciVersion, strings.Join(problems, "\n"))
 	}
 }
+
+// TestRenovateSkipsCappedModules holds .github/renovate.json to TestGoModPins: every module
+// go.mod requires directly that golangci-lint's go.mod also requires is capped at
+// golangci-lint's version, so a Renovate update past that version fails that test (#72).
+// Renovate must leave each one alone; they move by hand with a golangci-lint bump. Indirect
+// requires are left out: Renovate's gomod manager does not update them by default
+// (https://docs.renovatebot.com/modules/manager/gomod/).
+func TestRenovateSkipsCappedModules(t *testing.T) {
+	const config = ".github/renovate.json"
+	disabled, err := renovateDisabled([]byte(readFile(t, config)))
+	if err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	theirs := parseGoMod(t, golangciGoMod, readFile(t, golangciGoMod))
+	capped := map[string]bool{}
+	for _, r := range theirs.Require {
+		capped[r.Mod.Path] = true
+	}
+	for _, r := range parseGoMod(t, "go.mod", readFile(t, "go.mod")).Require {
+		if !r.Indirect && capped[r.Mod.Path] && !disabled[r.Mod.Path] {
+			t.Errorf("%s: add %s to matchPackageNames of the enabled-false rule for the golangci-lint pins: go.mod requires it and TestGoModPins caps it at golangci-lint %s's version", config, r.Mod.Path, golangciVersion)
+		}
+	}
+}
+
+// renovateDisabled returns the package names Renovate never updates under config: those a
+// package rule with enabled false lists in matchPackageNames, unless another match* key or a
+// "!" entry narrows that rule, or a later rule listing the name sets enabled true (Renovate
+// applies package rules in order). Names compare as exact strings, so a glob or regex entry
+// disables nothing here.
+func renovateDisabled(config []byte) (map[string]bool, error) {
+	var renovate struct {
+		PackageRules []map[string]json.RawMessage `json:"packageRules"`
+	}
+	if err := json.Unmarshal(config, &renovate); err != nil {
+		return nil, err
+	}
+	disabled := map[string]bool{}
+	for _, rule := range renovate.PackageRules {
+		var names []string
+		if json.Unmarshal(rule["matchPackageNames"], &names) != nil {
+			continue
+		}
+		switch string(rule["enabled"]) {
+		case "true":
+			for _, name := range names {
+				delete(disabled, name)
+			}
+		case "false":
+			if renovateRuleNarrowed(rule, names) {
+				continue
+			}
+			for _, name := range names {
+				disabled[name] = true
+			}
+		}
+	}
+	return disabled, nil
+}
+
+// renovateRuleNarrowed reports whether a rule matches less than every update of the names it
+// lists: another match* key adds a condition, and a "!" entry excludes names.
+func renovateRuleNarrowed(rule map[string]json.RawMessage, names []string) bool {
+	for key := range rule {
+		if strings.HasPrefix(key, "match") && key != "matchPackageNames" {
+			return true
+		}
+	}
+	return slices.ContainsFunc(names, func(name string) bool { return strings.HasPrefix(name, "!") })
+}
+
+func TestRenovateDisabled(t *testing.T) {
+	tests := []struct {
+		name, config string
+		want         map[string]bool
+	}{
+		{"plain", `{"packageRules":[{"matchPackageNames":["a","b"],"enabled":false}]}`, map[string]bool{"a": true, "b": true}},
+		{"narrowed", `{"packageRules":[{"matchManagers":["bun"],"matchPackageNames":["a"],"enabled":false}]}`, map[string]bool{}},
+		{"negated_entry", `{"packageRules":[{"matchPackageNames":["a","!b"],"enabled":false}]}`, map[string]bool{}},
+		{"enabled_true", `{"packageRules":[{"matchPackageNames":["a"],"enabled":true}]}`, map[string]bool{}},
+		{"no_enabled", `{"packageRules":[{"matchPackageNames":["a"],"automerge":true}]}`, map[string]bool{}},
+		{"no_package_names", `{"packageRules":[{"matchDepNames":["a"],"enabled":false}]}`, map[string]bool{}},
+		{"re_enabled_later", `{"packageRules":[{"matchPackageNames":["a","b"],"enabled":false},{"matchUpdateTypes":["patch"],"matchPackageNames":["a"],"enabled":true}]}`, map[string]bool{"b": true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := renovateDisabled([]byte(tt.config))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("renovateDisabled = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
