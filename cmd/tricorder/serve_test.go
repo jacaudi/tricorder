@@ -117,7 +117,7 @@ const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"pro
 
 // TestStdioAnswersCallsReadBeforeEOF covers #40: a stdio client closes stdin and
 // then waits for the server to exit (MCP lifecycle, shutdown), so a call read
-// before the EOF must still be answered. go-sdk v1.8.0 cancels such a call when it
+// before the EOF must still be answered. go-sdk v1.9.0 cancels such a call when it
 // reads the EOF and drops its reply; the handler here answers once cancelled or
 // after hold, whichever comes first, so without a drain the reply is lost every run.
 func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
@@ -143,6 +143,70 @@ func TestStdioAnswersCallsReadBeforeEOF(t *testing.T) {
 	}
 	if got := out.String(); !strings.Contains(got, `"id":1,"result"`) || !strings.Contains(got, `"serverInfo"`) {
 		t.Errorf("stdout = %q, want the initialize result for id 1", got)
+	}
+}
+
+// #73: a call the client cancels must not hold its EOF. From protocol 2026-07-28
+// the SDK writes no reply to a cancelled call (go-sdk #1267); before it, it still
+// answers one, unless the EOF comes first. Either way serveStdio returns far inside
+// shutdownGrace.
+func TestStdioCancelledCallDoesNotHoldEOF(t *testing.T) {
+	tests := []struct {
+		name, setup, call string
+		dropped           bool
+	}{
+		{"2026-07-28", "", `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}`, true},
+		{"2025-06-18", initialize + "\n", `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer goleak.VerifyNone(t)
+			started := make(chan struct{})
+			srv := mcp.NewServer(&mcp.Implementation{Name: "cancel", Version: "v0"}, nil)
+			srv.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+				return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+					if method == "tools/list" {
+						close(started)
+						<-ctx.Done()
+					}
+					return next(ctx, method, req)
+				}
+			})
+			inR, inW := io.Pipe()
+			var out bytes.Buffer
+			served := make(chan error, 1)
+			go func() { served <- serveStdio(t.Context(), func() {}, srv, inR, &out) }()
+			if _, err := io.WriteString(inW, tt.setup+tt.call+"\n"); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-started:
+			case <-time.After(waitFor):
+				t.Fatal("the call never reached the handler")
+			}
+			// Sent once the handler runs, so the session's protocol version is set when the SDK reads it.
+			if _, err := io.WriteString(inW, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}`+"\n"); err != nil {
+				t.Fatal(err)
+			}
+			start := time.Now()
+			_ = inW.Close()
+			select {
+			case err := <-served:
+				if err != nil {
+					t.Errorf("serveStdio returned %v, want nil", err)
+				}
+			case <-time.After(shutdownGrace + waitFor):
+				t.Fatal("serveStdio did not return")
+			}
+			took := time.Since(start)
+			t.Logf("serveStdio returned %v after the EOF", took)
+			if took > 2*time.Second {
+				t.Errorf("serveStdio returned %v after the EOF, want far inside shutdownGrace (%v)", took, shutdownGrace)
+			}
+			if tt.dropped && strings.Contains(out.String(), `"id":2`) {
+				t.Errorf("stdout = %q, want no reply to the cancelled call", out.String())
+			}
+		})
 	}
 }
 
@@ -285,12 +349,13 @@ func TestStdioDrainGivesUpAfterGrace(t *testing.T) {
 
 func newTestDrain(t *testing.T, input string, grace time.Duration) *stdioDrain {
 	t.Helper()
-	return &stdioDrain{in: strings.NewReader(input), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int)}
+	return &stdioDrain{in: strings.NewReader(input), out: io.Discard, grace: grace, done: t.Context().Done(), pending: make(map[jsonrpc.ID]int), cancelled: make(map[jsonrpc.ID]bool)}
 }
 
 const (
 	drainPing   = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
 	drainAnswer = `{"jsonrpc":"2.0","id":1,"result":{}}`
+	drainCancel = `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}`
 	drainBatch  = `[` + drainPing + `,{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":2,"method":"ping"}]` + "\n"
 )
 
@@ -303,8 +368,8 @@ var drainCases = []struct {
 	{"answered", drainPing + "\n", drainAnswer + "\n", nil},
 	{"unanswered", drainPing + "\n", "", map[any]int{1.0: 1}},
 	{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil},
-	// go-sdk v1.8.0 never writes the reply to a batch holding a notification
-	// (mcp/transport.go:713-722, fixed in v1.9.0 by #1277): these rows test the counting only.
+	// go-sdk v1.9.0 writes a batch's replies as one line once every call in it is
+	// answered, a notification in it aside (#1277); batch-half-answered tests the counting only.
 	{"batch", drainBatch, `[` + drainAnswer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil},
 	{"batch-half-answered", drainBatch, drainAnswer + "\n", map[any]int{2.0: 1}},
 	{"server-request-same-id", drainPing + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[any]int{1.0: 1}},
@@ -314,6 +379,8 @@ var drainCases = []struct {
 	{"fractional-id", `{"jsonrpc":"2.0","id":1.5,"method":"ping"}` + "\n", drainAnswer + "\n", nil}, // the SDK answers id 1
 	{"id-key-case", `{"jsonrpc":"2.0","Id":1,"method":"ping"}` + "\n", "", nil},                     // the SDK sees a notification
 	{"empty-method", `{"jsonrpc":"2.0","id":1,"method":""}` + "\n", drainAnswer + "\n", nil},        // still a call to the SDK
+	{"cancelled", drainPing + "\n" + drainCancel + "\n", "", nil},                                   // no reply from protocol 2026-07-28
+	{"cancelled-then-answered", drainPing + "\n" + drainCancel + "\n", drainAnswer + "\n", nil},     // a reply before 2026-07-28
 }
 
 // The drain counts each call read until its response is written. It reads the

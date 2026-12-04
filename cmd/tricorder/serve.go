@@ -115,7 +115,7 @@ func (nopWriteCloser) Close() error { return nil }
 // stdioDrain sits between stdio and the SDK and holds the client's EOF until every
 // call it read has been answered, grace passes or done closes. A stdio client
 // closes stdin and then waits for the server to exit (MCP lifecycle, shutdown),
-// but go-sdk v1.8.0 cancels the calls in flight when it reads EOF and drops their
+// but go-sdk v1.9.0 cancels the calls in flight when it reads EOF and drops their
 // replies. A call is noted before the SDK sees its line, so no reply can outrun it.
 type stdioDrain struct {
 	in    io.Reader
@@ -124,9 +124,10 @@ type stdioDrain struct {
 	done  <-chan struct{}
 	tail  []byte // read, but its line not yet ended
 
-	mu      sync.Mutex
-	pending map[jsonrpc.ID]int // call id: calls read minus responses written
-	drained chan struct{}      // closed when pending empties while an EOF waits
+	mu        sync.Mutex
+	pending   map[jsonrpc.ID]int  // call id: calls read minus responses written
+	cancelled map[jsonrpc.ID]bool // calls the client cancelled while open, no longer counted
+	drained   chan struct{}       // closed when pending empties while an EOF waits
 }
 
 func (d *stdioDrain) Read(p []byte) (int, error) {
@@ -170,10 +171,9 @@ func (d *stdioDrain) Read(p []byte) (int, error) {
 	return 0, io.EOF
 }
 
-// Write relies on go-sdk v1.8.0 writing each message, or batch, as one line in one
-// call (ioConn.Write), and on every call read getting a reply: v1.9.0 (#1267) sends
-// none for a cancelled request on 2026-07-28 stdio sessions, so there a client that
-// cancels and then closes stdin waits the full grace. Recheck both on an SDK upgrade.
+// Write relies on go-sdk v1.9.0 writing each message, or batch, as one line in one
+// call (ioConn.Write), and on every call read getting a reply unless the client
+// cancelled it (see cancel). Recheck both on an SDK upgrade.
 func (d *stdioDrain) Write(p []byte) (int, error) {
 	n, err := d.out.Write(p)
 	d.mu.Lock()
@@ -200,19 +200,48 @@ func (d *stdioDrain) note(line []byte, delta int) {
 			continue // the SDK rejects it too
 		}
 		var id jsonrpc.ID // stays invalid for a notification, a client's response, or the server's own request
+		var cancel json.RawMessage
 		if req, ok := msg.(*jsonrpc.Request); ok && delta > 0 {
 			id = req.ID
+			if req.Method == "notifications/cancelled" {
+				cancel = req.Params
+			}
 		}
 		if resp, ok := msg.(*jsonrpc.Response); ok && delta < 0 {
+			if d.cancelled[resp.ID] { // answered all the same, as before protocol 2026-07-28
+				delete(d.cancelled, resp.ID)
+				continue
+			}
 			id = resp.ID
 		}
-		if !id.IsValid() {
-			continue
+		if id.IsValid() {
+			if d.pending[id] += delta; d.pending[id] == 0 {
+				delete(d.pending, id)
+			}
 		}
-		if d.pending[id] += delta; d.pending[id] == 0 {
-			delete(d.pending, id)
+		if cancel != nil {
+			d.cancel(cancel)
 		}
 	}
+}
+
+// cancel stops counting the open call a notifications/cancelled names: from
+// protocol 2026-07-28 the SDK writes no reply to it (ioConn.DropResponse). The
+// requestId decodes as the SDK's canceller decodes it, with UseNumber and
+// jsonrpc.MakeID; the key matches case-sensitively, as the SDK's decoder does.
+func (d *stdioDrain) cancel(params json.RawMessage) {
+	var p map[string]any
+	dec := json.NewDecoder(bytes.NewReader(params))
+	dec.UseNumber()
+	if dec.Decode(&p) != nil {
+		return
+	}
+	id, err := jsonrpc.MakeID(p["requestId"])
+	if err != nil || d.pending[id] <= 0 {
+		return
+	}
+	delete(d.pending, id)
+	d.cancelled[id] = true
 }
 
 // serveStdio serves one MCP session on in and out until the client closes its end
@@ -223,7 +252,7 @@ func (d *stdioDrain) note(line []byte, delta int) {
 func serveStdio(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, in io.Reader, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx) // ends a drain still waiting once the session is over
 	defer cancel()
-	d := &stdioDrain{in: in, out: out, grace: shutdownGrace, done: ctx.Done(), pending: make(map[jsonrpc.ID]int)}
+	d := &stdioDrain{in: in, out: out, grace: shutdownGrace, done: ctx.Done(), pending: make(map[jsonrpc.ID]int), cancelled: make(map[jsonrpc.ID]bool)}
 	ss, err := srv.Connect(ctx, &mcp.IOTransport{Reader: io.NopCloser(d), Writer: nopWriteCloser{d}}, nil)
 	if err != nil {
 		return fmt.Errorf("serve stdio: %w", err)
