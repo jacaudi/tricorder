@@ -1,9 +1,9 @@
 package a
 
 // A deferred unlock in a loop releases the lock when every path after it
-// leaves the loop: a return, a panic, a break of the loop or of a statement
-// around it, or a goto out of it. The defer runs at function return, before
-// any next Lock.
+// leaves every loop around the Lock in its function: a return, a call that
+// never returns, a break of the outermost loop or of a statement around it,
+// or a goto past it. The defer runs at function return, before any next Lock.
 
 func (s *store) findInLoop(keys []string) int {
 	for _, k := range keys {
@@ -112,5 +112,283 @@ func (s *store) deferEndsBody(keys []string) {
 	for range keys {
 		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section`
 		defer s.mu.Unlock()
+	}
+}
+
+// Issue #15: the defer runs at function return, so a path after it must leave
+// every loop around the Lock, not just the innermost.
+
+func (s *store) breakInnerAfterDefer(rows [][]string) {
+	for range rows {
+		for {
+			s.mu.Lock() // want `^s.mu.Lock is still held at the break on line 126; move the locked section`
+			defer s.mu.Unlock()
+			break // leaves the inner loop only
+		}
+	}
+}
+
+func (s *store) gotoInOuterAfterDefer(rows [][]string) {
+	for range rows {
+		for {
+			s.mu.Lock() // want `^s.mu.Lock is still held at the goto on line 136; move the locked section`
+			defer s.mu.Unlock()
+			goto next
+		}
+	next:
+	}
+}
+
+func (s *store) returnFromInnerAfterDefer(rows [][]string) int {
+	for _, row := range rows {
+		for _, k := range row {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return s.m[k]
+		}
+	}
+	return 0
+}
+
+// An if/else chain ending in else, or a switch with default, leaves the loop
+// when every branch does.
+
+func (s *store) ifElseAfterDefer(keys []string, c bool) int {
+	for _, k := range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if c {
+			return s.m[k]
+		} else {
+			return 0
+		}
+	}
+	return 0
+}
+
+func (s *store) switchAfterDefer(keys []string) int {
+	for _, k := range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		switch k {
+		case "":
+			return 0
+		default:
+			return s.m[k]
+		}
+	}
+	return 0
+}
+
+func (s *store) ifNoElseAfterDefer(keys []string) {
+	for _, k := range keys {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 188; move the locked section`
+		defer s.mu.Unlock()
+		if k == "" {
+			return
+		}
+	}
+}
+
+func (s *store) ifElseFallsThroughAfterDefer(keys []string) {
+	for _, k := range keys {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 198; move the locked section`
+		defer s.mu.Unlock()
+		if k == "" {
+			return
+		} else {
+			delete(s.m, k)
+		}
+	}
+}
+
+// A break of a trailing switch or select lands after it, still in the loop
+// (Go spec, "Terminating statements").
+
+func (s *store) breakTrailingSwitch(x int, c bool) {
+	for {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 217; move the locked section`
+		defer s.mu.Unlock()
+		switch x {
+		case 0:
+			if c {
+				break
+			}
+			return
+		default:
+			return
+		}
+	}
+}
+
+func (s *store) breakTrailingSelect(done <-chan struct{}, ch <-chan *int) {
+	for {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 230; move the locked section`
+		defer s.mu.Unlock()
+		select {
+		case <-done:
+			return
+		case v := <-ch:
+			if v == nil {
+				break
+			}
+			return
+		}
+	}
+}
+
+func (s *store) labeledBreakTrailingSwitch(x int, c bool) {
+	for {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 250; move the locked section`
+		defer s.mu.Unlock()
+	sw:
+		switch x {
+		case 0:
+			if c {
+				break sw
+			}
+			return
+		default:
+			return
+		}
+	}
+}
+
+func (s *store) breakNestedSwitch(x int, c bool) {
+	for {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 267; move the locked section`
+		defer s.mu.Unlock()
+		if c {
+			switch x {
+			case 0:
+				if x == 0 {
+					break
+				}
+				return
+			default:
+				return
+			}
+		} else {
+			return
+		}
+	}
+}
+
+func (s *store) breakTrailingTypeSwitch(v any, c bool) {
+	for {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 286; move the locked section`
+		defer s.mu.Unlock()
+		switch v.(type) {
+		case int:
+			if c {
+				break
+			}
+			return
+		default:
+			return
+		}
+	}
+}
+
+// A fallthrough never leaves on its own; a clause ending in it leaves when
+// the next clause does.
+
+func (s *store) fallthroughAfterDefer(x int) {
+	for {
+		switch x {
+		case 0:
+			s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section`
+			defer s.mu.Unlock()
+			fallthrough
+		case 1:
+		}
+	}
+}
+
+func (s *store) fallthroughToReturnNested(rows []int, x int) {
+	for range rows {
+		for {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			switch x {
+			case 0:
+				fallthrough
+			default:
+				return
+			}
+		}
+	}
+}
+
+func (s *store) fallthroughToReturn(x int) {
+	for {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		switch x {
+		case 0:
+			fallthrough
+		default:
+			return
+		}
+	}
+}
+
+// A goto to the outermost loop's own label, or to one before it, re-enters
+// the loop.
+
+func (s *store) gotoLoopLabelAfterDefer() {
+retry:
+	for {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the goto on line 344; move the locked section`
+		defer s.mu.Unlock()
+		goto retry
+	}
+}
+
+// The outermost loop may be a for statement, stops at a function literal,
+// and also judges the jumps before the tail's last statement.
+
+func (s *store) breakInnerOfFor(rows []string) {
+	for i := 0; i < 3; i++ {
+		for range rows {
+			s.mu.Lock() // want `^s.mu.Lock is still held at the break on line 356; move the locked section`
+			defer s.mu.Unlock()
+			break
+		}
+	}
+}
+
+func (s *store) loopInLiteralInLoop(rows [][]string) {
+	for range rows {
+		func() {
+			for {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				break
+			}
+		}()
+	}
+}
+
+func (s *store) midBreakInner(rows [][]string, c bool) {
+	for range rows {
+		for {
+			s.mu.Lock() // want `^s.mu.Lock is still held at the break on line 379; move the locked section`
+			defer s.mu.Unlock()
+			if c {
+				break
+			}
+			return
+		}
+	}
+}
+
+// A parenthesised call that never returns leaves too.
+
+func (s *store) parenPanicAfterDefer(keys []string) {
+	for _, k := range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		(panic(k))
 	}
 }

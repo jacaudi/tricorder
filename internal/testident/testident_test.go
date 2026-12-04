@@ -129,6 +129,29 @@ func TestStops(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "stops"), reportStops, "./...")
 }
 
+// reportAlwaysStops reports "always stops" at every call AlwaysStops
+// accepts. analysistest checks the list; a call with no want comment must
+// not stop the test on every path.
+var reportAlwaysStops = &analysis.Analyzer{
+	Name: "reportalwaysstops",
+	Doc:  "reports what testident.AlwaysStops finds",
+	Run: func(pass *analysis.Pass) (any, error) {
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok && AlwaysStops(pass.TypesInfo, call) {
+					pass.Reportf(call.Pos(), "always stops")
+				}
+				return true
+			})
+		}
+		return nil, nil
+	},
+}
+
+func TestAlwaysStops(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "alwaysstops"), reportAlwaysStops, "./...")
+}
+
 // reportTable reports, at every range statement TableOf accepts, the table's
 // shape; at every row, what Field returns for the field name; and at every
 // key of a map table, the key. analysistest checks all three; a range
