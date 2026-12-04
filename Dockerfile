@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 
 # The tricorder image: runs the MCP skills server (stdio by default, HTTP with
 # TRICORDER_MCP_ADDR). Context is the repository root.
