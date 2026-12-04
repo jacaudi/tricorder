@@ -360,27 +360,30 @@ const (
 )
 
 // drainCases are the inputs the drain reads, the replies it then writes, and the
-// calls left open, by raw id. They also seed FuzzStdioDrainNote.
+// calls left open and still marked cancelled, by raw id. They also seed
+// FuzzStdioDrainNote.
 var drainCases = []struct {
 	name, read, written string
-	want                map[any]int
+	want                map[any]int // open calls: id to count
+	cancelled           []any       // ids still marked cancelled
 }{
-	{"answered", drainPing + "\n", drainAnswer + "\n", nil},
-	{"unanswered", drainPing + "\n", "", map[any]int{1.0: 1}},
-	{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil},
+	{"answered", drainPing + "\n", drainAnswer + "\n", nil, nil},
+	{"unanswered", drainPing + "\n", "", map[any]int{1.0: 1}, nil},
+	{"string-id", `{"jsonrpc":"2.0","id":"a","method":"ping"}` + "\n", `{"jsonrpc":"2.0","id":"a","result":{}}` + "\n", nil, nil},
 	// go-sdk v1.9.0 writes a batch's replies as one line once every call in it is
 	// answered, a notification in it aside (#1277); batch-half-answered tests the counting only.
-	{"batch", drainBatch, `[` + drainAnswer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil},
-	{"batch-half-answered", drainBatch, drainAnswer + "\n", map[any]int{2.0: 1}},
-	{"server-request-same-id", drainPing + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[any]int{1.0: 1}},
-	{"client-response", drainAnswer + "\n", "", nil},
-	{"last-line-answered-first", drainPing, drainAnswer + "\n", nil},
-	{"object-id", `{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", "", nil},
-	{"fractional-id", `{"jsonrpc":"2.0","id":1.5,"method":"ping"}` + "\n", drainAnswer + "\n", nil}, // the SDK answers id 1
-	{"id-key-case", `{"jsonrpc":"2.0","Id":1,"method":"ping"}` + "\n", "", nil},                     // the SDK sees a notification
-	{"empty-method", `{"jsonrpc":"2.0","id":1,"method":""}` + "\n", drainAnswer + "\n", nil},        // still a call to the SDK
-	{"cancelled", drainPing + "\n" + drainCancel + "\n", "", nil},                                   // no reply from protocol 2026-07-28
-	{"cancelled-then-answered", drainPing + "\n" + drainCancel + "\n", drainAnswer + "\n", nil},     // a reply before 2026-07-28
+	{"batch", drainBatch, `[` + drainAnswer + `,{"jsonrpc":"2.0","id":2,"result":{}}]` + "\n", nil, nil},
+	{"batch-half-answered", drainBatch, drainAnswer + "\n", map[any]int{2.0: 1}, nil},
+	{"server-request-same-id", drainPing + "\n", `{"jsonrpc":"2.0","id":1,"method":"roots/list"}` + "\n", map[any]int{1.0: 1}, nil},
+	{"client-response", drainAnswer + "\n", "", nil, nil},
+	{"last-line-answered-first", drainPing, drainAnswer + "\n", nil, nil},
+	{"object-id", `{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", "", nil, nil},
+	{"fractional-id", `{"jsonrpc":"2.0","id":1.5,"method":"ping"}` + "\n", drainAnswer + "\n", nil, nil},            // the SDK answers id 1
+	{"id-key-case", `{"jsonrpc":"2.0","Id":1,"method":"ping"}` + "\n", "", nil, nil},                                // the SDK sees a notification
+	{"empty-method", `{"jsonrpc":"2.0","id":1,"method":""}` + "\n", drainAnswer + "\n", nil, nil},                   // still a call to the SDK
+	{"cancelled", drainPing + "\n" + drainCancel + "\n", "", nil, []any{1.0}},                                       // no reply from protocol 2026-07-28
+	{"cancelled-then-answered", drainPing + "\n" + drainCancel + "\n", drainAnswer + "\n", nil, nil},                // a reply before 2026-07-28
+	{"cancelled-id-reused", drainPing + "\n" + drainCancel + "\n" + drainPing + "\n", drainAnswer + "\n", nil, nil}, // no reply to the first from 2026-07-28
 }
 
 // The drain counts each call read until its response is written. It reads the
@@ -388,13 +391,20 @@ var drainCases = []struct {
 func TestStdioDrainBalancesCalls(t *testing.T) {
 	for _, tt := range drainCases {
 		t.Run(tt.name, func(t *testing.T) {
-			want := make(map[jsonrpc.ID]int)
-			for raw, n := range tt.want {
+			makeID := func(raw any) jsonrpc.ID {
 				id, err := jsonrpc.MakeID(raw)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want[id] = n
+				return id
+			}
+			want := make(map[jsonrpc.ID]int)
+			for raw, n := range tt.want {
+				want[makeID(raw)] = n
+			}
+			wantCancelled := make(map[jsonrpc.ID]bool)
+			for _, raw := range tt.cancelled {
+				wantCancelled[makeID(raw)] = true
 			}
 			d := newTestDrain(t, tt.read, 0)
 			if _, err := d.Read(make([]byte, 4096)); err != nil {
@@ -408,6 +418,9 @@ func TestStdioDrainBalancesCalls(t *testing.T) {
 			}
 			if !maps.Equal(d.pending, want) {
 				t.Errorf("open calls = %v, want %v", d.pending, want)
+			}
+			if !maps.Equal(d.cancelled, wantCancelled) {
+				t.Errorf("marked cancelled = %v, want %v", d.cancelled, wantCancelled)
 			}
 		})
 	}

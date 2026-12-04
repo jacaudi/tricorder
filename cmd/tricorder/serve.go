@@ -203,6 +203,7 @@ func (d *stdioDrain) note(line []byte, delta int) {
 		var cancel json.RawMessage
 		if req, ok := msg.(*jsonrpc.Request); ok && delta > 0 {
 			id = req.ID
+			delete(d.cancelled, id) // a reused id: the cancelled call got no reply from 2026-07-28
 			if req.Method == "notifications/cancelled" {
 				cancel = req.Params
 			}
@@ -228,7 +229,9 @@ func (d *stdioDrain) note(line []byte, delta int) {
 // cancel stops counting the open call a notifications/cancelled names: from
 // protocol 2026-07-28 the SDK writes no reply to it (ioConn.DropResponse). The
 // requestId decodes as the SDK's canceller decodes it, with UseNumber and
-// jsonrpc.MakeID; the key matches case-sensitively, as the SDK's decoder does.
+// jsonrpc.MakeID, the key matched case-sensitively; the rest of params is not
+// checked, so a cancel the SDK rejects as malformed (MCP: SHOULD be ignored),
+// such as one with a non-string reason, still ends the wait for that call.
 func (d *stdioDrain) cancel(params json.RawMessage) {
 	var p map[string]any
 	dec := json.NewDecoder(bytes.NewReader(params))
