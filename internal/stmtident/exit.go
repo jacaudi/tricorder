@@ -112,12 +112,20 @@ func Earlier(n ast.Node, stack []ast.Node) iter.Seq[[]ast.Stmt] {
 // chain, switch or select, for a statement of every branch (EveryBranch). A
 // bare block always runs, so its statements are scanned in place: a defer in
 // it runs at function return like any other. A goto to the label of a
-// statement of rest is not an exit when it jumps back (a goto loop: the scan
-// covers the statements from the label on) or ahead to statements from which
-// the resource is released.
+// statement of rest, or of a list around a bare block holding the goto, is
+// not an exit when it jumps back (a goto loop: the scan covers the statements
+// from the label on) or ahead to statements from which the resource is
+// released.
 func Held(info *types.Info, rest []ast.Stmt, release func(ast.Stmt) bool, owned func(n ast.Node, stack []ast.Node) bool) (ast.Node, string, bool) {
 	s := scan{info: info, release: release, owned: owned, from: map[ast.Stmt]bool{}}
-	return s.held(rest)
+	return s.held(rest, nil)
+}
+
+// enclosing is a statement list the scan is in and the index of the
+// statement being scanned: the bare block, or the statement, holding a goto.
+type enclosing struct {
+	list []ast.Stmt
+	at   int
 }
 
 // scan is one Held call: its predicates, and whether the resource is still
@@ -131,25 +139,25 @@ type scan struct {
 	from    map[ast.Stmt]bool // keyed by the first statement of the suffix
 }
 
-func (s scan) held(rest []ast.Stmt) (ast.Node, string, bool) {
+// held scans rest, a statement list inside the bare blocks of outer.
+func (s scan) held(rest []ast.Stmt, outer []enclosing) (ast.Node, string, bool) {
 	released := func(stmt ast.Stmt) bool { return s.release(Unlabel(stmt)) }
 	for i, stmt := range rest {
 		if released(stmt) {
 			return nil, "", false
 		}
+		lists := append(slices.Clip(outer), enclosing{rest, i})
 		if b, ok := Unlabel(stmt).(*ast.BlockStmt); ok {
-			if exit, kind, held := s.held(b.List); exit != nil || !held {
+			if exit, kind, held := s.held(b.List, lists); exit != nil || !held {
 				return exit, kind, held
 			}
 			continue
 		}
 		exit, kind := FirstExit(s.info, stmt, func(n ast.Node, stack []ast.Node) bool {
-			switch k := gotoTarget(s.info, n, rest); {
-			case k < 0:
-			case k <= i:
-				return false
-			case !s.heldFrom(rest[k:]):
-				return false
+			for j, e := range slices.Backward(lists) {
+				if k := gotoTarget(s.info, n, e.list); k >= 0 {
+					return k > e.at && s.heldFrom(e.list[k:], lists[:j]) && s.owned(n, stack)
+				}
 			}
 			return s.owned(n, stack)
 		})
@@ -164,11 +172,20 @@ func (s scan) held(rest []ast.Stmt) (ast.Node, string, bool) {
 }
 
 // heldFrom reports whether the resource is still held after rest, the
-// statements from a goto's label, scanning them once per Held call.
-func (s scan) heldFrom(rest []ast.Stmt) bool {
+// statements from a goto's label inside the bare blocks of outer, and after
+// those blocks, scanning them once per Held call.
+func (s scan) heldFrom(rest []ast.Stmt, outer []enclosing) bool {
 	held, ok := s.from[rest[0]]
 	if !ok {
-		_, _, held = s.held(rest)
+		var exit ast.Node
+		exit, _, held = s.held(rest, outer)
+		// At a bare block's end the scan goes on after the block.
+		for n := len(outer) - 1; exit == nil && held && n >= 0; n-- {
+			if after := outer[n].list[outer[n].at+1:]; len(after) > 0 {
+				held = s.heldFrom(after, outer[:n])
+				break
+			}
+		}
 		s.from[rest[0]] = held
 	}
 	return held
@@ -266,27 +283,69 @@ func Loop(file *ast.File, n ast.Node) ast.Stmt {
 	return loop
 }
 
+// GotoLoop returns Loop widened to every goto loop around n in its function:
+// when a goto after n jumps back to a label at or before n, a block ending at
+// the last such goto or at the end of that for or range, whichever is later.
+func GotoLoop(info *types.Info, file *ast.File, n ast.Node) ast.Stmt {
+	path, _ := astutil.PathEnclosingInterval(file, n.Pos(), n.End())
+	for _, p := range path {
+		switch p := p.(type) {
+		case *ast.FuncLit:
+			return gotoLoop(info, p.Body, n, Loop(file, n))
+		case *ast.FuncDecl:
+			return gotoLoop(info, p.Body, n, Loop(file, n))
+		}
+	}
+	return Loop(file, n)
+}
+
+// gotoLoop widens loop, nil or the outermost for or range around n, to
+// every goto loop around n in body, n's function: leaving it depends only on
+// its end (leavesLoop), so it is given as a block ending there.
+func gotoLoop(info *types.Info, body *ast.BlockStmt, n ast.Node, loop ast.Stmt) ast.Stmt {
+	span := &ast.BlockStmt{Rbrace: n.Pos()}
+	if loop != nil {
+		span.Rbrace = loop.End() - 1
+	}
+	found := false
+	ast.Inspect(body, func(m ast.Node) bool {
+		if b, ok := m.(*ast.BranchStmt); ok && b.Tok == token.GOTO && b.Pos() > n.Pos() {
+			if label := info.Uses[b.Label]; label != nil && label.Pos() <= n.Pos() {
+				span.Rbrace, found = max(span.Rbrace, b.End()-1), true
+			}
+		}
+		return true
+	})
+	if !found {
+		return loop
+	}
+	return span
+}
+
 // LeavesLoop reports whether every path through tail, statements inside
-// loop, the outermost loop in its function (Loop), leaves loop before the
-// iteration ends: tail ends leaving (endsLeaving), and no jump in tail lands
-// elsewhere in loop. A defer before tail then runs at function return before
-// loop can start another iteration.
+// loop, the outermost loop in its function (Loop or GotoLoop), leaves loop
+// before the iteration ends: tail ends leaving (endsLeaving), and no jump in
+// tail lands elsewhere in loop. A defer before tail then runs at function
+// return before loop can start another iteration.
 func LeavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, tail []ast.Stmt) bool {
 	return jumpsStayOrLeave(info, file, loop, tail) && endsLeaving(info, file, loop, tail)
 }
 
 // LeavingDefer returns, for a resource taken in loop, the outermost loop
-// around it (Loop), the first statement of rest, labels removed, that defers
-// its release (defers), when every path after it leaves loop (LeavesLoop),
-// or nil. A deferred release in a loop runs at function return, not at the
-// end of the iteration, so only that one releases the resource.
+// around it (Loop or GotoLoop), the first statement of rest, labels removed,
+// that defers its release (defers), when every path after it leaves loop
+// (LeavesLoop) or, for a goto loop, rest runs past its last goto back with
+// no jump after the defer landing elsewhere in it, or nil. A deferred
+// release in a loop runs at function return, not at the end of the
+// iteration, so only that one releases the resource.
 func LeavingDefer(info *types.Info, file *ast.File, loop ast.Stmt, rest []ast.Stmt, defers func(ast.Stmt) bool) ast.Stmt {
 	if loop == nil {
 		return nil
 	}
 	for j, s := range rest {
 		if s := Unlabel(s); defers(s) {
-			if LeavesLoop(info, file, loop, rest[j+1:]) {
+			past := rest[len(rest)-1].End() >= loop.End() && jumpsStayOrLeave(info, file, loop, rest[j+1:])
+			if past || LeavesLoop(info, file, loop, rest[j+1:]) {
 				return s
 			}
 			return nil
@@ -296,10 +355,10 @@ func LeavingDefer(info *types.Info, file *ast.File, loop ast.Stmt, rest []ast.St
 }
 
 // ExitLeavesLoop reports whether n, an exit (Exit) inside loop, the
-// outermost loop in its function (Loop), leaves loop when it is taken: a
-// return or a call Exit names always does (a test stop that may return
-// stops when it is taken), a break or goto when it leavesLoop. A defer
-// before n runs at n.
+// outermost loop in its function (Loop or GotoLoop), leaves loop when it is
+// taken: a return or a call Exit names always does (a test stop that may
+// return stops when it is taken), a break or goto when it leavesLoop. A
+// defer before n runs at n.
 func ExitLeavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, n ast.Node) bool {
 	b, ok := n.(*ast.BranchStmt)
 	return !ok || leavesLoop(info, file, loop, b)
@@ -395,19 +454,19 @@ func jumpsStayOrLeave(info *types.Info, file *ast.File, loop ast.Stmt, tail []as
 }
 
 // leavesLoop reports whether b, a break or goto, jumps out of loop: a break
-// of loop or of a statement around it, or a goto to a label after it (one
-// before it, or loop's own, enters it again). A continue never does: it
+// of a statement that ends at or after loop's end (loop, one around it, or a
+// for that a goto loop covers only in part), or a goto to a label after it
+// (one before it, or loop's own, enters it again). A continue never does: it
 // starts another iteration of some loop.
 func leavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, b *ast.BranchStmt) bool {
 	t := jumpTarget(info, file, b)
-	within := func(n, outer ast.Node) bool { return outer.Pos() <= n.Pos() && n.End() <= outer.End() }
 	switch {
 	case t == nil, b.Tok == token.CONTINUE:
 		return false
 	case b.Tok == token.GOTO:
 		return t.Pos() >= loop.End()
 	}
-	return t == ast.Node(loop) || within(loop, t)
+	return t.End() >= loop.End()
 }
 
 // jumpTarget returns the statement b, a break, continue or goto, jumps to:

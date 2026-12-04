@@ -149,3 +149,72 @@ func RollbackThenGotoOverNestedDefer(db *sql.DB, c, skip bool) error {
 	}
 	return tx.Commit()
 }
+
+// #13: the shared scan resolves a goto out of a bare block to a label of a
+// list around it, as lockdefer counts it: ahead to statements that end tx,
+// or back to a label after Begin, it is not an exit.
+
+func GotoOutOfBlock(db *sql.DB, skip bool) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	{
+		if skip {
+			goto out
+		}
+	}
+	if _, err := tx.Exec("DELETE FROM t"); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+out:
+	return tx.Commit()
+}
+
+func GotoBackOutOfBlock(db *sql.DB, n int) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+again:
+	n--
+	{
+		if n > 0 {
+			goto again
+		}
+	}
+	return tx.Commit()
+}
+
+func GotoOutOfBlockPastCommit(db *sql.DB, skip bool) error {
+	tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back at the goto on line 197;`
+	if err != nil {
+		return err
+	}
+	{
+		if skip {
+			goto out
+		}
+	}
+	_ = tx.Commit()
+out:
+	return nil
+}
+
+// A function with a goto is judged as one straight list: a goto loop around
+// Begin gets the plain advice, as a deferred Rollback after the error check
+// is accepted there.
+
+func RetryBeginNoDefer(db *sql.DB, n int) {
+again:
+	n--
+	tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; defer a Rollback right after Begin that handles its error`
+	if err != nil {
+		if n > 0 {
+			goto again
+		}
+		return
+	}
+	_, _ = tx.Exec("x")
+}
