@@ -123,3 +123,9 @@ func True(t TestingT, value bool, msgAndArgs ...any) {}
 
 // True stops the test when value is false.
 func (a *Assertions) True(value bool, msgAndArgs ...any) {}
+
+// False stops the test when value is true.
+func False(t TestingT, value bool, msgAndArgs ...any) {}
+
+// False stops the test when value is true.
+func (a *Assertions) False(value bool, msgAndArgs ...any) {}

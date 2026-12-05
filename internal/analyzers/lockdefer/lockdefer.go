@@ -28,17 +28,22 @@ log.Fatal are not exits: no deferred call runs), or past the end of its
 statement list with no later unlock,
 deferred unlock (defer x.Unlock() or a deferred closure that calls it),
 if/else chain ending in else, switch with default or select, labeled or
-not, that does either in every branch. In a loop a deferred unlock runs at
-function return, not at the end of the iteration, so the next Lock blocks:
+not, that does either in every branch. In a loop (a for or range, or a goto
+loop: a goto after the Lock back to a label at or before it) a deferred
+unlock runs at function return, not at the end of the iteration, so the
+next Lock blocks:
 it is a release only as a statement of the Lock's list after which every
 path leaves every loop around the Lock in its function: a return, a call
 that never returns (panic, runtime.Goexit, a test stop that always stops
 such as t.Fatal or require.FailNow, or a process exit, os.Exit,
 syscall.Exit or log.Fatal*, after which no iteration runs), a break of the
-outermost loop or of a statement around it, a goto to a label after it, or
+outermost loop or of a statement around it (for a goto loop, of a statement
+ending at or after its last goto back), a goto to a label after it, or
 an if/else chain ending in else, switch with default or select that leaves
 in every branch (a clause ending in fallthrough leaves when the next one
-does) and that no break leaves. A continue, a break of an inner loop or of
+does) and that no break leaves; past a goto loop's last goto back the
+Lock's list also leaves at its end when no jump after the unlock lands back
+in the loop (a goto past the loop that later jumps back in is not seen). A continue, a break of an inner loop or of
 that switch or select, a require assertion such as require.NoError (it
 returns when it holds), a goto back into the loop, a fallthrough or the end
 of the iteration after it, or one in every branch, holds the lock. The advice
@@ -49,10 +54,11 @@ taken outside its list (unlock before blocking, then Lock again: the list's
 first unlock or Lock of the receiver is an unlock) is not checked on its own;
 the outer lock owns the exits after it. A Lock after a deferred unlock of the
 same receiver in its list is not checked: that defer releases it. A labeled
-unlock counts, and a goto to a later label of the checked statements is not
-an exit when the statements from the label release the lock; nor is a goto
-back to a label after the Lock (a goto loop), whose statements the check
-already scans. An unlock or
+unlock counts, and a goto to a later label of the checked statements, also
+from inside a bare block, is not an exit when the statements from the label
+release the lock; nor is a goto back to a label after the Lock, also from
+inside a bare block (the check already scans the statements from that
+label). An unlock or
 deferred unlock in a bare block { … } counts (a defer runs at function
 return); one in an if, for or switch body counts only as a branch of such
 an if/else chain, switch or select, never in a for body. Straight-line Lock…Unlock with no exit
@@ -124,7 +130,7 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 	info := pass.TypesInfo
 	x := exprident.Print(l.x)
 	advice := fmt.Sprintf("call defer %s.%s() right after it (a deferred unlock runs when the function returns, not where the unlock is now, and also on panic)", x, l.unlock)
-	loop := stmtident.Loop(file, l.call)
+	loop := stmtident.GotoLoop(info, file, l.call)
 	if loop != nil {
 		advice = fmt.Sprintf("move the locked section into a function or closure that calls defer %s.%s() (a defer directly in the loop would hold the lock until the function returns)", x, l.unlock)
 	}
