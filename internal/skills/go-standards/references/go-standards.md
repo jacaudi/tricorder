@@ -152,7 +152,7 @@ func (s *LifecycleStatus) UnmarshalText(text []byte) error { ... }
 
 - **The zero value is a meaningful default or an explicit `Unknown`.** A zero struct field must never silently read as a real state: `var e Entry` should not mean `Active`.
 - Implement `fmt.Stringer` (enforced by tricorder `enumstringer` for sequential iota groups).
-- Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` / `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair is used by `encoding/json` for values and map keys (so also by `sigs.k8s.io/yaml`, which goes through JSON), by both slog handlers, by `flag.TextVar` / `pflag.TextVar`, and by Viper through §10's `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
+- Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` / `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair is used by `encoding/json` for values and map keys (so also by `sigs.k8s.io/yaml`, which goes through JSON), by both slog handlers, by `flag.TextVar` / `pflag.TextVar`, and by Viper through [§10.3](#103-viper-pattern-file--env)'s `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
 - Adding the pair to an enum that is already serialized changes its wire format from the int to the name. Data stored as ints needs a migration, during which `UnmarshalText` may also accept the decimal form.
 - Group related constants in a single `const ( ... )` block with the type declared on the first entry.
 - Computed units are not sequential enums; write them without a bare `iota` line so `iotamixing` accepts them: `KB ByteSize = 1 << (10 * (iota + 1))`.
@@ -163,7 +163,7 @@ Use a named `string` type (§4.1) when the underlying value is meaningful and st
 
 **Rules for string enums:**
 
-- Do **not** implement `MarshalText`, `MarshalJSON` or `UnmarshalJSON` (enforced by tricorder `strenumcodec`). Validate with `UnmarshalText`, which `encoding/json`, Viper's `TextUnmarshallerHookFunc` (§10) and `flag.TextVar` all call.
+- Do **not** implement `MarshalText`, `MarshalJSON` or `UnmarshalJSON` (enforced by tricorder `strenumcodec`). Validate with `UnmarshalText`, which `encoding/json`, Viper's `TextUnmarshallerHookFunc` ([§10.3](#103-viper-pattern-file--env)) and `flag.TextVar` all call.
 - Group related constants in a single `const ( ... )` block, same as iota enums.
 
 ### 4.4 Errors
@@ -1217,7 +1217,7 @@ func validateSecrets(dbURL, apiKey Secret) error {
 }
 ```
 
-**Where a secret comes from.** Prefer a mounted file to a plain environment variable: read the path in `<NAME>_FILE`, such as a Kubernetes Secret volume. A secret that must come from the environment is removed with `os.Unsetenv` once read, so a later `os.Environ()` dump or an `os/exec` child cannot see it; in the §10 Viper pattern that is after `Unmarshal`. caarlos0/env's `,file` and `,unset` tags are the same two defences.
+**Where a secret comes from.** Prefer a mounted file to a plain environment variable: read the path in `<NAME>_FILE`, such as a Kubernetes Secret volume. A secret that must come from the environment is removed with `os.Unsetenv` once read, so a later `os.Environ()` dump or an `os/exec` child cannot see it; in the [§10.3](#103-viper-pattern-file--env) Viper pattern that is after `Unmarshal`. caarlos0/env's `,file` and `,unset` tags are the same two defences.
 
 The limit (verified 2026-11-28): after `os.Unsetenv`, `os.Getenv` and `os/exec` children no longer see the value, but `/proc/self/environ` still holds it, with and without cgo, because it shows the environment the process started with. That is why the mounted file comes first.
 
@@ -1274,6 +1274,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-30 | §10's parts become subsections 10.1–10.5 (allowed and banned libraries, the Viper pattern, databases, the HTTP decision tree) and the `golang.org/x/*` paragraph moves to the section's start, and §10's intro lists them; no rule changes | tricorder #8: the go-standards skill serves each subsection as its own file |
 | 2026-12-01 | The toolchain Config row points at §10.3 instead of restating a Viper setup §10.3 had replaced (`viper.New()`, `SetDefault` for every key); the Banned echo, gin and fiber rows and the echo, gin, fiber and swaggo depguard messages name §10.5; no rule changes | tricorder #21 |
 | 2026-12-01 | §11.1 and Appendix H restate the README standard's section order (What It Does, Features, Quick Start, How It Works, Documentation, Credits, License), which wins over them on README layout; Prerequisites and Installation merge into Quick Start, Architecture becomes How It Works (SVG only), Contributing moves to Documentation's Project group, and the Examples section goes; `TestReadmeSectionsAgree` keeps §11.1, Appendix H and `readme:check` in step | issue #23 |
+| 2026-12-05 | Citations of one §10 subsection name it: the Viper pattern in §4.2, §4.3 and §15.3 and the 12-factor mapping's Config row (§10.3); the YAML, samber/lo and samber/ro depguard messages (§10.2), the forbidigo Viper message (§10.3) and the txrollback messages and RULES.md rows (§10.4); no rule changes | tricorder #29 |
 
 ---
 ---
