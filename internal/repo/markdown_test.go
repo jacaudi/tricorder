@@ -2,6 +2,7 @@ package repo
 
 import (
 	"iter"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -303,27 +304,44 @@ func TestStripCodeSpans(t *testing.T) {
 	}
 }
 
-// hasAnchor reports whether the fragment anchor lands on a place in markdown text as
-// GitHub renders it: a heading slug, the id or name attribute of an HTML start tag
-// outside code fences and code spans, or a line anchor, L<n> or L<n>-L<m>, which
-// GitHub accepts on a file view. The comparison is exact and case-sensitive.
-func hasAnchor(text, anchor string) bool {
-	if slices.Contains(headingSlugs(text), anchor) || lineAnchor.MatchString(anchor) {
-		return true
+// hasAnchor reports whether fragment, a link's #fragment without the #, lands on a
+// place in markdown text as GitHub shows it; plain is whether the link asks for
+// GitHub's source view (?plain=1). As the HTML Living Standard's "select the
+// indicated part" does, the fragment is tried as written, then percent-decoded
+// (url.PathUnescape; a fragment that does not unescape is tried only as written).
+// It lands on:
+//   - in the source view, a line anchor, L<n> or L<n>-L<m>: GitHub Docs, "Creating a
+//     permanent link to a code snippet", Linking to Markdown, gives line links only
+//     with ?plain=1, as the rendered view shows no line numbers;
+//   - in the rendered view, a heading slug, or the id or name attribute of an HTML
+//     start tag outside code fences and code spans, compared exactly;
+//   - in either view, top in any ASCII case, the top of the document ("select the
+//     indicated part").
+func hasAnchor(text, fragment string, plain bool) bool {
+	decoded, err := url.PathUnescape(fragment)
+	if err != nil {
+		decoded = fragment
 	}
-	for _, block := range inlineBlocks(text) {
-		for _, tag := range htmlStartTag.FindAllString(stripCodeSpans(block), -1) {
-			for _, m := range htmlIDAttr.FindAllStringSubmatch(tag, -1) {
-				if m[1] == anchor || m[2] == anchor {
-					return true
+	var anchors []string // the rendered view's heading slugs, HTML ids and names
+	if !plain {
+		anchors = headingSlugs(text)
+		for _, block := range inlineBlocks(text) {
+			for _, tag := range htmlStartTag.FindAllString(stripCodeSpans(block), -1) {
+				for _, m := range htmlIDAttr.FindAllStringSubmatch(tag, -1) {
+					anchors = append(anchors, m[1]+m[2])
 				}
 			}
+		}
+	}
+	for _, f := range []string{fragment, decoded} {
+		if strings.EqualFold(f, "top") || slices.Contains(anchors, f) || plain && lineAnchor.MatchString(f) {
+			return true
 		}
 	}
 	return false
 }
 
-// lineAnchor matches the line anchors of a GitHub file view, L<n> and L<n>-L<m>.
+// lineAnchor matches the line anchors of GitHub's source view, L<n> and L<n>-L<m>.
 var lineAnchor = regexp.MustCompile(`^L\d+(?:-L\d+)?$`)
 
 // htmlStartTag matches an HTML start tag on one line, CommonMark 0.31.2, 6.6 Raw HTML.
@@ -335,25 +353,32 @@ var htmlIDAttr = regexp.MustCompile(`(?i)\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']
 
 func TestHasAnchor(t *testing.T) {
 	tests := []struct {
-		name, text, anchor string
-		want               bool
+		name, text, fragment string
+		plain, want          bool
 	}{
-		{"heading", "## Quick Start\n", "quick-start", true},
-		{"repeated-heading", "## A\n## A\n", "a-1", true},
-		{"html-id", "| <a id=\"tr-x\"></a> | y |\n", "tr-x", true},
-		{"html-name", "<a name='n'></a>\n", "n", true},
-		{"line", "x\n", "L12", true},
-		{"line-range", "x\n", "L1-L3", true},
-		{"renamed-heading", "## tricorder analyzers\n", "go-tricorder-analyzers", false},
-		{"fenced-id", "```\n<a id=\"f\"></a>\n```\n", "f", false},
-		{"code-span-id", "See `<a id=\"x\"></a>` here.\n", "x", false},
-		{"case", "## A\n", "A", false},
-		{"not-a-line", "x\n", "L", false},
+		{"heading", "## Quick Start\n", "quick-start", false, true},
+		{"repeated-heading", "## A\n## A\n", "a-1", false, true},
+		{"html-id", "| <a id=\"tr-x\"></a> | y |\n", "tr-x", false, true},
+		{"html-name", "<a name='n'></a>\n", "n", false, true},
+		{"line", "x\n", "L12", true, true},
+		{"line-range", "x\n", "L1-L3", true, true},
+		{"renamed-heading", "## tricorder analyzers\n", "go-tricorder-analyzers", false, false},
+		{"fenced-id", "```\n<a id=\"f\"></a>\n```\n", "f", false, false},
+		{"code-span-id", "See `<a id=\"x\"></a>` here.\n", "x", false, false},
+		{"case", "## A\n", "A", false, false},
+		{"not-a-line", "x\n", "L", false, false},
+		{"line-rendered", "x\n", "L12", false, false},
+		{"heading-plain", "## A\n", "a", true, false},
+		{"encoded", "## Café\n", "caf%C3%A9", false, true},
+		{"bad-escape", "## A\n", "%zz", false, false},
+		{"as-written-first", "<a id=\"a%20b\"></a>\n", "a%20b", false, true},
+		{"top", "x\n", "Top", false, true},
+		{"top-plain", "x\n", "top", true, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := hasAnchor(tt.text, tt.anchor); got != tt.want {
-				t.Errorf("hasAnchor(%q, %q) = %t, want %t", tt.text, tt.anchor, got, tt.want)
+			if got := hasAnchor(tt.text, tt.fragment, tt.plain); got != tt.want {
+				t.Errorf("hasAnchor(%q, %q, %t) = %t, want %t", tt.text, tt.fragment, tt.plain, got, tt.want)
 			}
 		})
 	}
