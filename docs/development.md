@@ -19,8 +19,11 @@ What is done and what is next is in the [roadmap](roadmap.md).
 ## Continuous Integration
 
 `.github/workflows/ci.yaml` runs on every branch push. `commits` runs first and checks the
-branch's commit messages (see [Commit Messages](#commit-messages)). `test` runs `task ci`. When the branch has
-an open pull request (a draft counts), or on `main`, `build` builds the multi-arch image to GHCR and
+branch's commit messages (see [Commit Messages](#commit-messages)). `test` runs `task ci`, which also audits
+the workflows with zizmor when they change. When the branch has an open pull request (a draft counts), or
+on `main`, `build` builds the multi-arch image to GHCR, signs it with keyless cosign and attaches an SBOM
+per platform and SLSA provenance as attestations (go-standards §9.5;
+[Verify the Image](deployment.md#verify-the-image)), and
 `smoke` runs `task smoke` against it: `tricorder version`, then an MCP `initialize` over stdio and
 over HTTP, with `/healthz` and `/readyz`. On `main`, `release` runs release-please; when it cuts a
 release, the tagged image is built and smoked again. `ci` is the one check to require: it fails
@@ -40,6 +43,17 @@ CONTAINER_CLI=podman IMAGE=localhost/tricorder:dev task smoke
 ```
 
 If host port 18080 is busy, pick another with `SMOKE_PORT`, for example `SMOKE_PORT=18081`.
+
+`build` pushes the image, and its tags (`sha-…`, `latest` on `main`, the version tags on a release)
+move to the new digest before the SBOM, attestation and signing steps run. A Sigstore, GitHub
+attestation API or GHCR outage in those steps therefore fails the job and leaves the tags on an
+unsigned, unattested digest. Re-run the failed job with `gh run rerun <run-id> --failed`. For a
+release, `release-republish` with mode `rebuild` also repairs the image (a retag would copy that
+release run's `sha-…` image, which the outage left unsigned), but not the chart: `release-chart`
+needs `release-image` and `release-republish` never publishes the chart, so only re-running the
+failed run publishes it. A re-run builds a new digest, because the build
+stamps the run's time into the binary (`DATE`, `ci-build.yml`), and moves the tags to it. That
+follows from the workflow; it has not been watched on a live re-run.
 
 ## Commit Messages
 

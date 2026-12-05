@@ -108,6 +108,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write       # ci-build signs and attests the image
+      attestations: write
     uses: ./.github/workflows/ci-build.yml
     with:
       version: ${{ inputs.tag }}

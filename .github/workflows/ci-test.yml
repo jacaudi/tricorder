@@ -34,8 +34,16 @@ jobs:
 
       - name: Run task ${{ inputs.task }}
         env:
-          # The real base for this run: the PR's merge base, or the previous tip
-          # on a push. Falls back to HEAD~1 inside the task when unset.
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # What `task repo:actions` diffs against to decide whether to lint the
+          # workflows. CI runs on push only, so there is no pull_request base: on
+          # a branch origin/main (fetch-depth 0 fetches every branch), so every
+          # push of a branch sees all its workflow changes, not only the ones
+          # since its last push; on main the previous tip, empty on a manual
+          # dispatch, where the task falls back to HEAD~1.
+          BASE_REF: ${{ github.ref != 'refs/heads/main' && 'origin/main' || github.event.before }}
           TASK: ${{ inputs.task }}   # via env, not inline: zizmor template-injection
+          # zizmor (task repo:actions) runs its online audits with this token;
+          # without it zizmor runs offline. The job's read-only token, no new
+          # permission, under the one name only zizmor reads.
+          ZIZMOR_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: task "${TASK}"
