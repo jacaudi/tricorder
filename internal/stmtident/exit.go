@@ -248,11 +248,6 @@ func everyClause(body *ast.BlockStmt, done func([]ast.Stmt) bool) bool {
 	return hasDefault
 }
 
-// InLoop reports whether n is in a loop, not crossing a function literal,
-// in the same function: a defer there runs only when the function returns,
-// after every iteration.
-func InLoop(file *ast.File, n ast.Node) bool { return Loop(file, n) != nil }
-
 // Loop returns n's outermost enclosing for or range statement in the same
 // function, not crossing a function literal, or nil.
 func Loop(file *ast.File, n ast.Node) ast.Stmt {
@@ -278,6 +273,36 @@ func Loop(file *ast.File, n ast.Node) ast.Stmt {
 // loop can start another iteration.
 func LeavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, tail []ast.Stmt) bool {
 	return jumpsStayOrLeave(info, file, loop, tail) && endsLeaving(info, file, loop, tail)
+}
+
+// LeavingDefer returns, for a resource taken in loop, the outermost loop
+// around it (Loop), the first statement of rest, labels removed, that defers
+// its release (defers), when every path after it leaves loop (LeavesLoop),
+// or nil. A deferred release in a loop runs at function return, not at the
+// end of the iteration, so only that one releases the resource.
+func LeavingDefer(info *types.Info, file *ast.File, loop ast.Stmt, rest []ast.Stmt, defers func(ast.Stmt) bool) ast.Stmt {
+	if loop == nil {
+		return nil
+	}
+	for j, s := range rest {
+		if s := Unlabel(s); defers(s) {
+			if LeavesLoop(info, file, loop, rest[j+1:]) {
+				return s
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
+// ExitLeavesLoop reports whether n, an exit (Exit) inside loop, the
+// outermost loop in its function (Loop), leaves loop when it is taken: a
+// return or a call Exit names always does (a test stop that may return
+// stops when it is taken), a break or goto when it leavesLoop. A defer
+// before n runs at n.
+func ExitLeavesLoop(info *types.Info, file *ast.File, loop ast.Stmt, n ast.Node) bool {
+	b, ok := n.(*ast.BranchStmt)
+	return !ok || leavesLoop(info, file, loop, b)
 }
 
 // endsLeaving reports whether list's last statement leaves loop: a return, a

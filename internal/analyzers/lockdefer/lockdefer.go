@@ -131,7 +131,7 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 	// In a loop a deferred unlock runs at function return, not at the end of
 	// the iteration, so the next Lock blocks: it is a release only where every
 	// path after it leaves loop, the outermost loop around the Lock.
-	leaving := l.leavingDefer(info, file, loop, rest)
+	leaving := stmtident.LeavingDefer(info, file, loop, rest, func(s ast.Stmt) bool { return l.defers(info, s) })
 	release := func(s ast.Stmt) bool {
 		return l.unlocks(info, s) || l.defers(info, s) && (loop == nil || s == leaving)
 	}
@@ -143,24 +143,6 @@ func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
 	case held:
 		pass.Reportf(l.call.Pos(), "%s.%s has no matching %s in this block; %s (Uber: defer to clean up)", x, l.name, l.unlock, advice)
 	}
-}
-
-// leavingDefer returns, for a Lock in loop, the outermost loop around it,
-// the first statement of rest, labels removed, that defers l's unlock, when
-// every path after it leaves loop (stmtident.LeavesLoop), or nil.
-func (l lock) leavingDefer(info *types.Info, file *ast.File, loop ast.Stmt, rest []ast.Stmt) ast.Stmt {
-	if loop == nil {
-		return nil
-	}
-	for j, s := range rest {
-		if s := stmtident.Unlabel(s); l.defers(info, s) {
-			if stmtident.LeavesLoop(info, file, loop, rest[j+1:]) {
-				return s
-			}
-			return nil
-		}
-	}
-	return nil
 }
 
 // unlocks reports whether stmt is the expression statement x.Unlock(), or
