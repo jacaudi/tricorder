@@ -80,7 +80,7 @@ linters:
     - nakedret
     # marshaling (samber review)
     - musttag
-    # banned calls (§10, §15.1; D13, D37)
+    # banned calls (§10.3, §15.1; D13, D37)
     - forbidigo
     # preventive (SR-17, samber review 2026-11-28 §4 item 1): Trojan Source, reassigned
     # package vars, Duration*Duration, x/exp where the stdlib has it, literals for stdlib
@@ -332,7 +332,7 @@ linters:
           tag: mapstructure
           arg-pos: 1
         # UP-79 (U#use-field-tags-in-marshaled-structs): the next two entries cover the YAML
-        # library go-standards §10 names, which reads json tags.
+        # library go-standards §10.1 names, which reads json tags.
         - name: sigs.k8s.io/yaml.Marshal
           tag: json
           arg-pos: 0
@@ -340,7 +340,7 @@ linters:
           tag: json
           arg-pos: 1
 
-    # go-standards §7, §9.3, §10, §16; samber review bans (design §8).
+    # go-standards §7, §9.3, §10.2, §16; samber review bans (design §8).
     depguard:
       rules:
         banned:
@@ -364,11 +364,11 @@ linters:
               desc: cgo; use modernc.org/sqlite (go-standards §9.3)
             # go.yaml.in/yaml/v3 and /v4, the maintained fork, stay allowed for the Node API (issue #7).
             - pkg: gopkg.in/yaml
-              desc: gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)
+              desc: gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)
             - pkg: go.yaml.in/yaml/v2
-              desc: go.yaml.in/yaml/v2 is the old major; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)
+              desc: go.yaml.in/yaml/v2 is the old major; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)
             - pkg: github.com/goccy/go-yaml
-              desc: "one YAML library: use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)"
+              desc: "one YAML library: use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)"
             - pkg: github.com/golang/mock
               desc: prefer hand-written fakes (go-standards §8.4)
             - pkg: go.uber.org/mock
@@ -380,11 +380,11 @@ linters:
             - pkg: go.uber.org/fx
               desc: manual constructors and functional options (go-standards §16, D20)
             - pkg: github.com/samber/lo
-              desc: stdlib slices/maps (go-standards §10)
+              desc: stdlib slices/maps (go-standards §10.2)
             - pkg: github.com/samber/mo
               desc: use (T, error) (go-standards §4.4)
             - pkg: github.com/samber/ro
-              desc: stdlib iterators and channels (go-standards §10)
+              desc: stdlib iterators and channels (go-standards §10.2)
             - pkg: github.com/samber/oops
               desc: fmt.Errorf with %w (go-standards §4.4)
             - pkg: github.com/pkg/errors
@@ -441,7 +441,7 @@ linters:
             - pkg: github.com/spf13/pflag
               desc: flags are defined only in package main (GD#flags)
 
-    # go-standards §10, §15.1; Effective Go (D37). analyze-types resolves import aliases. §7 log levels: tricorder libloglevel (D7).
+    # go-standards §10.3, §15.1; Effective Go (D37). analyze-types resolves import aliases. §7 log levels: tricorder libloglevel (D7).
     forbidigo:
       analyze-types: true
       forbid:
@@ -450,7 +450,7 @@ linters:
         - pattern: ^http\.(Get|Head|Post|PostForm)$
           msg: uses http.DefaultClient (go-standards §15.1)
         - pattern: ^viper\.(AddConfigPath|AddRemoteProvider|AddSecureRemoteProvider|AllKeys|AllowEmptyEnv|AllSettings|AutomaticEnv|BindEnv|BindFlagValue|BindFlagValues|BindPFlag|BindPFlags|ConfigFileUsed|Debug|DebugTo|Get|GetBool|GetDuration|GetEnvPrefix|GetFloat64|GetInt|GetInt32|GetInt64|GetIntSlice|GetSizeInBytes|GetString|GetStringMap|GetStringMapString|GetStringMapStringSlice|GetStringSlice|GetTime|GetUint|GetUint16|GetUint32|GetUint64|GetUint8|GetViper|InConfig|IsSet|MergeConfig|MergeConfigMap|MergeInConfig|MustBindEnv|OnConfigChange|ReadConfig|ReadInConfig|ReadRemoteConfig|RegisterAlias|Reset|SafeWriteConfig|SafeWriteConfigAs|Set|SetConfigFile|SetConfigName|SetConfigPermissions|SetConfigType|SetDefault|SetEnvKeyReplacer|SetEnvPrefix|SetFs|SetOptions|SetTypeByDefaultValue|Sub|Unmarshal|UnmarshalExact|UnmarshalKey|WatchConfig|WatchRemoteConfig|WriteConfig|WriteConfigAs|WriteConfigTo)$
-          msg: use a viper instance (viper.NewWithOptions), not global viper state (go-standards §10, D13)
+          msg: use a viper instance (viper.NewWithOptions), not global viper state (go-standards §10.3, D13)
         - pattern: ^runtime\.NumCPU$
           msg: "use runtime.GOMAXPROCS(0) (Effective Go #parallel)"
         - pattern: ^os\.Is(NotExist|Exist|Permission|Timeout)$

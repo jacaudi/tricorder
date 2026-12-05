@@ -1,4 +1,4 @@
-// Package yamlv2 uses the fork's v2 major, which go-standards §10 bans.
+// Package yamlv2 uses the fork's v2 major, which go-standards §10.2 bans.
 package yamlv2
 
 import "go.yaml.in/yaml/v2"
