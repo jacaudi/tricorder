@@ -622,10 +622,10 @@ func TestBaselineBansYAMLAndErrorsLibraries(t *testing.T) {
 	}
 	slices.Sort(got)
 	want := []string{
-		"archived/archived.go:4 import 'gopkg.in/yaml.v3' is not allowed from list 'banned': gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)",
+		"archived/archived.go:4 import 'gopkg.in/yaml.v3' is not allowed from list 'banned': gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)",
 		"crdb/crdb.go:4 import 'github.com/cockroachdb/errors' is not allowed from list 'banned': fmt.Errorf with %w and errors.Is/As (go-standards §4.4)",
-		"goccy/goccy.go:4 import 'github.com/goccy/go-yaml' is not allowed from list 'banned': one YAML library: use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)",
-		"yamlv2/yamlv2.go:4 import 'go.yaml.in/yaml/v2' is not allowed from list 'banned': go.yaml.in/yaml/v2 is the old major; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10)",
+		"goccy/goccy.go:4 import 'github.com/goccy/go-yaml' is not allowed from list 'banned': one YAML library: use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)",
+		"yamlv2/yamlv2.go:4 import 'go.yaml.in/yaml/v2' is not allowed from list 'banned': go.yaml.in/yaml/v2 is the old major; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
