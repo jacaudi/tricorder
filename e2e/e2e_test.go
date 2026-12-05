@@ -632,6 +632,112 @@ func TestBaselineBansYAMLAndErrorsLibraries(t *testing.T) {
 	}
 }
 
+// TestLayeringExample pins issue #4: the commented layer rules in
+// config/golangci.yml, uncommented and pointed at a fixture module, report an
+// upward import and nothing else.
+func TestLayeringExample(t *testing.T) {
+	out := lintDir(t, copyModule(t, "layering"), layeringConfig(t), "--enable-only", "depguard")
+	if out.exit != 1 {
+		t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	var got []string
+	for _, is := range out.report.Issues {
+		got = append(got, fmt.Sprintf("%s:%d %s", is.Pos.Filename, is.Pos.Line, is.Text))
+	}
+	slices.Sort(got)
+	want := []string{
+		"internal/core/core.go:4 import 'example.com/layering/internal/cli' is not allowed from list 'layer-core': core sits below cli (go-standards §2)",
+		"internal/core/sub/sub.go:4 import 'example.com/layering/internal/engine' is not allowed from list 'layer-core': core sits below engine (go-standards §2)",
+		"internal/engine/engine.go:5 import 'example.com/layering/internal/cli' is not allowed from list 'layer-engine': engine sits below cli (go-standards §2)",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings differ\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// layeringConfig writes a copy of config/golangci.yml with the commented
+// block that starts at "# layer-core:" uncommented and its module path
+// replaced by the fixture's, and returns its path.
+func layeringConfig(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(repoPath(t, "config", "golangci.yml"))
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	lines := strings.Split(string(data), "\n")
+	var starts []int
+	for i, l := range lines {
+		if strings.TrimSpace(l) == "# layer-core:" {
+			starts = append(starts, i)
+		}
+	}
+	if len(starts) != 1 {
+		t.Fatalf("config has %d %q lines, want exactly 1", len(starts), "# layer-core:")
+	}
+	start := starts[0]
+	indent, _, _ := strings.Cut(lines[start], "#")
+	prefix := indent + "# "
+	end := start
+	for end < len(lines) && strings.HasPrefix(lines[end], prefix) && strings.TrimSpace(lines[end][len(prefix):]) != "" {
+		end++
+	}
+	if end-start < 2 {
+		t.Fatalf("the %q block has %d lines, want at least 2", "# layer-core:", end-start)
+	}
+	for i := start; i < end; i++ {
+		lines[i] = indent + lines[i][len(prefix):]
+	}
+	block := strings.Join(lines[start:end], "\n")
+	if !strings.Contains(block, "github.com/acme/widget") {
+		t.Fatalf("the %q block names no github.com/acme/widget path", "# layer-core:")
+	}
+	lines = slices.Replace(lines, start, end, strings.ReplaceAll(block, "github.com/acme/widget", "example.com/layering"))
+	path := filepath.Join(t.TempDir(), "golangci.yml")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+		t.Fatalf("write patched config: %v", err)
+	}
+	return path
+}
+
+// TestDepguardHidesSubpackages pins depguard v2.2.1's single-candidate
+// matching that the layering comment in config/golangci.yml warns about: an
+// import is tested only against the deny entry that sorts last at or before
+// it. When golangci-lint builds a depguard that matches the longest entry
+// (v2.3.0, fb741fb), cli/sub and engine/zeta are reported, this test fails,
+// and issue #100 drops the caveat and this test.
+func TestDepguardHidesSubpackages(t *testing.T) {
+	dir := copyModule(t, "depguardorder")
+	out := lintDir(t, dir, filepath.Join(dir, "golangci.yml"), "--enable-only", "depguard")
+	if out.exit != 1 {
+		t.Fatalf("exit = %d, want 1 (findings)\nstderr:\n%s", out.exit, out.stderr)
+	}
+	denied := regexp.MustCompile(`^import '([^']+)' is not allowed from list '([^']+)'`)
+	var got []string
+	for _, is := range out.report.Issues {
+		m := denied.FindStringSubmatch(is.Text)
+		if m == nil {
+			t.Errorf("unexpected finding %s:%d %s", is.Pos.Filename, is.Pos.Line, is.Text)
+			continue
+		}
+		got = append(got, m[2]+" "+m[1])
+	}
+	slices.Sort(got)
+	want := []string{
+		"anchored example.com/order/internal/cli",
+		"anchored example.com/order/internal/cli/sub",
+		"anchored example.com/order/internal/engine/plugins",
+		"plain example.com/order/internal/cli",
+		"plain example.com/order/internal/engine/plugins",
+		"safe example.com/order/internal/cli",
+		"safe example.com/order/internal/cli/sub",
+		"safe example.com/order/internal/engine/plugins",
+		"safe example.com/order/internal/engine/zeta",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("depguard's matching differs from v2.2.1's (issue #100):\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // TestBaselineExemptsMustGlobals checks the gochecknoglobals source:
 // exclusion (D6): a package var initialized by a Must* call is not reported;
 // an unexported must helper, a plain call and a must-prefixed name that is
