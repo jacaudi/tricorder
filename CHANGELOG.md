@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.3](https://github.com/jacaudi/tricorder/compare/v0.8.2...v0.8.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* boolassert's False and HasSuffix, lockdefer's goto loops and gotos out of blocks ([#86](https://github.com/jacaudi/tricorder/issues/86)) ([1614e1c](https://github.com/jacaudi/tricorder/commit/1614e1c30b92759901d55e6fae14af2af637927b)), closes [#13](https://github.com/jacaudi/tricorder/issues/13)
+* **lockdefer:** close the loop rule's misses and false reports ([#82](https://github.com/jacaudi/tricorder/issues/82)) ([4f0a525](https://github.com/jacaudi/tricorder/commit/4f0a52577bbb5169ce53e02698ce7de866d9eb58)), closes [#15](https://github.com/jacaudi/tricorder/issues/15)
+* **txrollback:** report a deferred Rollback in a loop that keeps the transaction open ([#83](https://github.com/jacaudi/tricorder/issues/83)) ([42b0367](https://github.com/jacaudi/tricorder/commit/42b03677692f6fcc31a6a8f104a0edb9bfa53e4e)), closes [#14](https://github.com/jacaudi/tricorder/issues/14)
+
+
+### Dependencies
+
+* upgrading astral-sh/setup-uv from v10.4.0 to v10.4.1 ([#88](https://github.com/jacaudi/tricorder/issues/88)) ([c57e729](https://github.com/jacaudi/tricorder/commit/c57e729bd18070069a1d34a605f3878e11b8f972))
+
 ## [0.8.2](https://github.com/jacaudi/tricorder/compare/v0.8.1...v0.8.2) (2026-12-04)
 
 
