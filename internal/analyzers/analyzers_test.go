@@ -4,6 +4,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"golang.org/x/tools/go/analysis/checker"
+	"golang.org/x/tools/go/packages"
 )
 
 var ruleID = regexp.MustCompile(`^[a-z]+$`)
@@ -64,5 +67,29 @@ func TestSelectErrorListsValidRules(t *testing.T) {
 	listsRules := err != nil && strings.Contains(err.Error(), "valid rules: ") && strings.Contains(err.Error(), "ctxname") //nolint:tricorder // errstrcmp: the message text is the contract under test
 	if !listsRules {
 		t.Errorf("Select([nosuchrule]) error = %v, want it to list the valid rules, including ctxname", err)
+	}
+}
+
+// BenchmarkAll times every tricorder analyzer over the e2e fixture module. checker.Analyze also
+// runs the fact-carrying analyzers (x/tools printf, which five tricorder analyzers require, and
+// typednilerr) and their prerequisites over every dependency, the standard library, cobra and
+// testify. That dependency work is about 91% of the time, a cost a golangci-lint run pays when
+// its cache is cold, so the total is worth tracking; but it hides one analyzer: doubling
+// namecase's pass over the fixture moves the total about 1.4%. A green comparison does not clear
+// a single analyzer (issue #106). Loading and type-checking are outside the timer. A PR that
+// adds a rule or changes the fixture module changes the work itself (go-standards §8.7).
+func BenchmarkAll(b *testing.B) {
+	cfg := &packages.Config{Mode: packages.LoadAllSyntax, Tests: true, Dir: "../../e2e/testdata/current"}
+	pkgs, err := packages.Load(cfg, "./...")
+	if err != nil {
+		b.Fatal(err)
+	}
+	if packages.PrintErrors(pkgs) > 0 {
+		b.Fatal("the e2e fixture module has load errors")
+	}
+	for b.Loop() {
+		if _, err := checker.Analyze(All(), pkgs, nil); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

@@ -1,4 +1,5 @@
 /bin/
+/bench/
 .task/
 docs/prompts/
 .superpowers/
