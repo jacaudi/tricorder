@@ -196,6 +196,62 @@ func inlineBlocks(text string) iter.Seq2[int, string] {
 	}
 }
 
+// markdownHeadings yields the 1-based line and the text of each heading of markdown
+// text outside code fences, in document order, read from inlineBlocks' blocks:
+//   - an ATX heading (CommonMark 0.31.2, 4.2 ATX headings) is a one-line block of at
+//     most 3 leading spaces, 1 to 6 #, then a space, a tab or the end of the line; its
+//     text is the rest, its leading and trailing spaces and tabs cut, without an
+//     optional closing sequence: a run of # that is the whole text or follows a space
+//     or tab (## A ## → A; ## A ## b → A ## b; # foo# → foo#);
+//   - a setext heading (4.3 Setext headings) is a paragraph followed directly by an
+//     underline, a line of at most 3 leading spaces, then only = or only -, then only
+//     spaces or tabs. The paragraph is the block ending on the line above, whose first
+//     line is no list item, ATX heading, table row, thematic break or underline, or
+//     block quote (5.1 Block quotes, a > after the leading spaces). The heading's line
+//     is the paragraph's first; its text is the paragraph's lines, each with leading
+//     and trailing spaces and tabs cut, joined by "\n" (6.8 Soft line breaks).
+//
+// Simplifications:
+//   - YAML front matter, a leading --- … --- block that GitHub renders as a table,
+//     reads as a setext heading of its lines;
+//   - list items' content is not parsed as blocks: a setext heading inside an item
+//     (- Foo, then   ---) is missed, and a paragraph of an item's later block reads as
+//     a top-level one (- item, a blank line,   text, then --- gives the heading text,
+//     where GitHub ends the list and draws a thematic break);
+//   - a tab before an underline counts as indentation of up to 3 (Foo, then a tab
+//     and ---, gives the heading Foo, where GitHub reads the line as paragraph text);
+//   - inlineBlocks' own simplifications (HTML blocks, indented code) apply.
+func markdownHeadings(text string) iter.Seq2[int, string] {
+	return func(yield func(int, string) bool) {
+		prev, prevFirst, prevPara := "", 0, false // the block before the current one
+		for first, block := range inlineBlocks(text) {
+			trimmed := strings.TrimLeft(block, " ")
+			s := strings.Trim(trimmed, " \t\r\n")
+			head, _, _ := strings.Cut(trimmed, "\n")
+			para := !isListItem(head) && !isATXHeading(head) && !strings.HasPrefix(head, "|") && !isRule(head) && !strings.HasPrefix(head, ">")
+			line, title, ok := first, "", false
+			switch {
+			case len(block)-len(trimmed) > 3:
+			case isATXHeading(trimmed):
+				title, ok = strings.Trim(strings.TrimLeft(s, "#"), " \t"), true
+				if open := strings.TrimRight(title, "#"); open == "" || strings.HasSuffix(open, " ") || strings.HasSuffix(open, "\t") {
+					title = strings.TrimRight(open, " \t")
+				}
+			case (strings.Trim(s, "=") == "" || strings.Trim(s, "-") == "") && prevPara && prevFirst+strings.Count(prev, "\n") == first:
+				var lines []string
+				for l := range strings.Lines(prev) {
+					lines = append(lines, strings.Trim(l, " \t\r\n"))
+				}
+				line, title, ok = prevFirst, strings.Join(lines, "\n"), true
+			}
+			if ok && !yield(line, title) {
+				return
+			}
+			prev, prevFirst, prevPara = block, first, para
+		}
+	}
+}
+
 // isListItem reports whether line, its leading spaces cut, starts a list item.
 func isListItem(line string) bool {
 	if line != "" && strings.IndexByte("-*+", line[0]) >= 0 {
