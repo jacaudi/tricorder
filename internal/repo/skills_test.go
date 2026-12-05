@@ -168,12 +168,13 @@ var splitSections = []string{"10"}
 // otherwise. A section of splitSections also ends at its first ### <n>.<m> heading,
 // and each subsection is <n>.<m>.md, running to the next #, ## or ### <n>.<m> heading.
 // The text before the first ## heading and under a # heading is not in any.
-// It records the file each heading lands in, "" for none, so sectionLinks can
-// rewrite a #anchor link, which uses the document-wide slug, to its file's slug.
+// It records the file each heading (markdownHeadings) lands in, "" for none, so
+// sectionLinks can rewrite a #anchor link, which uses the document-wide slug, to its
+// file's slug.
 func standardsSections(doc string) map[string]string {
 	files := map[string]string{}
 	var name string
-	var owners []string // the file of each heading outside code fences, in order
+	var lineFiles []string // the file of each line, "" for none
 	var text strings.Builder
 	for line, fenced := range markdownLines(doc) {
 		title, isSection := strings.CutPrefix(line, "## ")
@@ -194,13 +195,15 @@ func standardsSections(doc string) map[string]string {
 				name = sub[1] + ".md"
 			}
 		}
-		if !fenced && heading.MatchString(line) {
-			owners = append(owners, name)
-		}
+		lineFiles = append(lineFiles, name)
 		text.WriteString(line)
 	}
 	if name != "" {
 		files[name] = text.String()
+	}
+	var owners []string // the file of each heading, in order
+	for line := range markdownHeadings(doc) {
+		owners = append(owners, lineFiles[line-1])
 	}
 	sectionLinks(files, headingSlugs(doc), owners)
 	return files
@@ -261,21 +264,14 @@ func sectionFile(line, heading string) string {
 	return strings.Join(words, "-") + ".md"
 }
 
-// heading matches a markdown heading line and captures its text.
-var heading = regexp.MustCompile(`^#{1,6} +(.*?)\s*$`)
-
-// headingSlugs returns the GitHub anchors of text's headings outside code fences,
+// headingSlugs returns the GitHub anchors of text's headings (markdownHeadings),
 // in order: the heading lowercased, without punctuation, spaces made hyphens, and a
 // slug already taken suffixed -1, -2, … as github-slugger does (index.js:36-44 at
 // 3461c4350868329c8530904d170358bca1d31448): ## A, ## A, ## A-1 → a, a-1, a-1-1.
 func headingSlugs(text string) []string {
 	var slugs []string
 	occurrences := map[string]int{}
-	for line, fenced := range markdownLines(text) {
-		m := heading.FindStringSubmatch(line)
-		if m == nil || fenced {
-			continue
-		}
+	for _, title := range markdownHeadings(text) {
 		slug := strings.Map(func(r rune) rune {
 			switch {
 			case r == ' ':
@@ -284,7 +280,7 @@ func headingSlugs(text string) []string {
 				return r
 			}
 			return -1
-		}, strings.ToLower(m[1]))
+		}, strings.ToLower(title))
 		original := slug
 		for _, taken := occurrences[slug]; taken; _, taken = occurrences[slug] {
 			occurrences[original]++
@@ -352,6 +348,34 @@ func TestStandardsSectionsRepeatedHeadings(t *testing.T) {
 	}
 }
 
+// TestStandardsSectionsSetextHeading checks that a setext heading is paired with its
+// slug, so a link to it from another section names its file.
+func TestStandardsSectionsSetextHeading(t *testing.T) {
+	doc := "# Title\n\n## 8. Testing\n\nSetext\n------\n\nSee [s](#setext).\n\n## 9. Build\n\nSee [s](#setext).\n"
+	got := standardsSections(doc)
+	want := map[string]string{
+		"8.md": "## 8. Testing\n\nSetext\n------\n\nSee [s](#setext).\n\n",
+		"9.md": "## 9. Build\n\nSee [s](8.md#setext).\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("standardsSections() = %q, want %q", got, want)
+	}
+}
+
+// TestStandardsSectionsLastLineHeading checks that a heading on a section's last line,
+// right before the next ## heading, is owned by its own section, not the next.
+func TestStandardsSectionsLastLineHeading(t *testing.T) {
+	doc := "# Title\n\n## 8. Testing\n\nSee [b](#9-build).\n### X\n## 9. Build\n\nSee [x](#x).\n"
+	got := standardsSections(doc)
+	want := map[string]string{
+		"8.md": "## 8. Testing\n\nSee [b](9.md).\n### X\n",
+		"9.md": "## 9. Build\n\nSee [x](8.md#x).\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("standardsSections() = %q, want %q", got, want)
+	}
+}
+
 func TestHeadingSlugs(t *testing.T) {
 	tests := []struct {
 		name, text string
@@ -364,6 +388,19 @@ func TestHeadingSlugs(t *testing.T) {
 		{"indented-fence", "  ```\n## A\n  ```\n## B\n", []string{"b"}},
 		{"longer-fence", "````markdown\n```\n## A\n```\n````\n## B\n", []string{"b"}},
 		{"backtick-info", "```foo```\n## A\n", []string{"a"}},
+		{"setext", "Title\n=====\n\nSub Title\n---\n", []string{"title", "sub-title"}},
+		{"setext-multiline", "Foo\n  bar\n===\n", []string{"foobar"}},
+		{"indented-atx", "   ## A\n    ## B\n", []string{"a"}},
+		{"closing-sequence", "## A ##\n## B ## c\n", []string{"a", "b--c"}},
+		{"thematic-breaks", "a\n\n---\n---\n", nil},
+		{"list-then-rule", "- a\nb\n---\n", nil},
+		{"quote-then-rule", "> q\n---\n", nil},
+		{"heading-then-rule", "## A\n---\n", []string{"a"}},
+		{"fenced-setext", "```\nA\n===\n```\n", nil},
+		{"single-dash-underline", "Foo\n-\n", []string{"foo"}},
+		{"list-then-dash", "- a\n-\n", nil},
+		{"table-then-rule", "| a |\n|---|\n| 1 |\n---\n", nil},
+		{"tab-closing-sequence", "## A \t##\n", []string{"a"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
