@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"unicode"
 
 	"github.com/jacaudi/tricorder/internal/skills"
@@ -463,16 +464,18 @@ var linkForms = []*regexp.Regexp{sectionLink, htmlLink, linkDefinition}
 // markdown uses; any other colon, as in file.md:12, is part of a path.
 var urlScheme = regexp.MustCompile(`^(?:https?|mailto):`)
 
-// relativeLink is a link to a file of the repository, an inline link, an HTML
-// href or src, or a reference definition: its 1-based line, the link as written,
-// its target without the #anchor, and the anchor without its # (empty when none).
+// relativeLink is a link to a file of the repository or an anchor of its own file,
+// an inline link, an HTML href or src, or a reference definition: its 1-based line,
+// the link as written, its target without the #anchor (empty for an anchor-only
+// link), and the anchor without its # (empty when none).
 type relativeLink struct {
 	line                 int
 	link, target, anchor string
 }
 
 // relativeLinks returns the links of markdown text outside code fences and code
-// spans, in document order, that name a file: not a URL, not an anchor of text itself.
+// spans, in document order, that name a file or an anchor of text itself (#y): not a
+// URL, not a bare #.
 func relativeLinks(text string) []relativeLink {
 	var links []relativeLink
 	for first, block := range inlineBlocks(text) {
@@ -490,7 +493,7 @@ func relativeLinks(text string) []relativeLink {
 					break
 				}
 			}
-			if target, anchor, _ := strings.Cut(dest, "#"); target != "" && !urlScheme.MatchString(target) {
+			if target, anchor, _ := strings.Cut(dest, "#"); (target != "" || anchor != "") && !urlScheme.MatchString(target) {
 				links = append(links, relativeLink{first + strings.Count(block[:m[0]], "\n"), block[m[0]:m[1]], target, anchor})
 			}
 		}
@@ -532,6 +535,7 @@ func TestRelativeLinks(t *testing.T) {
 		"[after](after.md)\n",
 		[]relativeLink{
 			{1, "](a.md)", "a.md", ""}, {1, "](../b.md#x)", "../b.md", "x"}, {1, "](/RULES.md)", "/RULES.md", ""}, {1, "](i.png)", "i.png", ""},
+			{2, "](#top)", "", "top"},
 			{11, "](c/)", "c/", ""}, {12, `](t.md "Title")`, "t.md", ""}, {13, "](file.md:12)", "file.md:12", ""},
 			{15, "](after.md)", "after.md", ""},
 		}},
@@ -550,7 +554,8 @@ func TestRelativeLinks(t *testing.T) {
 		{"angle-brackets", "[x](<docs/a b.md>) [y](<gone.md#s>)\n", []relativeLink{{1, "](<docs/a b.md>)", "docs/a b.md", ""}, {1, "](<gone.md#s>)", "gone.md", "s"}}},
 		{"titles", "[a](a.md 'T') [b](b.md (T))\n", []relativeLink{{1, "](a.md 'T')", "a.md", ""}, {1, "](b.md (T))", "b.md", ""}}},
 		{"html", "<a href=\"a.md\">a</a> <img src='i.png' alt=\"\"> <a href=\"https://x.io\">w</a> <a href=\"#top\">t</a>\n<a\n  href=\"b.md\">b</a>\n",
-			[]relativeLink{{1, `<a href="a.md"`, "a.md", ""}, {1, "<img src='i.png'", "i.png", ""}, {2, "<a\n  href=\"b.md\"", "b.md", ""}}},
+			[]relativeLink{{1, `<a href="a.md"`, "a.md", ""}, {1, "<img src='i.png'", "i.png", ""}, {1, `<a href="#top"`, "", "top"}, {2, "<a\n  href=\"b.md\"", "b.md", ""}}},
+		{"anchor-only", "[a](#x) [b](#) [c](<#y>)\n", []relativeLink{{1, "](#x)", "", "x"}, {1, "](<#y>)", "", "y"}}},
 		{"reference-definitions", "[x][r]\n\n[r]: gone.md\n[s]:\n  <a b.md> \"T\"\n[^1]: A footnote.\n",
 			[]relativeLink{{3, "[r]: gone.md", "gone.md", ""}, {4, "[s]:\n  <a b.md>", "a b.md", ""}}},
 		{"anchors", "[a](a.md#x) [b](b.md?plain=1#L3)\n<a href=\"c.md#d\">c</a>\n\n[r]: e.md#f\n",
@@ -586,9 +591,9 @@ func TestLinkPath(t *testing.T) {
 // markdown file lands on a file or directory: from the repository root for a target
 // starting with /, as GitHub resolves it, from the skill's root for a file of a
 // skill, else from the linking file's directory. A link's #anchor into another
-// markdown file must land in it (hasAnchor; a line only with ?plain=1); an
-// anchor-only link (#y) is not checked (a link naming its own file, usage.md#y
-// inside usage.md, is).
+// markdown file must land in it (hasAnchor; a line only with ?plain=1). A link with
+// an empty path, #y or ?plain=1#L3, names the linking file itself (RFC 3986, 5.2.2),
+// and its anchor must land there.
 func TestMarkdownLinksResolve(t *testing.T) {
 	root := repoRoot(t)
 	cmd := exec.CommandContext(t.Context(), "git", "ls-files", "-z", "--", "*.md")
@@ -597,6 +602,7 @@ func TestMarkdownLinksResolve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
+	fsys := os.DirFS(root)
 	for name := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
 		if generatedCopy(name) || strings.HasPrefix(name, "docs/research/sources/") {
 			continue // copies: their sources are checked; sources/ are verbatim external pages linking relative to their sites
@@ -609,15 +615,77 @@ func TestMarkdownLinksResolve(t *testing.T) {
 			skill, _, _ := strings.Cut(rest, "/")
 			dir = skillsDir + "/" + skill
 		}
-		for _, l := range relativeLinks(readFile(t, name)) {
-			rel := linkPath(dir, l.target)
-			info, err := os.Stat(repoPath(t, rel))
-			if err != nil {
-				t.Errorf("%s:%d: link %s lands on nothing", name, l.line, l.link)
-			} else if l.anchor != "" && info.Mode().IsRegular() && strings.HasSuffix(rel, ".md") && !hasAnchor(readFile(t, rel), l.anchor, plainView(l.target)) {
-				t.Errorf("%s:%d: link %s names no heading, HTML id or line of %s", name, l.line, l.link, rel)
+		text := readFile(t, name)
+		for _, l := range relativeLinks(text) {
+			if msg := checkLink(fsys, name, dir, text, l); msg != "" {
+				t.Errorf("%s:%d: %s", name, l.line, msg)
 			}
 		}
+	}
+}
+
+// checkLink returns why link l of file name, whose text is text and whose links
+// resolve from dir, lands on nothing in fsys, the repository tree, or "" when it
+// lands. A link with an empty path names name itself (RFC 3986, 5.2.2); an #anchor
+// into a markdown file must land in it (hasAnchor, in the view plainView gives). A
+// target that resolves above the repository root lands on nothing, as an fs.FS path
+// cannot leave its root; os.Stat's answer there hung on what sits beside the checkout.
+func checkLink(fsys fs.FS, name, dir, text string, l relativeLink) string {
+	rel := name
+	if path, _, _ := strings.Cut(l.target, "?"); path != "" {
+		rel = linkPath(dir, l.target)
+		info, err := fs.Stat(fsys, rel)
+		if err != nil {
+			return "link " + l.link + " lands on nothing"
+		}
+		if l.anchor == "" || !info.Mode().IsRegular() || !strings.HasSuffix(rel, ".md") {
+			return ""
+		}
+		data, err := fs.ReadFile(fsys, rel)
+		if err != nil {
+			return fmt.Sprintf("read %s: %v", rel, err)
+		}
+		text = string(data)
+	}
+	if l.anchor != "" && !hasAnchor(text, l.anchor, plainView(l.target)) {
+		return "link " + l.link + " names no heading, HTML id or line of " + rel
+	}
+	return ""
+}
+
+func TestCheckLink(t *testing.T) {
+	const text = "## A\n"
+	fsys := fstest.MapFS{
+		"docs/a.md":     {Data: []byte(text)},
+		"docs/b.md":     {Data: []byte("## B\n")},
+		"docs/sub/c.md": {Data: []byte("## C\n")},
+		"docs/c.go":     {Data: []byte("package docs\n")},
+	}
+	tests := []struct{ name, link, want string }{
+		{"self", "[x](#a)", ""},
+		{"self-gone", "[x](#gone)", "link ](#gone) names no heading, HTML id or line of docs/a.md"},
+		{"self-plain-line", "[x](?plain=1#L3)", ""},
+		{"self-rendered-line", "[x](#L3)", "link ](#L3) names no heading, HTML id or line of docs/a.md"},
+		{"query-only-gone", "[x](?x#gone)", "link ](?x#gone) names no heading, HTML id or line of docs/a.md"},
+		{"other", "[x](b.md#b)", ""},
+		{"other-plain-line", "[x](b.md?plain=1#L3)", ""},
+		{"other-rendered-line", "[x](b.md#L3)", "link ](b.md#L3) names no heading, HTML id or line of docs/b.md"},
+		{"missing-file", "[x](gone.md)", "link ](gone.md) lands on nothing"},
+		{"directory-anchor", "[x](sub/#gone)", ""}, // guard: a directory is not anchor-checked
+		{"above-root", "[x](../../x.md)", "link ](../../x.md) lands on nothing"},
+		{"other-not-markdown", "[x](c.go#L3)", ""},
+		{"query-only", "[x](?x)", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			links := relativeLinks(tt.link)
+			if len(links) != 1 {
+				t.Fatalf("relativeLinks(%q) = %v, want one link", tt.link, links)
+			}
+			if got := checkLink(fsys, "docs/a.md", "docs", text, links[0]); got != tt.want {
+				t.Errorf("checkLink(%q) = %q, want %q", tt.link, got, tt.want)
+			}
+		})
 	}
 }
 
