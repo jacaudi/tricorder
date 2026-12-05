@@ -586,7 +586,7 @@ func TestLinkPath(t *testing.T) {
 // markdown file lands on a file or directory: from the repository root for a target
 // starting with /, as GitHub resolves it, from the skill's root for a file of a
 // skill, else from the linking file's directory. A link's #anchor into another
-// markdown file must name a heading, an HTML id or name, or a line of it; an
+// markdown file must land in it (hasAnchor; a line only with ?plain=1); an
 // anchor-only link (#y) is not checked (a link naming its own file, usage.md#y
 // inside usage.md, is).
 func TestMarkdownLinksResolve(t *testing.T) {
@@ -614,7 +614,7 @@ func TestMarkdownLinksResolve(t *testing.T) {
 			info, err := os.Stat(repoPath(t, rel))
 			if err != nil {
 				t.Errorf("%s:%d: link %s lands on nothing", name, l.line, l.link)
-			} else if l.anchor != "" && info.Mode().IsRegular() && strings.HasSuffix(rel, ".md") && !hasAnchor(readFile(t, rel), l.anchor) {
+			} else if l.anchor != "" && info.Mode().IsRegular() && strings.HasSuffix(rel, ".md") && !hasAnchor(readFile(t, rel), l.anchor, plainView(l.target)) {
 				t.Errorf("%s:%d: link %s names no heading, HTML id or line of %s", name, l.line, l.link, rel)
 			}
 		}
@@ -634,6 +634,32 @@ func linkPath(dir, target string) string {
 		dir, target = ".", rooted
 	}
 	return filepath.ToSlash(filepath.Join(dir, target))
+}
+
+// plainView reports whether target, a link without its #anchor, asks for GitHub's
+// source view of a file: its query has plain=1.
+func plainView(target string) bool {
+	_, query, _ := strings.Cut(target, "?")
+	values, _ := url.ParseQuery(query) // a malformed pair is dropped; the rest still count
+	return values.Get("plain") == "1"
+}
+
+func TestPlainView(t *testing.T) {
+	tests := []struct {
+		target string
+		want   bool
+	}{
+		{"RULES.md?plain=1", true},
+		{"RULES.md", false},
+		{"RULES.md?plain=0", false},
+		{"RULES.md?x=1&plain=1", true},
+		{"RULES.md?plain", false},
+	}
+	for _, tt := range tests {
+		if got := plainView(tt.target); got != tt.want {
+			t.Errorf("plainView(%q) = %t, want %t", tt.target, got, tt.want)
+		}
+	}
 }
 
 func TestRuleRows(t *testing.T) {
