@@ -4,7 +4,7 @@ description: Run the tricorder lint on Go code, read what a finding says and fix
 compatibility: Needs a Go toolchain and bin/custom-gcl, the golangci-lint custom build of tricorder (golangci-lint custom).
 license: MIT
 metadata:
-  version: "0.8.2" # x-release-please-version
+  version: "0.8.3" # x-release-please-version
 ---
 
 # tricorder-lint

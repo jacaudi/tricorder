@@ -16,7 +16,7 @@ Install the binary and let the MCP client start it:
 
 <!-- x-release-please-start-version -->
 ```bash
-go install github.com/jacaudi/tricorder/cmd/tricorder@v0.8.2
+go install github.com/jacaudi/tricorder/cmd/tricorder@v0.8.3
 ```
 <!-- x-release-please-end -->
 
@@ -30,7 +30,7 @@ The client starts the container and speaks MCP over its stdin and stdout; `-i` k
 
 <!-- x-release-please-start-version -->
 ```bash
-docker run -i --rm ghcr.io/jacaudi/tricorder:v0.8.2 mcp
+docker run -i --rm ghcr.io/jacaudi/tricorder:v0.8.3 mcp
 ```
 <!-- x-release-please-end -->
 
@@ -41,7 +41,7 @@ only:
 
 ```bash
 docker run -d --rm -e TRICORDER_MCP_ADDR=0.0.0.0:8080 -p 127.0.0.1:8080:8080 \
-  ghcr.io/jacaudi/tricorder:v0.8.2 mcp # x-release-please-version
+  ghcr.io/jacaudi/tricorder:v0.8.3 mcp # x-release-please-version
 ```
 
 The endpoint is `http://127.0.0.1:8080/mcp`, with `/healthz` and `/readyz` beside it.
@@ -54,7 +54,7 @@ Copy the file from this repository, then:
 
 <!-- x-release-please-start-version -->
 ```bash
-helm install tricorder oci://ghcr.io/jacaudi/charts/tricorder --version 0.8.2 -n tricorder --create-namespace -f helm-values.yaml
+helm install tricorder oci://ghcr.io/jacaudi/charts/tricorder --version 0.8.3 -n tricorder --create-namespace -f helm-values.yaml
 ```
 <!-- x-release-please-end -->
 
