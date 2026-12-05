@@ -469,7 +469,10 @@ func TestGoModPins(t *testing.T) {
 // golangci-lint's version, so a Renovate update past that version fails that test (#72).
 // Renovate must leave each one alone; they move by hand with a golangci-lint bump. Indirect
 // requires are left out: Renovate's gomod manager does not update them by default
-// (https://docs.renovatebot.com/modules/manager/gomod/).
+// (https://docs.renovatebot.com/modules/manager/gomod/). A vulnerability fix is the exception:
+// Renovate opens a security PR for a vulnerable indirect require too, unless the enabled-false
+// rule lists it, and when that require is capped a fix past golangci-lint's version fails
+// TestGoModPins until the golangci-lint bump.
 func TestRenovateSkipsCappedModules(t *testing.T) {
 	const config = ".github/renovate.json"
 	disabled, err := renovateDisabled([]byte(readFile(t, config)))
