@@ -57,6 +57,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write       # keyless signing: the OIDC token for Sigstore
+      attestations: write   # actions/attest
     outputs:
       image: ${{ steps.ref.outputs.image }}
     env:
@@ -159,11 +161,99 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=min
-          provenance: mode=min   # NOT max — embeds build-args/secrets. See README#ci-buildyml
+          # No attestation manifests in the index: their unknown/unknown entries
+          # break registry mirrors and pull-through caches that sync whole
+          # indexes. The SBOM and provenance are attached below as separate,
+          # signed attestations instead (go-standards §9.5).
+          provenance: false
+          sbom: false
           build-args: |
             VERSION=${{ steps.stamp.outputs.version }}
             COMMIT=${{ steps.stamp.outputs.commit }}
             DATE=${{ steps.stamp.outputs.date }}
+
+      # Supply chain (go-standards §9.5): an SBOM per platform manifest, then
+      # provenance and the signature on the index digest. Image name without a
+      # tag: the digest names the image.
+      #
+      # syft scans one platform of a multi-arch index, so each platform manifest
+      # gets its own SBOM, as BuildKit attaches them.
+      - name: Resolve the platform manifests
+        id: platforms
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}   # via env: zizmor template-injection
+        run: |
+          set -euo pipefail
+          index=$(docker buildx imagetools inspect --raw "${IMAGE}@${DIGEST}")
+          # The SBOM steps below cover linux/amd64 and linux/arm64 only, so any
+          # other platform count must fail here, not ship without an SBOM.
+          n=$(printf '%s' "${index}" | jq '.manifests | length')
+          [ "${n}" = 2 ] \
+            || { echo "::error::${IMAGE}@${DIGEST} has ${n} manifests; the SBOM steps cover exactly 2 (linux/amd64, linux/arm64), so inputs.platforms must name those two only"; exit 1; }
+          for arch in amd64 arm64; do
+            d=$(printf '%s' "${index}" | jq -r --arg a "${arch}" \
+              '.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $a) | .digest')
+            [[ "${d}" =~ ^sha256:[0-9a-f]{64}$ ]] \
+              || { echo "::error::want one linux/${arch} manifest in ${IMAGE}@${DIGEST}, got '${d}'"; exit 1; }
+            echo "linux/${arch}: ${d}"
+            echo "${arch}=${d}" >> "$GITHUB_OUTPUT"
+          done
+
+      # registry: makes syft read the platform manifest straight from the
+      # registry, with the login above, instead of trying the runner's Docker
+      # daemon first.
+      - name: Generate the amd64 SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: registry:${{ env.IMAGE }}@${{ steps.platforms.outputs.amd64 }}
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom-amd64.spdx.json
+          upload-artifact: false   # the attestation below carries it
+
+      # create-storage-record: false — storage records exist only for
+      # organization-owned repositories (actions/attest README, "Artifact
+      # Metadata Storage Records"), so no artifact-metadata permission either.
+      - name: Attest the amd64 SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.platforms.outputs.amd64 }}
+          sbom-path: ${{ runner.temp }}/sbom-amd64.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Generate the arm64 SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: registry:${{ env.IMAGE }}@${{ steps.platforms.outputs.arm64 }}
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom-arm64.spdx.json
+          upload-artifact: false
+
+      - name: Attest the arm64 SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.platforms.outputs.arm64 }}
+          sbom-path: ${{ runner.temp }}/sbom-arm64.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the image (keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}   # via env: zizmor template-injection
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
 
       - name: Expose image reference (by digest)
         id: ref

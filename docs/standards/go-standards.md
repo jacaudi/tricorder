@@ -563,6 +563,29 @@ CGO is permitted only when there is no pure-Go alternative for a hard requiremen
 
 All binaries must cross-compile to at least `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64` without code changes. If a feature breaks cross-compilation, gate it with build tags.
 
+### 9.5 Supply Chain
+
+How CI pins what it runs and proves what it ships. These rules are language-neutral and may move to a fleet CI standard (follow-up #95).
+
+- **Pin every action to a commit SHA.** Every `uses:` of an action or of another repository's reusable workflow names a full-length commit SHA with a `# vX.Y.Z` comment: `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. Local `./` refs are exempt. Why: "a tag can be moved or deleted if a bad actor gains access to the repository storing the action" ([GitHub, secure use](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)). Renovate's [`helpers:pinGitHubActionDigestsToSemver`](https://docs.renovatebot.com/presets-helpers/) preset keeps the SHA and the comment current, and pins an action added by tag. GitHub's secure-use page also says its [workflow lockfile](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) (`actions.lock`) supersedes SHA pins, and lockfiles are [generally available](https://github.blog/changelog/2026-10-28-github-actions-workflow-lockfiles-are-generally-available/) since 2026-10-28. SHA pins stay the rule because Renovate's `actions.lock` support is ["flagged as experimental"](https://docs.renovatebot.com/modules/manager/github-actions/); the lockfile becomes the rule once that support leaves experimental (follow-up #94).
+- **Audit workflows with zizmor.** `task ci` runs [zizmor](https://docs.zizmor.sh/audits/) on `.github/` after actionlint. It finds template injection, excessive permissions and persisted credentials, and its `unpinned-uses` audit enforces the rule above. Ignores live in `.github/zizmor.yml`, each with its reason.
+- **No attestation manifests in the image index.** Set `provenance: false` and `sbom: false` on `docker/build-push-action`. Why: BuildKit stores them in the index as entries whose platform is `unknown/unknown` ([Docker, attestation storage](https://docs.docker.com/build/metadata/attestations/attestation-storage/)), and those entries break registry mirrors and pull-through caches that sync whole indexes (the fleet decision, authentik-operator `ci-build.yml`). The two rules below attach them as separate attestations instead.
+- **An SBOM for every pushed image, per platform.** syft scans one platform of a multi-arch index, so resolve each platform manifest digest from the pushed index, generate an SBOM of each with syft (`anchore/sbom-action`, SPDX JSON), and attach it as a signed attestation to that platform manifest digest with `actions/attest` (`sbom-path`, `push-to-registry: true`), as BuildKit attaches its SBOMs to each platform manifest too ([Docker, attestation storage](https://docs.docker.com/build/metadata/attestations/attestation-storage/)). Why: it lists what the image contains, so a new vulnerability can be matched against an image without pulling it.
+- **SLSA build provenance for every pushed image,** on the index digest, from `actions/attest` with `push-to-registry: true`. Why: [provenance](https://slsa.dev/spec/v1.0/provenance) records the workflow, commit and run that built the digest. Use `actions/attest`, not `actions/attest-build-provenance`: as of v4 the latter "is simply a wrapper" and "new implementations should use `actions/attest`" (its README). `actions/attest`, for the SBOM and for provenance, needs `id-token: write` and `attestations: write`, and `packages: write` to push the attestation to the registry.
+- **A keyless cosign signature on the index digest:** `cosign sign --yes <image>@<digest>`. Why: the short-lived certificate binds the signature to the workflow's OIDC identity, so there is no key to store or rotate ([Sigstore, keyless signing](https://docs.sigstore.dev/cosign/signing/overview/)). Sign the digest, never a tag: a tag can move. cosign needs `id-token: write`, and `packages: write` to push the signature to the registry. A caller of a reusable workflow must grant every permission the called job uses.
+- **How to verify** that main's run of the build workflow built and signed an image: provenance and the signature on the index digest, an SBOM on a platform manifest digest. Pin the repository, the workflow and main's ref: `gh attestation verify --help` says a reusable workflow needs `--signer-workflow` or `--signer-repo`, and a branch build is signed by the same workflow. The certificate and the provenance name that run's ref and commit, so for a rebuild dispatched from main, such as `release-republish`'s, they name main's head commit rather than the tag's. The `cosign verify` below needs cosign 2.6.3 or newer (v3 included); older releases find no signature (on 2.6.0–2.6.2, `--new-bundle-format` works around it).
+
+```sh
+gh attestation verify oci://<image>@<digest> --repo <owner>/<repo> \
+  --signer-workflow <owner>/<repo>/.github/workflows/<workflow> --source-ref refs/heads/main
+gh attestation verify oci://<image>@<platform digest> --repo <owner>/<repo> \
+  --signer-workflow <owner>/<repo>/.github/workflows/<workflow> --source-ref refs/heads/main \
+  --predicate-type https://spdx.dev/Document/v2.3
+cosign verify <image>@<digest> \
+  --certificate-identity-regexp '^https://github\.com/<owner>/<repo>/\.github/workflows/<workflow>@refs/heads/main$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ---
 
 ## 10. Dependencies
@@ -1274,6 +1297,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-11-30 | §10's parts become subsections 10.1–10.5 (allowed and banned libraries, the Viper pattern, databases, the HTTP decision tree) and the `golang.org/x/*` paragraph moves to the section's start, and §10's intro lists them; no rule changes | tricorder #8: the go-standards skill serves each subsection as its own file |
 | 2026-12-01 | The toolchain Config row points at §10.3 instead of restating a Viper setup §10.3 had replaced (`viper.New()`, `SetDefault` for every key); the Banned echo, gin and fiber rows and the echo, gin, fiber and swaggo depguard messages name §10.5; no rule changes | tricorder #21 |
 | 2026-12-01 | §11.1 and Appendix H restate the README standard's section order (What It Does, Features, Quick Start, How It Works, Documentation, Credits, License), which wins over them on README layout; Prerequisites and Installation merge into Quick Start, Architecture becomes How It Works (SVG only), Contributing moves to Documentation's Project group, and the Examples section goes; `TestReadmeSectionsAgree` keeps §11.1, Appendix H and `readme:check` in step | issue #23 |
+| 2026-12-05 | §9.5 Supply Chain: actions pinned to a commit SHA (Renovate `helpers:pinGitHubActionDigestsToSemver`), zizmor in `task ci`, no attestation manifests in the image index, an SBOM and SLSA provenance attached as attestations with `actions/attest`, a keyless cosign signature on the digest, and how to verify them | issue #6 |
 
 ---
 ---
