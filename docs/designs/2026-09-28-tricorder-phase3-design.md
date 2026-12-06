@@ -1049,7 +1049,7 @@ output. JSON must use the string form, not the int." with:
 >   `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota
 >   enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values
 >   outside the declared range, and `UnmarshalText` rejects unknown names; see
->   [Appendix A](#appendix-a-iota-enum-reference).
+>   [Appendix A](../standards/go-standards.md#appendix-a-iota-enum-reference).
 > - Adding the pair to an enum that is already serialized changes its wire format from the int to
 >   the name. Data stored as ints needs a migration, during which `UnmarshalText` may also accept
 >   the decimal form.
