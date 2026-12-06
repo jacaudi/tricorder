@@ -10,7 +10,9 @@
   "semanticCommitScope": null,
   "commitMessagePrefix": "deps:",
   "separateMinorPatch": true,
+  "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
+    "automerge": false,
     "branchTopic": "{{{datasource}}}-{{{depNameSanitized}}}-{{{updateType}}}-vulnerability"
   },
   "ignorePaths": [

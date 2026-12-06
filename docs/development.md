@@ -31,8 +31,20 @@ and the branch is up to date; 0.x, minor and major updates wait for the owner. R
 alone the direct requires that golangci-lint's own `go.mod` also requires, because `TestGoModPins`
 caps them; they move by hand with a golangci-lint bump (`docs/roadmap.md`, "Bumping
 golangci-lint"). Patch updates wait three days after release, but that minimum release age does not
-protect digest updates: a force-pushed tag ages from its original release date. Run the smoke
-locally with a release-shaped version (main.go's default, `dev`, fails the smoke's version check):
+protect digest updates: a force-pushed tag ages from its original release date. Renovate opens a
+security PR for a vulnerable require, direct or indirect, from OSV; it also reads GitHub's
+Dependabot alerts as a second source once the owner turns on the dependency graph and Dependabot
+alerts. The PR opens at once, without the three-day wait, and waits for the owner. The ten modules
+the `enabled: false` rule lists, eight direct and two indirect, get none. Another capped indirect
+require (`golang.org/x/text`, `golang.org/x/sys` and others at golangci-lint's version) does get
+one; a fix past that version fails `TestGoModPins` until the golangci-lint bump, and the failing
+PR is the signal. A Go standard-library advisory raises a security PR for the `toolchain` line
+alone, outside the `go-toolchain` group; if that toolchain needs a newer golangci-lint, the PR
+fails CI and waits for the owner to move golangci-lint and govulncheck with it. `task ci`'s
+govulncheck fails only when tricorder calls the vulnerable code; it counts the rest in its summary.
+
+Run the smoke locally with a release-shaped version (main.go's default, `dev`, fails the smoke's
+version check):
 
 ```sh
 podman build --build-arg VERSION=v0.0.0-dev -t localhost/tricorder:dev .
