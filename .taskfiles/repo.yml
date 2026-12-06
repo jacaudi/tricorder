@@ -73,22 +73,35 @@ tasks:
         npx --yes 'markdownlint-cli2@{{.MARKDOWNLINT_CLI2_VERSION}}' --config .taskfiles/readme.markdownlint-cli2.cjs README.md
 
   actions:
-    desc: Lint GitHub Actions workflows (only when they changed)
+    desc: Lint GitHub Actions workflows with actionlint and audit them with zizmor (only when they changed)
     cmds:
       - task: actions:local-refs
+      # zizmor audits workflows and .github/actions together (go-standards §9.5); its
+      # ignores live in .github/zizmor.yml. It runs online audits when ZIZMOR_GITHUB_TOKEN
+      # (or GH_TOKEN) is set.
       - |
         set -eu
-        [ -d .github/workflows ] || { echo "no workflows — skipping actionlint"; exit 0; }
+        [ -d .github/workflows ] || { echo "no workflows — skipping actionlint and zizmor"; exit 0; }
         base="${BASE_REF:-HEAD~1}"
-        if git rev-parse --verify --quiet "${base}" >/dev/null; then
-          if [ -z "$(git diff --name-only "${base}" HEAD -- .github/workflows)" ]; then
-            echo "no workflow changes since ${base} — skipping actionlint"
+        # ^{commit}: a bare --verify accepts any well-formed SHA, such as the 40 zeros CI
+        # passes on a new branch's first push. An unknown base or a failed diff runs the
+        # linters; only a diff that succeeds and lists nothing skips them.
+        if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
+          echo "${base} is not a commit here — running actionlint and zizmor"
+        elif changed=$(git diff --name-only "${base}" HEAD -- .github/workflows .github/actions .github/zizmor.yml); then
+          if [ -z "${changed}" ]; then
+            echo "no workflow changes since ${base} — skipping actionlint and zizmor"
             exit 0
           fi
+        else
+          echo "git diff against ${base} failed — running actionlint and zizmor"
         fi
         command -v actionlint >/dev/null \
           || { echo "actionlint not installed: go install github.com/rhysd/actionlint/cmd/actionlint@latest" >&2; exit 1; }
         actionlint
+        command -v zizmor >/dev/null \
+          || { echo "zizmor not installed: uv tool install zizmor" >&2; exit 1; }
+        zizmor .github
 
   actions:local-refs:
     desc: "Assert every local `uses:` reference actually exists"

@@ -4,7 +4,8 @@
     "github>jacaudi/renovate-config:base",
     "github>jacaudi/renovate-config:go",
     "github>jacaudi/renovate-config:helm",
-    "github>jacaudi/renovate-config:automerge"
+    "github>jacaudi/renovate-config:automerge",
+    "helpers:pinGitHubActionDigestsToSemver"
   ],
   "semanticCommitType": "deps",
   "semanticCommitScope": null,
@@ -29,7 +30,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tool pins annotated `# renovate: datasource=<ds> depName=<name>` (setup action: actionlint, golangci-lint, govulncheck, hadolint; ci-chart.yml: helm). Any number of `#` lines may sit between the annotation and the `KEY: value` line. From jacaudi/stormglass#295.",
+      "description": "Tool pins annotated `# renovate: datasource=<ds> depName=<name>` (setup action: actionlint, golangci-lint, govulncheck, hadolint, zizmor; ci-chart.yml: helm). Any number of `#` lines may sit between the annotation and the `KEY: value` line. From jacaudi/stormglass#295.",
       "managerFilePatterns": [
         "/\\.ya?ml$/"
       ],
