@@ -81,7 +81,7 @@ look), a tx in a var group of several specs, and
 pgx.BeginFunc / BeginTxFunc, which manage the transaction.
 Report only (D133).
 
-(go-standards §10)`,
+(go-standards §10.4)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-txrollback",
 	Run: run,
 }
@@ -221,7 +221,7 @@ func (t tx) check(pass *analysis.Pass, file *ast.File, rest []ast.Stmt) {
 		if len(rest) > 0 && t.expectsErr(pass.TypesInfo, rest[0]) {
 			return
 		}
-		pass.Reportf(t.call.Pos(), "the transaction from %s is discarded, so nothing can commit or roll it back; keep it and defer a Rollback right after %s that handles its error (go-standards §10)", t.begin, t.begin)
+		pass.Reportf(t.call.Pos(), "the transaction from %s is discarded, so nothing can commit or roll it back; keep it and defer a Rollback right after %s that handles its error (go-standards §10.4)", t.begin, t.begin)
 		return
 	}
 	info := pass.TypesInfo
@@ -251,9 +251,9 @@ func (t tx) check(pass *analysis.Pass, file *ast.File, rest []ast.Stmt) {
 	owned := t.owned(info, file, loop, plain)
 	switch exit, kind, held := stmtident.Held(info, rest, ends, owned); {
 	case exit != nil:
-		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10)", name, t.begin, kind, pass.Fset.Position(exit.Pos()).Line, advice)
+		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10.4)", name, t.begin, kind, pass.Fset.Position(exit.Pos()).Line, advice)
 	case held && !endsInReturn(rest):
-		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back by the end of its block; %s (go-standards §10)", name, t.begin, advice)
+		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back by the end of its block; %s (go-standards §10.4)", name, t.begin, advice)
 	}
 }
 

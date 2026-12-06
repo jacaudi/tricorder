@@ -1,4 +1,4 @@
-// Package fork uses the maintained YAML fork for its Node API, which go-standards §10 allows.
+// Package fork uses the maintained YAML fork for its Node API, which go-standards §10.1 allows.
 package fork
 
 import "go.yaml.in/yaml/v3"

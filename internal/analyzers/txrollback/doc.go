@@ -1,7 +1,7 @@
 // Package txrollback reports a transaction from Begin, BeginTx, Beginx or
 // BeginTxx that a return, panic, goto, Goexit, test stop or leaving break or
 // continue, or the end of its statement list, leaves neither committed nor
-// rolled back, where a deferred Rollback would end it (go-standards §10).
+// rolled back, where a deferred Rollback would end it (go-standards §10.4).
 //
 // A transaction is any first result whose type has Commit and Rollback
 // methods: database/sql, sqlx, bun and pgx alike. A tx that is returned,

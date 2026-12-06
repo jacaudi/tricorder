@@ -12,7 +12,7 @@ This maps each factor to its idiomatic Go implementation using the blessed toolc
 |--------|-----------|-------------------|---------------------|
 | **I. Codebase** | One codebase tracked in VCS | `go.mod` defines the module; monorepo or single-repo both work | §3 (Modules) |
 | **II. Dependencies** | Explicitly declare and isolate | `go.mod` + `go.sum` — deterministic, reproducible, vendorable | §3, §10 (Dependencies) |
-| **III. Config** | Store config in the environment | A viper instance (`viper.NewWithOptions(viper.ExperimentalBindStruct())`): `SetEnvPrefix()` + `SetEnvKeyReplacer()` + `AutomaticEnv()`, a `SetDefault()` for keys that have a default, optional config file, `Unmarshal()` → typed struct. Validate at startup, fail fast. | §10 (Viper), §15.3 |
+| **III. Config** | Store config in the environment | A viper instance (`viper.NewWithOptions(viper.ExperimentalBindStruct())`): `SetEnvPrefix()` + `SetEnvKeyReplacer()` + `AutomaticEnv()`, a `SetDefault()` for keys that have a default, optional config file, `Unmarshal()` → typed struct. Validate at startup, fail fast. | §10.3 (Viper), §15.3 |
 | **IV. Backing Services** | Treat as attached resources | Define an interface (`type Store interface{...}`), inject via constructor. Connection string from env var (`DATABASE_URL`). | §12 (Interfaces), §5 (Constructors) |
 | **V. Build/Release/Run** | Strictly separate stages | Multi-stage Dockerfile: `go build` → scratch/distroless. `-ldflags` version injection. | §9 (Build & Release), Appendix G |
 | **VI. Processes** | Execute as stateless processes | No in-process session state. Use Redis/DB for shared state. Go's value semantics help — no hidden mutable globals. | §5.4 (no global singletons) |
