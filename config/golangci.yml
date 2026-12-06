@@ -343,6 +343,31 @@ linters:
     # go-standards §7, §9.3, §10, §16; samber review bans (design §8).
     depguard:
       rules:
+        # Layering (go-standards §2): a module with layers adds one rule per layer, scoped to the layer's
+        # non-test files and denying every layer above it. Uncomment, then put in your module path and
+        # layers. A pkg entry is an import-path prefix: internal/cli also matches internal/client.
+        # depguard v2.2.1 tests an import only against the deny entry that sorts last at or before it, so
+        # one entry can hide another's subpackages: a plain internal/cli-tools entry hides internal/cli/sub
+        # (internal/cli itself is still reported), and an internal/engine/plugins entry hides
+        # internal/engine/zeta, anchored or not. So when layer names share a prefix, deny "<path>$" and
+        # "<path>/" for each, and never list a path that sits under another entry of the same rule.
+        # e2e TestLayeringExample runs these rules; TestDepguardHidesSubpackages pins v2.2.1's matching (#100).
+        # layer-core:
+        #   files:
+        #     - "**/internal/core/**"
+        #     - "!$test"
+        #   deny:
+        #     - pkg: github.com/acme/widget/internal/engine
+        #       desc: core sits below engine (go-standards §2)
+        #     - pkg: github.com/acme/widget/internal/cli
+        #       desc: core sits below cli (go-standards §2)
+        # layer-engine:
+        #   files:
+        #     - "**/internal/engine/**"
+        #     - "!$test"
+        #   deny:
+        #     - pkg: github.com/acme/widget/internal/cli
+        #       desc: engine sits below cli (go-standards §2)
         banned:
           list-mode: lax
           deny:
