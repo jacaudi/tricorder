@@ -46,6 +46,31 @@ docker run -d --rm -e TRICORDER_MCP_ADDR=0.0.0.0:8080 -p 127.0.0.1:8080:8080 \
 
 The endpoint is `http://127.0.0.1:8080/mcp`, with `/healthz` and `/readyz` beside it.
 
+## Verify the Image
+
+CI signs every image it pushes with keyless cosign and attaches its SLSA build provenance as an
+attestation, both on the image index digest, and attaches an SBOM to each platform's manifest
+digest; images up to v0.8.3 predate this. `docker buildx imagetools inspect
+ghcr.io/jacaudi/tricorder:<tag>` prints the index digest and each platform's.
+
+These commands prove that main's run of `ci-build.yml` built and signed the image; a pull request's
+image fails them. The certificate and the provenance name that run's commit, which for a
+`release-republish` rebuild is main's head rather than the tag's. A `release-republish` retag copies
+the CI-built image index unchanged, so its digest keeps its signature and attestations. The
+`cosign verify` command needs cosign 2.6.3 or newer (v3 included); older releases find no signature
+(on 2.6.0–2.6.2, `--new-bundle-format` works around it):
+
+```bash
+gh attestation verify oci://ghcr.io/jacaudi/tricorder@sha256:<index digest> --repo jacaudi/tricorder \
+  --signer-workflow jacaudi/tricorder/.github/workflows/ci-build.yml --source-ref refs/heads/main
+gh attestation verify oci://ghcr.io/jacaudi/tricorder@sha256:<platform digest> --repo jacaudi/tricorder \
+  --signer-workflow jacaudi/tricorder/.github/workflows/ci-build.yml --source-ref refs/heads/main \
+  --predicate-type https://spdx.dev/Document/v2.3
+cosign verify ghcr.io/jacaudi/tricorder@sha256:<index digest> \
+  --certificate-identity-regexp '^https://github\.com/jacaudi/tricorder/\.github/workflows/ci-build\.yml@refs/heads/main$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Kubernetes With Helm
 
 [`examples/helm-values.yaml`](examples/helm-values.yaml) sets the image, the drain and the

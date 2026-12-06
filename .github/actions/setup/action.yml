@@ -95,6 +95,26 @@ runs:
           | sudo tar xz -C /usr/local/bin actionlint
         actionlint --version
 
+    # The exact asset name, verified against its SHA-256 before install. zizmor
+    # publishes no checksums file; the hash is the asset digest on the release
+    # (gh release view v<VERSION> -R zizmorcore/zizmor --json assets).
+    - name: Install zizmor
+      if: ${{ inputs.lint-tools == 'true' && steps.d.outputs.workflows == 'true' }}
+      shell: bash
+      env:
+        # renovate: datasource=github-releases depName=zizmorcore/zizmor
+        VERSION: 1.33.1
+        # A VERSION bump must update this in the same commit, from that release's asset digest.
+        SHA256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+      run: |
+        set -euo pipefail
+        tmp=$(mktemp)
+        curl -sSfLo "${tmp}" \
+          "https://github.com/zizmorcore/zizmor/releases/download/v${VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+        echo "${SHA256}  ${tmp}" | sha256sum -c -
+        sudo tar xzf "${tmp}" -C /usr/local/bin zizmor
+        zizmor --version
+
     - name: Install golangci-lint
       if: ${{ inputs.lint-tools == 'true' && steps.d.outputs.go == 'true' }}
       shell: bash
