@@ -1,0 +1,59 @@
+version: "2"
+linters:
+  default: none
+  enable:
+    - depguard
+  settings:
+    depguard:
+      rules:
+        plain:
+          files:
+            - "**/internal/core/**"
+          deny:
+            - pkg: example.com/order/internal/cli
+              desc: cli
+            - pkg: example.com/order/internal/cli-tools
+              desc: cli-tools
+            - pkg: example.com/order/internal/engine
+              desc: engine
+            - pkg: example.com/order/internal/engine/plugins
+              desc: engine/plugins
+        anchored:
+          files:
+            - "**/internal/core/**"
+          deny:
+            - pkg: example.com/order/internal/cli$
+              desc: cli$
+            - pkg: example.com/order/internal/cli/
+              desc: cli/
+            - pkg: example.com/order/internal/cli-tools$
+              desc: cli-tools$
+            - pkg: example.com/order/internal/cli-tools/
+              desc: cli-tools/
+            - pkg: example.com/order/internal/engine$
+              desc: engine$
+            - pkg: example.com/order/internal/engine/
+              desc: engine/
+            - pkg: example.com/order/internal/engine/plugins$
+              desc: engine/plugins$
+            - pkg: example.com/order/internal/engine/plugins/
+              desc: engine/plugins/
+        safe:
+          files:
+            - "**/internal/core/**"
+          deny:
+            - pkg: example.com/order/internal/cli$
+              desc: cli$
+            - pkg: example.com/order/internal/cli/
+              desc: cli/
+            - pkg: example.com/order/internal/cli-tools$
+              desc: cli-tools$
+            - pkg: example.com/order/internal/cli-tools/
+              desc: cli-tools/
+            - pkg: example.com/order/internal/engine$
+              desc: engine$
+            - pkg: example.com/order/internal/engine/
+              desc: engine/
+# Three rules report the same import line; keep every finding, as config/golangci.yml does.
+issues:
+  uniq-by-line: false

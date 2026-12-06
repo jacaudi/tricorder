@@ -13,6 +13,8 @@ vars:
   # tricorder module and cgo:check judge the files the plugin judges (D247): run.build-tags, read with yq.
   BUILD_TAGS:
     sh: yq -r '(.run."build-tags" // []) | join(",")' '{{.ROOT_DIR}}/.golangci.yml'
+  # go-standards §8.7: the flags bench and bench:compare share.
+  BENCH_FLAGS: "-run '^$' -bench . -benchmem"
 
 tasks:
   ci:
@@ -161,6 +163,37 @@ tasks:
         untracked=$(git ls-files --others --exclude-standard -- ':(glob)**/testdata/fuzz/**')
         [ -z "${untracked}" ] || { echo "commit these fuzz corpus files (go-standards §8.6):" >&2; echo "${untracked}" >&2; exit 1; }
         echo "fuzz corpora tracked"
+
+  bench:
+    desc: Run every benchmark once, with allocations (go-standards §8.7); not in ci, it needs a quiet machine
+    cmds:
+      - go test {{.BENCH_FLAGS}} ./...
+
+  bench:compare:
+    desc: 'benchstat of BASE (default: git merge-base origin/main HEAD) against the working tree, COUNT runs each (default 10), alternating; writes bench/base.txt and bench/head.txt (go-standards §8.7)'
+    vars:
+      BASE: '{{.BASE}}'
+      COUNT: '{{.COUNT | default "10"}}'
+    cmds:
+      - |
+        set -euo pipefail
+        command -v benchstat >/dev/null \
+          || { echo "benchstat not installed: go install golang.org/x/perf/cmd/benchstat@latest" >&2; exit 1; }
+        [ '{{.COUNT}}' -ge 1 ] 2>/dev/null || { echo "COUNT must be a positive integer, got '{{.COUNT}}'" >&2; exit 1; }
+        ref='{{.BASE}}'
+        [ -n "${ref}" ] || ref=$(git merge-base origin/main HEAD)
+        base=$(mktemp -d)
+        trap 'rm -rf "${base}"' EXIT
+        git archive "${ref}" | tar -x -C "${base}"
+        mkdir -p bench
+        : > bench/base.txt
+        : > bench/head.txt
+        # Alternate the two sides so the machine's noise falls on both (benchstat docs, "Tips").
+        for _ in $(seq '{{.COUNT}}'); do
+          (cd "${base}" && go test {{.BENCH_FLAGS}} ./...) >> bench/base.txt
+          go test {{.BENCH_FLAGS}} ./... >> bench/head.txt
+        done
+        benchstat bench/base.txt bench/head.txt
 
   vuln:
     desc: Scan dependencies for known vulnerabilities
