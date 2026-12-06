@@ -12,7 +12,7 @@ import (
 
 func T1(db *sql.DB, n int) error {
 	for range n {
-		tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; move the transaction into a function that defers a Rollback that handles its error \(a defer in the loop would run only when the function returns\) \(go-standards §10\)$`
+		tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; move the transaction into a function that defers a Rollback that handles its error \(a defer in the loop would run only when the function returns\) \(go-standards §10\.4\)$`
 		if err != nil {
 			return err
 		}

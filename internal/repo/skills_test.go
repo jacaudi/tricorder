@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"unicode"
 
 	"github.com/jacaudi/tricorder/internal/skills"
@@ -39,7 +40,7 @@ var skillReferences = []struct{ src, dst string }{
 // whole file: each directory holds exactly split(source).
 var skillSplits = []struct {
 	src, dir string
-	split    func(string) map[string]string
+	split    func(string) (map[string]string, error)
 }{
 	{standardsDoc, "internal/skills/go-standards/references/sections", standardsSections},
 	{"RULES.md", "internal/skills/tricorder-lint/references/rules", ruleRows},
@@ -74,7 +75,11 @@ func TestSkillReferencesAreCurrent(t *testing.T) {
 		}
 	}
 	for _, s := range skillSplits {
-		if !splitIsCurrent(t, s.split(withoutBackLink(readFile(t, s.src))), repoPath(t, s.dir)) {
+		files, err := s.split(withoutBackLink(readFile(t, s.src)))
+		if err != nil {
+			t.Fatalf("split %s: %v", s.src, err)
+		}
+		if !splitIsCurrent(t, files, repoPath(t, s.dir)) {
 			stale = append(stale, s.dir)
 		}
 	}
@@ -167,13 +172,15 @@ var splitSections = []string{"10"}
 // appendix-<x>.md for an appendix, and the heading's words joined by hyphens
 // otherwise. A section of splitSections also ends at its first ### <n>.<m> heading,
 // and each subsection is <n>.<m>.md, running to the next #, ## or ### <n>.<m> heading.
-// The text before the first ## heading and under a # heading is not in any.
-// It records the file each heading lands in, "" for none, so sectionLinks can
-// rewrite a #anchor link, which uses the document-wide slug, to its file's slug.
-func standardsSections(doc string) map[string]string {
+// The text before the first ## heading and under a # heading is not in any. Two
+// headings that make the same file are an error.
+// It records the file each heading (markdownHeadings) lands in, "" for none, so
+// sectionLinks can rewrite a #anchor link, which uses the document-wide slug, to its
+// file's slug.
+func standardsSections(doc string) (map[string]string, error) {
 	files := map[string]string{}
 	var name string
-	var owners []string // the file of each heading outside code fences, in order
+	var lineFiles []string // the file of each line, "" for none
 	var text strings.Builder
 	for line, fenced := range markdownLines(doc) {
 		title, isSection := strings.CutPrefix(line, "## ")
@@ -193,17 +200,24 @@ func standardsSections(doc string) map[string]string {
 			case isSplit:
 				name = sub[1] + ".md"
 			}
+			if _, ok := files[name]; ok {
+				return nil, fmt.Errorf("%s: section file %s already made by an earlier heading", strings.TrimSuffix(line, "\n"), name)
+			}
 		}
-		if !fenced && heading.MatchString(line) {
-			owners = append(owners, name)
-		}
+		lineFiles = append(lineFiles, name)
 		text.WriteString(line)
 	}
 	if name != "" {
 		files[name] = text.String()
 	}
-	sectionLinks(files, headingSlugs(doc), owners)
-	return files
+	var owners []string // the file of each heading, in order
+	for line := range markdownHeadings(doc) {
+		owners = append(owners, lineFiles[line-1])
+	}
+	if err := sectionLinks(files, headingSlugs(doc), owners); err != nil {
+		return nil, err
+	}
+	return files, nil
 }
 
 // anchorLink matches a markdown link to an #anchor of the same file.
@@ -213,8 +227,10 @@ var anchorLink = regexp.MustCompile(`\]\(#([^)\s]+)\)`)
 // slug (slugs, GitHub's anchors over the whole source) whose heading lands in a
 // file (owners, "" for none) to that heading's slug in its file: #<slug> in the
 // same file; <file> in another for its first heading (#appendix-a-… →
-// appendix-a.md), else <file>#<slug>. Any other link stays as written.
-func sectionLinks(files map[string]string, slugs, owners []string) {
+// appendix-a.md), else <file>#<slug>. A link to a heading in no file is an error:
+// no served file holds it, and as written it could land on a same-named heading
+// of the linking file. Any other link stays as written.
+func sectionLinks(files map[string]string, slugs, owners []string) error {
 	type place struct {
 		file string
 		i    int // the heading's position among the file's headings
@@ -222,20 +238,22 @@ func sectionLinks(files map[string]string, slugs, owners []string) {
 	where := map[string]place{} // document-wide slug → its heading's place
 	n := map[string]int{}       // headings of each file so far
 	for i, file := range owners {
-		if file != "" {
-			where[slugs[i]] = place{file, n[file]}
-			n[file]++
-		}
+		where[slugs[i]] = place{file, n[file]}
+		n[file]++
 	}
 	local := map[string][]string{} // file → its own heading slugs
 	for name, text := range files {
 		local[name] = headingSlugs(text)
 	}
-	for name, text := range files {
-		files[name] = anchorLink.ReplaceAllStringFunc(text, func(link string) string {
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		files[name] = anchorLink.ReplaceAllStringFunc(files[name], func(link string) string {
 			p, ok := where[anchorLink.FindStringSubmatch(link)[1]]
 			switch {
 			case !ok:
+				return link
+			case p.file == "":
+				errs = append(errs, fmt.Errorf("%s: link %s names a heading no section file holds", name, link))
 				return link
 			case p.file == name:
 				return "](#" + local[name][p.i] + ")"
@@ -245,6 +263,7 @@ func sectionLinks(files map[string]string, slugs, owners []string) {
 			return "](" + p.file + "#" + local[p.file][p.i] + ")"
 		})
 	}
+	return errors.Join(errs...)
 }
 
 // sectionFile names the file of the ## heading line, whose text is heading.
@@ -261,21 +280,14 @@ func sectionFile(line, heading string) string {
 	return strings.Join(words, "-") + ".md"
 }
 
-// heading matches a markdown heading line and captures its text.
-var heading = regexp.MustCompile(`^#{1,6} +(.*?)\s*$`)
-
-// headingSlugs returns the GitHub anchors of text's headings outside code fences,
+// headingSlugs returns the GitHub anchors of text's headings (markdownHeadings),
 // in order: the heading lowercased, without punctuation, spaces made hyphens, and a
 // slug already taken suffixed -1, -2, … as github-slugger does (index.js:36-44 at
 // 3461c4350868329c8530904d170358bca1d31448): ## A, ## A, ## A-1 → a, a-1, a-1-1.
 func headingSlugs(text string) []string {
 	var slugs []string
 	occurrences := map[string]int{}
-	for line, fenced := range markdownLines(text) {
-		m := heading.FindStringSubmatch(line)
-		if m == nil || fenced {
-			continue
-		}
+	for _, title := range markdownHeadings(text) {
 		slug := strings.Map(func(r rune) rune {
 			switch {
 			case r == ' ':
@@ -284,7 +296,7 @@ func headingSlugs(text string) []string {
 				return r
 			}
 			return -1
-		}, strings.ToLower(m[1]))
+		}, strings.ToLower(title))
 		original := slug
 		for _, taken := occurrences[slug]; taken; _, taken = occurrences[slug] {
 			occurrences[original]++
@@ -300,8 +312,9 @@ func headingSlugs(text string) []string {
 var ruleAnchor = regexp.MustCompile(`^\| <a id="(t[rm]-[^"]+)"></a>`)
 
 // ruleRows cuts RULES.md into one file per tr-<rule> and tm-<rule> row, named for its
-// anchor: the header and delimiter rows of its table, then the row.
-func ruleRows(doc string) map[string]string {
+// anchor: the header and delimiter rows of its table, then the row. Its error is
+// always nil; it has one for skillSplits' split.
+func ruleRows(doc string) (map[string]string, error) {
 	files := map[string]string{}
 	var prev, header string
 	for line := range strings.Lines(doc) {
@@ -313,7 +326,7 @@ func ruleRows(doc string) map[string]string {
 		}
 		prev = line
 	}
-	return files
+	return files, nil
 }
 
 func TestStandardsSections(t *testing.T) {
@@ -321,7 +334,10 @@ func TestStandardsSections(t *testing.T) {
 		"## 8. Testing\n\n### 8.1 Conventions\n\n````markdown\n# not a title\n```\n## not a section\n```\n````\n\n" +
 		"## 10. Dependencies\n\nSee [B](#102-banned).\n\n### 10.1 Allowed\n\nKey.\n\n### 10.2 Banned\n\nKey in [§10.1](#101-allowed); [§10](#10-dependencies).\n\n" +
 		"# Appendices\n\nThese.\n\n## Appendix A: Iota Enum Reference\n\nEnum.\n"
-	got := standardsSections(doc)
+	got, err := standardsSections(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]string{
 		"my-toolchain-preferences.md": "## My Toolchain Preferences\n\nPick [A](appendix-a.md), [C](8.md#81-conventions).\n\n",
 		"8.md":                        "## 8. Testing\n\n### 8.1 Conventions\n\n````markdown\n# not a title\n```\n## not a section\n```\n````\n\n",
@@ -337,18 +353,77 @@ func TestStandardsSections(t *testing.T) {
 
 // TestStandardsSectionsRepeatedHeadings checks that a link to a repeated heading is
 // resolved with GitHub's document-wide slug, then written with the slug of the file
-// the heading lands in.
+// the heading lands in, and that a link to no heading stays as written.
 func TestStandardsSectionsRepeatedHeadings(t *testing.T) {
 	doc := "# Title\n\n### Example\n\nPreamble.\n\n" +
-		"## 8. Testing\n\n### Example\n\nSee [nine](#example-2), [own](#example-1), [title](#title).\n\n" +
+		"## 8. Testing\n\n### Example\n\nSee [nine](#example-2), [own](#example-1), [gone](#gone).\n\n" +
 		"## 9. Build\n\n### Example\n\nSee [eight](#example-1), [own](#example-2), [top](#9-build).\n"
-	got := standardsSections(doc)
+	got, err := standardsSections(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]string{
-		"8.md": "## 8. Testing\n\n### Example\n\nSee [nine](9.md#example), [own](#example), [title](#title).\n\n",
+		"8.md": "## 8. Testing\n\n### Example\n\nSee [nine](9.md#example), [own](#example), [gone](#gone).\n\n",
 		"9.md": "## 9. Build\n\n### Example\n\nSee [eight](8.md#example), [own](#example), [top](#9-build).\n",
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("standardsSections() = %q, want %q", got, want)
+	}
+}
+
+// TestStandardsSectionsSetextHeading checks that a setext heading is paired with its
+// slug, so a link to it from another section names its file.
+func TestStandardsSectionsSetextHeading(t *testing.T) {
+	doc := "# Title\n\n## 8. Testing\n\nSetext\n------\n\nSee [s](#setext).\n\n## 9. Build\n\nSee [s](#setext).\n"
+	got, err := standardsSections(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"8.md": "## 8. Testing\n\nSetext\n------\n\nSee [s](#setext).\n\n",
+		"9.md": "## 9. Build\n\nSee [s](8.md#setext).\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("standardsSections() = %q, want %q", got, want)
+	}
+}
+
+// TestStandardsSectionsLastLineHeading checks that a heading on a section's last line,
+// right before the next ## heading, is owned by its own section, not the next.
+func TestStandardsSectionsLastLineHeading(t *testing.T) {
+	doc := "# Title\n\n## 8. Testing\n\nSee [b](#9-build).\n### X\n## 9. Build\n\nSee [x](#x).\n"
+	got, err := standardsSections(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"8.md": "## 8. Testing\n\nSee [b](9.md).\n### X\n",
+		"9.md": "## 9. Build\n\nSee [x](8.md#x).\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("standardsSections() = %q, want %q", got, want)
+	}
+}
+
+// TestStandardsSectionsErrors checks that the split fails, naming the cause, on two
+// headings that make the same file, and on a link to a heading no file holds, which
+// would otherwise land on a same-named heading of the linking file.
+func TestStandardsSectionsErrors(t *testing.T) {
+	tests := []struct {
+		name, doc, wantErr string
+	}{
+		{"duplicate-file", "## 8. A\n\nx\n\n## 8. B\n\ny\n", "## 8. B: section file 8.md"},
+		{"duplicate-file-with-link", "## 8. A\n\n### X\n\n## 8. B\n\nSee [x](#x).\n", "## 8. B: section file 8.md"},
+		{"duplicate-subsection", "## 10. D\n\n### 10.1 A\n\n### 10.1 B\n", "### 10.1 B: section file 10.1.md"},
+		{"no-file-heading", "# Title\n\n### Example\n\n## 8. Testing\n\n### Example\n\nSee [pre](#example).\n", "8.md: link ](#example)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := standardsSections(tt.doc)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) { //nolint:tricorder // errstrcmp: the message must name the heading, file or link to fix
+				t.Errorf("standardsSections() = %q, %v; want an error containing %q", got, err, tt.wantErr)
+			}
+		})
 	}
 }
 
@@ -364,6 +439,19 @@ func TestHeadingSlugs(t *testing.T) {
 		{"indented-fence", "  ```\n## A\n  ```\n## B\n", []string{"b"}},
 		{"longer-fence", "````markdown\n```\n## A\n```\n````\n## B\n", []string{"b"}},
 		{"backtick-info", "```foo```\n## A\n", []string{"a"}},
+		{"setext", "Title\n=====\n\nSub Title\n---\n", []string{"title", "sub-title"}},
+		{"setext-multiline", "Foo\n  bar\n===\n", []string{"foobar"}},
+		{"indented-atx", "   ## A\n    ## B\n", []string{"a"}},
+		{"closing-sequence", "## A ##\n## B ## c\n", []string{"a", "b--c"}},
+		{"thematic-breaks", "a\n\n---\n---\n", nil},
+		{"list-then-rule", "- a\nb\n---\n", nil},
+		{"quote-then-rule", "> q\n---\n", nil},
+		{"heading-then-rule", "## A\n---\n", []string{"a"}},
+		{"fenced-setext", "```\nA\n===\n```\n", nil},
+		{"single-dash-underline", "Foo\n-\n", []string{"foo"}},
+		{"list-then-dash", "- a\n-\n", nil},
+		{"table-then-rule", "| a |\n|---|\n| 1 |\n---\n", nil},
+		{"tab-closing-sequence", "## A \t##\n", []string{"a"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -426,16 +514,18 @@ var linkForms = []*regexp.Regexp{sectionLink, htmlLink, linkDefinition}
 // markdown uses; any other colon, as in file.md:12, is part of a path.
 var urlScheme = regexp.MustCompile(`^(?:https?|mailto):`)
 
-// relativeLink is a link to a file of the repository, an inline link, an HTML
-// href or src, or a reference definition: its 1-based line, the link as written,
-// its target without the #anchor, and the anchor without its # (empty when none).
+// relativeLink is a link to a file of the repository or an anchor of its own file,
+// an inline link, an HTML href or src, or a reference definition: its 1-based line,
+// the link as written, its target without the #anchor (empty for an anchor-only
+// link), and the anchor without its # (empty when none).
 type relativeLink struct {
 	line                 int
 	link, target, anchor string
 }
 
 // relativeLinks returns the links of markdown text outside code fences and code
-// spans, in document order, that name a file: not a URL, not an anchor of text itself.
+// spans, in document order, that name a file or an anchor of text itself (#y): not a
+// URL, not a bare #.
 func relativeLinks(text string) []relativeLink {
 	var links []relativeLink
 	for first, block := range inlineBlocks(text) {
@@ -453,7 +543,7 @@ func relativeLinks(text string) []relativeLink {
 					break
 				}
 			}
-			if target, anchor, _ := strings.Cut(dest, "#"); target != "" && !urlScheme.MatchString(target) {
+			if target, anchor, _ := strings.Cut(dest, "#"); (target != "" || anchor != "") && !urlScheme.MatchString(target) {
 				links = append(links, relativeLink{first + strings.Count(block[:m[0]], "\n"), block[m[0]:m[1]], target, anchor})
 			}
 		}
@@ -465,7 +555,10 @@ func relativeLinks(text string) []relativeLink {
 // file to an anchor, or to another section file, names a heading of the file it
 // lands in.
 func TestStandardsSectionLinksResolve(t *testing.T) {
-	files := standardsSections(withoutBackLink(readFile(t, standardsDoc)))
+	files, err := standardsSections(withoutBackLink(readFile(t, standardsDoc)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, text := range files {
 		for _, m := range sectionLink.FindAllStringSubmatch(text, -1) {
 			file, anchor, _ := strings.Cut(m[1]+m[2], "#")
@@ -495,6 +588,7 @@ func TestRelativeLinks(t *testing.T) {
 		"[after](after.md)\n",
 		[]relativeLink{
 			{1, "](a.md)", "a.md", ""}, {1, "](../b.md#x)", "../b.md", "x"}, {1, "](/RULES.md)", "/RULES.md", ""}, {1, "](i.png)", "i.png", ""},
+			{2, "](#top)", "", "top"},
 			{11, "](c/)", "c/", ""}, {12, `](t.md "Title")`, "t.md", ""}, {13, "](file.md:12)", "file.md:12", ""},
 			{15, "](after.md)", "after.md", ""},
 		}},
@@ -513,7 +607,8 @@ func TestRelativeLinks(t *testing.T) {
 		{"angle-brackets", "[x](<docs/a b.md>) [y](<gone.md#s>)\n", []relativeLink{{1, "](<docs/a b.md>)", "docs/a b.md", ""}, {1, "](<gone.md#s>)", "gone.md", "s"}}},
 		{"titles", "[a](a.md 'T') [b](b.md (T))\n", []relativeLink{{1, "](a.md 'T')", "a.md", ""}, {1, "](b.md (T))", "b.md", ""}}},
 		{"html", "<a href=\"a.md\">a</a> <img src='i.png' alt=\"\"> <a href=\"https://x.io\">w</a> <a href=\"#top\">t</a>\n<a\n  href=\"b.md\">b</a>\n",
-			[]relativeLink{{1, `<a href="a.md"`, "a.md", ""}, {1, "<img src='i.png'", "i.png", ""}, {2, "<a\n  href=\"b.md\"", "b.md", ""}}},
+			[]relativeLink{{1, `<a href="a.md"`, "a.md", ""}, {1, "<img src='i.png'", "i.png", ""}, {1, `<a href="#top"`, "", "top"}, {2, "<a\n  href=\"b.md\"", "b.md", ""}}},
+		{"anchor-only", "[a](#x) [b](#) [c](<#y>)\n", []relativeLink{{1, "](#x)", "", "x"}, {1, "](<#y>)", "", "y"}}},
 		{"reference-definitions", "[x][r]\n\n[r]: gone.md\n[s]:\n  <a b.md> \"T\"\n[^1]: A footnote.\n",
 			[]relativeLink{{3, "[r]: gone.md", "gone.md", ""}, {4, "[s]:\n  <a b.md>", "a b.md", ""}}},
 		{"anchors", "[a](a.md#x) [b](b.md?plain=1#L3)\n<a href=\"c.md#d\">c</a>\n\n[r]: e.md#f\n",
@@ -549,9 +644,9 @@ func TestLinkPath(t *testing.T) {
 // markdown file lands on a file or directory: from the repository root for a target
 // starting with /, as GitHub resolves it, from the skill's root for a file of a
 // skill, else from the linking file's directory. A link's #anchor into another
-// markdown file must name a heading, an HTML id or name, or a line of it; an
-// anchor-only link (#y) is not checked (a link naming its own file, usage.md#y
-// inside usage.md, is).
+// markdown file must land in it (hasAnchor; a line only with ?plain=1). A link with
+// an empty path, #y or ?plain=1#L3, names the linking file itself (RFC 3986, 5.2.2),
+// and its anchor must land there.
 func TestMarkdownLinksResolve(t *testing.T) {
 	root := repoRoot(t)
 	cmd := exec.CommandContext(t.Context(), "git", "ls-files", "-z", "--", "*.md")
@@ -560,6 +655,7 @@ func TestMarkdownLinksResolve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
+	fsys := os.DirFS(root)
 	for name := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
 		if generatedCopy(name) || strings.HasPrefix(name, "docs/research/sources/") {
 			continue // copies: their sources are checked; sources/ are verbatim external pages linking relative to their sites
@@ -572,15 +668,77 @@ func TestMarkdownLinksResolve(t *testing.T) {
 			skill, _, _ := strings.Cut(rest, "/")
 			dir = skillsDir + "/" + skill
 		}
-		for _, l := range relativeLinks(readFile(t, name)) {
-			rel := linkPath(dir, l.target)
-			info, err := os.Stat(repoPath(t, rel))
-			if err != nil {
-				t.Errorf("%s:%d: link %s lands on nothing", name, l.line, l.link)
-			} else if l.anchor != "" && info.Mode().IsRegular() && strings.HasSuffix(rel, ".md") && !hasAnchor(readFile(t, rel), l.anchor) {
-				t.Errorf("%s:%d: link %s names no heading, HTML id or line of %s", name, l.line, l.link, rel)
+		text := readFile(t, name)
+		for _, l := range relativeLinks(text) {
+			if msg := checkLink(fsys, name, dir, text, l); msg != "" {
+				t.Errorf("%s:%d: %s", name, l.line, msg)
 			}
 		}
+	}
+}
+
+// checkLink returns why link l of file name, whose text is text and whose links
+// resolve from dir, lands on nothing in fsys, the repository tree, or "" when it
+// lands. A link with an empty path names name itself (RFC 3986, 5.2.2); an #anchor
+// into a markdown file must land in it (hasAnchor, in the view plainView gives). A
+// target that resolves above the repository root lands on nothing, as an fs.FS path
+// cannot leave its root; os.Stat's answer there hung on what sits beside the checkout.
+func checkLink(fsys fs.FS, name, dir, text string, l relativeLink) string {
+	rel := name
+	if path, _, _ := strings.Cut(l.target, "?"); path != "" {
+		rel = linkPath(dir, l.target)
+		info, err := fs.Stat(fsys, rel)
+		if err != nil {
+			return "link " + l.link + " lands on nothing"
+		}
+		if l.anchor == "" || !info.Mode().IsRegular() || !strings.HasSuffix(rel, ".md") {
+			return ""
+		}
+		data, err := fs.ReadFile(fsys, rel)
+		if err != nil {
+			return fmt.Sprintf("read %s: %v", rel, err)
+		}
+		text = string(data)
+	}
+	if l.anchor != "" && !hasAnchor(text, l.anchor, plainView(l.target)) {
+		return "link " + l.link + " names no heading, HTML id or line of " + rel
+	}
+	return ""
+}
+
+func TestCheckLink(t *testing.T) {
+	const text = "## A\n"
+	fsys := fstest.MapFS{
+		"docs/a.md":     {Data: []byte(text)},
+		"docs/b.md":     {Data: []byte("## B\n")},
+		"docs/sub/c.md": {Data: []byte("## C\n")},
+		"docs/c.go":     {Data: []byte("package docs\n")},
+	}
+	tests := []struct{ name, link, want string }{
+		{"self", "[x](#a)", ""},
+		{"self-gone", "[x](#gone)", "link ](#gone) names no heading, HTML id or line of docs/a.md"},
+		{"self-plain-line", "[x](?plain=1#L3)", ""},
+		{"self-rendered-line", "[x](#L3)", "link ](#L3) names no heading, HTML id or line of docs/a.md"},
+		{"query-only-gone", "[x](?x#gone)", "link ](?x#gone) names no heading, HTML id or line of docs/a.md"},
+		{"other", "[x](b.md#b)", ""},
+		{"other-plain-line", "[x](b.md?plain=1#L3)", ""},
+		{"other-rendered-line", "[x](b.md#L3)", "link ](b.md#L3) names no heading, HTML id or line of docs/b.md"},
+		{"missing-file", "[x](gone.md)", "link ](gone.md) lands on nothing"},
+		{"directory-anchor", "[x](sub/#gone)", ""}, // guard: a directory is not anchor-checked
+		{"above-root", "[x](../../x.md)", "link ](../../x.md) lands on nothing"},
+		{"other-not-markdown", "[x](c.go#L3)", ""},
+		{"query-only", "[x](?x)", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			links := relativeLinks(tt.link)
+			if len(links) != 1 {
+				t.Fatalf("relativeLinks(%q) = %v, want one link", tt.link, links)
+			}
+			if got := checkLink(fsys, "docs/a.md", "docs", text, links[0]); got != tt.want {
+				t.Errorf("checkLink(%q) = %q, want %q", tt.link, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -599,11 +757,40 @@ func linkPath(dir, target string) string {
 	return filepath.ToSlash(filepath.Join(dir, target))
 }
 
+// plainView reports whether target, a link without its #anchor, asks for GitHub's
+// source view of a file: its query has plain=1.
+func plainView(target string) bool {
+	_, query, _ := strings.Cut(target, "?")
+	values, _ := url.ParseQuery(query) // a malformed pair is dropped; the rest still count
+	return values.Get("plain") == "1"
+}
+
+func TestPlainView(t *testing.T) {
+	tests := []struct {
+		target string
+		want   bool
+	}{
+		{"RULES.md?plain=1", true},
+		{"RULES.md", false},
+		{"RULES.md?plain=0", false},
+		{"RULES.md?x=1&plain=1", true},
+		{"RULES.md?plain", false},
+	}
+	for _, tt := range tests {
+		if got := plainView(tt.target); got != tt.want {
+			t.Errorf("plainView(%q) = %t, want %t", tt.target, got, tt.want)
+		}
+	}
+}
+
 func TestRuleRows(t *testing.T) {
 	doc := "Prose names [ctxname](#tr-ctxname).\n\n" +
 		"| ID | Rule |\n|---|---|\n| <a id=\"tr-ctxname\"></a>TR-ctxname | ctx |\n| GS-1 | other |\n\n" +
 		"| ID | Rule | Phase |\n|---|---|---|\n| <a id=\"tm-singleimpl\"></a>TM-singleimpl | one | P6 |\n"
-	got := ruleRows(doc)
+	got, err := ruleRows(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]string{
 		"tr-ctxname.md":    "| ID | Rule |\n|---|---|\n| <a id=\"tr-ctxname\"></a>TR-ctxname | ctx |\n",
 		"tm-singleimpl.md": "| ID | Rule | Phase |\n|---|---|---|\n| <a id=\"tm-singleimpl\"></a>TM-singleimpl | one | P6 |\n",

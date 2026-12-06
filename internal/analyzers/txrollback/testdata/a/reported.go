@@ -14,7 +14,7 @@ import (
 var errBad = errors.New("bad")
 
 func EarlyReturn(ctx context.Context, db *sql.DB, bad bool) error {
-	tx, err := db.BeginTx(ctx, nil) // want `^tx from BeginTx is neither committed nor rolled back at the return on line 22; defer a Rollback right after BeginTx that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer tx\.Rollback\(\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\)$`
+	tx, err := db.BeginTx(ctx, nil) // want `^tx from BeginTx is neither committed nor rolled back at the return on line 22; defer a Rollback right after BeginTx that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer tx\.Rollback\(\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\.4\)$`
 	if err != nil {
 		return err
 	}
@@ -25,12 +25,12 @@ func EarlyReturn(ctx context.Context, db *sql.DB, bad bool) error {
 }
 
 func NoRelease(db *sql.DB) {
-	tx, _ := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; defer a Rollback right after Begin that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer tx\.Rollback\(\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\)$`
+	tx, _ := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; defer a Rollback right after Begin that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer tx\.Rollback\(\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\.4\)$`
 	_, _ = tx.Exec("DELETE FROM t")
 }
 
 func Pgx(c context.Context, conn *pgx.Conn) error {
-	tx, err := conn.Begin(c) // want `^tx from Begin is neither committed nor rolled back at the return on line 38; defer a Rollback right after Begin that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer tx\.Rollback\(c\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\)$`
+	tx, err := conn.Begin(c) // want `^tx from Begin is neither committed nor rolled back at the return on line 38; defer a Rollback right after Begin that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer tx\.Rollback\(c\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\.4\)$`
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func Pgx(c context.Context, conn *pgx.Conn) error {
 }
 
 func Bun(ctx context.Context, db *bun.DB) {
-	t, _ := db.BeginTx(ctx, nil) // want `^t from BeginTx is neither committed nor rolled back by the end of its block; defer a Rollback right after BeginTx that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer t\.Rollback\(\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\)$`
+	t, _ := db.BeginTx(ctx, nil) // want `^t from BeginTx is neither committed nor rolled back by the end of its block; defer a Rollback right after BeginTx that handles its error: a binary logs it, a library joins it into a named err result, and where neither fits, defer t\.Rollback\(\) //nolint:errcheck // a no-op once Commit has run \(go-standards §10\.4\)$`
 	_ = t.Exec("DELETE FROM t")
 }
 
@@ -82,7 +82,7 @@ func Select(db *sql.DB, done chan struct{}, rows chan int) error {
 
 func Loop(db *sql.DB, n int) {
 	for range n {
-		tx, _ := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; move the transaction into a function that defers a Rollback that handles its error \(a defer in the loop would run only when the function returns\) \(go-standards §10\)$`
+		tx, _ := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; move the transaction into a function that defers a Rollback that handles its error \(a defer in the loop would run only when the function returns\) \(go-standards §10\.4\)$`
 		_, _ = tx.Exec("DELETE FROM t")
 	}
 }
@@ -131,7 +131,7 @@ func VarDecl(db *sql.DB) error {
 }
 
 func Discarded(db *sql.DB) error {
-	_, err := db.Begin() // want `^the transaction from Begin is discarded, so nothing can commit or roll it back; keep it and defer a Rollback right after Begin that handles its error \(go-standards §10\)$`
+	_, err := db.Begin() // want `^the transaction from Begin is discarded, so nothing can commit or roll it back; keep it and defer a Rollback right after Begin that handles its error \(go-standards §10\.4\)$`
 	return err
 }
 
