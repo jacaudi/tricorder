@@ -2,6 +2,7 @@ package repo
 
 import (
 	"iter"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -196,6 +197,62 @@ func inlineBlocks(text string) iter.Seq2[int, string] {
 	}
 }
 
+// markdownHeadings yields the 1-based line and the text of each heading of markdown
+// text outside code fences, in document order, read from inlineBlocks' blocks:
+//   - an ATX heading (CommonMark 0.31.2, 4.2 ATX headings) is a one-line block of at
+//     most 3 leading spaces, 1 to 6 #, then a space, a tab or the end of the line; its
+//     text is the rest, its leading and trailing spaces and tabs cut, without an
+//     optional closing sequence: a run of # that is the whole text or follows a space
+//     or tab (## A ## → A; ## A ## b → A ## b; # foo# → foo#);
+//   - a setext heading (4.3 Setext headings) is a paragraph followed directly by an
+//     underline, a line of at most 3 leading spaces, then only = or only -, then only
+//     spaces or tabs. The paragraph is the block ending on the line above, whose first
+//     line is no list item, ATX heading, table row, thematic break or underline, or
+//     block quote (5.1 Block quotes, a > after the leading spaces). The heading's line
+//     is the paragraph's first; its text is the paragraph's lines, each with leading
+//     and trailing spaces and tabs cut, joined by "\n" (6.8 Soft line breaks).
+//
+// Simplifications:
+//   - YAML front matter, a leading --- … --- block that GitHub renders as a table,
+//     reads as a setext heading of its lines;
+//   - list items' content is not parsed as blocks: a setext heading inside an item
+//     (- Foo, then   ---) is missed, and a paragraph of an item's later block reads as
+//     a top-level one (- item, a blank line,   text, then --- gives the heading text,
+//     where GitHub ends the list and draws a thematic break);
+//   - a tab before an underline counts as indentation of up to 3 (Foo, then a tab
+//     and ---, gives the heading Foo, where GitHub reads the line as paragraph text);
+//   - inlineBlocks' own simplifications (HTML blocks, indented code) apply.
+func markdownHeadings(text string) iter.Seq2[int, string] {
+	return func(yield func(int, string) bool) {
+		prev, prevFirst, prevPara := "", 0, false // the block before the current one
+		for first, block := range inlineBlocks(text) {
+			trimmed := strings.TrimLeft(block, " ")
+			s := strings.Trim(trimmed, " \t\r\n")
+			head, _, _ := strings.Cut(trimmed, "\n")
+			para := !isListItem(head) && !isATXHeading(head) && !strings.HasPrefix(head, "|") && !isRule(head) && !strings.HasPrefix(head, ">")
+			line, title, ok := first, "", false
+			switch {
+			case len(block)-len(trimmed) > 3:
+			case isATXHeading(trimmed):
+				title, ok = strings.Trim(strings.TrimLeft(s, "#"), " \t"), true
+				if open := strings.TrimRight(title, "#"); open == "" || strings.HasSuffix(open, " ") || strings.HasSuffix(open, "\t") {
+					title = strings.TrimRight(open, " \t")
+				}
+			case (strings.Trim(s, "=") == "" || strings.Trim(s, "-") == "") && prevPara && prevFirst+strings.Count(prev, "\n") == first:
+				var lines []string
+				for l := range strings.Lines(prev) {
+					lines = append(lines, strings.Trim(l, " \t\r\n"))
+				}
+				line, title, ok = prevFirst, strings.Join(lines, "\n"), true
+			}
+			if ok && !yield(line, title) {
+				return
+			}
+			prev, prevFirst, prevPara = block, first, para
+		}
+	}
+}
+
 // isListItem reports whether line, its leading spaces cut, starts a list item.
 func isListItem(line string) bool {
 	if line != "" && strings.IndexByte("-*+", line[0]) >= 0 {
@@ -247,27 +304,44 @@ func TestStripCodeSpans(t *testing.T) {
 	}
 }
 
-// hasAnchor reports whether the fragment anchor lands on a place in markdown text as
-// GitHub renders it: a heading slug, the id or name attribute of an HTML start tag
-// outside code fences and code spans, or a line anchor, L<n> or L<n>-L<m>, which
-// GitHub accepts on a file view. The comparison is exact and case-sensitive.
-func hasAnchor(text, anchor string) bool {
-	if slices.Contains(headingSlugs(text), anchor) || lineAnchor.MatchString(anchor) {
-		return true
+// hasAnchor reports whether fragment, a link's #fragment without the #, lands on a
+// place in markdown text as GitHub shows it; plain is whether the link asks for
+// GitHub's source view (?plain=1). As the HTML Living Standard's "select the
+// indicated part" does, the fragment is tried as written, then percent-decoded
+// (url.PathUnescape; a fragment that does not unescape is tried only as written).
+// It lands on:
+//   - in the source view, a line anchor, L<n> or L<n>-L<m>: GitHub Docs, "Creating a
+//     permanent link to a code snippet", Linking to Markdown, gives line links only
+//     with ?plain=1, as the rendered view shows no line numbers;
+//   - in the rendered view, a heading slug, or the id or name attribute of an HTML
+//     start tag outside code fences and code spans, compared exactly;
+//   - in either view, top in any ASCII case, the top of the document ("select the
+//     indicated part").
+func hasAnchor(text, fragment string, plain bool) bool {
+	decoded, err := url.PathUnescape(fragment)
+	if err != nil {
+		decoded = fragment
 	}
-	for _, block := range inlineBlocks(text) {
-		for _, tag := range htmlStartTag.FindAllString(stripCodeSpans(block), -1) {
-			for _, m := range htmlIDAttr.FindAllStringSubmatch(tag, -1) {
-				if m[1] == anchor || m[2] == anchor {
-					return true
+	var anchors []string // the rendered view's heading slugs, HTML ids and names
+	if !plain {
+		anchors = headingSlugs(text)
+		for _, block := range inlineBlocks(text) {
+			for _, tag := range htmlStartTag.FindAllString(stripCodeSpans(block), -1) {
+				for _, m := range htmlIDAttr.FindAllStringSubmatch(tag, -1) {
+					anchors = append(anchors, m[1]+m[2])
 				}
 			}
+		}
+	}
+	for _, f := range []string{fragment, decoded} {
+		if strings.EqualFold(f, "top") || slices.Contains(anchors, f) || plain && lineAnchor.MatchString(f) {
+			return true
 		}
 	}
 	return false
 }
 
-// lineAnchor matches the line anchors of a GitHub file view, L<n> and L<n>-L<m>.
+// lineAnchor matches the line anchors of GitHub's source view, L<n> and L<n>-L<m>.
 var lineAnchor = regexp.MustCompile(`^L\d+(?:-L\d+)?$`)
 
 // htmlStartTag matches an HTML start tag on one line, CommonMark 0.31.2, 6.6 Raw HTML.
@@ -279,25 +353,32 @@ var htmlIDAttr = regexp.MustCompile(`(?i)\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']
 
 func TestHasAnchor(t *testing.T) {
 	tests := []struct {
-		name, text, anchor string
-		want               bool
+		name, text, fragment string
+		plain, want          bool
 	}{
-		{"heading", "## Quick Start\n", "quick-start", true},
-		{"repeated-heading", "## A\n## A\n", "a-1", true},
-		{"html-id", "| <a id=\"tr-x\"></a> | y |\n", "tr-x", true},
-		{"html-name", "<a name='n'></a>\n", "n", true},
-		{"line", "x\n", "L12", true},
-		{"line-range", "x\n", "L1-L3", true},
-		{"renamed-heading", "## tricorder analyzers\n", "go-tricorder-analyzers", false},
-		{"fenced-id", "```\n<a id=\"f\"></a>\n```\n", "f", false},
-		{"code-span-id", "See `<a id=\"x\"></a>` here.\n", "x", false},
-		{"case", "## A\n", "A", false},
-		{"not-a-line", "x\n", "L", false},
+		{"heading", "## Quick Start\n", "quick-start", false, true},
+		{"repeated-heading", "## A\n## A\n", "a-1", false, true},
+		{"html-id", "| <a id=\"tr-x\"></a> | y |\n", "tr-x", false, true},
+		{"html-name", "<a name='n'></a>\n", "n", false, true},
+		{"line", "x\n", "L12", true, true},
+		{"line-range", "x\n", "L1-L3", true, true},
+		{"renamed-heading", "## tricorder analyzers\n", "go-tricorder-analyzers", false, false},
+		{"fenced-id", "```\n<a id=\"f\"></a>\n```\n", "f", false, false},
+		{"code-span-id", "See `<a id=\"x\"></a>` here.\n", "x", false, false},
+		{"case", "## A\n", "A", false, false},
+		{"not-a-line", "x\n", "L", false, false},
+		{"line-rendered", "x\n", "L12", false, false},
+		{"heading-plain", "## A\n", "a", true, false},
+		{"encoded", "## Café\n", "caf%C3%A9", false, true},
+		{"bad-escape", "## A\n", "%zz", false, false},
+		{"as-written-first", "<a id=\"a%20b\"></a>\n", "a%20b", false, true},
+		{"top", "x\n", "Top", false, true},
+		{"top-plain", "x\n", "top", true, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := hasAnchor(tt.text, tt.anchor); got != tt.want {
-				t.Errorf("hasAnchor(%q, %q) = %t, want %t", tt.text, tt.anchor, got, tt.want)
+			if got := hasAnchor(tt.text, tt.fragment, tt.plain); got != tt.want {
+				t.Errorf("hasAnchor(%q, %q, %t) = %t, want %t", tt.text, tt.fragment, tt.plain, got, tt.want)
 			}
 		})
 	}
