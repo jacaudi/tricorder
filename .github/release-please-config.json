@@ -17,7 +17,7 @@
         {"type": "chore", "section": "Miscellaneous Chores", "hidden": true},
         {"type": "style", "section": "Styles", "hidden": true},
         {"type": "test", "section": "Tests", "hidden": true},
-        {"type": "build", "section": "Build System", "hidden": true},
+        {"type": "build", "section": "Build and Release"},
         {"type": "ci", "section": "Continuous Integration", "hidden": true}
       ],
       "extra-files": [

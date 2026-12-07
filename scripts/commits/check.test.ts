@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
+import { DefaultChangelogNotes } from "release-please/build/src/changelog-notes/default";
+import { parseConventionalCommits } from "release-please/build/src/commit";
 import { PullRequestTitle } from "release-please/build/src/util/pull-request-title";
 import { Version } from "release-please/build/src/version";
 import config from "../../.github/release-please-config.json";
@@ -313,4 +315,37 @@ test("release-please parses a chore(release): release PR title back to its versi
 
 test("release-please titles a release PR chore(release): release <version>", () => {
   expect(PullRequestTitle.ofVersion(Version.parse("0.8.5"), titlePattern).toString()).toBe("chore(release): release 0.8.5");
+});
+
+// #111: a hidden build type dropped every build commit from the notes, and a release whose only
+// changes are build commits opened no release PR: the Go strategy opens one only when buildNotes
+// gives more than its version line (release-please 17.6.0 strategies/base.js:171-174, changelogEmpty
+// at 316-318). These tests pin the config's mechanics: which types are shown, and that a commit typed
+// build is shown. Which type a change takes is go-standards §9.6's rule, not something they check;
+// #102 is its model build case (typed ci on main, retyped here).
+test("the changelog shows exactly build, deps, feat, fix, perf, refactor and revert", () => {
+  expect([...types].sort()).toEqual(["build", "deps", "feat", "fix", "perf", "refactor", "revert"]);
+});
+
+test("release-please writes a build commit under Build and Release and drops ci and test commits", async () => {
+  const raw = [
+    { sha: "68cdc334d524176fb96e1bbb9ef4f8ed05144fc0", message: "build(supply-chain): sign images, attest SBOMs and provenance, audit workflows (#102)" },
+    { sha: "abef43feb262fa53d27327cdfde7dbf3ec346e2e", message: "ci(renovate): open security PRs for vulnerable requires from OSV (#98)" },
+    { sha: "8b9d3158dabb99031e1c506e3d03f1cab24c4b3c", message: "test(repo): check anchor-only links, decoded anchors and setext headings (#97)" },
+  ];
+  const notes = await new DefaultChangelogNotes().buildNotes(parseConventionalCommits(raw), {
+    owner: "jacaudi",
+    repository: "tricorder",
+    version: "0.8.5",
+    previousTag: "v0.8.4",
+    currentTag: "v0.8.5",
+    targetBranch: "main",
+    changelogSections: config.packages["."]["changelog-sections"],
+    commits: raw,
+  });
+  expect(notes).toContain("### Build and Release");
+  expect(notes).toContain("**supply-chain:** sign images");
+  expect(notes).not.toContain("open security PRs");
+  expect(notes).not.toContain("Continuous Integration");
+  expect(notes).not.toContain("anchor-only links");
 });
