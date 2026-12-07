@@ -271,8 +271,7 @@ type point struct {
 //     next take finds the resource held;
 //   - the region's end, when no path reaches an exit, the region's end, a
 //     release or a deferred release (a process exit releases nothing): the
-//     resource is never released (a select with no default does not stop
-//     after its last case).
+//     resource is never released.
 //
 // A path that took a forward goto to a label in the region is reported at
 // that goto. A call that never returns (never) ends its path, also in
@@ -291,11 +290,7 @@ func (g *Graph) Held(r Region) Verdict {
 		c.work = c.work[:len(c.work)-1]
 		c.visit(p.b, 0, p.f)
 	}
-	if !c.first.Held && !c.leftHeld() {
-		for b := range c.stuck {
-			c.first.Held = c.first.Held || b.Kind != cfg.KindSelectAfterCase
-		}
-	}
+	c.first.Held = c.first.Held || len(c.stuck) > 0 && !c.leftHeld()
 	c.first.Loop = c.loop()
 	return c.first
 }

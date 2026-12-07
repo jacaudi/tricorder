@@ -92,3 +92,16 @@ func (s *store) spinInBranch(c bool) {
 	}
 	s.mu.Unlock()
 }
+
+// A Lock in a select's default clause that parks right after is never
+// released.
+
+func (s *store) lockInDefaultThenPark(ch <-chan int) {
+	select {
+	case <-ch:
+		s.m = nil
+	default:
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+		select {}
+	}
+}
