@@ -89,6 +89,31 @@ which needs `commits`, is the required check. GitHub's Revert button and `git re
 [Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#how-does-conventional-commits-handle-revert-commits)
 recommends; `revert` is a shown changelog section here.
 
+`build` and `ci` classify changes to the build and release machinery; a change to the product's
+code or documentation keeps its own type (`feat`, `fix`, `perf`, `refactor`, `docs`, `test`), even
+documentation the image embeds, such as the skills' references. Among machinery changes, `build`
+is decided by output, not by which file changed: a changelog lists notable changes
+([Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)), and a release whose outputs are
+identical has none. `feat`, `fix` and `perf` describe the product and come first; adding an
+artifact users install or run, such as the Helm chart, is `feat`. `build(<scope>)` is any other
+change to what users get: an artifact's contents, its signatures, SBOMs or provenance, or where and
+under which tags it is published (#102's signed images with SBOM and provenance would have been
+`build(supply-chain)`). The release notes show it under "Build and Release", and a build-only
+change opens a release PR for a patch bump. `ci(<scope>)` is a change to the build machinery that
+leaves those outputs the same (a stricter Dockerfile check, a `.dockerignore` line that drops
+nothing shipped), plus test and lint jobs, lint settings for this repo's own checks (hadolint,
+yamllint, zizmor and the like), the commit check, this repo's Renovate config (which writes the
+`deps` type) and release-PR mechanics; the notes hide it, with `test`, `docs`, `chore` and `style`.
+`config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments
+included, is `feat(config)` or `fix(config)`, whatever else the commit does. A commit that mixes
+types takes the one the release notes show, the first of `feat`, `fix`, `perf`, `build`,
+`refactor`: a `docs` change that also refactors code is `refactor`, and a change that touches what
+users get is `build`. This is jacaudi's rule (#111), adapted from Angular's guidelines with three
+departures: dependency bumps are `deps`, workflow changes to what users get are `build`, and build
+machinery that leaves the outputs the same is `ci`. The check cannot tell which type a change needs
+(go-standards §9.6), but it fails a body line starting `build:` or `build(x):`, which
+release-please would read as its own build entry, on branches and on main's squash message.
+
 Reverting `pull-request-title-pattern` in `.github/release-please-config.json` to an unscoped
 pattern while a `chore(release): release <version>` PR is merged but not yet tagged strands that
 release: the restored pattern no longer parses the PR's title, and release-please's fallback,
