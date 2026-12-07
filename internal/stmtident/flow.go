@@ -1,0 +1,503 @@
+package stmtident
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"slices"
+
+	"golang.org/x/tools/go/ast/astutil"
+	"golang.org/x/tools/go/cfg"
+
+	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/testident"
+)
+
+// Graphs builds the Graph of each function body once, on first use; a rule
+// keeps one per pass.
+type Graphs struct {
+	info  *types.Info
+	built map[*ast.BlockStmt]*Graph
+}
+
+// NewGraphs returns an empty Graphs over info.
+func NewGraphs(info *types.Info) *Graphs {
+	return &Graphs{info: info, built: map[*ast.BlockStmt]*Graph{}}
+}
+
+// Of returns the Graph of the innermost function declaration or literal
+// around n in file.
+func (gs *Graphs) Of(file *ast.File, n ast.Node) *Graph {
+	path, _ := astutil.PathEnclosingInterval(file, n.Pos(), n.End())
+	var body *ast.BlockStmt
+	for _, p := range slices.Backward(path) {
+		switch p := p.(type) {
+		case *ast.FuncLit:
+			body = p.Body
+		case *ast.FuncDecl:
+			body = p.Body
+		}
+	}
+	g, ok := gs.built[body]
+	if !ok {
+		g = newGraph(gs.info, body)
+		gs.built[body] = g
+	}
+	return g
+}
+
+// Graph is a function body's control-flow graph, built by
+// golang.org/x/tools/go/cfg with the calls that never return (never), and
+// the jump statement that ends each block: go/cfg makes a jump an edge from
+// the block current at it, not a node.
+type Graph struct {
+	info   *types.Info
+	blocks []*cfg.Block            // Blocks[0] is the entry
+	kinds  map[blockKey]*cfg.Block // the last block of each kind and statement
+	nodes  map[ast.Node]place
+	preds  map[*cfg.Block][]*cfg.Block
+	jumps  map[*cfg.Block]*ast.BranchStmt
+	exits  map[ast.Node]exit // the nodes holding an exit (Exit)
+	cuts   map[ast.Node]bool // the expression statements calling a function that never returns
+}
+
+type blockKey struct {
+	kind cfg.BlockKind
+	stmt ast.Stmt
+}
+
+// place is a node's block and index in it.
+type place struct {
+	b *cfg.Block
+	i int
+}
+
+type exit struct {
+	pos  token.Pos
+	kind string
+}
+
+func newGraph(info *types.Info, body *ast.BlockStmt) *Graph {
+	c := cfg.New(body, func(call *ast.CallExpr) bool { return !never(info, call) })
+	g := &Graph{info: info, blocks: c.Blocks, kinds: map[blockKey]*cfg.Block{}, nodes: map[ast.Node]place{},
+		preds: map[*cfg.Block][]*cfg.Block{}, jumps: map[*cfg.Block]*ast.BranchStmt{}, exits: map[ast.Node]exit{}, cuts: map[ast.Node]bool{}}
+	for _, b := range c.Blocks {
+		g.kinds[blockKey{b.Kind, b.Stmt}] = b
+		for _, s := range b.Succs {
+			g.preds[s] = append(g.preds[s], b)
+		}
+		for i, n := range b.Nodes {
+			g.nodes[n] = place{b, i}
+			if e, ok := exitIn(info, n); ok {
+				g.exits[n] = e
+			}
+			// go/cfg asks mayReturn only for an unparenthesised call
+			// (builder.go), so (panic(x)) does not end its block.
+			if es, ok := n.(*ast.ExprStmt); ok {
+				call, ok := ast.Unparen(es.X).(*ast.CallExpr)
+				g.cuts[n] = ok && never(info, call)
+			}
+		}
+	}
+	g.list(body.List, c.Blocks[0])
+	return g
+}
+
+// never reports whether call never returns: panic, runtime.Goexit, a test
+// stop that always stops (testident.AlwaysStops) or a process exit
+// (ProcessExit).
+func never(info *types.Info, call *ast.CallExpr) bool {
+	return objident.Builtin(info, call, "panic") || objident.PkgFunc(info, call, "runtime") == "Goexit" ||
+		testident.AlwaysStops(info, call) || ProcessExit(info, call)
+}
+
+// exitIn returns the first exit (Exit) in n, outside function literals.
+func exitIn(info *types.Info, n ast.Node) (exit, bool) {
+	var e exit
+	ast.Inspect(n, func(m ast.Node) bool {
+		if _, lit := m.(*ast.FuncLit); lit || e.kind != "" {
+			return false
+		}
+		if kind, ok := Exit(info, m, nil); ok {
+			e = exit{m.Pos(), kind}
+		}
+		return true
+	})
+	return e, e.kind != ""
+}
+
+func (g *Graph) block(kind cfg.BlockKind, stmt ast.Stmt) *cfg.Block {
+	return g.kinds[blockKey{kind, stmt}]
+}
+
+// list records the block each jump in list ends, as go/cfg's builder makes
+// it from cur, the block current before list, and returns the block current
+// after list.
+func (g *Graph) list(list []ast.Stmt, cur *cfg.Block) *cfg.Block {
+	for _, s := range list {
+		cur = g.stmt(s, cur)
+	}
+	return cur
+}
+
+func (g *Graph) stmt(s ast.Stmt, cur *cfg.Block) *cfg.Block {
+	switch s := s.(type) {
+	case *ast.LabeledStmt:
+		return g.stmt(s.Stmt, g.block(cfg.KindLabel, s))
+	case *ast.BranchStmt:
+		g.jumps[cur] = s
+		return g.block(cfg.KindUnreachable, s)
+	case *ast.ReturnStmt, *ast.ExprStmt:
+		if u := g.block(cfg.KindUnreachable, s); u != nil {
+			return u
+		}
+	case *ast.BlockStmt:
+		return g.list(s.List, cur)
+	case *ast.IfStmt:
+		g.list(s.Body.List, g.block(cfg.KindIfThen, s))
+		if s.Else != nil {
+			g.stmt(s.Else, g.block(cfg.KindIfElse, s))
+		}
+		return g.block(cfg.KindIfDone, s)
+	case *ast.ForStmt:
+		g.list(s.Body.List, g.block(cfg.KindForBody, s))
+		return g.block(cfg.KindForDone, s)
+	case *ast.RangeStmt:
+		g.list(s.Body.List, g.block(cfg.KindRangeBody, s))
+		return g.block(cfg.KindRangeDone, s)
+	case *ast.SwitchStmt:
+		for _, c := range s.Body.List {
+			list, _ := Body(c)
+			g.list(list, g.block(cfg.KindSwitchCaseBody, c))
+		}
+		return g.block(cfg.KindSwitchDone, s)
+	case *ast.TypeSwitchStmt:
+		g.clauses(s.Body, cur, cfg.KindSwitchCaseBody, cfg.KindSwitchNextCase)
+		return g.block(cfg.KindSwitchDone, s)
+	case *ast.SelectStmt:
+		g.clauses(s.Body, cur, cfg.KindSelectCaseBody, cfg.KindSelectAfterCase)
+		return g.block(cfg.KindSelectDone, s)
+	}
+	return cur
+}
+
+// clauses walks the clauses of a type switch or select. go/cfg gives the
+// default clause no block of its own: it runs in the block after the last
+// other clause's case, or in cur when there is none (builder.go,
+// typeSwitchStmt and selectStmt).
+func (g *Graph) clauses(body *ast.BlockStmt, cur *cfg.Block, bodyKind, nextKind cfg.BlockKind) {
+	var dflt []ast.Stmt
+	for _, c := range body.List {
+		list, _ := Body(c)
+		if isDefault(c) {
+			dflt = list
+			continue
+		}
+		g.list(list, g.block(bodyKind, c))
+		cur = g.block(nextKind, c)
+	}
+	g.list(dflt, cur)
+}
+
+// isDefault reports whether c, a case or select clause, is the default.
+func isDefault(c ast.Stmt) bool {
+	switch c := c.(type) {
+	case *ast.CaseClause:
+		return c.List == nil
+	case *ast.CommClause:
+		return c.Comm == nil
+	}
+	return false
+}
+
+// Fact is what one path knows of a resource at a point of its function.
+type Fact struct {
+	Open     bool            // the resource is held
+	Deferred ast.Node        // the first deferred release the path registered, or nil
+	via      *ast.BranchStmt // the first forward goto the path took to a label in the region
+}
+
+// Transfer returns f after n, a node of the graph (a statement, an
+// expression or a ValueSpec); false ends the path there.
+type Transfer func(n ast.Node, f Fact) (Fact, bool)
+
+// Region is the check of a resource that the node Taken takes: its paths
+// start after Taken with the facts Start and run through Rest, the
+// statements after Taken in its list (function literals excluded: they have
+// their own graph), until they leave it.
+type Region struct {
+	Taken    ast.Node
+	Rest     []ast.Stmt
+	Start    []Fact
+	Transfer Transfer
+	// Checked is nil or a check of Taken's outcome in Rest (if err != nil,
+	// require.NoError(t, err)): no path follows an if's true edge, its calls
+	// are no exits, and the plain advice puts the deferred release after it.
+	Checked ast.Stmt
+}
+
+// Verdict is Held's answer.
+type Verdict struct {
+	Held bool      // the resource is still held at an exit or at the region's end
+	Pos  token.Pos // the exit, or token.NoPos for the region's end
+	Kind string    // the exit: return, break, continue, goto, or the call Exit names
+	Loop bool      // Taken runs again from where the plain advice defers the release
+}
+
+type point struct {
+	b *cfg.Block
+	f Fact
+}
+
+// Held returns the first exit of r, in source order with the region's end
+// last, on a path where the resource is still held:
+//   - a function exit (a return or a call Exit names) where no release is
+//     deferred: a deferred release runs there;
+//   - a jump out of the region (break, continue, goto), or its end (falling
+//     out of it, a fallthrough, a path back to Taken), where no release is
+//     deferred, or one is but Taken can run again before it does, so the
+//     next take finds the resource held;
+//   - the region's end, where no release is deferred, in a block from which
+//     no exit, no end and no call that never returns can be reached: the
+//     resource is never released (a select with no default does not stop
+//     after its last case).
+//
+// A path that took a forward goto to a label in the region is reported at
+// that goto. A call that never returns (never) ends its path, also in
+// parentheses.
+func (g *Graph) Held(r Region) Verdict {
+	c := check{g: g, r: r, at: g.nodes[r.Taken], again: g.reaches(g.nodes[r.Taken]), seen: map[point]bool{}, stuck: map[*cfg.Block]bool{}}
+	if s, ok := r.Checked.(*ast.IfStmt); ok {
+		c.cond = s.Cond
+	}
+	for _, f := range r.Start {
+		c.visit(c.at.b, c.at.i+1, f)
+	}
+	for len(c.work) > 0 {
+		p := c.work[len(c.work)-1]
+		c.work = c.work[:len(c.work)-1]
+		c.visit(p.b, 0, p.f)
+	}
+	if !c.first.Held && len(c.stuck) > 0 {
+		ends := c.ending()
+		for b := range c.stuck {
+			c.first.Held = c.first.Held || !ends[b] && b.Kind != cfg.KindSelectAfterCase
+		}
+	}
+	c.first.Loop = c.loop()
+	return c.first
+}
+
+// check is one Held call.
+type check struct {
+	g     *Graph
+	r     Region
+	at    place
+	cond  ast.Expr // the check's condition, whose true edge no path follows
+	again func(*cfg.Block, int) bool
+	first Verdict
+	seen  map[point]bool
+	stuck map[*cfg.Block]bool // the blocks an open fact with no deferred release leaves
+	work  []point
+}
+
+func (c *check) in(n ast.Node) bool {
+	rest := c.r.Rest
+	return len(rest) > 0 && rest[0].Pos() <= n.Pos() && n.End() <= rest[len(rest)-1].End()
+}
+
+func (c *check) member(b *cfg.Block) bool {
+	return b != c.at.b && b.Stmt != nil && c.in(b.Stmt)
+}
+
+// follows reports whether a path follows b's i-th edge.
+func (c *check) follows(b *cfg.Block, i int) bool {
+	return i != 0 || c.cond == nil || len(b.Nodes) == 0 || b.Nodes[len(b.Nodes)-1] != c.cond
+}
+
+func (c *check) report(f Fact, pos token.Pos, kind string) {
+	if f.via != nil {
+		pos, kind = f.via.Pos(), "goto"
+	}
+	if !c.first.Held || pos != token.NoPos && (c.first.Pos == token.NoPos || pos < c.first.Pos) {
+		c.first = Verdict{Held: true, Pos: pos, Kind: kind}
+	}
+}
+
+// visit runs f through b from its from-th node, then along b's edges.
+func (c *check) visit(b *cfg.Block, from int, f Fact) {
+	f, ok := c.through(b, from, f)
+	if !ok {
+		return
+	}
+	if f.Open && f.Deferred == nil {
+		c.stuck[b] = true
+	}
+	for i, t := range b.Succs {
+		if c.follows(b, i) {
+			c.leave(b, t, f)
+		}
+	}
+}
+
+// through runs f through b's nodes from the from-th; false when its path
+// ends in b: at the region's end, a call that never returns or by Transfer.
+func (c *check) through(b *cfg.Block, from int, f Fact) (Fact, bool) {
+	for j := from; j < len(b.Nodes); j++ {
+		n := b.Nodes[j]
+		if !c.in(n) {
+			if f.Open && (f.Deferred == nil || c.again(b, j)) {
+				c.report(f, token.NoPos, "")
+			}
+			return f, false
+		}
+		var ok bool
+		if f, ok = c.r.Transfer(n, f); !ok {
+			return f, false
+		}
+		if e, ok := c.g.exits[n]; ok && f.Open && f.Deferred == nil && n != ast.Node(c.r.Checked) {
+			c.report(f, e.pos, e.kind)
+		}
+		if c.g.cuts[n] {
+			return f, false
+		}
+	}
+	return f, true
+}
+
+// leave moves f along the edge from b to t: into t when it is in the
+// region, else out of it.
+func (c *check) leave(b, t *cfg.Block, f Fact) {
+	br := c.g.jumps[b]
+	switch {
+	case c.member(t):
+		if f.via == nil && br != nil && br.Tok == token.GOTO && t.Stmt.Pos() > br.Pos() {
+			f.via = br
+		}
+		if p := (point{t, f}); !c.seen[p] {
+			c.seen[p] = true
+			c.work = append(c.work, p)
+		}
+	case !f.Open || f.Deferred != nil && !c.again(t, 0):
+	case br != nil && br.Tok != token.FALLTHROUGH:
+		c.report(f, br.Pos(), br.Tok.String())
+	default:
+		c.report(f, token.NoPos, "")
+	}
+}
+
+// ending returns the blocks of the region, Taken's own included, from which
+// a path reaches an exit, the region's end or a call that never returns.
+func (c *check) ending() map[*cfg.Block]bool {
+	ends := map[*cfg.Block]bool{}
+	var work []*cfg.Block
+	for _, b := range c.g.blocks {
+		if (b == c.at.b || c.member(b)) && c.ends(b) {
+			ends[b] = true
+			work = append(work, b)
+		}
+	}
+	for len(work) > 0 {
+		b := work[len(work)-1]
+		work = work[:len(work)-1]
+		for _, p := range c.g.preds[b] {
+			if !ends[p] && (p == c.at.b || c.member(p)) && c.follows(p, slices.Index(p.Succs, b)) {
+				ends[p] = true
+				work = append(work, p)
+			}
+		}
+	}
+	return ends
+}
+
+// ends reports whether b, after Taken when it is Taken's block, holds an
+// exit, the region's end or a call that never returns, or leaves the region.
+func (c *check) ends(b *cfg.Block) bool {
+	from := 0
+	if b == c.at.b {
+		from = c.at.i + 1
+	}
+	ending := slices.ContainsFunc(b.Nodes[from:], func(n ast.Node) bool {
+		_, exits := c.g.exits[n]
+		return !c.in(n) || exits || c.g.cuts[n]
+	})
+	for i, t := range b.Succs {
+		ending = ending || c.follows(b, i) && !c.member(t)
+	}
+	return ending
+}
+
+// loop reports whether Taken runs again from where the plain advice defers
+// the release: after Checked, or right after Taken.
+func (c *check) loop() bool {
+	switch s := c.r.Checked.(type) {
+	case *ast.IfStmt:
+		return c.again(c.g.nodes[s.Cond].b.Succs[1], 0)
+	case *ast.ExprStmt:
+		p := c.g.nodes[s]
+		return c.again(p.b, p.i+1)
+	}
+	return c.again(c.at.b, c.at.i+1)
+}
+
+// reaches returns whether a path from a point, a block and the index of a
+// node in it, runs to again, not passing a call that never returns.
+func (g *Graph) reaches(to place) func(b *cfg.Block, from int) bool {
+	cut := func(b *cfg.Block, from, until int) bool {
+		return slices.ContainsFunc(b.Nodes[from:until], func(n ast.Node) bool { return g.cuts[n] })
+	}
+	enters := map[*cfg.Block]bool{} // entering the block at its start reaches to
+	var work []*cfg.Block
+	if !cut(to.b, 0, to.i) {
+		enters[to.b] = true
+		work = append(work, to.b)
+	}
+	for len(work) > 0 {
+		b := work[len(work)-1]
+		work = work[:len(work)-1]
+		for _, p := range g.preds[b] {
+			if !enters[p] && !cut(p, 0, len(p.Nodes)) {
+				enters[p] = true
+				work = append(work, p)
+			}
+		}
+	}
+	return func(b *cfg.Block, from int) bool {
+		if b == to.b && from <= to.i {
+			return !cut(b, from, to.i)
+		}
+		return !cut(b, from, len(b.Nodes)) && slices.ContainsFunc(b.Succs, func(s *cfg.Block) bool { return enters[s] })
+	}
+}
+
+// Reaching returns the facts that reach n from the function's entry, every
+// path starting from the zero Fact and running through each node, n
+// included, by transfer. A call that never returns ends its path.
+func (g *Graph) Reaching(n ast.Node, transfer Transfer) []Fact {
+	at := g.nodes[n]
+	var out []Fact
+	start := point{g.blocks[0], Fact{}}
+	seen := map[point]bool{start: true}
+	work := []point{start}
+	for len(work) > 0 {
+		p := work[len(work)-1]
+		work = work[:len(work)-1]
+		f, alive := p.f, true
+		for i, m := range p.b.Nodes {
+			if p.b == at.b && i == at.i && !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+			if f, alive = transfer(m, f); !alive || g.cuts[m] {
+				alive = false
+				break
+			}
+		}
+		for _, t := range p.b.Succs {
+			if q := (point{t, f}); alive && !seen[q] {
+				seen[q] = true
+				work = append(work, q)
+			}
+		}
+	}
+	return out
+}
