@@ -63,13 +63,12 @@ func (gs *Graphs) Of(file *ast.File, n ast.Node) *Graph {
 // the jump statement that ends each block: go/cfg makes a jump an edge from
 // the block current at it, not a node.
 type Graph struct {
-	info   *types.Info
 	blocks []*cfg.Block            // Blocks[0] is the entry
 	kinds  map[blockKey]*cfg.Block // the last block of each kind and statement
 	nodes  map[ast.Node]place
 	preds  map[*cfg.Block][]*cfg.Block
 	jumps  map[*cfg.Block]*ast.BranchStmt
-	exits  map[ast.Node]exit // the nodes holding an exit (Exit)
+	exits  map[ast.Node]exit // the nodes holding an exit (exitKind)
 	cuts   map[ast.Node]bool // the expression statements calling a function that never returns
 }
 
@@ -91,7 +90,7 @@ type exit struct {
 
 func newGraph(info *types.Info, body *ast.BlockStmt) *Graph {
 	c := cfg.New(body, func(call *ast.CallExpr) bool { return !never(info, call) })
-	g := &Graph{info: info, blocks: c.Blocks, kinds: map[blockKey]*cfg.Block{}, nodes: map[ast.Node]place{},
+	g := &Graph{blocks: c.Blocks, kinds: map[blockKey]*cfg.Block{}, nodes: map[ast.Node]place{},
 		preds: map[*cfg.Block][]*cfg.Block{}, jumps: map[*cfg.Block]*ast.BranchStmt{}, exits: map[ast.Node]exit{}, cuts: map[ast.Node]bool{}}
 	for _, b := range c.Blocks {
 		g.kinds[blockKey{b.Kind, b.Stmt}] = b
@@ -106,8 +105,9 @@ func newGraph(info *types.Info, body *ast.BlockStmt) *Graph {
 			// go/cfg asks mayReturn only for an unparenthesised call
 			// (builder.go), so (panic(x)) does not end its block.
 			if es, ok := n.(*ast.ExprStmt); ok {
-				call, ok := ast.Unparen(es.X).(*ast.CallExpr)
-				g.cuts[n] = ok && never(info, call)
+				if call, ok := ast.Unparen(es.X).(*ast.CallExpr); ok && never(info, call) {
+					g.cuts[n] = true
+				}
 			}
 		}
 	}
@@ -123,14 +123,14 @@ func never(info *types.Info, call *ast.CallExpr) bool {
 		testident.AlwaysStops(info, call) || ProcessExit(info, call)
 }
 
-// exitIn returns the first exit (Exit) in n, outside function literals.
+// exitIn returns the first exit (exitKind) in n, outside function literals.
 func exitIn(info *types.Info, n ast.Node) (exit, bool) {
 	var e exit
 	ast.Inspect(n, func(m ast.Node) bool {
 		if _, lit := m.(*ast.FuncLit); lit || e.kind != "" {
 			return false
 		}
-		if kind, ok := Exit(info, m); ok {
+		if kind, ok := exitKind(info, m); ok {
 			e = exit{m.Pos(), kind}
 		}
 		return true
@@ -417,14 +417,11 @@ func (c *check) leftHeld() bool {
 }
 
 // loop reports whether Taken runs again from where the plain advice defers
-// the release: after Checked, or right after Taken.
+// the release: on an if Checked's false edge, or right after Taken (a
+// checking call between ends the path only where nothing after it runs).
 func (c *check) loop() bool {
-	switch s := c.r.Checked.(type) {
-	case *ast.IfStmt:
+	if s, ok := c.r.Checked.(*ast.IfStmt); ok {
 		return c.again(c.g.nodes[s.Cond].b.Succs[1], 0)
-	case *ast.ExprStmt:
-		p := c.g.nodes[s]
-		return c.again(p.b, p.i+1)
 	}
 	return c.again(c.at.b, c.at.i+1)
 }

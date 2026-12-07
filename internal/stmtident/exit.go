@@ -12,9 +12,9 @@ import (
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
-// Exit names n when it is an exit: a return, or a panic call,
+// exitKind names n when it is an exit: a return, or a panic call,
 // runtime.Goexit or a call that stops a test.
-func Exit(info *types.Info, n ast.Node) (string, bool) {
+func exitKind(info *types.Info, n ast.Node) (string, bool) {
 	switch n := n.(type) {
 	case *ast.ReturnStmt:
 		return "return", true
@@ -41,7 +41,7 @@ func Unlabel(stmt ast.Stmt) ast.Stmt {
 }
 
 // ProcessExit reports whether call ends the process: os.Exit, syscall.Exit,
-// log.Fatal* or (*log.Logger).Fatal*. No deferred call runs, so Exit does
+// log.Fatal* or (*log.Logger).Fatal*. No deferred call runs, so exitKind does
 // not name it.
 func ProcessExit(info *types.Info, call *ast.CallExpr) bool {
 	if objident.PkgFunc(info, call, "os") == "Exit" || objident.PkgFunc(info, call, "syscall") == "Exit" || isFatal(objident.PkgFunc(info, call, "log")) {

@@ -277,7 +277,8 @@ func TestReaching(t *testing.T) {
 		{"x = 0", "-"},
 		{"defer g()\nx = 0", "4"},
 		{"if x > 0 {\ndefer g()\n}\nx = 0", "- 5"},
-		{"g()\nx = 0", ""}, // the path ends at g()
+		{"g()\nx = 0", ""},                                   // the path ends at g()
+		{"if x > 0 {\ndefer g()\n(panic(x))\n}\nx = 0", "-"}, // a parenthesised panic ends its path
 	}
 	for _, tt := range tests {
 		_, block, info := parseBody(t, tt.body)

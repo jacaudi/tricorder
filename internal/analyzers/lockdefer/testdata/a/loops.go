@@ -172,3 +172,17 @@ func (s *store) deferInLoop(keys []string) {
 		delete(s.m, k)
 	}
 }
+
+// An unlock inside a loop counts on its path: the loop is left only by the
+// unlock and its return (issue #85).
+
+func (s *store) waitLoop(ready func() bool) {
+	s.mu.Lock()
+	for {
+		if ready() {
+			s.mu.Unlock()
+			return
+		}
+		s.m = nil
+	}
+}
