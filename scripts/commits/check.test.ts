@@ -301,9 +301,10 @@ test("--message-file fails an unscoped subject", async () => {
 
 // The release PR's title is its squash subject on main, so it needs a scope too (#112). release-please
 // finds a merged release PR by label and cuts its tag only if it can parse the title with the
-// configured pattern (or its default): a merged release PR whose title neither parses is never
-// tagged, the #16/#34 trap (release-please 17.6.0 util/pull-request-title.js:34-44,
-// strategies/base.js:364-370). These run release-please's own title code on the config's pattern.
+// configured pattern (or its default): a merged release PR whose title neither parses is not
+// tagged (release-please 17.6.0 util/pull-request-title.js:34-44, strategies/base.js:364-370). These
+// tests guard that risk, which #34 item 1 described for #16 (#16 merged parsed, and v0.8.0 was cut).
+// They run release-please's own title code on the config's pattern.
 const titlePattern = config["pull-request-title-pattern"];
 
 test("release-please parses a chore(release): release PR title back to its version", () => {
