@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
+import { PullRequestTitle } from "release-please/build/src/util/pull-request-title";
+import { Version } from "release-please/build/src/version";
+import config from "../../.github/release-please-config.json";
 import { checkMessage, commitProblems, entryTypes, extraEntries, parseFailure, problems } from "./check";
 
 const types = entryTypes();
@@ -294,4 +297,19 @@ test("--message-file fails an unscoped subject", async () => {
   const run = cli(file);
   expect(run.exitCode).toBe(1);
   expect(run.stderr.toString()).toStartWith(noScope(file, "feat: add a rule"));
+});
+
+// The release PR's title is its squash subject on main, so it needs a scope too (#112). release-please
+// finds a merged release PR by label and cuts its tag only if it can parse the title with the
+// configured pattern (or its default): a merged release PR whose title neither parses is never
+// tagged, the #16/#34 trap (release-please 17.6.0 util/pull-request-title.js:34-44,
+// strategies/base.js:364-370). These run release-please's own title code on the config's pattern.
+const titlePattern = config["pull-request-title-pattern"];
+
+test("release-please parses a chore(release): release PR title back to its version", () => {
+  expect(PullRequestTitle.parse("chore(release): release 0.8.5", titlePattern)?.getVersion()?.toString()).toBe("0.8.5");
+});
+
+test("release-please titles a release PR chore(release): release <version>", () => {
+  expect(PullRequestTitle.ofVersion(Version.parse("0.8.5"), titlePattern).toString()).toBe("chore(release): release 0.8.5");
 });
