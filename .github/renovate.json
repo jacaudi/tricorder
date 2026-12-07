@@ -49,6 +49,13 @@
       "semanticCommitType": "deps"
     },
     {
+      "description": "jacaudi's choice (#112): a custom regex manager's name says how Renovate found the pin, not what it is, so its updates (the tool pins in .github/actions/setup/action.yml and ci-chart.yml, and the go preset's go-version inputs) name their source instead: deps(github-releases):, deps(go):, deps(golang-version):. matchManagers takes the custom. prefix for custom managers (Renovate docs, configuration-options matchManagers).",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "semanticCommitScope": "{{{datasource}}}"
+    },
+    {
       "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass.",
       "matchDepNames": [
         "golangci/golangci-lint",

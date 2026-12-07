@@ -571,6 +571,8 @@ func TestRenovateDisabled(t *testing.T) {
 // keeps deps. The semantic path lowercases the subject unless commitMessageLowerCase is never.
 // semanticCommits is "enabled" by the shared preset: if renovate.json sets anything else, or a
 // package rule sets its own commitMessagePrefix, Renovate writes unscoped subjects again.
+// The custom regex manager's updates are scoped by datasource instead (jacaudi, #112): its name says
+// how Renovate found a pin, not what it is.
 func TestRenovateScopesCommitSubjects(t *testing.T) {
 	const config = ".github/renovate.json"
 	var renovate struct {
@@ -582,6 +584,8 @@ func TestRenovateScopesCommitSubjects(t *testing.T) {
 			MatchPackageNames   []string `json:"matchPackageNames"`
 			SemanticCommitType  string   `json:"semanticCommitType"`
 			CommitMessagePrefix string   `json:"commitMessagePrefix"`
+			MatchManagers       []string `json:"matchManagers"`
+			SemanticCommitScope string   `json:"semanticCommitScope"`
 		} `json:"packageRules"`
 	}
 	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
@@ -599,14 +603,18 @@ func TestRenovateScopesCommitSubjects(t *testing.T) {
 	if renovate.CommitMessageLowerCase != "never" {
 		t.Errorf(`%s: commitMessageLowerCase must be "never", so module paths keep their case`, config)
 	}
-	deps := false
+	deps, regex := false, false
 	for _, r := range renovate.PackageRules {
 		deps = deps || slices.Equal(r.MatchPackageNames, []string{"*"}) && r.SemanticCommitType == "deps"
+		regex = regex || slices.Equal(r.MatchManagers, []string{"custom.regex"}) && r.SemanticCommitScope == "{{{datasource}}}"
 		if r.CommitMessagePrefix != "" {
 			t.Errorf(`%s: a package rule sets commitMessagePrefix %q, so its updates get no type(scope) subject`, config, r.CommitMessagePrefix)
 		}
 	}
 	if !deps {
 		t.Errorf(`%s: no package rule with matchPackageNames ["*"] sets semanticCommitType "deps", so config:recommended's chore and fix win`, config)
+	}
+	if !regex {
+		t.Errorf(`%s: no package rule with matchManagers ["custom.regex"] sets semanticCommitScope "{{{datasource}}}", so regex-manager updates read deps(regex):`, config)
 	}
 }
