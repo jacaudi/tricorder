@@ -208,14 +208,14 @@ func TestRegion(t *testing.T) {
 		{"deferred_release_before_a_break", "for { x = 0; defer g(); break }", ""},
 		{"break_out_of_the_region", "for { x = 0; if x > 0 { break }; g() }", "break@4+loop"},
 		{"goto_loop_over_a_deferred_release", "again: x = 0; defer g(); if x > 0 { goto again }; return", "goto@4+loop"},
-		// A2: a break of the region's last loop goes to its end, not out of it.
+		// A break of the region's last loop goes to its end, not out of it.
 		{"break_of_the_regions_last_loop", "x = 0; for { if x > 0 { break } }", "end"},
 		{"break_of_a_loop_in_a_bare_block", "x = 0; { for { if x > 0 { break } } }", "end"},
 		{"bare_block_around_the_take", "{ x = 0; x++ }; g()", "end"},
 		{"take_last_in_its_list", "if x > 0 { x = 0 }; g()", "end"},
-		// A3: go/cfg sees no never-returning call in parentheses.
+		// go/cfg sees no never-returning call in parentheses.
 		{"parenthesised_panic_after_a_deferred_release", "for { x = 0; defer g(); (panic(x)) }", ""},
-		// A6(a): never released, and no exit reached.
+		// Never released, and no exit reached.
 		{"endless_loop", "x = 0; for { x++ }", "end"},
 		{"empty_select", "x = 0; select {}", "end"},
 		{"select_whose_only_case_releases", "x = 0; var c chan int; select { case <-c: g() }; return", ""},
@@ -232,7 +232,7 @@ func TestRegion(t *testing.T) {
 	}
 }
 
-// TestRegionNamesForwardGoto pins A1: a path that took a forward goto to a
+// TestRegionNamesForwardGoto pins that a path that took a forward goto to a
 // label inside the region is reported at that goto.
 func TestRegionNamesForwardGoto(t *testing.T) {
 	tests := []struct{ body, want string }{

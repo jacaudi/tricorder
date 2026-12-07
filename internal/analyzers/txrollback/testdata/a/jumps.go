@@ -130,9 +130,9 @@ out:
 	return tx.Commit()
 }
 
-// No loop: the goto path rolls back first, the other path runs the nested
-// defer. In a function with a goto a deferred end around the exit counts, as
-// on main.
+// No loop: the goto path rolls back first, and the other path runs the
+// nested defer, which covers the return after it: no path leaves tx open at
+// an exit.
 func RollbackThenGotoOverNestedDefer(db *sql.DB, c, skip bool) error {
 	tx, err := db.Begin()
 	if err != nil {
