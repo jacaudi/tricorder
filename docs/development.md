@@ -82,7 +82,20 @@ except that a package rule scopes updates from the custom regex manager by datas
 `chore(release): release <version>`. Update a branch that falls behind main by rebase
 (`gh pr update-branch --rebase`, or Renovate's and release-please's own rebase), never with a
 merge commit, the release PR included: the check fails a `Merge branch …` subject, and `ci`,
-which needs `commits`, is the required check.
+which needs `commits`, is the required check. GitHub's Revert button and `git revert` write
+`Revert "<original subject>"`, which the check fails: reword it to
+`revert(<scope>): <original description>` with a footer naming the reverted commit
+(`Refs: <sha>` or `This reverts commit <sha>.`), as the
+[Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#how-does-conventional-commits-handle-revert-commits)
+recommends; `revert` is a shown changelog section here.
+
+Reverting `pull-request-title-pattern` in `.github/release-please-config.json` to an unscoped
+pattern while a `chore(release): release <version>` PR is merged but not yet tagged strands that
+release: the restored pattern no longer parses the PR's title, and release-please's fallback,
+`chore: release ${branch}`, does not match a scoped title (release-please 17.6.0
+`strategies/base.js:364-370`). Revert the pattern only when no release PR is merged and untagged.
+To recover a stranded release, retitle the merged release PR to match the restored pattern and
+re-run the release job of main's CI run.
 
 release-please builds the changelog from main's commit messages with its own parser. No body
 line may be one that parser reads as a commit header, and every message must parse, or the
