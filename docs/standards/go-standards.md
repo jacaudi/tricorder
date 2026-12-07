@@ -497,6 +497,15 @@ func twinDiff(t *testing.T, a, b string, r *strings.Replacer) string {
 - **Fuzzing.** Parsers, decoders, and anything that reads untrusted bytes get a `FuzzXxx(f *testing.F)` seeded from the table-test inputs. Run `go test -fuzz=FuzzXxx -fuzztime=30s` locally before merging; keep `testdata/fuzz/` committed so CI replays the corpus as regular tests.
 - **Snapshots** of large structured output (rendered templates, generated manifests) are golden files per §8.1: compared from `testdata/`, regenerated only with the explicit `-update` flag, never silently in CI.
 
+### 8.7 Benchmark Regressions
+
+- **A PR that changes code a benchmark measures shows `benchstat` output, base against branch, in its description**, as the Go project asks of changes that affect performance ([Contribution Guide](https://go.dev/doc/contribute#main_content)). A repo with benchmarks adds the `go:bench` and `go:bench:compare` tasks to its `.taskfiles/go.yml`, copied from tricorder's; `task go:bench:compare` produces it: it runs the benchmarks of `BASE` (default: the commit where the branch left `origin/main`, `git merge-base origin/main HEAD`) and of the working tree in turn, `COUNT` times each (default 10, the least [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat)'s docs advise), then compares the two with `benchstat`. Alternating the sides spreads the machine's noise over both, as benchstat's docs advise; run it on an otherwise idle machine. `task go:bench` runs every benchmark once.
+- **Only a change benchstat marks significant counts.** `~` means it found none at its default α of 0.05. The pasted comparison uses at least 10 runs a side (benchstat's docs: "at least 10, ideally 20") and is never rerun to change its result, in either direction: benchstat's docs call that the multiple-testing error. Even with no real change, about one comparison in twenty shows as significant.
+- **A significant allocs/op increase on any benchmark, or a sec/op slowdown over 5% on a hot path, needs a written justification with the numbers, which the reviewer accepts explicitly** (home-operations/flate, [AGENTS.md](https://github.com/home-operations/flate/blob/21664c89cf894970dda586cedab32b47680fb4a8/AGENTS.md#L155-L160)). A hot path is any code an existing benchmark measures. When allocs/op goes from 0 to more, benchstat prints `?` instead of a percentage; that is a rise too.
+- **When the PR also changes what a benchmark runs on** (its fixture or input, or the set of things it runs), the two sides do different work, so the delta is not a regression: the PR says so instead of arguing the numbers.
+- **A green comparison clears only what the benchmark can see.** A benchmark that times a whole pipeline can hide one stage of it slowing down, so its doc comment says what it covers and what it misses; tricorder's `BenchmarkAll` is an example.
+- Neither task is in `task ci`: benchmarks need a quiet machine and minutes of runtime, and shared CI runners are noisy.
+
 ## 9. Build & Release
 
 ### 9.1 Versioning
@@ -1301,6 +1310,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-12-05 | Citations of one §10 subsection name it: the Viper pattern in §4.2, §4.3 and §15.3 and the 12-factor mapping's Config row (§10.3); the YAML, samber/lo and samber/ro depguard messages (§10.2), the forbidigo Viper message (§10.3) and the txrollback messages and RULES.md rows (§10.4); no rule changes | tricorder #29 |
 | 2026-12-05 | §2: a module's layers depend one way, enforced with `files:`-scoped depguard rules, one per layer; `config/golangci.yml` starts its depguard rules with a commented two-rule example, which the e2e test `TestLayeringExample` uncomments and runs; one declared order checked module-wide is issue #89 | home-ops review (2026-11-28) proposal 6; issue #4 |
 | 2026-12-05 | §9.5 Supply Chain: actions pinned to a commit SHA (Renovate `helpers:pinGitHubActionDigestsToSemver`), zizmor in `task ci`, no attestation manifests in the image index, an SBOM and SLSA provenance attached as attestations with `actions/attest`, a keyless cosign signature on the digest, and how to verify them | issue #6 |
+| 2026-12-05 | §8.7: a PR that changes code a benchmark measures shows `benchstat` base against branch, and a significant allocs/op increase, or a sec/op slowdown over 5% on a hot path, needs a written justification unless the PR changes the benchmark's own input; the `bench` and `bench:compare` tasks, the second alternating runs of the branch point and the working tree as benchstat's docs advise; tricorder's first benchmark, `BenchmarkAll`, runs every analyzer over the e2e fixture module | home-ops review (2026-11-28) proposal 7; issue #5 |
 
 ---
 ---

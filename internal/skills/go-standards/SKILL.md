@@ -55,7 +55,7 @@ greenfield work.
 | [5](references/sections/5.md) | Constructors and builders: functional options, fluent and composable builders, what to avoid | writing a `New*` function |
 | [6](references/sections/6.md) | CLIs with Cobra: `RunE`, output, context, flags, exit codes | adding or changing a command |
 | [7](references/sections/7.md) | Logging with `slog`: levels, no logging from libraries | adding a log line |
-| [8](references/sections/8.md) | Testing: conventions (8.1), assertions, tested examples, test doubles, linting (8.5), leaks and fuzzing | writing a test or silencing a lint finding |
+| [8](references/sections/8.md) | Testing: conventions (8.1), assertions, tested examples, test doubles, linting (8.5), leaks and fuzzing, benchmark regressions (8.7) | writing a test, silencing a lint finding, or opening a PR that changes benchmarked code |
 | [9](references/sections/9.md) | Build and release: SemVer, version injection, cgo and `-race` (9.3), cross-compilation, supply chain (9.5): pinned actions, zizmor, image SBOM, provenance and signature | tagging, building, running tests with the race detector, or changing a CI workflow |
 | [10](references/sections/10.md), [10.1](references/sections/10.1.md), [10.2](references/sections/10.2.md), [10.3](references/sections/10.3.md), [10.4](references/sections/10.4.md), [10.5](references/sections/10.5.md) | Dependencies: standard library first, justify each, pin; allowed (10.1) and banned (10.2) libraries, the Viper pattern (10.3), databases (10.4), the HTTP decision tree (10.5) | adding a dependency, configuring with Viper, or writing database code |
 | [11](references/sections/11.md) | Documentation: README, godoc, CLAUDE.md, examples | writing docs or doc comments |

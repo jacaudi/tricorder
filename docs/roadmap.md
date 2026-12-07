@@ -263,8 +263,8 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
 - **`templates/taskfiles/go.yml`:** adopt tricorder's D25 deviation (`lint` through `gcl:build`
   and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder module`
-  line with the tags derived from `run.build-tags` (B1b), and the repo-structure tasks (slice 7e).
-  Its `build` task should set `CGO_ENABLED=0` (§9.3).
+  line with the tags derived from `run.build-tags` (B1b), the repo-structure tasks (slice 7e), and the
+  `bench` and `bench:compare` tasks (#5). Its `build` task should set `CGO_ENABLED=0` (§9.3).
 - **`templates/lint/.golangci.yml`:** replace it with, or generate it from, tricorder's
   `config/golangci.yml`, so the fleet has one baseline and not two (D12). Add
   `templates/.custom-gcl.yml`.
