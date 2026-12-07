@@ -75,14 +75,16 @@ cosign verify ghcr.io/jacaudi/tricorder@sha256:<index digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The release variant also pins the commit the release tag names, so an image main's run built from
+The release variant also pins the commit the release tag names, so an image signed by main's run of
 any other commit fails. Its first line sets `commit` in a clone of this repository; elsewhere, set
 it with `commit=$(gh api repos/jacaudi/tricorder/commits/<tag> --jq .sha)`. An empty `commit`
-stops each command instead of dropping the pin:
+stops each command instead of dropping the pin. The cosign flag reads Fulcio OID
+1.3.6.1.4.1.57264.1.3, which Fulcio marks deprecated, and cosign has no flag for its replacement,
+1.3.6.1.4.1.57264.1.13; the gh lines read the source repository digest, so they are unaffected:
 
 <!-- x-release-please-start-version -->
 ```bash
-commit=$(git rev-parse 'v0.8.4^{commit}')
+commit=$(git rev-parse --verify 'v0.8.4^{commit}')
 gh attestation verify oci://ghcr.io/jacaudi/tricorder@sha256:<index digest> --repo jacaudi/tricorder \
   --signer-workflow jacaudi/tricorder/.github/workflows/ci-build.yml --source-ref refs/heads/main \
   --source-digest "${commit:?}"
