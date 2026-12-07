@@ -39,9 +39,11 @@ at the end of the iteration, so the next Lock blocks. The advice there,
 when the Lock can run again from right after it, is a function or closure
 that defers the unlock. A deferred unlock registered while one is pending
 (a for, range or goto loop that runs the defer again, or a second defer
-after an unlock and a re-Lock) is reported: at return the second runs on
-a lock that is not held (for a sync.Mutex, a run-time error); a deferred
-function literal that locks the receiver again is no second one. A re-Lock that restores a
+after an unlock and a re-Lock: a pending deferred unlock counts across a
+re-Lock only when the lock was released before it) is reported: at return
+the second runs on a lock that is not held (for a sync.Mutex, a run-time
+error); a deferred function literal that locks the receiver again is no
+second one. A re-Lock that restores a
 lock taken outside its list (unlock before blocking, then Lock again: the
 list's first unlock or Lock of the receiver is an unlock) is not checked on
 its own and holds the outer lock again; any other re-Lock of the receiver
@@ -192,10 +194,12 @@ func gotoBack(info *types.Info, rest []ast.Stmt, d ast.Node) *ast.BranchStmt {
 
 // transfer is l's step through a node: an unlock releases it, a deferred
 // unlock covers the exits after it but not a path back to the Lock (one
-// registered while another is pending, even across a re-Lock, is recorded in
-// twice, but a deferred literal that locks l again is not), and a re-Lock that restores l (restoring) takes it again; one that
-// does not is checked on its own and owns what follows: l's path ends there,
-// unless l's deferred unlock is still pending.
+// registered while another is pending is recorded in twice, but a deferred
+// literal that locks l again is not), and a re-Lock that restores l
+// (restoring) takes it again. One that does not is checked on its own and
+// owns what follows: l's path ends there, unless l was released before it
+// with its deferred unlock still pending, which then counts on into twice
+// (two read locks, each with a deferred RUnlock, balance).
 func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]ast.Node) stmtident.Transfer {
 	return func(n ast.Node, f stmtident.Fact) (stmtident.Fact, bool) {
 		s, _ := n.(ast.Stmt)
@@ -210,7 +214,7 @@ func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]
 				*twice = [2]ast.Node{f.Deferred, s}
 			}
 		case l.relocks(info, s):
-			if !restoring[s] && f.Deferred == nil {
+			if !restoring[s] && (f.Deferred == nil || f.Open) {
 				return f, false // that Lock is checked on its own and owns what follows
 			}
 			f.Open = restoring[s]

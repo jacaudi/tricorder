@@ -155,3 +155,14 @@ retry:
 		goto retry
 	}
 }
+
+// A pending deferred unlock counts across a re-Lock only when the lock was
+// released before it: two read locks, each with its deferred RUnlock,
+// balance (issue #85).
+
+func (c *cache) recursiveRLock() {
+	c.rw.RLock()
+	defer c.rw.RUnlock()
+	c.rw.RLock()
+	defer c.rw.RUnlock()
+}
