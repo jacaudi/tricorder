@@ -302,12 +302,12 @@ func DeferBeforeAssignedBeginReturnNil(db *sql.DB, bad bool) error {
 	return nil
 }
 
-// The closure before Begin rolls tx back at return, but a function with a
-// goto is judged as on main: it does not count (a false report; issue #85).
+// The closure before Begin rolls tx back at every return, the one after the
+// goto included (issue #85).
 func ClosureBeforeBeginLabeledReturn(db *sql.DB, bad bool) (err error) {
 	var tx *sql.Tx
 	defer func() { _ = tx.Rollback() }()
-	tx, err = db.Begin() // want `at the goto on line 315;`
+	tx, err = db.Begin()
 	if err != nil {
 		return err
 	}

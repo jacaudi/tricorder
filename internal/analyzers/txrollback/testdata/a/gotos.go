@@ -2,8 +2,8 @@ package a
 
 import "database/sql"
 
-// A function with a goto is judged as on main: the closure before Begin
-// does not count, so tx is open at the return errBad.
+// The goto skips the closure before Begin: on that path nothing rolls tx
+// back, so it is open at the return errBad.
 func GotoOverClosureBeforeBegin(db *sql.DB, c, bad bool) error {
 	var tx *sql.Tx
 	var err error
@@ -33,7 +33,7 @@ func GotoOverClosureBeforeBeginInLoop(db *sql.DB, keys []string, bad bool) error
 		defer func() { _ = tx.Rollback() }()
 	start:
 		bad = !bad
-		tx, err = db.Begin() // want `at the return on line 41;`
+		tx, err = db.Begin() // want `at the return on line 41; defer a Rollback right after Begin`
 		if err != nil {
 			return err
 		}
@@ -45,9 +45,9 @@ func GotoOverClosureBeforeBeginInLoop(db *sql.DB, keys []string, bad bool) error
 	return nil
 }
 
-// The goto skips the closure and Begin, so no tx is open on that path, but
-// a function with a goto is judged as on main: the closure before Begin does
-// not count (a false report; issue #85).
+// The goto skips the closure and Begin, so no tx is open on that path; on
+// the other the closure rolls tx back at every return, the one after the
+// label included (issue #85).
 func GotoOverClosureAndBegin(db *sql.DB, c, bad bool) error {
 	var tx *sql.Tx
 	var err error
@@ -55,7 +55,7 @@ func GotoOverClosureAndBegin(db *sql.DB, c, bad bool) error {
 		goto after
 	}
 	defer func() { _ = tx.Rollback() }()
-	tx, err = db.Begin() // want `at the return on line 64;`
+	tx, err = db.Begin()
 	if err != nil {
 		return err
 	}
@@ -66,7 +66,7 @@ after:
 	return tx.Commit()
 }
 
-// A function with a goto has no loop rule: the defer counts, as on main.
+// The deferred Rollback covers every return; the continue follows a Rollback.
 func GotoToLabelBeforeNonLeavingDefer(db *sql.DB, keys []string) error {
 	for _, k := range keys {
 		tx, err := db.Begin()
@@ -92,7 +92,7 @@ func GotoToLabelBeforeNonLeavingDefer(db *sql.DB, keys []string) error {
 	return nil
 }
 
-// A function with a goto has no loop rule: the defer counts, as on main.
+// The goto skips the defer to a Commit; the continue follows a Rollback.
 func GotoPastTheExit(db *sql.DB, keys []string, d bool) error {
 	for _, k := range keys {
 		tx, err := db.Begin()
@@ -116,13 +116,13 @@ func GotoPastTheExit(db *sql.DB, keys []string, d bool) error {
 	return nil
 }
 
-// A goto loop around Begin: the closure does not count, as on main.
+// A goto loop around Begin: the closure sees only the last tx.
 func ClosureBeforeBeginGotoRetry(db *sql.DB, n int) (err error) {
 	var tx *sql.Tx
 	defer func() { _ = tx.Rollback() }()
 retry:
 	n--
-	tx, err = db.Begin() // want `at the goto on line 130;`
+	tx, err = db.Begin() // want `at the goto on line 130; move the transaction into a function`
 	if err != nil {
 		return err
 	}
@@ -132,13 +132,13 @@ retry:
 	return tx.Commit()
 }
 
-// A goto loop around the closure and Begin: reported as on main.
+// A goto loop around the closure and Begin: the goto back leaves tx open.
 func GotoLoopAroundClosureAndBegin(db *sql.DB, n int) (err error) {
 	var tx *sql.Tx
 retry:
 	n--
 	defer func() { _ = tx.Rollback() }()
-	tx, err = db.Begin() // want `at the goto on line 146;`
+	tx, err = db.Begin() // want `at the goto on line 146; move the transaction into a function`
 	if err != nil {
 		return err
 	}
@@ -148,7 +148,7 @@ retry:
 	return tx.Commit()
 }
 
-// Rollback and retry by goto with a closure before an = Begin: as on main.
+// Rollback and retry by goto: the closure before an = Begin covers returns.
 func ClosureRetryByGoto(db *sql.DB, n int) error {
 	var tx *sql.Tx
 	var err error
@@ -159,7 +159,7 @@ func ClosureRetryByGoto(db *sql.DB, n int) error {
 	}()
 again:
 	n--
-	tx, err = db.Begin() // want `at the return on line 171;`
+	tx, err = db.Begin()
 	if err != nil {
 		return err
 	}

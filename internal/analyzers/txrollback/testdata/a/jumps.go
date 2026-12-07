@@ -202,9 +202,9 @@ out:
 	return nil
 }
 
-// A function with a goto is judged as one straight list: a goto loop around
-// Begin gets the plain advice, as a deferred Rollback after the error check
-// is accepted there.
+// A goto loop that runs Begin again only when it failed gets the plain
+// advice: a Rollback deferred right after the error check runs before any
+// next Begin.
 
 func RetryBeginNoDefer(db *sql.DB, n int) {
 again:
