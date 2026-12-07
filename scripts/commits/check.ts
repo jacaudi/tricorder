@@ -3,10 +3,12 @@
 // read, which drops the commit and its own entry, as #44's line 123 did. The parse is
 // release-please's own, at the version the pinned release-please-action resolves (keep package.json
 // in step with ci-release.yml).
+// It also fails a subject that is not type(scope): subject (#112): jacaudi's rule on top of
+// Conventional Commits 1.0.0, where the scope is optional.
 // Known limits: an extra paragraph that itself fails to parse is dropped silently, not reported; a
 // SHA whose changelog entry was fixed with BEGIN_COMMIT_OVERRIDE stays red if its main run is re-run.
-// Usage: bun check.ts <base>                  every commit in <base>..HEAD; a body under a subject
-//                                             that is not conventional is read as a squash copies it
+// Usage: bun check.ts <base>                  every commit in <base>..HEAD; a subject that is not
+//                                             conventional fails, and its body is read as a squash copies it
 //        bun check.ts --message-file <path>   one squash message, subject on line 1, before merging
 import { parseConventionalCommits } from "release-please/build/src/commit";
 import config from "../../.github/release-please-config.json";
@@ -78,6 +80,18 @@ export function problems(label: string, message: string, types: Set<string>): st
 
 const conventional = (subject: string) => parse(subject).commits.length > 0;
 
+// jacaudi's rule (#112): a conventional subject must also carry a non-blank scope, as release-please
+// parses it, and a description after ": ", which the parser does not require (Conventional Commits 1.0.0 items 1, 5).
+function subjectProblem(label: string, subject: string): string[] {
+  if (!parse(subject).commits[0]?.scope?.trim()) {
+    return [`${label} line 1: "${subject}" has no scope; write type(scope): subject (jacaudi's rule on top of Conventional Commits 1.0.0, where the scope is optional)`];
+  }
+  if (!/^[^(]*\([^)]*\)!?: \S/.test(subject)) {
+    return [`${label} line 1: "${subject}" has no description after ": "; write type(scope): subject (Conventional Commits 1.0.0 items 1 and 5)`];
+  }
+  return [];
+}
+
 // A squash message from a file: release-please drops the whole commit unless line 1 is a
 // conventional subject, so that is checked first; a body alone (gh pr merge --body-file) fails it.
 export function checkMessage(file: string, message: string, types: Set<string>): string[] {
@@ -85,16 +99,19 @@ export function checkMessage(file: string, message: string, types: Set<string>):
   if (!conventional(subject)) {
     return [`${file} line 1: "${subject}" is not a conventional commit subject; release-please would drop the whole commit; put the squash subject on line 1`];
   }
-  return problems(file, message, types);
+  return [...subjectProblem(file, subject), ...problems(file, message, types)];
 }
 
 // A branch commit. One without a conventional subject (wip, "Apply suggestions from code review",
-// a merge) still lends its body to a squash, which puts it under the PR title: check the body under
-// a hidden-type placeholder subject that adds no entry itself, keeping the commit's line numbers.
+// a merge) fails, and still lends its body to a squash, which puts it under the PR title: check the
+// body under a hidden-type placeholder subject that adds no entry itself, keeping the line numbers.
 export function commitProblems(sha: string, message: string, types: Set<string>): string[] {
   const lines = message.split(/\r?\n/);
-  if (conventional(lines[0])) return problems(sha, message, types);
-  return problems(`${sha} (body as a squash copies it)`, ["chore: squash", ...lines.slice(1)].join("\n"), types);
+  if (conventional(lines[0])) return [...subjectProblem(sha, lines[0]), ...problems(sha, message, types)];
+  return [
+    `${sha} line 1: "${lines[0]}" is not a type(scope): subject`,
+    ...problems(`${sha} (body as a squash copies it)`, ["chore: squash", ...lines.slice(1)].join("\n"), types),
+  ];
 }
 
 if (import.meta.main) {
@@ -104,7 +121,7 @@ if (import.meta.main) {
   if (process.argv[2] === "--message-file") {
     const file = process.argv[3];
     found = checkMessage(file, await Bun.file(file).text(), types);
-    summary = `${file}: release-please reads the message, and no body line becomes a changelog entry`;
+    summary = `${file}: the subject is type(scope): subject, release-please reads the message, and no body line becomes a changelog entry`;
   } else {
     const base = process.argv[2];
     const log = Bun.spawnSync(["git", "log", "-z", "--format=%h%n%B", `${base}..HEAD`], { stderr: "inherit" });
@@ -114,7 +131,7 @@ if (import.meta.main) {
       const i = record.indexOf("\n");
       found.push(...commitProblems(record.slice(0, i), record.slice(i + 1), types));
     }
-    summary = `${records.length} commit(s) in ${base}..HEAD: release-please reads every message, and no body line becomes a changelog entry`;
+    summary = `${records.length} commit(s) in ${base}..HEAD: every subject is type(scope): subject, release-please reads every message, and no body line becomes a changelog entry`;
   }
   for (const p of found) console.error(p);
   if (found.length) process.exit(1);

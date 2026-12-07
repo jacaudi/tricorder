@@ -596,6 +596,15 @@ cosign verify <image>@<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
+### 9.6 Commit Messages
+
+- **Every commit subject is `type(scope): subject`.** Subjects follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/#specification) with a **required** scope. This is jacaudi's rule on top of the spec, where the scope is optional: "A scope MAY be provided after a type" (item 4). Every subject the rule accepts is still a valid Conventional Commit.
+- **The scope names the section of the codebase** the change touches: `fix(rules): …`, `ci(commits): …`. A blank scope, `deps( ): …`, is no scope.
+- **It holds for every subject:** the PR title, the squash subject on main, every branch commit, and bot commits. Renovate writes `deps(<manager>): …` (`semanticCommitScope: "{{{manager}}}"` with an empty `commitMessagePrefix`), except that updates from the custom regex manager read `deps(<datasource>): …`, such as `deps(github-releases): …` (a `matchManagers: ["custom.regex"]` package rule sets `semanticCommitScope: "{{{datasource}}}"`); release-please titles its PR, and so its commit, `chore(release): release <version>` (`pull-request-title-pattern`).
+- **Enforcement:** tricorder's `scripts/commits` check, whose tests run in `task ci`. CI's `commits` job runs it on every push: on a branch it fails a commit whose subject has no scope, has no description after `: `, or is not conventional; on main it fails such a squash subject. Run `task repo:commits:check-message FILE=<file>` on the squash message before `gh pr merge`.
+- **A revert is `revert(<scope>): <original description>`** with a footer naming the reverted commit (`Refs: <sha>` or `This reverts commit <sha>.`). GitHub's Revert button and `git revert` write `Revert "<original subject>"`, which is not conventional and fails the check: reword it. The [Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#how-does-conventional-commits-handle-revert-commits) recommends "using the `revert` type, and a footer that references the commit SHAs that are being reverted".
+- **Update a branch that falls behind main by rebase** (`gh pr update-branch --rebase`, or Renovate's and release-please's own rebase), never with a merge commit, the release PR included: the check fails a `Merge branch …` subject, and `ci`, which needs `commits`, is the required check.
+
 ---
 
 ## 10. Dependencies
@@ -1311,6 +1320,7 @@ These are real inconsistencies that may exist across projects. The standards abo
 | 2026-12-05 | §2: a module's layers depend one way, enforced with `files:`-scoped depguard rules, one per layer; `config/golangci.yml` starts its depguard rules with a commented two-rule example, which the e2e test `TestLayeringExample` uncomments and runs; one declared order checked module-wide is issue #89 | home-ops review (2026-11-28) proposal 6; issue #4 |
 | 2026-12-05 | §9.5 Supply Chain: actions pinned to a commit SHA (Renovate `helpers:pinGitHubActionDigestsToSemver`), zizmor in `task ci`, no attestation manifests in the image index, an SBOM and SLSA provenance attached as attestations with `actions/attest`, a keyless cosign signature on the digest, and how to verify them | issue #6 |
 | 2026-12-05 | §8.7: a PR that changes code a benchmark measures shows `benchstat` base against branch, and a significant allocs/op increase, or a sec/op slowdown over 5% on a hot path, needs a written justification unless the PR changes the benchmark's own input; the `bench` and `bench:compare` tasks, the second alternating runs of the branch point and the working tree as benchstat's docs advise; tricorder's first benchmark, `BenchmarkAll`, runs every analyzer over the e2e fixture module | home-ops review (2026-11-28) proposal 7; issue #5 |
+| 2026-12-07 | §9.6 Commit Messages: every commit subject is `type(scope): subject`, jacaudi's rule on top of Conventional Commits 1.0.0, where the scope is optional; it holds for PR titles, squash subjects, branch commits and bot commits (Renovate `deps(<manager>):`, or `deps(<datasource>):` for its custom regex manager, release-please `chore(release): release <version>`); a subject needs a description after `: `; a revert is `revert(<scope>):` with a footer naming the reverted commit; a branch behind main is updated by rebase, never a merge commit; tricorder's `scripts/commits` check enforces it | tricorder #112 |
 
 ---
 ---

@@ -22,9 +22,10 @@ permissions:
   contents: read
 
 jobs:
-  # The earliest job, with no needs: fails when a commit body line would become
-  # an extra release-please changelog entry, as #41's wrapped `deps: prefix, …`
-  # line did (#54). On a branch it checks every commit the branch adds to
+  # The earliest job, with no needs: fails when a commit subject is not
+  # type(scope): subject (#112), or a commit body line would become an extra
+  # release-please changelog entry, as #41's wrapped `deps: prefix, …` line
+  # did (#54). On a branch it checks every commit the branch adds to
   # origin/main, which is the PR's commit set for a PR into main whether or not
   # the PR is open yet. On main it checks the pushed squash message as a whole.
   commits:
@@ -50,14 +51,13 @@ jobs:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check commit bodies
+      - name: Check commit messages
         run: |
           set -euo pipefail
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
             # main is squash-only, so the push is one commit: the message check
-            # finds all the range check would, and also fails a subject that is
-            # not conventional (a bad PR title), which the range check reads
-            # under a placeholder.
+            # finds all the range check would, including a subject that is not
+            # type(scope): subject (a bad PR title).
             git log -1 --format=%B > "${RUNNER_TEMP}/msg"
             task repo:commits:check-message FILE="${RUNNER_TEMP}/msg"
           else

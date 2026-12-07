@@ -14,7 +14,7 @@ tasks:
       - task: commits:test
 
   commits:check:
-    desc: 'Fail when a commit in BASE..HEAD (BASE default origin/main) has a body line release-please would read as an extra changelog entry (#54), or a message it cannot parse and would drop (#66)'
+    desc: 'Fail when a commit in BASE..HEAD (BASE default origin/main) has a subject that is not type(scope): subject (#112), a body line release-please would read as an extra changelog entry (#54), or a message it cannot parse and would drop (#66)'
     dir: scripts/commits
     env:
       BASE: '{{.BASE | default "origin/main"}}'
@@ -34,7 +34,7 @@ tasks:
       - bun '{{.ROOT_DIR}}/scripts/commits/check.ts' --message-file "${FILE}"
 
   commits:test:
-    desc: Test the commit body check against release-please's parser
+    desc: Test the commit check against release-please's parser
     dir: scripts/commits
     cmds:
       - bun install --frozen-lockfile
