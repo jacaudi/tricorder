@@ -76,11 +76,13 @@ on top of [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 where the scope is optional. The check fails a subject with no scope or a blank one (`fix: x`,
 `deps( ): x`), one with no description after `: ` (`feat(cmd):`), and a branch commit whose
 subject is not conventional at all (`wip`, a merge, `Apply suggestions from code review`). The
-bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(github-actions):`)
-and release-please titles its PR `chore(release): release <version>`. Update a branch that falls
-behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and release-please's own
-rebase), never with a merge commit, the release PR included: the check fails a `Merge branch …`
-subject, and `ci`, which needs `commits`, is the required check.
+bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(github-actions):`),
+except that a package rule scopes updates from the custom regex manager by datasource
+(`deps(github-releases): …`), and release-please titles its PR
+`chore(release): release <version>`. Update a branch that falls behind main by rebase
+(`gh pr update-branch --rebase`, or Renovate's and release-please's own rebase), never with a
+merge commit, the release PR included: the check fails a `Merge branch …` subject, and `ci`,
+which needs `commits`, is the required check.
 
 release-please builds the changelog from main's commit messages with its own parser. No body
 line may be one that parser reads as a commit header, and every message must parse, or the
