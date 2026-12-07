@@ -1,6 +1,6 @@
 // Fails on a commit message release-please would misread (#54, #66): a body line that becomes an
 // extra changelog entry, as #41's wrapped "deps: prefix, …" line did, or a message the parser cannot
-// read, which drops the commit and its own entry, as #44's line 123 did. The parse is
+// read, which drops the commit and its own entry, as f858dac's line 123 did. The parse is
 // release-please's own, at the version the pinned release-please-action resolves (keep package.json
 // in step with ci-release.yml).
 // It also fails a subject that is not type(scope): subject (#112): jacaudi's rule on top of

@@ -22,7 +22,7 @@ Goroutine started in a New* function or Build method: a go statement, or
 sync.WaitGroup.Go, errgroup's Go or TryGo, time.AfterFunc or
 context.AfterFunc. A context.AfterFunc or time.AfterFunc is reported even
 when its stop (Timer.Stop) is kept: neither waits for f, so nothing can
-wait for the goroutine (issue #22, owner decision 2026-11-30); a
+wait for the goroutine (commit f858dac, owner decision 2026-11-30); a
 constructor whose Close calls it says so with
 //nolint:tricorder // nogoinctor: <why>.
 

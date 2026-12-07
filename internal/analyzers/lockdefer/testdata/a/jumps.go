@@ -1,6 +1,6 @@
 package a
 
-// #20: a goto to a label later in the checked list is not an exit when the
+// commit bf2c1f0: a goto to a label later in the checked list is not an exit when the
 // statements from that label release the lock.
 
 func (s *store) gotoUnlock(c bool) {
@@ -107,7 +107,7 @@ func (s *store) deferInFor(n int) {
 	}
 }
 
-// #36: a goto back to a label after the Lock (a goto loop) stays in the
+// commit f858dac: a goto back to a label after the Lock (a goto loop) stays in the
 // checked statements, which the check scans from that label on.
 
 func (s *store) gotoLoop(c bool) {

@@ -607,10 +607,10 @@ func TestBaselineRunsPreventiveLinters(t *testing.T) {
 	}
 }
 
-// TestBaselineBansYAMLAndErrorsLibraries pins issue #7 and H4: the archived
-// gopkg.in/yaml.v3 is denied with a message that names its fork, goccy/go-yaml,
-// cockroachdb/errors and the fork's v2 major are denied, and its v3 and v4
-// majors are not.
+// TestBaselineBansYAMLAndErrorsLibraries pins commit a03a82e and H4: the
+// archived gopkg.in/yaml.v3 is denied with a message that names its fork,
+// goccy/go-yaml, cockroachdb/errors and the fork's v2 major are denied, and
+// its v3 and v4 majors are not.
 func TestBaselineBansYAMLAndErrorsLibraries(t *testing.T) {
 	out := lintDir(t, copyModule(t, "depban"), repoPath(t, "config", "golangci.yml"), "--enable-only", "depguard")
 	if out.exit != 1 {
@@ -759,10 +759,11 @@ func TestBaselineExemptsMustGlobals(t *testing.T) {
 	}
 }
 
-// TestBaselineGlobalsIgnoreModuleRoot pins issue #13: a binary's version,
-// commit and date vars are exempt and its other globals are reported, the
-// same with the module root above cmd/ (go-standards §2) and with a go.mod
-// inside cmd/<bin>/, where the gomod-relative path holds no cmd/.
+// TestBaselineGlobalsIgnoreModuleRoot pins the fix in commit 05f4881: a
+// binary's version, commit and date vars are exempt and its other globals are
+// reported, the same with the module root above cmd/ (go-standards §2) and
+// with a go.mod inside cmd/<bin>/, where the gomod-relative path holds no
+// cmd/.
 func TestBaselineGlobalsIgnoreModuleRoot(t *testing.T) {
 	config := repoPath(t, "config", "golangci.yml")
 	nested := filepath.Join(copyModule(t, "baseline"), "cmd", "stamp")
@@ -790,8 +791,8 @@ func TestBaselineGlobalsIgnoreModuleRoot(t *testing.T) {
 	}
 }
 
-// TestSubtestnameFixKeepsTestNames pins issue #17's done-when: --fix replaces
-// the spaces in subtest name literals, one of them also reported by
+// TestSubtestnameFixKeepsTestNames pins the fix in commit a03a82e: --fix
+// replaces the spaces in subtest name literals, one of them also reported by
 // rawstring, and go test -v reports the same subtest names after as before.
 func TestSubtestnameFixKeepsTestNames(t *testing.T) {
 	dir := copyModule(t, "subtestfix")

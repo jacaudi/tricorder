@@ -359,7 +359,7 @@ and 7d); 7e is independent.
     import) is not built in Phase 7: a per-package analyzer cannot tell whether the module builds a
     binary. jacaudi ruled on 2026-11-28 that H1 becomes a tricorder setting: `application: true`
     exempts `internal/` from libloglevel's Info+ check. Built 2026-11-29 in the review-adoptions
-    batch (`eda658c`). A `tricorder module` rule follows after B6 (GitHub issue #19).
+    batch (`eda658c`). A `tricorder module` rule follows after B6 (issue #7).
   - `blankimport` reports the later blank imports of a group, which revive skips (C7). `linebreak`
     reports a header broken inside a call's arguments (C8: D218's text; self 0); RULES.md UP-98
     (PARTIAL while C8 was open) now has golden evidence for it.
@@ -463,7 +463,7 @@ ruled by jacaudi; one line each, with the reason.
 - **The standards are canonical in this repository** (`docs/standards/`, jacaudi 2026-11-09):
   `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
   `snippets/`. Edit them here, in the same commit as the rule or config change that follows from
-  the edit. This is the only copy (jacaudi 2026-11-29, #32): tools outside the repo read it from
+  the edit. This is the only copy (jacaudi 2026-11-29, issue #9): tools outside the repo read it from
   GitHub, or through the `go-standards` skill that `tricorder mcp` serves. Do not install a copy
   in `~/.config/reference/`: the agent image re-syncs that directory at every start, so a local copy
   is lost at the next restart.
@@ -482,7 +482,7 @@ ruled by jacaudi; one line each, with the reason.
   `github.com/modelcontextprotocol/go-sdk` deliberately: re-run the Inspector check in
   `docs/mcp-server.md`, and `TestGoModPins` must stay green: no require newer than golangci-lint's,
   except the modules in `hostOverrides` (`internal/repo/pins_test.go`) at exactly their version.
-- **Releasing (jacaudi 2026-11-29, #31):** releases come from release-please PRs, never a hand-cut
+- **Releasing (jacaudi 2026-11-29, commit 3de1ea4):** releases come from release-please PRs, never a hand-cut
   tag. On each push to `main`, the `release` job of `.github/workflows/ci.yaml` (which replaced
   `release.yml`; it runs only after `test`, `build` and `smoke` pass) opens or updates a release PR from the
   Conventional Commits since the last release; nothing is tagged until that PR is merged. Merging it

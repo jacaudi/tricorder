@@ -147,7 +147,7 @@ func SqlxEmbeddedUse(db *sqlx.DB) error {
 	return tx.Commit()
 }
 
-// #29: a local declared without a value earlier in its list and assigned
+// commit bf2c1f0: a local declared without a value earlier in its list and assigned
 // only by Begin, with = or a := that reuses it, is checked like one Begin
 // declares.
 
@@ -187,7 +187,7 @@ func AssignedDiscarded(db *sql.DB) error {
 
 // go tx.Commit() or go tx.Rollback() does not end tx: the call can run after
 // the function returns, and so after its caller expects the work committed
-// (#29).
+// (commit bf2c1f0).
 func CommitInGoroutine(db *sql.DB) {
 	tx, _ := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block;`
 	go tx.Commit()

@@ -387,7 +387,7 @@ linters:
               desc: Huma generates OpenAPI (go-standards §10.5)
             - pkg: github.com/mattn/go-sqlite3
               desc: cgo; use modernc.org/sqlite (go-standards §9.3)
-            # go.yaml.in/yaml/v3 and /v4, the maintained fork, stay allowed for the Node API (issue #7).
+            # go.yaml.in/yaml/v3 and /v4, the maintained fork, stay allowed for the Node API (commit a03a82e).
             - pkg: gopkg.in/yaml
               desc: gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)
             - pkg: go.yaml.in/yaml/v2
@@ -559,7 +559,7 @@ linters:
       - linters:
           - gochecknoglobals
         source: '^\s*(var\s+)?\w+(\s+[^=]+)?\s*=\s*(\w+\.)?Must([A-Z0-9]\w*)?\('
-      # deviation: the -ldflags version vars, keyed on their names and not a cmd/ path, which a go.mod in cmd/<bin>/ hides (#13);
+      # deviation: the -ldflags version vars, keyed on their names and not a cmd/ path, which a go.mod in cmd/<bin>/ hides (commit 05f4881);
       # gochecknoglobals accepts version itself; matched by text, so commit and date pass in any package (go-standards §9.2; Phase 3 D76, D129).
       - linters:
           - gochecknoglobals

@@ -204,7 +204,7 @@ func SqlxHandOn(db *sqlx.DB) error {
 	return commitAll(tx.Tx)
 }
 
-// #29: an assigned tx that a defer releases, and the assigned ones that are
+// commit bf2c1f0: an assigned tx that a defer releases, and the assigned ones that are
 // not checked: one assigned in a loop or a branch, a parameter, a named
 // result, and one whose address is taken.
 

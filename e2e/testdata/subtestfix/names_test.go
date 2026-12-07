@@ -1,5 +1,5 @@
 // Package subtestfix holds subtest names with spaces for the subtestname
-// --fix e2e test (issue #17).
+// --fix e2e test (commit a03a82e).
 package subtestfix
 
 import "testing"

@@ -91,8 +91,8 @@ test("a subject with spacing the parser normalises is its own entry, not an extr
   expect(extraEntries("fix:  a bug\n\nSome prose.\n", types)).toEqual([]);
 });
 
-// f858dac, #44's squash commit on main: line 123 stops the parser, so release-please dropped the whole commit.
-test("#44's message is unparsable at line 123, losing its feat entry", async () => {
+// f858dac, the squash commit on main: line 123 stops the parser, so release-please dropped the whole commit.
+test("f858dac's message is unparsable at line 123, losing its feat entry", async () => {
   expect(parseFailure(await Bun.file(`${import.meta.dir}/testdata/f858dac.txt`).text())).toEqual({
     line: 123,
     type: "feat",

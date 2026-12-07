@@ -215,12 +215,12 @@ func singleVar(n ast.Node) (def ast.Stmt, id *ast.Ident, value, typ ast.Expr) {
 // classify returns the rewrite that allocates a variable of obj's type holding
 // value, and false when there is none. A value-less declaration is formZero,
 // unless T is a slice, map or chan: initstyle reports new of one, and accepts
-// var x T with &x (#27). A composite literal is formLit; x := &T{...} is
-// already a pointer and gets none. With an explicit type T, only a value of
-// type T qualifies; for formNew it must also have a type of its own
-// (exprident.OwnType): a constant (var x int64 = 5), a comparison, a shift or
-// a generic function (var f func(int) = g) would give new a different type,
-// or none.
+// var x T with &x (commit bf2c1f0). A composite literal is formLit;
+// x := &T{...} is already a pointer and gets none. With an explicit type T,
+// only a value of type T qualifies; for formNew it must also have a type of
+// its own (exprident.OwnType): a constant (var x int64 = 5), a comparison, a
+// shift or a generic function (var f func(int) = g) would give new a
+// different type, or none.
 func classify(info *types.Info, obj types.Object, value, typ ast.Expr) (form, bool) {
 	if value == nil {
 		return formZero, typeident.MakeKind(obj.Type()) == ""

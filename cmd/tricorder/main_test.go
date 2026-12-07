@@ -268,7 +268,7 @@ func freeAddr(t *testing.T) string {
 // so it retries until the server listens. Keep-alives are off: with them a connection
 // dialed for a request that another, freed connection served sits unused in the pool,
 // and Server.Shutdown waits until such a connection is over 5 s old before it closes
-// it, past waitFor (#21).
+// it, past waitFor (commit 05f4881).
 func connectHTTP(ctx context.Context, t *testing.T, client *mcp.Client, addr string) *mcp.ClientSession {
 	t.Helper()
 	hc := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: waitFor}
