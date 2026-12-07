@@ -435,3 +435,91 @@ func CommitInCase(db *sql.DB) error {
 	}
 	return nil
 }
+
+// Shapes the AST matching misjudged (issue #85): a deferred Rollback in
+// every branch or in a bare block covers the return after it; a block after
+// a covering defer may end in a switch; a closure before an = Begin covers
+// the function's end; Begin's list ending in a bare block before a return
+// leaves the loop.
+
+func SwitchDeferEachThenReturn(db *sql.DB, keys []string) error {
+	for _, k := range keys {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		switch k {
+		case "a":
+			defer tx.Rollback() //nolint:errcheck // x
+		default:
+			defer func() { _ = tx.Rollback() }()
+		}
+		return nil
+	}
+	return nil
+}
+
+func BareBlockDeferReturn(db *sql.DB, n int) error {
+	for range n {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		{
+			defer tx.Rollback() //nolint:errcheck // x
+		}
+		return nil
+	}
+	return nil
+}
+
+func RetryEndsInSwitch(db *sql.DB, n int) error {
+	for range n {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback() //nolint:errcheck // x
+		_, err = tx.Exec("x")
+		switch {
+		case retryable(err):
+			_ = tx.Rollback()
+			continue
+		case err != nil:
+			return err
+		default:
+			return tx.Commit()
+		}
+	}
+	return errBad
+}
+
+func ClosureBeforeBeginFallsOffEnd(db *sql.DB) {
+	var tx *sql.Tx
+	defer func() {
+		if tx != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	var err error
+	tx, err = db.Begin()
+	if err != nil {
+		return
+	}
+	_, _ = tx.Exec("x")
+}
+
+func BeginInBareBlockThenReturn(db *sql.DB, n int) error {
+	for range n {
+		{
+			tx, err := db.Begin()
+			if err != nil {
+				return err
+			}
+			defer tx.Rollback() //nolint:errcheck // x
+			_, _ = tx.Exec("x")
+		}
+		return nil
+	}
+	return nil
+}

@@ -220,3 +220,67 @@ func (s *store) exitInSuffix(c, d bool) {
 	}
 	s.mu.Unlock()
 }
+
+// Issue #85: shapes the AST matching misjudged. A forward goto that later
+// jumps back still reaches the unlock, also to a label in a bare block or in
+// an if; a goto past the last goto back that jumps back into the loop
+// re-enters it with only the deferred unlock; a covered return does not
+// hide the goto back after it.
+
+func (s *store) fwdThenBackBlock(a bool, n int) {
+	s.mu.Lock()
+	if a {
+		goto l2
+	}
+again:
+	n--
+l2:
+	{
+		if n > 0 {
+			goto again
+		}
+	}
+	s.mu.Unlock()
+}
+
+func (s *store) labelInIf(c bool, n int) {
+	s.mu.Lock()
+	if c {
+	again:
+		n--
+		if n > 0 {
+			goto again
+		}
+	}
+	s.mu.Unlock()
+}
+
+func (s *store) reenterPastLastGoto(c, e bool) {
+again:
+	if c {
+		s.mu.Lock() // want `^s.mu.Lock is still held at the goto on line 263; move the locked section`
+		defer s.mu.Unlock()
+		goto tail
+	}
+mid:
+	c = true
+	goto again
+tail:
+	if e {
+		e = false
+		goto mid
+	}
+}
+
+func (s *store) returnThenGotoBack(c, d bool) {
+again:
+	s.mu.Lock() // want `^s.mu.Lock is still held at the goto on line 284; move the locked section`
+	defer s.mu.Unlock()
+	if c {
+		return
+	}
+	if d {
+		d = false
+		goto again
+	}
+}

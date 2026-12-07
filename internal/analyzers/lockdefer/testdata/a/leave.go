@@ -392,3 +392,40 @@ func (s *store) parenPanicAfterDefer(keys []string) {
 		(panic(k))
 	}
 }
+
+// Issue #85: a jump that lands where every path returns, a return in a bare
+// block, and a fallthrough to a clause that returns all leave the loop.
+
+func (s *store) breakInnerThenReturn(rows [][]string) {
+	for range rows {
+		for {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			break
+		}
+		return
+	}
+}
+
+func (s *store) returnInBareBlock() {
+	for {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		{
+			return
+		}
+	}
+}
+
+func (s *store) fallthroughToReturnTail(x int) {
+	for {
+		switch x {
+		case 0:
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			fallthrough
+		case 1:
+			return
+		}
+	}
+}

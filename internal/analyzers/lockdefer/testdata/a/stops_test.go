@@ -163,3 +163,12 @@ func (s *store) parenLogFatalAfterDeferInLoop(keys []string) {
 		(log.Fatal("x"))
 	}
 }
+
+// A process exit ends the path: no later iteration locks again (issue #85).
+
+func (s *store) exitInLoopNoDefer() {
+	for {
+		s.mu.Lock()
+		os.Exit(1)
+	}
+}
