@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.4](https://github.com/jacaudi/tricorder/compare/v0.8.3...v0.8.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* **standards:** cite go-standards §10's subsections in lint messages and references ([#101](https://github.com/jacaudi/tricorder/issues/101)) ([a787f84](https://github.com/jacaudi/tricorder/commit/a787f8477e78c342ebf2e199a2b1966ef7f45cce)), closes [#29](https://github.com/jacaudi/tricorder/issues/29)
+
+
+### Dependencies
+
+* upgrading astral-sh/setup-uv from v10.4.1 to v10.4.2 ([#109](https://github.com/jacaudi/tricorder/issues/109)) ([d12a7e5](https://github.com/jacaudi/tricorder/commit/d12a7e5f4b2197bb9f5ed751f637ab7cdaf9ef95))
+
 ## [0.8.3](https://github.com/jacaudi/tricorder/compare/v0.8.2...v0.8.3) (2026-12-05)
 
 
