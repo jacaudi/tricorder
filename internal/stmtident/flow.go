@@ -266,7 +266,8 @@ type point struct {
 // that goto. A call that never returns (never) ends its path, also in
 // parentheses.
 func (g *Graph) Held(r Region) Verdict {
-	c := check{g: g, r: r, at: g.nodes[r.Taken], again: g.reaches(g.nodes[r.Taken]), seen: map[point]bool{}, stuck: map[*cfg.Block]bool{}}
+	c := check{g: g, r: r, at: g.nodes[r.Taken], again: g.reaches(g.nodes[r.Taken]), seen: map[point]bool{},
+		entered: map[*cfg.Block]bool{}, stuck: map[*cfg.Block]bool{}}
 	if s, ok := r.Checked.(*ast.IfStmt); ok {
 		c.cond = s.Cond
 	}
@@ -279,9 +280,9 @@ func (g *Graph) Held(r Region) Verdict {
 		c.visit(p.b, 0, p.f)
 	}
 	if !c.first.Held && len(c.stuck) > 0 {
-		ends := c.ending()
+		freed := c.freed()
 		for b := range c.stuck {
-			c.first.Held = c.first.Held || !ends[b] && b.Kind != cfg.KindSelectAfterCase
+			c.first.Held = c.first.Held || !freed[b] && b.Kind != cfg.KindSelectAfterCase
 		}
 	}
 	c.first.Loop = c.loop()
@@ -297,8 +298,10 @@ type check struct {
 	again func(*cfg.Block, int) bool
 	first Verdict
 	seen  map[point]bool
-	stuck map[*cfg.Block]bool // the blocks an open fact with no deferred release leaves
-	work  []point
+	// entered and stuck hold the blocks an open fact with no deferred
+	// release enters, and leaves.
+	entered, stuck map[*cfg.Block]bool
+	work           []point
 }
 
 func (c *check) in(n ast.Node) bool {
@@ -326,6 +329,9 @@ func (c *check) report(f Fact, pos token.Pos, kind string) {
 
 // visit runs f through b from its from-th node, then along b's edges.
 func (c *check) visit(b *cfg.Block, from int, f Fact) {
+	if f.Open && f.Deferred == nil {
+		c.entered[b] = true
+	}
 	f, ok := c.through(b, from, f)
 	if !ok {
 		return
@@ -386,14 +392,16 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 	}
 }
 
-// ending returns the blocks of the region, Taken's own included, from which
-// a path reaches an exit, the region's end or a call that never returns.
-func (c *check) ending() map[*cfg.Block]bool {
-	ends := map[*cfg.Block]bool{}
+// freed returns the blocks an open fact with no deferred release leaves
+// (stuck) from which it reaches a block where it does not stay so: released,
+// deferred, or ended by a call that never returns. With no exit reported,
+// that fact reaches no exit and not the region's end.
+func (c *check) freed() map[*cfg.Block]bool {
+	freed := map[*cfg.Block]bool{}
 	var work []*cfg.Block
-	for _, b := range c.g.blocks {
-		if (b == c.at.b || c.member(b)) && c.ends(b) {
-			ends[b] = true
+	for b := range c.entered {
+		if !c.stuck[b] {
+			freed[b] = true
 			work = append(work, b)
 		}
 	}
@@ -401,30 +409,13 @@ func (c *check) ending() map[*cfg.Block]bool {
 		b := work[len(work)-1]
 		work = work[:len(work)-1]
 		for _, p := range c.g.preds[b] {
-			if !ends[p] && (p == c.at.b || c.member(p)) && c.follows(p, slices.Index(p.Succs, b)) {
-				ends[p] = true
+			if c.stuck[p] && !freed[p] && c.follows(p, slices.Index(p.Succs, b)) {
+				freed[p] = true
 				work = append(work, p)
 			}
 		}
 	}
-	return ends
-}
-
-// ends reports whether b, after Taken when it is Taken's block, holds an
-// exit, the region's end or a call that never returns, or leaves the region.
-func (c *check) ends(b *cfg.Block) bool {
-	from := 0
-	if b == c.at.b {
-		from = c.at.i + 1
-	}
-	ending := slices.ContainsFunc(b.Nodes[from:], func(n ast.Node) bool {
-		_, exits := c.g.exits[n]
-		return !c.in(n) || exits || c.g.cuts[n]
-	})
-	for i, t := range b.Succs {
-		ending = ending || c.follows(b, i) && !c.member(t)
-	}
-	return ending
+	return freed
 }
 
 // loop reports whether Taken runs again from where the plain advice defers

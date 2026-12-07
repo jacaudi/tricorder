@@ -219,6 +219,7 @@ func TestRegion(t *testing.T) {
 		{"empty_select", "x = 0; select {}", "end"},
 		{"select_whose_only_case_releases", "x = 0; var c chan int; select { case <-c: g() }; return", ""},
 		{"endless_loop_after_a_deferred_release", "x = 0; defer g(); for { x++ }", ""},
+		{"released_in_an_endless_loop", "x = 0; if x > 0 { goto in }; x++; in: g(); goto in", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

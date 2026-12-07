@@ -76,3 +76,35 @@ func (s *store) deferredGoUnlock() {
 	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
 	defer func() { go func() { s.mu.Unlock() }() }()
 }
+
+// A deferred unlock registered while one is already pending for the same
+// lock, with no non-restoring Lock between, runs on an unlocked mutex at
+// return (issue #85).
+
+func (s *store) deferTwiceGoto(c bool) {
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 87 and 87\): at return the second runs on an unlocked mutex \(sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock"\)$`
+again:
+	defer s.mu.Unlock()
+	if c {
+		c = false
+		goto again
+	}
+}
+
+func (s *store) deferAfterRestore(ch <-chan int, c bool) {
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 96 and 101\)`
+	defer s.mu.Unlock()
+	if c {
+		s.mu.Unlock()
+		<-ch
+		s.mu.Lock()
+		defer s.mu.Unlock()
+	}
+}
+
+func (s *store) deferAfterRelock() {
+	s.mu.Lock()
+	s.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+}

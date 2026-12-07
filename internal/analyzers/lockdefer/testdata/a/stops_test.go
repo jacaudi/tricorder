@@ -86,7 +86,7 @@ func (s *store) goexitAfterDeferInLoop(keys []string) {
 
 func (s *store) requireNoErrorAfterDeferInLoop(t *testing.T, keys []string) {
 	for _, k := range keys {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the require.NoError on line 92; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		_, err := os.Stat(k)
 		require.NoError(t, err)
@@ -95,7 +95,7 @@ func (s *store) requireNoErrorAfterDeferInLoop(t *testing.T, keys []string) {
 
 func (s *store) requireEqualAfterDeferInLoop(t *testing.T, keys []string) {
 	for _, k := range keys {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the require.Equal on line 100; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		require.Equal(t, 1, s.m[k])
 	}
@@ -134,5 +134,32 @@ func (s *store) exitOneBranchAfterDeferInLoop(keys []string) {
 		if k == "" {
 			os.Exit(1)
 		}
+	}
+}
+
+// go/cfg ends a block only at an unparenthesised call that never returns;
+// one in parentheses leaves the loop too.
+
+func (s *store) parenFatalAfterDeferInLoop(t *testing.T, keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		(t.Fatal("x"))
+	}
+}
+
+func (s *store) parenGoexitAfterDeferInLoop(keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		(runtime.Goexit())
+	}
+}
+
+func (s *store) parenLogFatalAfterDeferInLoop(keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		(log.Fatal("x"))
 	}
 }

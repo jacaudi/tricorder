@@ -98,7 +98,7 @@ func (s *store) gotoInLoopAfterDefer(c bool) {
 
 func (s *store) exitBeforeDefer(keys []string) int {
 	for _, k := range keys {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 103;`
+		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 103; call defer s.mu.Unlock\(\) right after it`
 		if k == "" {
 			return 0
 		}
@@ -182,7 +182,7 @@ func (s *store) switchAfterDefer(keys []string) int {
 
 func (s *store) ifNoElseAfterDefer(keys []string) {
 	for _, k := range keys {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 188; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		if k == "" {
 			return
@@ -192,7 +192,7 @@ func (s *store) ifNoElseAfterDefer(keys []string) {
 
 func (s *store) ifElseFallsThroughAfterDefer(keys []string) {
 	for _, k := range keys {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 198; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		if k == "" {
 			return
@@ -207,7 +207,7 @@ func (s *store) ifElseFallsThroughAfterDefer(keys []string) {
 
 func (s *store) breakTrailingSwitch(x int, c bool) {
 	for {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 217; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		switch x {
 		case 0:
@@ -223,7 +223,7 @@ func (s *store) breakTrailingSwitch(x int, c bool) {
 
 func (s *store) breakTrailingSelect(done <-chan struct{}, ch <-chan *int) {
 	for {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 230; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		select {
 		case <-done:
@@ -239,7 +239,7 @@ func (s *store) breakTrailingSelect(done <-chan struct{}, ch <-chan *int) {
 
 func (s *store) labeledBreakTrailingSwitch(x int, c bool) {
 	for {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 250; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 	sw:
 		switch x {
@@ -256,7 +256,7 @@ func (s *store) labeledBreakTrailingSwitch(x int, c bool) {
 
 func (s *store) breakNestedSwitch(x int, c bool) {
 	for {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 267; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		if c {
 			switch x {
@@ -276,7 +276,7 @@ func (s *store) breakNestedSwitch(x int, c bool) {
 
 func (s *store) breakTrailingTypeSwitch(v any, c bool) {
 	for {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 286; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		switch v.(type) {
 		case int:
