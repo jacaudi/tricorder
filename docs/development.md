@@ -13,7 +13,8 @@ runs, where the code lives, and how to add a rule.
 
 ## Build and Test
 
-`task ci` runs everything CI runs. Build tricorder's own binaries into `bin/` with `task build`.
+`task ci` runs everything CI runs, except the commit check: `task ci` runs only its unit tests,
+and CI's `commits` job runs the check on the branch's commits and on main's squash message. Build tricorder's own binaries into `bin/` with `task build`.
 What is done and what is next is in the [roadmap](roadmap.md).
 
 ## Continuous Integration
@@ -68,6 +69,18 @@ stamps the run's time into the binary (`DATE`, `ci-build.yml`), and moves the ta
 follows from the workflow; it has not been watched on a live re-run.
 
 ## Commit Messages
+
+Every commit subject is `type(scope): subject`: the PR title, the squash subject and every branch
+commit ([go-standards §9.6](standards/go-standards.md#96-commit-messages)). This is jacaudi's rule
+on top of [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/#specification),
+where the scope is optional. The check fails a subject with no scope or a blank one (`fix: x`,
+`deps( ): x`), one with no description after `: ` (`feat(cmd):`), and a branch commit whose
+subject is not conventional at all (`wip`, a merge, `Apply suggestions from code review`). The
+bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(github-actions):`)
+and release-please titles its PR `chore(release): release <version>`. Update a branch that falls
+behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and release-please's own
+rebase), never with a merge commit, the release PR included: the check fails a `Merge branch …`
+subject, and `ci`, which needs `commits`, is the required check.
 
 release-please builds the changelog from main's commit messages with its own parser. No body
 line may be one that parser reads as a commit header, and every message must parse, or the
