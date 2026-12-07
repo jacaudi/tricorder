@@ -241,13 +241,15 @@ func TestReadmePinsAnnotated(t *testing.T) {
 }
 
 // tricorderPinREs match a tricorder release pin in any file: a Go module or image ref
-// at vX.Y.Z, and the chart's --version before or after its OCI URL. filePinREs add a
-// file's own form. Each captures the pin's X.Y.Z. Third-party versions match none.
+// at vX.Y.Z, the chart's --version before or after its OCI URL, and the release tag
+// git rev-parse resolves to its commit. filePinREs add a file's own form. Each captures
+// the pin's X.Y.Z. Third-party versions match none.
 var (
 	tricorderPinREs = []*regexp.Regexp{
 		regexp.MustCompile(`github\.com/jacaudi/tricorder(?:/[A-Za-z0-9_/.-]*)?@v(\d+\.\d+\.\d+)`),
 		regexp.MustCompile(`ghcr\.io/jacaudi/tricorder:v(\d+\.\d+\.\d+)`),
 		regexp.MustCompile(`oci://ghcr\.io/jacaudi/charts/tricorder .*--version (\d+\.\d+\.\d+)|--version (\d+\.\d+\.\d+) .*oci://ghcr\.io/jacaudi/charts/tricorder`),
+		regexp.MustCompile(`rev-parse '?v(\d+\.\d+\.\d+)`),
 	}
 	filePinREs = map[string]*regexp.Regexp{
 		"docs/examples/custom-gcl.yml": regexp.MustCompile(`^ +version: v(\d+\.\d+\.\d+)`),
@@ -323,6 +325,8 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 		{"semver-before-the-pin-marked", "docs/deployment.md", "x 1.2.3 github.com/jacaudi/tricorder@v0.7.0 # x-release-please-version\n", 1, []int{1}},
 		{"chart-flag-before-the-url", "docs/deployment.md", "helm install t --version 0.7.0 oci://ghcr.io/jacaudi/charts/tricorder\n", 1, []int{1}},
 		{"chart-flag-before-the-url-marked", "docs/deployment.md", "helm install t --version 0.7.0 oci://ghcr.io/jacaudi/charts/tricorder # x-release-please-version\n", 1, nil},
+		{"unmarked-tag-commit", "docs/deployment.md", "commit=$(git rev-parse 'v0.7.0^{commit}')\n", 1, []int{1}},
+		{"tag-commit-in-block", "docs/deployment.md", "<!-- x-release-please-start-version -->\n```bash\ncommit=$(git rev-parse 'v0.7.0^{commit}')\n```\n<!-- x-release-please-end -->\n", 1, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
