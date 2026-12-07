@@ -172,3 +172,14 @@ func (s *store) exitInLoopNoDefer() {
 		os.Exit(1)
 	}
 }
+
+// A process exit on one path releases nothing: the lock is never released
+// on the path that parks forever.
+
+func (s *store) exitOrPark(c bool) {
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+	if c {
+		os.Exit(1)
+	}
+	select {}
+}

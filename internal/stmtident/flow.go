@@ -270,7 +270,7 @@ type point struct {
 //     deferred, or one is but Taken can run again before it does, so the
 //     next take finds the resource held;
 //   - the region's end, when no path reaches an exit, the region's end, a
-//     release, a deferred release or a call that never returns: the
+//     release or a deferred release (a process exit releases nothing): the
 //     resource is never released (a select with no default does not stop
 //     after its last case).
 //
@@ -376,6 +376,9 @@ func (c *check) through(b *cfg.Block, from int, f Fact) (Fact, bool) {
 			c.report(f, e.pos, e.kind)
 		}
 		if c.g.cuts[n] {
+			if f.Open && f.Deferred == nil {
+				delete(c.entered, b) // the process ends with it held: no way out
+			}
 			return f, false
 		}
 	}
@@ -404,9 +407,9 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 }
 
 // leftHeld reports whether a path stops holding the resource with no
-// deferred release: it is released, deferred, or ended by a call that never
-// returns. With no exit reported, a resource no path does so for is never
-// released.
+// deferred release: it is released or deferred (a process exit while it is
+// held is no way out). With no exit reported, a resource no path releases
+// is never released.
 func (c *check) leftHeld() bool {
 	for b := range c.entered {
 		if !c.stuck[b] {

@@ -18,3 +18,18 @@ func ExitLastInLoop(db *sql.DB, n int) {
 		os.Exit(1)
 	}
 }
+
+// A process exit on one path ends nothing: tx is never ended on the path
+// that runs forever.
+func ExitOrSpin(db *sql.DB, c bool) {
+	tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block;`
+	if err != nil {
+		return
+	}
+	if c {
+		os.Exit(1)
+	}
+	for {
+		_, _ = tx.Exec("x")
+	}
+}
