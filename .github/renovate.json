@@ -8,8 +8,9 @@
     "helpers:pinGitHubActionDigestsToSemver"
   ],
   "semanticCommitType": "deps",
-  "semanticCommitScope": null,
-  "commitMessagePrefix": "deps:",
+  "semanticCommitScope": "{{{manager}}}",
+  "commitMessagePrefix": "",
+  "commitMessageLowerCase": "never",
   "separateMinorPatch": true,
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
@@ -40,6 +41,13 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Every subject is type(scope): subject, jacaudi's rule (#112), so Renovate writes deps(<manager>): with the empty commitMessagePrefix and the manager scope above. config:recommended's :semanticPrefixFixDepsChoreOthers sets chore or fix per package, and package rules beat the top-level semanticCommitType: without this rule a dry run gave chore(github-actions): subjects. First, so a later rule can still override it.",
+      "matchPackageNames": [
+        "*"
+      ],
+      "semanticCommitType": "deps"
+    },
     {
       "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass.",
       "matchDepNames": [
