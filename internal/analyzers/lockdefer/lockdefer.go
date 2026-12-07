@@ -38,8 +38,8 @@ again (a for or range loop, a goto loop): it runs at function return, not
 at the end of the iteration, so the next Lock blocks. The advice there,
 when the Lock can run again from right after it, is a function or closure
 that defers the unlock. A deferred unlock registered while one is pending
-(in a goto loop, or after an unlock and a restoring re-Lock) is reported:
-at return the second runs on an unlocked mutex. A re-Lock that restores a
+(in a goto loop, or after an unlock and a re-Lock) is reported: at return
+the second runs on an unlocked mutex. A re-Lock that restores a
 lock taken outside its list (unlock before blocking, then Lock again: the
 list's first unlock or Lock of the receiver is an unlock) is not checked on
 its own and holds the outer lock again; any other re-Lock of the receiver
@@ -131,8 +131,7 @@ func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, res
 	v := g.Held(stmtident.Region{Taken: l.stmt, Rest: rest, Start: []stmtident.Fact{{Open: true}}, Transfer: l.transfer(pass.TypesInfo, restoring, &twice)})
 	x := exprident.Print(l.x)
 	if twice[1] != nil && !v.Held {
-		pass.Reportf(l.call.Pos(), `%s.%s has its %s deferred twice (lines %d and %d): at return the second runs on an unlocked mutex (sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock")`,
-			x, l.name, l.unlock, pass.Fset.Position(twice[0].Pos()).Line, pass.Fset.Position(twice[1].Pos()).Line)
+		l.reportTwice(pass, rest, twice)
 	}
 	advice := fmt.Sprintf("call defer %s.%s() right after it (a deferred unlock runs when the function returns, not where the unlock is now, and also on panic)", x, l.unlock)
 	if v.Loop {
@@ -146,11 +145,44 @@ func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, res
 	}
 }
 
+// reportTwice reports l's unlock deferred twice: by the defers twice holds,
+// or, when that is one defer run again, after the goto back to it.
+func (l lock) reportTwice(pass *analysis.Pass, rest []ast.Stmt, twice [2]ast.Node) {
+	const atReturn = `at return the second runs on an unlocked mutex (sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock")`
+	line := func(n ast.Node) int { return pass.Fset.Position(n.Pos()).Line }
+	x := exprident.Print(l.x)
+	if back := gotoBack(pass.TypesInfo, rest, twice[1]); twice[0] == twice[1] && back != nil {
+		pass.Reportf(l.call.Pos(), "%s.%s has its %s deferred twice: the defer on line %d runs again after the goto on line %d; %s", x, l.name, l.unlock, line(twice[1]), line(back), atReturn)
+		return
+	}
+	pass.Reportf(l.call.Pos(), "%s.%s has its %s deferred twice (lines %d and %d): %s", x, l.name, l.unlock, line(twice[0]), line(twice[1]), atReturn)
+}
+
+// gotoBack returns the first goto in rest, outside function literals, after
+// d that jumps to a label in rest at or before d, or nil.
+func gotoBack(info *types.Info, rest []ast.Stmt, d ast.Node) *ast.BranchStmt {
+	var back *ast.BranchStmt
+	for _, s := range rest {
+		ast.Inspect(s, func(n ast.Node) bool {
+			if _, lit := n.(*ast.FuncLit); lit || back != nil {
+				return false
+			}
+			if b, ok := n.(*ast.BranchStmt); ok && b.Tok == token.GOTO && b.Pos() > d.Pos() {
+				if label := info.Uses[b.Label]; label != nil && rest[0].Pos() <= label.Pos() && label.Pos() <= d.Pos() {
+					back = b
+				}
+			}
+			return true
+		})
+	}
+	return back
+}
+
 // transfer is l's step through a node: an unlock releases it, a deferred
 // unlock covers the exits after it but not a path back to the Lock (one
-// registered while another is pending is recorded in twice), and a re-Lock
-// that restores l (restoring) takes it again; one that does not is checked
-// on its own and owns what follows.
+// registered while another is pending, even across a re-Lock, is recorded in
+// twice), and a re-Lock that restores l (restoring) takes it again; one that
+// does not is checked on its own and owns what follows.
 func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]ast.Node) stmtident.Transfer {
 	return func(n ast.Node, f stmtident.Fact) (stmtident.Fact, bool) {
 		s, _ := n.(ast.Stmt)
@@ -166,9 +198,6 @@ func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]
 			f.Deferred = s
 		case l.relocks(info, s):
 			f.Open = restoring[s]
-			if !f.Open {
-				f.Deferred = nil
-			}
 		}
 		return f, true
 	}

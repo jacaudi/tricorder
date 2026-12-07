@@ -78,11 +78,11 @@ func (s *store) deferredGoUnlock() {
 }
 
 // A deferred unlock registered while one is already pending for the same
-// lock, with no non-restoring Lock between, runs on an unlocked mutex at
-// return (issue #85).
+// lock runs on an unlocked mutex at return (issue #85): a goto back runs
+// the same defer again.
 
 func (s *store) deferTwiceGoto(c bool) {
-	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 87 and 87\): at return the second runs on an unlocked mutex \(sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock"\)$`
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice: the defer on line 87 runs again after the goto on line 90; at return the second runs on an unlocked mutex \(sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock"\)$`
 again:
 	defer s.mu.Unlock()
 	if c {
@@ -92,7 +92,7 @@ again:
 }
 
 func (s *store) deferAfterRestore(ch <-chan int, c bool) {
-	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 96 and 101\)`
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 96 and 101\): at return the second runs on an unlocked mutex \(sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock"\)$`
 	defer s.mu.Unlock()
 	if c {
 		s.mu.Unlock()
@@ -110,11 +110,11 @@ func (s *store) deferAfterRelock() {
 }
 
 // A Lock that does not restore one taken outside its list, taken between
-// two deferred unlocks, owns the second: it is not counted as deferred twice
-// (issue #85, design A7).
+// two deferred unlocks, does not cancel the first: at return both run with
+// one lock held (issue #85).
 
 func (s *store) deferAcrossRelock() {
-	s.mu.Lock()
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 118 and 121\): at return the second runs on an unlocked mutex \(sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock"\)$`
 	defer s.mu.Unlock()
 	s.mu.Unlock()
 	s.mu.Lock()
