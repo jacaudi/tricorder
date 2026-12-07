@@ -166,3 +166,35 @@ func (c *cache) recursiveRLock() {
 	c.rw.RLock()
 	defer c.rw.RUnlock()
 }
+
+// A relocking deferred literal registered first still counts as pending:
+// the plain deferred unlock after it runs first, then the literal unlocks
+// an unlocked mutex. A Lock only inside a literal nested in the deferred
+// one does not lock again before the deferred unlock runs.
+
+func (s *store) relockingLiteralFirst(ch <-chan int) {
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 177 and 182\)`
+	defer func() {
+		s.mu.Unlock()
+		<-ch
+		s.mu.Lock()
+	}()
+	defer s.mu.Unlock()
+	s.m = nil
+}
+
+func (s *store) lockInNestedLiteral() {
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 188 and 189\)`
+	defer s.mu.Unlock()
+	defer func() {
+		s.mu.Unlock()
+		go func() {
+			s.mu.Lock()
+			s.mu.Unlock()
+		}()
+	}()
+	s.m = nil
+}
+
+// asm has no body (an assembly function): it has no graph to build.
+func asm()
