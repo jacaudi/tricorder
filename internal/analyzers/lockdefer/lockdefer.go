@@ -182,7 +182,8 @@ func gotoBack(info *types.Info, rest []ast.Stmt, d ast.Node) *ast.BranchStmt {
 // unlock covers the exits after it but not a path back to the Lock (one
 // registered while another is pending, even across a re-Lock, is recorded in
 // twice), and a re-Lock that restores l (restoring) takes it again; one that
-// does not is checked on its own and owns what follows.
+// does not is checked on its own and owns what follows: l's path ends there,
+// unless l's deferred unlock is still pending.
 func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]ast.Node) stmtident.Transfer {
 	return func(n ast.Node, f stmtident.Fact) (stmtident.Fact, bool) {
 		s, _ := n.(ast.Stmt)
@@ -197,6 +198,9 @@ func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]
 		case l.defers(info, s):
 			f.Deferred = s
 		case l.relocks(info, s):
+			if !restoring[s] && f.Deferred == nil {
+				return f, false // that Lock is checked on its own and owns what follows
+			}
 			f.Open = restoring[s]
 		}
 		return f, true
