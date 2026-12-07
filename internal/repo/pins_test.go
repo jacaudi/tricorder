@@ -625,3 +625,154 @@ func TestRenovateScopesCommitSubjects(t *testing.T) {
 		t.Errorf(`%s: no package rule with matchManagers ["custom.regex"] sets semanticCommitScope "{{{datasource}}}", so regex-manager updates read deps(regex):`, config)
 	}
 }
+
+// TestRenovateTypesCIOnlyUpdates holds .github/renovate.json to jacaudi's ruling on #122: an
+// update only CI uses reads ci(<scope>):, hidden from the release notes, and one the image or
+// chart uses reads deps(<scope>):, decided by output (go-standards §9.6). A group branch takes
+// the highest of chore, ci, build, fix and feat among its updates' types, and deps is not one
+// of them (Renovate lib/workers/repository/updates/generate.ts), so one ci update turns a whole
+// group ci: the publish-path actions get a group of their own, out of the base preset's
+// "GitHub Actions", and the go-toolchain group is deps as a whole. The publishing group holds
+// only github-actions updates, so its subject keeps one scope: azure/setup-helm's version:
+// input, which the github-actions manager reads as depName helm, joins it, and the custom.regex
+// helm/helm pin in ci-chart.yml stays deps on a branch of its own, with no group.
+func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
+	const (
+		config     = ".github/renovate.json"
+		publishing = "image and chart publishing"
+	)
+	tests := []struct{ manager, dep, wantType, wantGroup string }{
+		{"github-actions", "actions/checkout", "ci", ""},
+		{"github-actions", "docker/login-action", "ci", ""},
+		{"github-actions", "googleapis/release-please-action", "ci", ""},
+		{"custom.regex", "rhysd/actionlint", "ci", ""},
+		{"custom.regex", "hadolint/hadolint", "ci", ""},
+		{"bun", "bun", "ci", ""},
+		{"dockerfile", "docker/dockerfile", "deps", ""}, // the syntax frontend turns the Dockerfile into the image's layers and config
+		{"dockerfile", "gcr.io/distroless/static-debian13", "deps", ""},
+		{"gomod", "github.com/modelcontextprotocol/go-sdk", "deps", ""},
+		{"helmv3", "common", "deps", ""},
+		{"gomod", "go", "deps", "go-toolchain"},
+		{"dockerfile", "golang", "deps", "go-toolchain"},
+		// deps by its own output too, whatever its group: consumers copy docs/examples/github-actions.yml,
+		// whose installer pin TestExampleInstallerPinned holds to this one. govulncheck is ci by its
+		// own output, and deps only as a go-toolchain member.
+		{"custom.regex", "golangci/golangci-lint", "deps", "go-toolchain"},
+		{"custom.regex", "golang.org/x/vuln", "deps", "go-toolchain"},
+		{"custom.regex", "go", "deps", "go-toolchain"}, // the go preset's go-version: inputs
+		{"custom.regex", "helm/helm", "deps", ""},
+	}
+	actions := []string{
+		"docker/build-push-action", "docker/setup-buildx-action", "docker/metadata-action",
+		"anchore/sbom-action", "sigstore/cosign-installer", "actions/attest", "azure/setup-helm",
+		"helm", // azure/setup-helm's version: input (Renovate known-actions/github-releases.ts:69-73)
+	}
+	for _, action := range actions {
+		tests = append(tests, struct{ manager, dep, wantType, wantGroup string }{"github-actions", action, "deps", publishing})
+	}
+	data := []byte(readFile(t, config))
+	var renovate struct {
+		PackageRules []struct {
+			GroupName         string   `json:"groupName"`
+			MatchDepNames     []string `json:"matchDepNames"`
+			MatchPackageNames []string `json:"matchPackageNames"`
+		} `json:"packageRules"`
+	}
+	if err := json.Unmarshal(data, &renovate); err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	for _, r := range renovate.PackageRules {
+		if r.GroupName != publishing {
+			continue
+		}
+		for _, name := range slices.Concat(r.MatchDepNames, r.MatchPackageNames) {
+			if !slices.Contains(actions, name) {
+				t.Errorf("%s: the %q group lists %s; it holds only the publish-path actions, so its subject keeps the github-actions scope", config, publishing, name)
+			}
+		}
+	}
+	for _, tt := range tests {
+		t.Run(tt.manager+"/"+tt.dep, func(t *testing.T) {
+			gotType, gotGroup, err := renovateApply(data, tt.manager, tt.dep)
+			if err != nil {
+				t.Fatalf("%s: %v", config, err)
+			}
+			if gotType != tt.wantType || gotGroup != tt.wantGroup {
+				t.Errorf("%s: %s update of %s gets semanticCommitType %q, groupName %q; want %q, %q", config, tt.manager, tt.dep, gotType, gotGroup, tt.wantType, tt.wantGroup)
+			}
+		})
+	}
+}
+
+// renovateApply returns the semanticCommitType and groupName config's package rules give an
+// update of dep found by manager, applying each matching rule in order as Renovate does. A rule
+// matches when each of matchManagers, matchDepNames and matchPackageNames it sets lists the
+// value or "*" (dep stands for the package name too); other names compare as exact strings.
+// A rule with any other match* key (matchUpdateTypes, matchDatasources, matchDepTypes,
+// matchFileNames and the like) is one this helper does not model, so it is skipped, and it is
+// an error if it sets semanticCommitType, semanticCommitScope or groupName: this cannot say
+// which updates it types.
+func renovateApply(config []byte, manager, dep string) (typ, group string, err error) {
+	var renovate struct {
+		PackageRules []map[string]json.RawMessage `json:"packageRules"`
+	}
+	if err := json.Unmarshal(config, &renovate); err != nil {
+		return "", "", err
+	}
+	matched := map[string]string{"matchManagers": manager, "matchDepNames": dep, "matchPackageNames": dep}
+rules:
+	for _, rule := range renovate.PackageRules {
+		for key := range rule {
+			if _, known := matched[key]; strings.HasPrefix(key, "match") && !known {
+				for _, set := range []string{"semanticCommitType", "semanticCommitScope", "groupName"} {
+					if _, ok := rule[set]; ok {
+						return "", "", fmt.Errorf("a package rule with %s sets %s; renovateApply cannot tell which updates it types", key, set)
+					}
+				}
+				continue rules
+			}
+		}
+		for key, value := range matched {
+			raw, ok := rule[key]
+			var list []string
+			if ok && (json.Unmarshal(raw, &list) != nil || !slices.Contains(list, value) && !slices.Contains(list, "*")) {
+				continue rules
+			}
+		}
+		for key, dst := range map[string]*string{"semanticCommitType": &typ, "groupName": &group} {
+			if raw, ok := rule[key]; ok {
+				if err := json.Unmarshal(raw, dst); err != nil {
+					return "", "", fmt.Errorf("%s: %w", key, err)
+				}
+			}
+		}
+	}
+	return typ, group, nil
+}
+
+func TestRenovateApply(t *testing.T) {
+	tests := []struct {
+		name, config, wantType, wantGroup string
+		wantErr                           bool
+	}{
+		{"star", `{"packageRules":[{"matchPackageNames":["*"],"semanticCommitType":"deps"}]}`, "deps", "", false},
+		{"later_rule_wins", `{"packageRules":[{"matchManagers":["m"],"semanticCommitType":"ci"},{"matchDepNames":["d"],"semanticCommitType":"deps","groupName":"g"}]}`, "deps", "g", false},
+		{"other_manager", `{"packageRules":[{"matchManagers":["n"],"semanticCommitType":"ci"}]}`, "", "", false},
+		{"every_key_must_match", `{"packageRules":[{"matchManagers":["m"],"matchDepNames":["e"],"semanticCommitType":"ci"}]}`, "", "", false},
+		{"update_condition_sets_nothing", `{"packageRules":[{"matchUpdateTypes":["*"],"automerge":true}]}`, "", "", false},
+		{"update_condition_sets_group", `{"packageRules":[{"matchUpdateTypes":["*"],"groupName":"g"}]}`, "", "", true},
+		{"update_condition_sets_type", `{"packageRules":[{"matchDepTypes":["action"],"semanticCommitType":"ci"}]}`, "", "", true},
+		{"update_condition_sets_scope", `{"packageRules":[{"matchDatasources":["docker"],"semanticCommitScope":"s"}]}`, "", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotType, gotGroup, err := renovateApply([]byte(tt.config), "m", "d")
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("renovateApply error = %v, want error %t", err, tt.wantErr)
+			}
+			if gotType != tt.wantType || gotGroup != tt.wantGroup {
+				t.Errorf("renovateApply = %q, %q; want %q, %q", gotType, gotGroup, tt.wantType, tt.wantGroup)
+			}
+		})
+	}
+}
