@@ -6,7 +6,6 @@ import (
 	"go/types"
 	"slices"
 
-	"golang.org/x/tools/go/ast/astutil"
 	"golang.org/x/tools/go/cfg"
 
 	"github.com/jacaudi/tricorder/internal/objident"
@@ -16,26 +15,39 @@ import (
 // Graphs builds the Graph of each function body once, on first use; a rule
 // keeps one per pass.
 type Graphs struct {
-	info  *types.Info
-	built map[*ast.BlockStmt]*Graph
+	info   *types.Info
+	bodies map[*ast.File][]*ast.BlockStmt // each file's function bodies, outer before inner
+	built  map[*ast.BlockStmt]*Graph
 }
 
 // NewGraphs returns an empty Graphs over info.
 func NewGraphs(info *types.Info) *Graphs {
-	return &Graphs{info: info, built: map[*ast.BlockStmt]*Graph{}}
+	return &Graphs{info: info, bodies: map[*ast.File][]*ast.BlockStmt{}, built: map[*ast.BlockStmt]*Graph{}}
 }
 
 // Of returns the Graph of the innermost function declaration or literal
 // around n in file.
 func (gs *Graphs) Of(file *ast.File, n ast.Node) *Graph {
-	path, _ := astutil.PathEnclosingInterval(file, n.Pos(), n.End())
+	bodies, ok := gs.bodies[file]
+	if !ok {
+		ast.Inspect(file, func(m ast.Node) bool {
+			switch m := m.(type) {
+			case *ast.FuncDecl:
+				if m.Body != nil {
+					bodies = append(bodies, m.Body)
+				}
+			case *ast.FuncLit:
+				bodies = append(bodies, m.Body)
+			}
+			return true
+		})
+		gs.bodies[file] = bodies
+	}
 	var body *ast.BlockStmt
-	for _, p := range slices.Backward(path) {
-		switch p := p.(type) {
-		case *ast.FuncLit:
-			body = p.Body
-		case *ast.FuncDecl:
-			body = p.Body
+	for _, b := range slices.Backward(bodies) {
+		if b.Pos() <= n.Pos() && n.End() <= b.End() {
+			body = b
+			break
 		}
 	}
 	g, ok := gs.built[body]
