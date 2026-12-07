@@ -69,7 +69,7 @@ func zeroLongType() *struct{ aaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbb, ccccccc
 // --- Form 2, not reported ---
 
 // A slice, map or chan type: initstyle reports new(T) of one, and var x T with
-// &x is the form it accepts, as in json.Unmarshal(b, &v) (#27).
+// &x is the form it accepts, as in json.Unmarshal(b, &v) (commit bf2c1f0).
 
 func zeroMapDecode(b []byte) error {
 	var m map[string]any

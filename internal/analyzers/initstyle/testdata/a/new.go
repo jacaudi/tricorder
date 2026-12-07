@@ -26,7 +26,7 @@ func newNamed() *names {
 // Package-level expressions are checked too.
 var global = new([]string) // want `^new\(\[\]string\) returns a pointer to a nil slice`
 
-// A decode target (#27): new of a map is reported; var m T with &m, the form
+// A decode target (commit bf2c1f0): new of a map is reported; var m T with &m, the form
 // newval accepts, is not.
 func decodeNew(b []byte) error {
 	return json.Unmarshal(b, new(map[string]any)) // want `^new\(map\[string\]any\) returns a pointer to a nil map; use make\(map\[string\]any, …\)`

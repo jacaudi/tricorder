@@ -116,7 +116,7 @@ func TestBeginNotNil(t *testing.T) {
 }
 
 // testify's whole error-asserting family on Begin's err expects it to fail
-// (#29).
+// (commit bf2c1f0).
 
 var errWant = context.Canceled
 

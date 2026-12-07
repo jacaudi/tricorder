@@ -1,4 +1,4 @@
-// Command stamp holds the -ldflags version vars and one other global (issue #13).
+// Command stamp holds the -ldflags version vars and one other global (commit 05f4881).
 package main
 
 import "fmt"

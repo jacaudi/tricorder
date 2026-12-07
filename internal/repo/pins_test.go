@@ -124,10 +124,11 @@ func TestConsumerTemplateImportsPlugin(t *testing.T) {
 	}
 }
 
-// TestConsumerPluginPinAnnotated holds the release-please contract (#31): its generic
-// updater rewrites the semver on every line that carries the x-release-please-version
-// marker, so the marker sits on the plugin's indented version: line and nowhere else. The
-// top-level version: is the golangci-lint pin, which release-please must not touch.
+// TestConsumerPluginPinAnnotated holds the release-please contract (commit 3de1ea4):
+// its generic updater rewrites the semver on every line that carries the
+// x-release-please-version marker, so the marker sits on the plugin's indented version:
+// line and nowhere else. The top-level version: is the golangci-lint pin, which
+// release-please must not touch.
 func TestConsumerPluginPinAnnotated(t *testing.T) {
 	text := readFile(t, "docs/examples/custom-gcl.yml")
 	want := regexp.MustCompile(`(?m)^ +version: v\d+\.\d+\.\d+ # x-release-please-version$`)

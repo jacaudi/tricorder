@@ -69,7 +69,7 @@ func TestAfterFunc(t *testing.T) {
 	defer timer.Stop()
 }
 
-// #22: context.AfterFunc runs f in its own goroutine too.
+// commit f858dac: context.AfterFunc runs f in its own goroutine too.
 func TestContextAfterFunc(t *testing.T) {
 	stop := context.AfterFunc(t.Context(), func() {
 		t.Fatal("cancelled") // want `^t\.Fatal\("cancelled"\) inside a context\.AfterFunc goroutine does not stop the test; it ends only this goroutine`

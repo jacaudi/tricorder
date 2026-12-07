@@ -36,7 +36,7 @@ row variable (tt := tt) is not resolved: names read through it are not
 checked; modernize forvar (GS-76) removes such copies. The test runner prints spaces as underscores, so write the
 underscores.
 
-Fix, the one documented exception to D154 (issue #17): when the reported name
+Fix, the one documented exception to D154 (commit a03a82e): when the reported name
 is a string literal with spaces and no slash or non-printing character, each
 space becomes _ in the literal's own quoting, as the test runner already
 names it. No fix for a named constant, a space written as an escape, a name

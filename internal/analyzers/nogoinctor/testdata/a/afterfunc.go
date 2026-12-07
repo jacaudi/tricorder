@@ -2,7 +2,7 @@ package a
 
 import "context"
 
-// #22: context.AfterFunc runs f in its own goroutine, and its stop does not
+// commit f858dac: context.AfterFunc runs f in its own goroutine, and its stop does not
 // wait for f, so registering one in a constructor is reported whether stop
 // is kept or discarded.
 

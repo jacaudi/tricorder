@@ -69,7 +69,8 @@ func run(pass *analysis.Pass) (any, error) {
 
 // madeKind returns typeident.MakeKind of T when call is the builtin new with
 // a type argument T, which make builds instead. A Go 1.26 new(expr) takes a
-// value, not a type. newval leaves var x T alone for the same T (#27).
+// value, not a type. newval leaves var x T alone for the same T
+// (commit bf2c1f0).
 func madeKind(info *types.Info, call *ast.CallExpr) string {
 	if !objident.Builtin(info, call, "new") || len(call.Args) != 1 {
 		return ""

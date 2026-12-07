@@ -2,7 +2,7 @@ package a
 
 import "database/sql"
 
-// #36: a goto to a later label from which the tx is ended, a defer in a bare
+// commit f858dac: a goto to a later label from which the tx is ended, a defer in a bare
 // block, a labeled switch that ends it in every branch, and a goto back to a
 // label after Begin end the tx like lockdefer's lock.
 

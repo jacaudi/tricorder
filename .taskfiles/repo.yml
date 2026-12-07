@@ -108,8 +108,8 @@ tasks:
     cmds:
       # find, NOT a bare `*.yml *.yaml` glob pair: when one glob has no match, awk dies
       # on the literal argument, so an all-.yaml repo silently passed. `-print0 | xargs -0`
-      # keeps a file name with a space one argument (#38). pipefail: without it the refs
-      # assignment takes sort's status, so a failed find, xargs or awk passed (#24).
+      # keeps a file name with a space one argument (commit 05f4881). pipefail: without it the refs
+      # assignment takes sort's status, so a failed find, xargs or awk passed (commit 05f4881).
       - |
         set -euo pipefail
         [ -d .github/workflows ] || exit 0
@@ -164,7 +164,7 @@ tasks:
       # Single source of truth for dependency resolution — ci-chart.yml calls this
       # too. Without it `helm template` fails once the vendored .tgz is deleted, as
       # the migration instructs. charts= is its own assignment so set -e fails the task when find
-      # fails; in a for word list the failure was ignored (#24).
+      # fails; in a for word list the failure was ignored (commit 05f4881).
       - |
         set -eu
         charts=$(find . -name Chart.yaml -not -path './.git/*' -not -path '*/charts/*')

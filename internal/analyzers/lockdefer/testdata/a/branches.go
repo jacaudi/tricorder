@@ -101,7 +101,7 @@ func (s *store) nestedUnlock(k string) {
 	}
 }
 
-// #36: a label on the switch does not hide its branches.
+// commit f858dac: a label on the switch does not hide its branches.
 
 func (s *store) labeledSwitch(mode int) {
 	s.mu.Lock()
