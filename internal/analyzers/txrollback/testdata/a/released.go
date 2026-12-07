@@ -336,3 +336,16 @@ func DirectRollbackBeforeAssignedBegin(db *sql.DB, bad bool) error {
 	}
 	return tx.Commit()
 }
+
+// A path that parks forever does not leave tx open at an exit; the other
+// path commits (issue #85).
+func ParkInBranch(db *sql.DB, c bool) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	if c {
+		select {}
+	}
+	return tx.Commit()
+}

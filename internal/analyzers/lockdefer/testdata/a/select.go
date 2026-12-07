@@ -65,3 +65,30 @@ again:
 	}
 	s.mu.Unlock()
 }
+
+// A lock no path releases, held where the path never ends, is reported;
+// one released on another path is not (issue #85).
+
+func (s *store) spinLocked() {
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+	for {
+		s.m = nil
+	}
+}
+
+func (s *store) parkInBranch(c bool) {
+	s.mu.Lock()
+	if c {
+		select {}
+	}
+	s.mu.Unlock()
+}
+
+func (s *store) spinInBranch(c bool) {
+	s.mu.Lock()
+	if c {
+		for {
+		}
+	}
+	s.mu.Unlock()
+}

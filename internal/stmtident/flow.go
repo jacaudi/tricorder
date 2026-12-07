@@ -269,8 +269,8 @@ type point struct {
 //     out of it, a fallthrough, a path back to Taken), where no release is
 //     deferred, or one is but Taken can run again before it does, so the
 //     next take finds the resource held;
-//   - the region's end, where no release is deferred and the path reaches
-//     no exit, no end, no release and no call that never returns: the
+//   - the region's end, when no path reaches an exit, the region's end, a
+//     release, a deferred release or a call that never returns: the
 //     resource is never released (a select with no default does not stop
 //     after its last case).
 //
@@ -291,10 +291,9 @@ func (g *Graph) Held(r Region) Verdict {
 		c.work = c.work[:len(c.work)-1]
 		c.visit(p.b, 0, p.f)
 	}
-	if !c.first.Held && len(c.stuck) > 0 {
-		freed := c.freed()
+	if !c.first.Held && !c.leftHeld() {
 		for b := range c.stuck {
-			c.first.Held = c.first.Held || !freed[b] && b.Kind != cfg.KindSelectAfterCase
+			c.first.Held = c.first.Held || b.Kind != cfg.KindSelectAfterCase
 		}
 	}
 	c.first.Loop = c.loop()
@@ -404,30 +403,17 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 	}
 }
 
-// freed returns the blocks an open fact with no deferred release leaves
-// (stuck) from which it reaches a block where it does not stay so: released,
-// deferred, or ended by a call that never returns. With no exit reported,
-// that fact reaches no exit and not the region's end.
-func (c *check) freed() map[*cfg.Block]bool {
-	freed := map[*cfg.Block]bool{}
-	var work []*cfg.Block
+// leftHeld reports whether a path stops holding the resource with no
+// deferred release: it is released, deferred, or ended by a call that never
+// returns. With no exit reported, a resource no path does so for is never
+// released.
+func (c *check) leftHeld() bool {
 	for b := range c.entered {
 		if !c.stuck[b] {
-			freed[b] = true
-			work = append(work, b)
+			return true
 		}
 	}
-	for len(work) > 0 {
-		b := work[len(work)-1]
-		work = work[:len(work)-1]
-		for _, p := range c.g.preds[b] {
-			if c.stuck[p] && !freed[p] && c.follows(p, slices.Index(p.Succs, b)) {
-				freed[p] = true
-				work = append(work, p)
-			}
-		}
-	}
-	return freed
+	return false
 }
 
 // loop reports whether Taken runs again from where the plain advice defers

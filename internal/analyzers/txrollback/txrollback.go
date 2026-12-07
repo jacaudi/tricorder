@@ -51,8 +51,8 @@ an = Begin covers Begin's tx on the paths that register it (a direct defer
 there binds a nil tx; Go spec, "Defer statements"), and a direct Commit or
 Rollback before it runs on the nil tx, so Begin is not reached. The advice,
 when Begin can run again from right after the error check, is a function
-that defers a Rollback. A transaction open on a path that reaches no exit
-is reported at the end of its statements. go tx.Commit() and go
+that defers a Rollback. A transaction that no path ends, open where its
+path never ends, is reported at the end of its statements. go tx.Commit() and go
 tx.Rollback() do not release:
 the call can run after the function returns, and so after its caller
 expects the work committed. Not checked: a tx used other than as tx.<method>
