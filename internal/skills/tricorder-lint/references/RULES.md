@@ -23,7 +23,9 @@ A row changes in the same commit as the analyzer or config change that moves it 
 Maintenance).
 
 An `issue #N` in a cell is an issue in this repository; a `commit <sha>` is the commit in its
-history that settled a question tracked before the repository was public.
+history that settled a question tracked before the repository was public. Issue numbers inside
+such a commit's own message (f858dac's "Closes #36", for example) are from that earlier tracker,
+and GitHub links them to unrelated issues here.
 
 **Columns.** Every rule table has the same six columns.
 - **ID:** the row's prefix names its section. `TR-` tricorder analyzers, one per rule, with a

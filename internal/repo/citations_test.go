@@ -68,9 +68,11 @@ func isAncestor(ctx context.Context, root, sha string) (bool, error) {
 }
 
 // TestCitedCommitsExist checks that every commit a tracked file cites is in this
-// repository's history, so a history rewrite cannot leave a citation dangling. Dated
-// records and verbatim commit messages are skipped: they quote history as it stood;
-// so is version_test.go, whose build stamp cites a fake commit.
+// repository's history, so a history rewrite cannot leave a citation dangling. Skipped:
+// the dated records (docs/designs, docs/plans, docs/research, docs/proposed and
+// CHANGELOG.md), which quote history as it stood, even where they cite no commit
+// today; the verbatim commit messages in scripts/commits/testdata; and
+// version_test.go, whose build stamp cites a fake commit.
 func TestCitedCommitsExist(t *testing.T) {
 	root := repoRoot(t)
 	sh, err := shallow(t.Context(), root)
@@ -89,7 +91,7 @@ func TestCitedCommitsExist(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
-	skipped := []string{"docs/designs/", "docs/plans/", "docs/research/", "docs/proposed/", "docs/prompts/", "CHANGELOG.md", "scripts/commits/testdata/", "cmd/tricorder/version_test.go"}
+	skipped := []string{"docs/designs/", "docs/plans/", "docs/research/", "docs/proposed/", "CHANGELOG.md", "scripts/commits/testdata/", "cmd/tricorder/version_test.go"}
 	for name := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
 		if slices.ContainsFunc(skipped, func(p string) bool { return strings.HasPrefix(name, p) }) {
 			continue
