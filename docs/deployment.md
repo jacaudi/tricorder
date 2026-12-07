@@ -55,10 +55,14 @@ ghcr.io/jacaudi/tricorder:<tag>` prints the index digest and each platform's.
 
 These commands prove that main's run of `ci-build.yml` built and signed the image; a pull request's
 image fails them. The certificate and the provenance name that run's commit, which for a
-`release-republish` rebuild is main's head rather than the tag's. A `release-republish` retag copies
-the CI-built image index unchanged, so its digest keeps its signature and attestations. The
-`cosign verify` command needs cosign 2.6.3 or newer (v3 included); older releases find no signature
-(on 2.6.0–2.6.2, `--new-bundle-format` works around it):
+`release-republish` rebuild is main's head rather than the tag's, so the release variant below
+fails for such a rebuild by design unless main's head is still the tagged commit; the plain
+commands apply to it. The variant fails the same way, and the plain commands apply, when the tagged
+commit's own run never reached `release` (cancelled by a newer push, or failed) and a later run of
+main cut the tag, since that run's `release-image` names its own commit. A `release-republish`
+retag copies the CI-built image index unchanged, so its digest keeps its signature and
+attestations. The `cosign verify` command needs cosign 2.6.3 or newer (v3 included); older
+releases find no signature (on 2.6.0–2.6.2, `--new-bundle-format` works around it):
 
 ```bash
 gh attestation verify oci://ghcr.io/jacaudi/tricorder@sha256:<index digest> --repo jacaudi/tricorder \
@@ -70,6 +74,29 @@ cosign verify ghcr.io/jacaudi/tricorder@sha256:<index digest> \
   --certificate-identity-regexp '^https://github\.com/jacaudi/tricorder/\.github/workflows/ci-build\.yml@refs/heads/main$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+The release variant also pins the commit the release tag names, so an image signed by main's run of
+any other commit fails. Its first line sets `commit` in a clone of this repository; elsewhere, set
+it with `commit=$(gh api repos/jacaudi/tricorder/commits/<tag> --jq .sha)`. An empty `commit`
+stops each command instead of dropping the pin. The cosign flag reads Fulcio OID
+1.3.6.1.4.1.57264.1.3, which Fulcio marks deprecated, and cosign has no flag for its replacement,
+1.3.6.1.4.1.57264.1.13; the gh lines read the source repository digest, so they are unaffected:
+
+<!-- x-release-please-start-version -->
+```bash
+commit=$(git rev-parse --verify 'v0.8.4^{commit}')
+gh attestation verify oci://ghcr.io/jacaudi/tricorder@sha256:<index digest> --repo jacaudi/tricorder \
+  --signer-workflow jacaudi/tricorder/.github/workflows/ci-build.yml --source-ref refs/heads/main \
+  --source-digest "${commit:?}"
+gh attestation verify oci://ghcr.io/jacaudi/tricorder@sha256:<platform digest> --repo jacaudi/tricorder \
+  --signer-workflow jacaudi/tricorder/.github/workflows/ci-build.yml --source-ref refs/heads/main \
+  --source-digest "${commit:?}" --predicate-type https://spdx.dev/Document/v2.3
+cosign verify ghcr.io/jacaudi/tricorder@sha256:<index digest> \
+  --certificate-identity-regexp '^https://github\.com/jacaudi/tricorder/\.github/workflows/ci-build\.yml@refs/heads/main$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-sha "${commit:?}"
+```
+<!-- x-release-please-end -->
 
 ## Kubernetes With Helm
 
