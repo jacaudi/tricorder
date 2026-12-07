@@ -76,15 +76,18 @@ on top of [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 where the scope is optional. The check fails a subject with no scope or a blank one (`fix: x`,
 `deps( ): x`), one with no description after `: ` (`feat(cmd):`), and a branch commit whose
 subject is not conventional at all (`wip`, a merge, `Apply suggestions from code review`). The
-bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(github-actions):`),
+bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(dockerfile):`),
 except that a package rule scopes updates from the custom regex manager by datasource
 (`deps(github-releases): …`), and release-please titles its PR
-`chore(release): release <version>`. Update a branch that falls behind main by rebase
-(`gh pr update-branch --rebase`, or Renovate's and release-please's own rebase), never with a
-merge commit, the release PR included: the check fails a `Merge branch …` subject, and `ci`,
-which needs `commits`, is the required check. GitHub's Revert button and `git revert` write
-`Revert "<original subject>"`, which the check fails: reword it to
-`revert(<scope>): <original description>` with a footer naming the reverted commit
+`chore(release): release <version>`. An update only CI uses reads `ci(<manager or datasource>): …`
+instead, hidden, and one the image or chart uses stays `deps`, decided by output as `build` is
+below; the publish-path actions are `deps` in a group of their own and the go-toolchain group is
+`deps` as a whole, since Renovate types a group with one `ci` update `ci` (#122). Update a
+branch that falls behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and
+release-please's own rebase), never with a merge commit, the release PR included: the check fails
+a `Merge branch …` subject, and `ci`, which needs `commits`, is the required check. GitHub's
+Revert button and `git revert` write `Revert "<original subject>"`, which the check fails:
+reword it to `revert(<scope>): <original description>` with a footer naming the reverted commit
 (`Refs: <sha>` or `This reverts commit <sha>.`), as the
 [Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#how-does-conventional-commits-handle-revert-commits)
 recommends; `revert` is a shown changelog section here.
@@ -103,7 +106,8 @@ change opens a release PR for a patch bump. `ci(<scope>)` is a change to the bui
 leaves those outputs the same (a stricter Dockerfile check, a `.dockerignore` line that drops
 nothing shipped), plus test and lint jobs, lint settings for this repo's own checks (hadolint,
 yamllint, zizmor and the like), the commit check, this repo's Renovate config (which writes the
-`deps` type) and release-PR mechanics; the notes hide it, with `test`, `docs`, `chore` and `style`.
+`deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `docs`, `chore`
+and `style`.
 `config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments
 included, is `feat(config)` or `fix(config)`, whatever else the commit does. A commit that mixes
 types takes the one the release notes show, the first of `feat`, `fix`, `perf`, `build`,
