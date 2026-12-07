@@ -108,3 +108,15 @@ func (s *store) deferAfterRelock() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 }
+
+// A Lock that does not restore one taken outside its list, taken between
+// two deferred unlocks, owns the second: it is not counted as deferred twice
+// (issue #85, design A7).
+
+func (s *store) deferAcrossRelock() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+}
