@@ -118,7 +118,7 @@ func exitIn(info *types.Info, n ast.Node) (exit, bool) {
 		if _, lit := m.(*ast.FuncLit); lit || e.kind != "" {
 			return false
 		}
-		if kind, ok := Exit(info, m, nil); ok {
+		if kind, ok := Exit(info, m); ok {
 			e = exit{m.Pos(), kind}
 		}
 		return true
@@ -257,8 +257,8 @@ type point struct {
 //     out of it, a fallthrough, a path back to Taken), where no release is
 //     deferred, or one is but Taken can run again before it does, so the
 //     next take finds the resource held;
-//   - the region's end, where no release is deferred, in a block from which
-//     no exit, no end and no call that never returns can be reached: the
+//   - the region's end, where no release is deferred and the path reaches
+//     no exit, no end, no release and no call that never returns: the
 //     resource is never released (a select with no default does not stop
 //     after its last case).
 //

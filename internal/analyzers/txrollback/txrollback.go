@@ -26,49 +26,34 @@ var Analyzer = &analysis.Analyzer{
 
 tx, err := x.Begin / BeginTx / Beginx / BeginTxx(...), var tx, err = …, or
 tx, err = … where tx is a local declared without a value earlier in the
-same statement list and assigned nowhere else, whose first result's type
-has Commit and Rollback methods (database/sql, sqlx, bun, pgx: no library
-list): reported when tx is _ (discarded) unless
+same statement list and assigned nowhere else, labeled or not, whose first
+result's type has Commit and Rollback methods (database/sql, sqlx, bun,
+pgx: no library list): reported when tx is _ (discarded) unless
 a test checks Begin failed next (if err == nil { t.Fatal(…) }, or testify's
 Error, ErrorIs, ErrorAs, ErrorContains or EqualError on err, or its f
-form), else when still open at a return, goto, panic, runtime.Goexit,
-test-stopping call or a break / continue that leaves the checked statements,
-or at the end of its statement list. Released by a statement that calls
-tx.Commit or tx.Rollback (also through an embedded field: sqlx's
-tx.Tx.Commit), a deferred one (defer tx.Rollback(), defer tx.Rollback(ctx),
-or a deferred closure that calls it; a deferred closure before an = Begin
-covers the exits after it, a direct defer there binds a nil tx), or an
-if/else chain ending in else,
-switch with default or select, labeled or not, that releases in every
-branch, as lockdefer counts an unlock: one in a bare block { … } counts, and
-a goto is not an exit when it jumps back to a label after Begin (a goto
-loop) or ahead to a label from which tx is released; the if err !=
-nil (or nil != err), or test stop given err (require.NoError(t, err)), right
-after Begin is skipped. In a loop a deferred Rollback or Commit runs at
-function return, not at the end of the iteration, so the transaction keeps
-its connection: it ends tx only as a statement of Begin's list after which
-every path leaves every loop around Begin in its function, as lockdefer
-counts a deferred unlock: a return, a call that never returns (panic,
-runtime.Goexit, a test stop that always stops such as t.Fatal or
-require.FailNow, or a process exit, os.Exit, syscall.Exit or log.Fatal*,
-after which no iteration runs), a break of the outermost loop or of a
-statement around it, or an if/else chain ending in else, switch with default or select that leaves in every branch (a
-clause ending in fallthrough leaves when the next one does) and that no
-break leaves. Otherwise it covers only an exit after it that leaves every
-loop when taken: a return, panic, runtime.Goexit or test stop (a
-require.NoError that stops runs the deferred Rollback), or a break of the
-outermost loop or of a statement around it (one in every branch of an
-if/else chain, switch or select, in a bare block or labeled covers none: a
-known false report, as is a block after it that ends in a switch, an
-if/else or a panic rather than a plain return, reported by the end of its
-block). A continue, a break of an inner loop or of that switch or select, a
-require assertion such as require.NoError last (it returns when it holds),
-a fallthrough or the end of the iteration after it leaves tx open. In a
-function that contains a goto, the loop rule and a deferred closure before
-an assigned Begin are not applied; such a function is judged as a single
-straight list as before (issue #85 moves path questions to
-golang.org/x/tools/go/cfg); a goto in a nested function literal belongs to
-that literal. go tx.Commit() and go tx.Rollback() do not release:
+form), else when still open on a path of its function's control-flow graph
+(golang.org/x/tools/go/cfg) at a return, panic, runtime.Goexit or
+test-stopping call, at a break, continue or goto that leaves the statements
+after Begin in its list, or at their end; a path that took a forward goto
+to a label among them is reported at that goto. A call that never returns
+(panic, runtime.Goexit, a test stop that always stops, os.Exit,
+syscall.Exit, log.Fatal*), also in parentheses, ends its path. The if err
+!= nil (or nil != err) right after Begin is not followed into its body,
+and a test stop given err there (require.NoError(t, err)) is no exit. A
+statement or expression that calls tx.Commit or tx.Rollback (also through
+an embedded field: sqlx's tx.Tx.Commit; in an if or switch header, a case
+or a return value) ends tx. A deferred one (defer tx.Rollback(), defer
+tx.Rollback(ctx), or a deferred closure that calls it) covers every
+function exit after it, but not a path that leaves the statements and can
+run Begin again (a for or range loop, a goto loop): it runs at function
+return, so the transaction keeps its connection. A deferred closure before
+an = Begin covers Begin's tx on the paths that register it (a direct defer
+there binds a nil tx; Go spec, "Defer statements"), and a direct Commit or
+Rollback before it runs on the nil tx, so Begin is not reached. The advice,
+when Begin can run again from right after the error check, is a function
+that defers a Rollback. A transaction open on a path that reaches no exit
+is reported at the end of its statements. go tx.Commit() and go
+tx.Rollback() do not release:
 the call can run after the function returns, and so after its caller
 expects the work committed. Not checked: a tx used other than as tx.<method>
 (returned, stored, passed to a call, also as an embedded field such as

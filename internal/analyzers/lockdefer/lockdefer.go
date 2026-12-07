@@ -22,51 +22,35 @@ var Analyzer = &analysis.Analyzer{
 
 Lock / RLock of a sync.Mutex, sync.RWMutex or sync.Locker on an effect-free
 receiver (a lock reached through a call is skipped), labeled or not, still
-held at a return, goto, panic, runtime.Goexit, test-stopping call (t.Fatal,
-t.FailNow, require.NoError: they call Goexit, which runs only deferred calls)
-or a break / continue that leaves the checked statements (os.Exit and
-log.Fatal are not exits: no deferred call runs), or past the end of its
-statement list with no later unlock,
-deferred unlock (defer x.Unlock() or a deferred closure that calls it),
-if/else chain ending in else, switch with default or select, labeled or
-not, that does either in every branch. In a loop (a for or range, or a goto
-loop: a goto after the Lock back to a label at or before it) a deferred
-unlock runs at function return, not at the end of the iteration, so the
-next Lock blocks:
-it is a release only as a statement of the Lock's list after which every
-path leaves every loop around the Lock in its function: a return, a call
-that never returns (panic, runtime.Goexit, a test stop that always stops
-such as t.Fatal or require.FailNow, or a process exit, os.Exit,
-syscall.Exit or log.Fatal*, after which no iteration runs), a break of the
-outermost loop or of a statement around it (for a goto loop, of a statement
-ending at or after its last goto back), a goto to a label after it, or
-an if/else chain ending in else, switch with default or select that leaves
-in every branch (a clause ending in fallthrough leaves when the next one
-does) and that no break leaves; past a goto loop's last goto back the
-Lock's list also leaves at its end when no jump after the unlock lands back
-in the loop (a goto past the loop that later jumps back in is not seen). A continue, a break of an inner loop or of
-that switch or select, a require assertion such as require.NoError (it
-returns when it holds), a goto back into the loop, a fallthrough or the end
-of the iteration after it, or one in every branch, holds the lock. The advice
-there is a function or closure that defers the unlock. In a statement list holding the exit, the nearest earlier unlock or
-re-Lock decides: an unlock releases the lock, and a re-Lock checked on its
-own owns the exit. A re-Lock that restores a lock
-taken outside its list (unlock before blocking, then Lock again: the list's
-first unlock or Lock of the receiver is an unlock) is not checked on its own;
-the outer lock owns the exits after it. A Lock after a deferred unlock of the
-same receiver in its list is not checked: that defer releases it. A labeled
-unlock counts, and a goto to a later label of the checked statements, also
-from inside a bare block, is not an exit when the statements from the label
-release the lock; nor is a goto back to a label after the Lock, also from
-inside a bare block (the check already scans the statements from that
-label). An unlock or
-deferred unlock in a bare block { … } counts (a defer runs at function
-return); one in an if, for or switch body counts only as a branch of such
-an if/else chain, switch or select, never in a for body. Straight-line Lock…Unlock with no exit
-between is not reported (D180). Known false positive (design §7.1): a lock handed to
-another function to release, such as a delegating func (w *wrap) Lock() {
-w.mu.Lock() } or a helper that returns the locked value; suppress with
-//nolint:tricorder // lockdefer: <why>
+held on a path of its function's control-flow graph (golang.org/x/tools/go/cfg)
+at a return, panic, runtime.Goexit or test-stopping call (t.Fatal,
+t.FailNow, require.NoError: they call Goexit, which runs only deferred
+calls), at a break, continue or goto that leaves the statements after the
+Lock in its list, or at their end; a path that took a forward goto to a
+label among them is reported at that goto. A call that never returns
+(panic, runtime.Goexit, a test stop that always stops such as t.Fatal or
+require.FailNow, or a process exit, os.Exit, syscall.Exit or log.Fatal*,
+which runs no deferred call), also in parentheses, ends its path. An
+unlock, labeled or not, releases the lock. A deferred unlock (defer
+x.Unlock() or a deferred closure that calls it) covers every function exit
+after it, but not a path that leaves the statements and can run the Lock
+again (a for or range loop, a goto loop): it runs at function return, not
+at the end of the iteration, so the next Lock blocks. The advice there,
+when the Lock can run again from right after it, is a function or closure
+that defers the unlock. A deferred unlock registered while one is pending
+(in a goto loop, or after an unlock and a restoring re-Lock) is reported:
+at return the second runs on an unlocked mutex. A re-Lock that restores a
+lock taken outside its list (unlock before blocking, then Lock again: the
+list's first unlock or Lock of the receiver is an unlock) is not checked on
+its own and holds the outer lock again; any other re-Lock of the receiver
+is checked on its own and owns what follows. A Lock after a deferred unlock
+of the same receiver in its list is not checked: that defer releases it. A
+lock held on a path that reaches no exit (select {}, a for with no way out)
+is reported at the end of its statements. Straight-line Lock…Unlock with no
+exit between is not reported (D180). Known false positive (design §7.1): a
+lock handed to another function to release, such as a delegating func (w
+*wrap) Lock() { w.mu.Lock() } or a helper that returns the locked value;
+suppress with //nolint:tricorder // lockdefer: <why>
 
 (Uber: defer to clean up)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-lockdefer",

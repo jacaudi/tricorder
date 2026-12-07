@@ -3,6 +3,7 @@ package stmtident
 import (
 	"fmt"
 	"go/ast"
+	"go/parser"
 	"go/token"
 	"go/types"
 	"slices"
@@ -351,4 +352,22 @@ func TestGraphsOf(t *testing.T) {
 	if _, ok := lit.nodes[dec]; !ok {
 		t.Error("Of(x--) is not the literal's graph")
 	}
+}
+
+// parseBody type-checks func f(x int) { body } and returns its file, body and
+// type info. A type error is ignored, so a body may hold a break with no loop.
+func parseBody(t *testing.T, body string) (*ast.File, *ast.BlockStmt, *types.Info) {
+	t.Helper()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "p.go", "package p\nfunc g() {}\nfunc f(x int) {\n"+body+"\n}\n", 0)
+	if err != nil {
+		t.Fatalf("ParseFile(%q): %v", body, err)
+	}
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Types: map[ast.Expr]types.TypeAndValue{}}
+	_, _ = (&types.Config{Error: func(error) {}}).Check("p", fset, []*ast.File{file}, info)
+	fn, ok := file.Decls[1].(*ast.FuncDecl)
+	if !ok {
+		t.Fatalf("Decls[1] is %T, want *ast.FuncDecl", file.Decls[1])
+	}
+	return file, fn.Body, info
 }
