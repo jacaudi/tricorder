@@ -120,3 +120,38 @@ func (s *store) deferAcrossRelock() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 }
+
+// A loop runs the same defer again; a deferred literal that unlocks and
+// locks again leaves the lock held for the deferred unlock after it; a
+// read lock's second deferred RUnlock runs on a lock that is not held.
+
+func (s *store) deferTwiceFor(c bool) {
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice: the defer on line 131 runs again in its loop; at return the second runs on an unlocked mutex \(sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock"\)$`
+	for {
+		defer s.mu.Unlock()
+		if c {
+			break
+		}
+	}
+}
+
+func (s *store) deferredUnlockRelock(ch <-chan int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	defer func() {
+		s.mu.Unlock()
+		<-ch
+		s.mu.Lock()
+	}()
+	s.m = nil
+}
+
+func (c *cache) deferTwiceRLock(again bool) {
+	c.rw.RLock() // want `^c.rw.RLock has its RUnlock deferred twice: the defer on line 152 runs again after the goto on line 155; at return the second runs on a lock that is not held$`
+retry:
+	defer c.rw.RUnlock()
+	if again {
+		again = false
+		goto retry
+	}
+}
