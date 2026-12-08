@@ -45,10 +45,10 @@ the second runs on a lock that is not held (for a sync.Mutex, a run-time
 error); a deferred function literal that locks the receiver again is no
 second one. An unlock while its deferred x.Unlock() call is pending (a
 deferred closure does not count: it may skip its unlock or lock for itself
-first), with no Lock again (or deferred Lock after the unlock, which runs
-first; also a deferred function literal that locks and does not unlock),
-reaching an exit in the statements after the Lock in its list that runs
-deferred calls, or a path that can run the Lock again, is reported too:
+first), with no Lock again and no deferred Lock registered after that call
+(it runs first; also a deferred function literal that locks and does not
+unlock), reaching an exit in the statements after the Lock in its list that
+runs deferred calls, or a path that can run the Lock again, is reported too:
 at return the deferred unlock runs on a lock that is not held. A re-Lock
 that restores a lock taken outside its list (unlock before blocking, then
 Lock again: the list's first unlock or Lock of the receiver is an unlock) is
@@ -122,20 +122,27 @@ func lockStmt(info *types.Info, stmt ast.Stmt) (lock, bool) {
 	if !ok {
 		return lock{}, false
 	}
-	call, ok := ast.Unparen(es.X).(*ast.CallExpr)
+	l, ok := lockCall(info, es.X)
+	l.stmt = es
+	return l, ok
+}
+
+// lockCall returns the lock e takes when e is such a call, its stmt nil.
+func lockCall(info *types.Info, e ast.Expr) (lock, bool) {
+	call, ok := ast.Unparen(e).(*ast.CallExpr)
 	if !ok {
 		return lock{}, false
 	}
 	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 	fn, isFunc := typeutil.Callee(info, call).(*types.Func)
-	if !ok || !isFunc || !exprident.Pure(info, sel.X) {
-		return lock{}, false
+	if !ok || !isFunc || fn.Name() != "Lock" && fn.Name() != "RLock" || !exprident.Pure(info, sel.X) {
+		return lock{}, false // the name test first: FullName allocates
 	}
 	switch fn.FullName() {
 	case "(*sync.Mutex).Lock", "(*sync.RWMutex).Lock", "(sync.Locker).Lock":
-		return lock{es, call, sel.X, fn.Name(), "Unlock", fn.FullName() == "(*sync.Mutex).Lock"}, true
+		return lock{nil, call, sel.X, fn.Name(), "Unlock", fn.FullName() == "(*sync.Mutex).Lock"}, true
 	case "(*sync.RWMutex).RLock":
-		return lock{es, call, sel.X, fn.Name(), "RUnlock", false}, true
+		return lock{nil, call, sel.X, fn.Name(), "RUnlock", false}, true
 	}
 	return lock{}, false
 }
@@ -217,22 +224,22 @@ func gotoBack(info *types.Info, rest []ast.Stmt, d ast.Node) *ast.BranchStmt {
 }
 
 // transfer is l's step through a node: an unlock releases it (Released when
-// a deferred x.Unlock() is pending, until l is taken again), a deferred
-// unlock covers the exits after it but not a path back to the Lock (one
-// registered while another is pending is recorded in twice, but a deferred
-// literal that locks l again is not), and a re-Lock that restores l
-// (restoring) takes it again. One that does not is checked on its own and
-// owns what follows: l's path ends there, unless l was released before it
-// with its deferred unlock still pending: it takes l again under that
-// unlock, which counts on into twice (two read locks, each with a deferred
-// RUnlock, balance).
+// a deferred x.Unlock() is pending, until l is taken again; Retake when a
+// deferred Lock after it runs first), a deferred unlock covers the exits
+// after it but not a path back to the Lock (one registered while another is
+// pending is recorded in twice, but a deferred literal that locks l again is
+// not), and a re-Lock that restores l (restoring) takes it again. One that
+// does not is checked on its own and owns what follows: l's path ends there,
+// unless l was released before it with its deferred unlock still pending: it
+// takes l again under that unlock, which counts on into twice (two read
+// locks, each with a deferred RUnlock, balance).
 func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]ast.Node) stmtident.Transfer {
 	return func(n ast.Node, f stmtident.Fact) (stmtident.Fact, bool) {
 		s, _ := n.(ast.Stmt)
 		switch {
 		case s == nil:
 		case l.defersRelock(info, s, f):
-			f.Released = nil
+			f.Released, f.Retake = nil, true
 		case l.unlocks(info, s):
 			if l.overdraws(info, f) {
 				f.Released = s
@@ -255,23 +262,23 @@ func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]
 }
 
 // defersRelock reports whether stmt defers l's Lock, or a function literal
-// that locks l and does not unlock it, while f has a Released unlock: it
-// runs before the pending deferred unlock (last in, first out) and takes l
-// back.
+// that locks l and does not unlock it, while f has a deferred unlock
+// pending: it runs before that unlock (last in, first out) and takes l back,
+// also from an unlock after it.
 func (l lock) defersRelock(info *types.Info, stmt ast.Stmt, f stmtident.Fact) bool {
 	d, ok := stmt.(*ast.DeferStmt)
-	return ok && f.Released != nil && (l.relocks(info, &ast.ExprStmt{X: d.Call}) || l.relockingDefer(info, stmt) && !l.defers(info, stmt))
+	return ok && f.Deferred != nil && (l.relocksCall(info, d.Call) || l.relockingDefer(info, stmt) && !l.defers(info, stmt))
 }
 
 // overdraws reports whether an unlock now leaves f's pending deferred unlock
 // to run on a lock not held: it is defer x.Unlock() itself, whose receiver
 // is fixed at the defer statement and which always runs (a deferred function
 // literal may skip its unlock, lock for itself first, or read a receiver
-// assigned since); and no earlier unlock on the path, the one that released
-// the lock, is named yet.
+// assigned since); no deferred Lock registered after it runs first; and no
+// earlier unlock on the path, the one that released the lock, is named yet.
 func (l lock) overdraws(info *types.Info, f stmtident.Fact) bool {
 	d, ok := f.Deferred.(*ast.DeferStmt)
-	return ok && f.Released == nil && l.isUnlock(info, d.Call)
+	return ok && !f.Retake && f.Released == nil && l.isUnlock(info, d.Call)
 }
 
 // unlocks reports whether stmt is the expression statement x.Unlock(), or
@@ -341,10 +348,17 @@ func (l lock) relockingDefer(info *types.Info, stmt ast.Stmt) bool {
 	return found
 }
 
-// relocks reports whether stmt is a lock statement taking l again: the same
-// receiver, released by the same unlock method.
+// relocks reports whether stmt is a lock statement taking l again, labeled
+// or not.
 func (l lock) relocks(info *types.Info, stmt ast.Stmt) bool {
-	m, ok := lockStmt(info, stmt)
+	es, ok := stmtident.Unlabel(stmt).(*ast.ExprStmt)
+	return ok && l.relocksCall(info, es.X)
+}
+
+// relocksCall reports whether e calls a lock method taking l again: the same
+// receiver, released by the same unlock method.
+func (l lock) relocksCall(info *types.Info, e ast.Expr) bool {
+	m, ok := lockCall(info, e)
 	return ok && m.unlock == l.unlock && exprident.Same(info, m.x, l.x)
 }
 

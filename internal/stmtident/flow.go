@@ -230,7 +230,11 @@ func isDefault(c ast.Stmt) bool {
 
 // Fact is what one path knows of a resource at a point of its function.
 type Fact struct {
-	Open     bool     // the resource is held
+	Open bool // the resource is held
+	// Retake marks a deferred take registered after Deferred: it runs
+	// first (last in, first out), so a release no longer leaves Deferred
+	// releasing a resource not held.
+	Retake   bool
 	Deferred ast.Node // the first deferred release the path registered, or nil
 	// Released is a release run while Deferred was pending, the resource
 	// not taken again since, or nil: the deferred release would release a
