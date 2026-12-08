@@ -663,8 +663,14 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 		{"custom.regex", "golang.org/x/vuln", "golang.org/x/vuln", "deps", "go-toolchain"},
 		{"custom.regex", "go", "go", "deps", "go-toolchain"}, // the go preset's go-version: inputs
 		{"custom.regex", "helm/helm", "helm/helm", "deps", ""},
-		// azure/setup-helm's version: input (Renovate known-actions/github-releases.ts:69-73)
+		// Version inputs of publish-path actions, as Renovate 45.17.1's github-actions manager reads
+		// them (known-actions/github-releases.ts): azure/setup-helm's version: (:69-73),
+		// docker/setup-buildx-action's version: (:120-124) and sigstore/cosign-installer's
+		// cosign-release: (:313-317, depName defaults to the packageName). The last two are unset
+		// today; setting one must not hide a change to what ships.
 		{"github-actions", "helm", "helm/helm", "deps", publishing},
+		{"github-actions", "buildx", "docker/buildx", "deps", publishing},
+		{"github-actions", "sigstore/cosign", "sigstore/cosign", "deps", publishing},
 	}
 	actions := []string{
 		"docker/build-push-action", "docker/setup-buildx-action", "docker/metadata-action",
@@ -673,7 +679,7 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 	for _, action := range actions {
 		tests = append(tests, row{"github-actions", action, action, "deps", publishing})
 	}
-	actions = append(actions, "helm") // the publishing group may also list the inputs above
+	actions = append(actions, "helm", "buildx", "sigstore/cosign") // the publishing group may also list the inputs above
 	data := []byte(readFile(t, config))
 	var renovate struct {
 		PackageRules []struct {

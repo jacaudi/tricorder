@@ -65,7 +65,7 @@
       "semanticCommitType": "ci"
     },
     {
-      "description": "These actions build, sign, attest or publish the image and chart, so they stay deps (#122, go-standards §9.6); helm is azure/setup-helm's version: input, which Renovate's github-actions manager reads itself (lib/modules/manager/github-actions/known-actions/github-releases.ts:69-73). A group branch takes the highest of chore, ci, build, fix and feat among its updates' types, and deps is not one of them (Renovate lib/workers/repository/updates/generate.ts:230,442-462, the same lines in 44.264.1, 45.17.0 and 45.17.1): in the base preset's GitHub Actions group with the ci actions they would read ci, so they get a group of their own, which holds only github-actions updates so its subject keeps one scope.",
+      "description": "These actions build, sign, attest or publish the image and chart, so they stay deps (#122, go-standards §9.6); helm, buildx and sigstore/cosign are the version inputs of azure/setup-helm (version:), docker/setup-buildx-action (version:) and sigstore/cosign-installer (cosign-release:), which Renovate's github-actions manager reads itself (lib/modules/manager/github-actions/known-actions/github-releases.ts:69-73, 120-124, 313-317); the last two are unset today, and setting one must not hide a change to what ships. A group branch takes the highest of chore, ci, build, fix and feat among its updates' types, and deps is not one of them (Renovate lib/workers/repository/updates/generate.ts:230,442-462, the same lines in 44.264.1, 45.17.0 and 45.17.1): in the base preset's GitHub Actions group with the ci actions they would read ci, so they get a group of their own, which holds only github-actions updates so its subject keeps one scope.",
       "matchDepNames": [
         "docker/build-push-action",
         "docker/setup-buildx-action",
@@ -74,7 +74,9 @@
         "sigstore/cosign-installer",
         "actions/attest",
         "azure/setup-helm",
-        "helm"
+        "helm",
+        "buildx",
+        "sigstore/cosign"
       ],
       "semanticCommitType": "deps",
       "groupName": "image and chart publishing"
