@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"maps"
 	"slices"
 
 	"golang.org/x/tools/go/cfg"
@@ -284,7 +285,7 @@ type point struct {
 // parentheses.
 func (g *Graph) Held(r Region) Verdict {
 	c := check{g: g, r: r, at: g.nodes[r.Taken], again: g.reaches(g.nodes[r.Taken]), seen: map[point]bool{},
-		entered: map[*cfg.Block]bool{}, stuck: map[*cfg.Block]bool{}}
+		freed: map[*cfg.Block]bool{}, stuck: map[*cfg.Block]bool{}}
 	if s, ok := r.Checked.(*ast.IfStmt); ok {
 		c.cond = s.Cond
 	}
@@ -310,10 +311,11 @@ type check struct {
 	again func(*cfg.Block, int) bool
 	first Verdict
 	seen  map[point]bool
-	// entered and stuck hold the blocks an open fact with no deferred
-	// release enters, and leaves.
-	entered, stuck map[*cfg.Block]bool
-	work           []point
+	// freed holds the blocks in which a held fact, open with no deferred
+	// release, is released, deferred or ended (also by a process exit),
+	// even if a Lock that restores it follows; stuck those it leaves held.
+	freed, stuck map[*cfg.Block]bool
+	work         []point
 }
 
 func (c *check) in(n ast.Node) bool {
@@ -341,9 +343,6 @@ func (c *check) report(f Fact, pos token.Pos, kind string) {
 
 // visit runs f through b from its from-th node, then along b's edges.
 func (c *check) visit(b *cfg.Block, from int, f Fact) {
-	if f.Open && f.Deferred == nil {
-		c.entered[b] = true
-	}
 	f, ok := c.through(b, from, f)
 	if !ok {
 		return
@@ -370,17 +369,36 @@ func (c *check) through(b *cfg.Block, from int, f Fact) (Fact, bool) {
 			return f, false
 		}
 		var ok bool
-		if f, ok = c.r.Transfer(n, f); !ok {
+		if f, ok = c.step(b, n, f); !ok {
 			return f, false
 		}
-		if e, ok := c.g.exits[n]; ok && f.Open && f.Deferred == nil && n != ast.Node(c.r.Checked) {
+		if e, ok := c.g.exits[n]; ok && holds(f) && n != ast.Node(c.r.Checked) {
 			c.report(f, e.pos, e.kind)
 		}
 		if c.g.cuts[n] {
+			if holds(f) {
+				c.freed[b] = true // the process ends: nothing held for good
+			}
 			return f, false
 		}
 	}
 	return f, true
+}
+
+// step runs f through n by the rule's transfer, and marks b freed when a
+// held fact is released, deferred or ended there.
+func (c *check) step(b *cfg.Block, n ast.Node, f Fact) (Fact, bool) {
+	was := holds(f)
+	f, ok := c.r.Transfer(n, f)
+	if was && (!ok || !holds(f)) {
+		c.freed[b] = true
+	}
+	return f, ok
+}
+
+// holds reports whether f holds the resource with no deferred release.
+func holds(f Fact) bool {
+	return f.Open && f.Deferred == nil
 }
 
 // leave moves f along the edge from b to t: into t when it is in the
@@ -409,14 +427,8 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 // ends the process, whatever other paths do (the dead end after the last
 // case of a select with no default is no path).
 func (c *check) parked() bool {
-	ends := map[*cfg.Block]bool{} // the blocks from which a path stops holding it
-	var work []*cfg.Block
-	for b := range c.entered {
-		if !c.stuck[b] {
-			ends[b] = true
-			work = append(work, b)
-		}
-	}
+	ends := maps.Clone(c.freed) // the blocks from which a path stops holding it
+	work := slices.Collect(maps.Keys(c.freed))
 	for len(work) > 0 {
 		b := work[len(work)-1]
 		work = work[:len(work)-1]
