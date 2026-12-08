@@ -23,7 +23,7 @@ func ExitLastInLoop(db *sql.DB, n int) {
 // A process exit on one path ends nothing: tx is never ended on the path
 // that runs forever.
 func ExitOrSpin(db *sql.DB, c bool) {
-	tx, err := db.Begin() // want `^tx from Begin stays open on a path that never returns \(a for with no way out, or select \{\}\); commit or roll it back before that path loops or parks`
+	tx, err := db.Begin() // want `^tx from Begin stays open on a path that never returns \(an endless loop or select \{\}\); commit or roll it back before that path loops or parks`
 	if err != nil {
 		return
 	}

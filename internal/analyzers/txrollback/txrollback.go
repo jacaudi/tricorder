@@ -237,7 +237,7 @@ func (t tx) check(pass *analysis.Pass, graph func() *stmtident.Graph, rest []ast
 	}
 	switch {
 	case v.Parked:
-		pass.Reportf(t.call.Pos(), "%s from %s stays open on a path that never returns (a for with no way out, or select {}); commit or roll it back before that path loops or parks (a deferred Rollback runs only when the function returns) (go-standards §10.4)", name, t.begin)
+		pass.Reportf(t.call.Pos(), "%s from %s stays open on a path that never returns (an endless loop or select {}); commit or roll it back before that path loops or parks (a deferred Rollback runs only when the function returns) (go-standards §10.4)", name, t.begin)
 	case v.Held && v.Pos != token.NoPos:
 		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10.4)", name, t.begin, v.Kind, pass.Fset.Position(v.Pos).Line, advice)
 	case v.Held:

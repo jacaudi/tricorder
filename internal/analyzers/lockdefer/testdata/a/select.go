@@ -37,7 +37,7 @@ func (s *store) selectPartial(a, b <-chan int) {
 }
 
 func (s *store) selectEmpty() {
-	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 	select {}
 }
 
@@ -70,14 +70,14 @@ again:
 // releases it (issue #85).
 
 func (s *store) spinLocked() {
-	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 	for {
 		s.m = nil
 	}
 }
 
 func (s *store) parkInBranch(c bool) {
-	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 	if c {
 		select {}
 	}
@@ -85,7 +85,7 @@ func (s *store) parkInBranch(c bool) {
 }
 
 func (s *store) spinInBranch(c bool) {
-	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 	if c {
 		for {
 		}
@@ -101,13 +101,13 @@ func (s *store) lockInDefaultThenPark(ch <-chan int) {
 	case <-ch:
 		s.m = nil
 	default:
-		s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+		s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 		select {}
 	}
 }
 
 func (s *store) serveUnlessRunning(running bool) {
-	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 	if running {
 		s.mu.Unlock()
 		return
@@ -118,7 +118,7 @@ func (s *store) serveUnlessRunning(running bool) {
 }
 
 func (s *store) parkUnlessRunning(running bool) {
-	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 	if running {
 		s.mu.Unlock()
 		return

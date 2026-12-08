@@ -50,8 +50,8 @@ its own and holds the outer lock again; any other re-Lock of the receiver
 is checked on its own and owns what follows. A Lock after a deferred unlock
 of the same receiver in its list is not checked: that defer releases it. A
 lock is reported as held for good when a path reaches a point from which no
-path releases it, defers its unlock or ends the process (select {}, a for
-with no way out), also when another path releases it: that path never
+path releases it, defers its unlock or ends the process (select {}, an
+endless loop), also when another path releases it: that path never
 returns, so a deferred unlock would not run there either; a path that ends
 the process does not hold it for good. Straight-line Lock…Unlock with no
 exit between is not reported (D180). Known false positive (design §7.1): a
@@ -148,7 +148,7 @@ func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, res
 	}
 	switch {
 	case v.Parked:
-		pass.Reportf(l.call.Pos(), "%s.%s is held for good on a path that never returns (a for with no way out, or select {}); call %s.%s() before that path loops or parks (a deferred unlock runs only when the function returns) (Uber: defer to clean up)", x, l.name, x, l.unlock)
+		pass.Reportf(l.call.Pos(), "%s.%s is held for good on a path that never returns (an endless loop or select {}); call %s.%s() before that path loops or parks (a deferred unlock runs only when the function returns) (Uber: defer to clean up)", x, l.name, x, l.unlock)
 	case v.Held && v.Pos != token.NoPos:
 		pass.Reportf(l.call.Pos(), "%s.%s is still held at the %s on line %d; %s (Uber: defer to clean up)", x, l.name, v.Kind, pass.Fset.Position(v.Pos).Line, advice)
 	case v.Held:
