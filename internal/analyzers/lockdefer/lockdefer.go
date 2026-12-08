@@ -49,10 +49,10 @@ list's first unlock or Lock of the receiver is an unlock) is not checked on
 its own and holds the outer lock again; any other re-Lock of the receiver
 is checked on its own and owns what follows. A Lock after a deferred unlock
 of the same receiver in its list is not checked: that defer releases it. A
-lock that no path releases or defers is reported at the end of its
-statements when a path holds it for good: it reaches a point from which no
-path ends the process (select {}, a for with no way out); a path that ends
-the process does not hold it for good. Straight-line Lock…Unlock with no
+lock is reported at the end of its statements when a path holds it for
+good: it reaches a point from which no path releases it, defers its unlock
+or ends the process (select {}, a for with no way out), also when another
+path releases it; a path that ends the process does not hold it for good. Straight-line Lock…Unlock with no
 exit between is not reported (D180). Known false positive (design §7.1): a
 lock handed to another function to release, such as a delegating func (w
 *wrap) Lock() { w.mu.Lock() } or a helper that returns the locked value;

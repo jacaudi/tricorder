@@ -337,10 +337,10 @@ func DirectRollbackBeforeAssignedBegin(db *sql.DB, bad bool) error {
 	return tx.Commit()
 }
 
-// A path that parks forever does not leave tx open at an exit; the other
+// A path that parks forever holds tx open for good, also when the other
 // path commits (issue #85).
 func ParkInBranch(db *sql.DB, c bool) error {
-	tx, err := db.Begin()
+	tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block;`
 	if err != nil {
 		return err
 	}
@@ -348,4 +348,17 @@ func ParkInBranch(db *sql.DB, c bool) error {
 		select {}
 	}
 	return tx.Commit()
+}
+
+func ServeUnlessDone(db *sql.DB, done bool) error {
+	tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block;`
+	if err != nil {
+		return err
+	}
+	if done {
+		return tx.Commit()
+	}
+	for {
+		_, _ = tx.Exec("x")
+	}
 }

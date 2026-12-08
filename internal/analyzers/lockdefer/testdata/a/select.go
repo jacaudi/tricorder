@@ -66,8 +66,8 @@ again:
 	s.mu.Unlock()
 }
 
-// A lock no path releases, held where the path never ends, is reported;
-// one released on another path is not (issue #85).
+// A lock held where its path never ends is reported, also when another path
+// releases it (issue #85).
 
 func (s *store) spinLocked() {
 	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
@@ -77,7 +77,7 @@ func (s *store) spinLocked() {
 }
 
 func (s *store) parkInBranch(c bool) {
-	s.mu.Lock()
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
 	if c {
 		select {}
 	}
@@ -85,7 +85,7 @@ func (s *store) parkInBranch(c bool) {
 }
 
 func (s *store) spinInBranch(c bool) {
-	s.mu.Lock()
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
 	if c {
 		for {
 		}
@@ -104,4 +104,24 @@ func (s *store) lockInDefaultThenPark(ch <-chan int) {
 		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
 		select {}
 	}
+}
+
+func (s *store) serveUnlessRunning(running bool) {
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+	if running {
+		s.mu.Unlock()
+		return
+	}
+	for {
+		s.m = nil
+	}
+}
+
+func (s *store) parkUnlessRunning(running bool) {
+	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+	if running {
+		s.mu.Unlock()
+		return
+	}
+	select {}
 }

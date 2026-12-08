@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"maps"
 	"slices"
 
 	"golang.org/x/tools/go/cfg"
@@ -275,18 +274,17 @@ type point struct {
 //     out of it, a fallthrough, a path back to Taken), where no release is
 //     deferred, or one is but Taken can run again before it does, so the
 //     next take finds the resource held;
-//   - the region's end, when no path reaches an exit, the region's end, a
-//     release or a deferred release, and a path holds the resource for good:
-//     it reaches a block from which no path ends the process. A process exit
-//     releases nothing, but a path that ends the process holds nothing for
-//     good.
+//   - the region's end, when no exit is reported and a path holds the
+//     resource for good: it reaches a block from which no path releases it,
+//     defers its release or ends the process, also when another path
+//     releases it. A path that ends the process holds nothing for good.
 //
 // A path that took a forward goto to a label in the region is reported at
 // that goto. A call that never returns (never) ends its path, also in
 // parentheses.
 func (g *Graph) Held(r Region) Verdict {
 	c := check{g: g, r: r, at: g.nodes[r.Taken], again: g.reaches(g.nodes[r.Taken]), seen: map[point]bool{},
-		entered: map[*cfg.Block]bool{}, stuck: map[*cfg.Block]bool{}, exited: map[*cfg.Block]bool{}}
+		entered: map[*cfg.Block]bool{}, stuck: map[*cfg.Block]bool{}}
 	if s, ok := r.Checked.(*ast.IfStmt); ok {
 		c.cond = s.Cond
 	}
@@ -298,7 +296,7 @@ func (g *Graph) Held(r Region) Verdict {
 		c.work = c.work[:len(c.work)-1]
 		c.visit(p.b, 0, p.f)
 	}
-	c.first.Held = c.first.Held || !c.leftHeld() && c.parked()
+	c.first.Held = c.first.Held || c.parked()
 	c.first.Loop = c.loop()
 	return c.first
 }
@@ -315,7 +313,6 @@ type check struct {
 	// entered and stuck hold the blocks an open fact with no deferred
 	// release enters, and leaves.
 	entered, stuck map[*cfg.Block]bool
-	exited         map[*cfg.Block]bool // the blocks where a path ends the process still holding it
 	work           []point
 }
 
@@ -380,10 +377,6 @@ func (c *check) through(b *cfg.Block, from int, f Fact) (Fact, bool) {
 			c.report(f, e.pos, e.kind)
 		}
 		if c.g.cuts[n] {
-			if f.Open && f.Deferred == nil {
-				delete(c.entered, b) // the process ends with it held: no way out
-				c.exited[b] = true
-			}
 			return f, false
 		}
 	}
@@ -412,11 +405,18 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 }
 
 // parked reports whether a path holds the resource for good: a block it
-// leaves still held from which no path ends the process (the dead end after
-// the last case of a select with no default is no path).
+// leaves still held from which no path releases it, defers its release or
+// ends the process, whatever other paths do (the dead end after the last
+// case of a select with no default is no path).
 func (c *check) parked() bool {
-	ends := maps.Clone(c.exited) // the held blocks from which a path ends the process
-	work := slices.Collect(maps.Keys(c.exited))
+	ends := map[*cfg.Block]bool{} // the blocks from which a path stops holding it
+	var work []*cfg.Block
+	for b := range c.entered {
+		if !c.stuck[b] {
+			ends[b] = true
+			work = append(work, b)
+		}
+	}
 	for len(work) > 0 {
 		b := work[len(work)-1]
 		work = work[:len(work)-1]
@@ -429,19 +429,6 @@ func (c *check) parked() bool {
 	}
 	for b := range c.stuck {
 		if !ends[b] && !c.g.noPath[b] {
-			return true
-		}
-	}
-	return false
-}
-
-// leftHeld reports whether a path stops holding the resource with no
-// deferred release: it is released or deferred (a process exit while it is
-// held is no way out). With no exit reported, a resource no path releases
-// is never released.
-func (c *check) leftHeld() bool {
-	for b := range c.entered {
-		if !c.stuck[b] {
 			return true
 		}
 	}
