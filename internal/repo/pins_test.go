@@ -635,41 +635,45 @@ func TestRenovateScopesCommitSubjects(t *testing.T) {
 // "GitHub Actions", and the go-toolchain group is deps as a whole. The publishing group holds
 // only github-actions updates, so its subject keeps one scope: azure/setup-helm's version:
 // input, which the github-actions manager reads as depName helm, joins it, and the custom.regex
-// helm/helm pin in ci-chart.yml stays deps on a branch of its own, with no group.
+// helm/helm pin in ci-chart.yml stays deps on a branch of its own, with no group. Each row
+// names the update's depName and packageName as Renovate sets them.
 func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 	const (
 		config     = ".github/renovate.json"
 		publishing = "image and chart publishing"
 	)
-	tests := []struct{ manager, dep, wantType, wantGroup string }{
-		{"github-actions", "actions/checkout", "ci", ""},
-		{"github-actions", "docker/login-action", "ci", ""},
-		{"github-actions", "googleapis/release-please-action", "ci", ""},
-		{"custom.regex", "rhysd/actionlint", "ci", ""},
-		{"custom.regex", "hadolint/hadolint", "ci", ""},
-		{"bun", "bun", "ci", ""},
-		{"dockerfile", "docker/dockerfile", "deps", ""}, // the syntax frontend turns the Dockerfile into the image's layers and config
-		{"dockerfile", "gcr.io/distroless/static-debian13", "deps", ""},
-		{"gomod", "github.com/modelcontextprotocol/go-sdk", "deps", ""},
-		{"helmv3", "common", "deps", ""},
-		{"gomod", "go", "deps", "go-toolchain"},
-		{"dockerfile", "golang", "deps", "go-toolchain"},
+	type row struct{ manager, dep, pkg, wantType, wantGroup string }
+	tests := []row{
+		{"github-actions", "actions/checkout", "actions/checkout", "ci", ""},
+		{"github-actions", "docker/login-action", "docker/login-action", "ci", ""},
+		{"github-actions", "googleapis/release-please-action", "googleapis/release-please-action", "ci", ""},
+		{"custom.regex", "rhysd/actionlint", "rhysd/actionlint", "ci", ""},
+		{"custom.regex", "hadolint/hadolint", "hadolint/hadolint", "ci", ""},
+		{"bun", "bun", "bun", "ci", ""},
+		{"dockerfile", "docker/dockerfile", "docker/dockerfile", "deps", ""}, // the syntax frontend turns the Dockerfile into the image's layers and config
+		{"dockerfile", "gcr.io/distroless/static-debian13", "gcr.io/distroless/static-debian13", "deps", ""},
+		{"gomod", "github.com/modelcontextprotocol/go-sdk", "github.com/modelcontextprotocol/go-sdk", "deps", ""},
+		{"helmv3", "common", "common", "deps", ""},
+		{"gomod", "go", "go", "deps", "go-toolchain"},
+		{"dockerfile", "golang", "golang", "deps", "go-toolchain"},
 		// deps by its own output too, whatever its group: consumers copy docs/examples/github-actions.yml,
 		// whose installer pin TestExampleInstallerPinned holds to this one. govulncheck is ci by its
 		// own output, and deps only as a go-toolchain member.
-		{"custom.regex", "golangci/golangci-lint", "deps", "go-toolchain"},
-		{"custom.regex", "golang.org/x/vuln", "deps", "go-toolchain"},
-		{"custom.regex", "go", "deps", "go-toolchain"}, // the go preset's go-version: inputs
-		{"custom.regex", "helm/helm", "deps", ""},
+		{"custom.regex", "golangci/golangci-lint", "golangci/golangci-lint", "deps", "go-toolchain"},
+		{"custom.regex", "golang.org/x/vuln", "golang.org/x/vuln", "deps", "go-toolchain"},
+		{"custom.regex", "go", "go", "deps", "go-toolchain"}, // the go preset's go-version: inputs
+		{"custom.regex", "helm/helm", "helm/helm", "deps", ""},
+		// azure/setup-helm's version: input (Renovate known-actions/github-releases.ts:69-73)
+		{"github-actions", "helm", "helm/helm", "deps", publishing},
 	}
 	actions := []string{
 		"docker/build-push-action", "docker/setup-buildx-action", "docker/metadata-action",
 		"anchore/sbom-action", "sigstore/cosign-installer", "actions/attest", "azure/setup-helm",
-		"helm", // azure/setup-helm's version: input (Renovate known-actions/github-releases.ts:69-73)
 	}
 	for _, action := range actions {
-		tests = append(tests, struct{ manager, dep, wantType, wantGroup string }{"github-actions", action, "deps", publishing})
+		tests = append(tests, row{"github-actions", action, action, "deps", publishing})
 	}
+	actions = append(actions, "helm") // the publishing group may also list the inputs above
 	data := []byte(readFile(t, config))
 	var renovate struct {
 		PackageRules []struct {
@@ -693,7 +697,7 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.manager+"/"+tt.dep, func(t *testing.T) {
-			gotType, gotGroup, err := renovateApply(data, tt.manager, tt.dep)
+			gotType, gotGroup, err := renovateApply(data, tt.manager, tt.dep, tt.pkg)
 			if err != nil {
 				t.Fatalf("%s: %v", config, err)
 			}
@@ -705,26 +709,61 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 }
 
 // renovateApply returns the semanticCommitType and groupName config's package rules give an
-// update of dep found by manager, applying each matching rule in order as Renovate does. A rule
-// matches when each of matchManagers, matchDepNames and matchPackageNames it sets lists the
-// value or "*" (dep stands for the package name too); other names compare as exact strings.
-// A rule with any other match* key (matchUpdateTypes, matchDatasources, matchDepTypes,
-// matchFileNames and the like) is one this helper does not model, so it is skipped, and it is
-// an error if it sets semanticCommitType, semanticCommitScope or groupName: this cannot say
-// which updates it types.
-func renovateApply(config []byte, manager, dep string) (typ, group string, err error) {
+// update found by manager with depName dep and packageName pkg, applying each matching rule in
+// order as Renovate does. A rule matches when each of matchManagers, matchDepNames and
+// matchPackageNames it sets lists the value, ignoring case as Renovate's minimatch does
+// (util/string-match.js, nocase), or "*". Any other entry that starts with / or ! or holds one
+// of *?[]{}() is a regex, negation or glob pattern, which this does not model, so it is an
+// error. It is also an error when the top-level group or vulnerabilityAlerts object sets
+// semanticCommitType or semanticCommitScope (they apply to every group branch and every
+// security update), or a rule's major, minor, patch, pin, digest or rollback object sets
+// semanticCommitType, semanticCommitScope or groupName (Renovate splits it into a rule of its
+// own, config/massage.js). A rule with any other match* key (matchUpdateTypes,
+// matchDatasources, matchDepTypes, matchFileNames and the like) is one this helper does not
+// model, so it is skipped, and it is an error if it sets semanticCommitType,
+// semanticCommitScope or groupName: this cannot say which updates it types.
+//
+// Limits: this guards against likely edits; it does not reimplement Renovate. It models only
+// matchManagers, matchDepNames and matchPackageNames with exact, case-insensitive names, plus
+// the type-setting places it rejects (a rule's update-type objects, the top-level group and
+// vulnerabilityAlerts objects). Everything else Renovate does is not modelled: presets'
+// internals, groupSlug and digest-group naming (a static groupSlug, say) and behaviour specific
+// to an update type. A Renovate dry run (RENOVATE_PLATFORM=local, RENOVATE_DRY_RUN=full) is the
+// authoritative check.
+func renovateApply(config []byte, manager, dep, pkg string) (typ, group string, err error) {
 	var renovate struct {
-		PackageRules []map[string]json.RawMessage `json:"packageRules"`
+		Group               map[string]json.RawMessage   `json:"group"`
+		VulnerabilityAlerts map[string]json.RawMessage   `json:"vulnerabilityAlerts"`
+		PackageRules        []map[string]json.RawMessage `json:"packageRules"`
 	}
 	if err := json.Unmarshal(config, &renovate); err != nil {
 		return "", "", err
 	}
-	matched := map[string]string{"matchManagers": manager, "matchDepNames": dep, "matchPackageNames": dep}
+	typing := []string{"semanticCommitType", "semanticCommitScope", "groupName"}
+	for name, block := range map[string]map[string]json.RawMessage{"group": renovate.Group, "vulnerabilityAlerts": renovate.VulnerabilityAlerts} {
+		for _, set := range typing[:2] {
+			if _, ok := block[set]; ok {
+				return "", "", fmt.Errorf("the top-level %s object sets %s, which types every update it covers", name, set)
+			}
+		}
+	}
+	matched := map[string]string{"matchManagers": manager, "matchDepNames": dep, "matchPackageNames": pkg}
 rules:
 	for _, rule := range renovate.PackageRules {
+		for _, updateType := range []string{"major", "minor", "patch", "pin", "digest", "rollback"} {
+			var nested map[string]json.RawMessage
+			if json.Unmarshal(rule[updateType], &nested) != nil {
+				continue
+			}
+			for _, set := range typing {
+				if _, ok := nested[set]; ok {
+					return "", "", fmt.Errorf("a package rule's %s object sets %s; Renovate makes it a rule of its own", updateType, set)
+				}
+			}
+		}
 		for key := range rule {
 			if _, known := matched[key]; strings.HasPrefix(key, "match") && !known {
-				for _, set := range []string{"semanticCommitType", "semanticCommitScope", "groupName"} {
+				for _, set := range typing {
 					if _, ok := rule[set]; ok {
 						return "", "", fmt.Errorf("a package rule with %s sets %s; renovateApply cannot tell which updates it types", key, set)
 					}
@@ -734,8 +773,19 @@ rules:
 		}
 		for key, value := range matched {
 			raw, ok := rule[key]
+			if !ok {
+				continue
+			}
 			var list []string
-			if ok && (json.Unmarshal(raw, &list) != nil || !slices.Contains(list, value) && !slices.Contains(list, "*")) {
+			if json.Unmarshal(raw, &list) != nil {
+				continue rules
+			}
+			for _, entry := range list {
+				if entry != "*" && (strings.HasPrefix(entry, "/") || strings.HasPrefix(entry, "!") || strings.ContainsAny(entry, "*?[]{}()")) {
+					return "", "", fmt.Errorf("a package rule's %s lists the pattern %q; renovateApply compares exact names", key, entry)
+				}
+			}
+			if !slices.ContainsFunc(list, func(entry string) bool { return entry == "*" || strings.EqualFold(entry, value) }) {
 				continue rules
 			}
 		}
@@ -763,10 +813,22 @@ func TestRenovateApply(t *testing.T) {
 		{"update_condition_sets_group", `{"packageRules":[{"matchUpdateTypes":["*"],"groupName":"g"}]}`, "", "", true},
 		{"update_condition_sets_type", `{"packageRules":[{"matchDepTypes":["action"],"semanticCommitType":"ci"}]}`, "", "", true},
 		{"update_condition_sets_scope", `{"packageRules":[{"matchDatasources":["docker"],"semanticCommitScope":"s"}]}`, "", "", true},
+		{"package_name_matched", `{"packageRules":[{"matchPackageNames":["p"],"semanticCommitType":"ci"}]}`, "ci", "", false},
+		{"dep_name_is_not_package_name", `{"packageRules":[{"matchPackageNames":["d"],"semanticCommitType":"ci"}]}`, "", "", false},
+		{"regex_entry", `{"packageRules":[{"matchDepNames":["/^e/"],"semanticCommitType":"ci"}]}`, "", "", true},
+		{"negated_entry", `{"packageRules":[{"matchManagers":["!n"],"semanticCommitType":"ci"}]}`, "", "", true},
+		{"glob_entry", `{"packageRules":[{"matchPackageNames":["e/**"],"semanticCommitType":"ci"}]}`, "", "", true},
+		{"group_block_sets_type", `{"group":{"semanticCommitType":"ci"},"packageRules":[]}`, "", "", true},
+		{"group_block_sets_scope", `{"group":{"semanticCommitScope":"s"},"packageRules":[]}`, "", "", true},
+		{"name_case_ignored", `{"packageRules":[{"matchDepNames":["D"],"semanticCommitType":"ci"}]}`, "ci", "", false},
+		{"brace_entry", `{"packageRules":[{"matchDepNames":["{d,e}"],"semanticCommitType":"ci"}]}`, "", "", true},
+		{"question_mark_entry", `{"packageRules":[{"matchDepNames":["?"],"semanticCommitType":"ci"}]}`, "", "", true},
+		{"update_type_object_sets_type", `{"packageRules":[{"matchDepNames":["d"],"digest":{"semanticCommitType":"ci"}}]}`, "", "", true},
+		{"vulnerability_alerts_sets_type", `{"vulnerabilityAlerts":{"semanticCommitType":"ci"},"packageRules":[]}`, "", "", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotType, gotGroup, err := renovateApply([]byte(tt.config), "m", "d")
+			gotType, gotGroup, err := renovateApply([]byte(tt.config), "m", "d", "p")
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("renovateApply error = %v, want error %t", err, tt.wantErr)
 			}
