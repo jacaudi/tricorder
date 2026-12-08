@@ -8,7 +8,15 @@ whole-module checks, and configure it.
 
 [`examples/custom-gcl.yml`](examples/custom-gcl.yml) pins the tricorder release in its plugin `version:` line. To upgrade,
 change that line in your `.custom-gcl.yml` and the `@vX` of your `tricorder module` line
-together, then rebuild with `golangci-lint custom`.
+together.
+
+Each release also names the golangci-lint it is built and tested with, in the top-level `version:`
+of its `examples/custom-gcl.yml`. Set your top-level `version:` to that one and install that
+golangci-lint: the plugin's modules override the host's in the build, so an older host is
+silently built against newer modules than it was released with. Copy `config/golangci.yml` again
+from the same release, since its settings assume that golangci-lint. Then set goimports
+`local-prefixes` to your module path again, with any other edits you made, and rebuild with
+`golangci-lint custom`.
 
 `golangci-lint custom` clones golangci-lint, at the top-level `version:` of `.custom-gcl.yml`,
 over the network on every build.

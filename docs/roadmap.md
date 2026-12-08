@@ -258,8 +258,12 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   release-please (see Maintenance, "Releasing"). The live consumer test of `docs/examples/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
   still to run.
 - **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned plugin
-  (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade
-  once the pin moves to v2.15.0. A `path:` plugin still hits the subdirectory defect D171 works
+  (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade.
+  In effect whenever the `golangci-lint` that runs `golangci-lint custom` is v2.15.0 or later,
+  whatever the top-level `version:` says (`pkg/commands/internal/builder.go:258` runs in that CLI and
+  feeds `main.version`, the binary salt in `pkg/commands/run.go:652-655`). The setup action and the
+  example workflow install 2.15.0; a consumer with an older v2 CLI on `PATH` still gets the old salt.
+  A `path:` plugin still hits the subdirectory defect D171 works
   around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
 - **`templates/taskfiles/go.yml`:** adopt tricorder's D25 deviation (`lint` through `gcl:build`
   and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder module`
@@ -320,7 +324,8 @@ and 7d); 7e is independent.
     (an interface in an exported signature is not a single-use export; go-standards §1 wins).
     Churn 0/10/0, self 0.
   - errcheck `exclude-functions: [errors.AsType]` and drop the `//nolint:errcheck` in
-    `cmd/tricorder-module` (B4); delete the line on the golangci-lint v2.15.0 bump.
+    `cmd/tricorder-module` (B4); the line was deleted on the golangci-lint v2.15.0 bump (#128):
+    errcheck v1.30.0 skips `errors.AsType` itself (`errcheck/errcheck.go:434,491-515`).
   - Duplicate pairs: `-ST1006` (revive receiver-naming covers it; C2a); `-ST1003` with its five extra
     initialisms moved into revive var-naming (C2c, its own commit, golden −14); gocritic
     `importShadow` and revive `import-shadowing` kept as complementary and documented (C2b).
@@ -500,7 +505,9 @@ ruled by jacaudi; one line each, with the reason.
   `Release-As` commit. The workflow uses a GitHub App token when the `APP_ID` and `APP_PRIVATE_KEY`
   secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.
 - **Bumping golangci-lint:** update the top-level `version:` of `docs/examples/custom-gcl.yml` by hand
-  (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, the golangci-lint
+  (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, README.md's Quick
+  Start line (`golangci-lint custom` clones golangci-lint vX; `TestReadmePinsAnnotated` fails on a
+  stale one), the golangci-lint
   `VERSION:` in `docs/examples/github-actions.yml` (`TestExampleInstallerPinned` holds it to the setup
   action's Renovate-moved pin), the `go.mod`
   `x/tools` pin, the `golangciVersion` constant in `internal/repo/pins_test.go` and the copy of
@@ -514,7 +521,9 @@ ruled by jacaudi; one line each, with the reason.
   describes. Renovate leaves the capped modules alone (the `enabled: false` rule for the golangci-lint pins
   in `.github/renovate.json`), so raise the direct requires it lists toward the new release's versions by
   hand, add any module `TestRenovateSkipsCappedModules` names to that rule, and drop the entries
-  golangci-lint no longer requires. Then re-run the modernize-overlap check (Phase 4, D150) and `task e2e`.
+  golangci-lint no longer requires. Raise the floor in `config/golangci.yml`'s header when a config
+  change needs the new release (as B4's did at v2.15.0). Then re-run the modernize-overlap check
+  (Phase 4, D150) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Write the analyzer's
   `Doc` as a one-sentence title, a blank line and the detail (clauses, exemptions, known false
   positives, citations); add the rule's `RULES.md` row with its Source(s), Status and Phase
