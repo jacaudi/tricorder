@@ -266,7 +266,7 @@ func serveStdio(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, i
 	case <-ctx.Done():
 		stop()
 		closeErr := ss.Close()
-		<-ended
+		<-ended //nolint:errcheck // a signal stop discards the session's result: nil, or -32004 for a reply refused after the Close above; mcp.Server.Run discards it too
 		if closeErr != nil {
 			return fmt.Errorf("close stdio session: %w", closeErr)
 		}
