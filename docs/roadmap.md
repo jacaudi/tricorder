@@ -321,7 +321,8 @@ and 7d); 7e is independent.
     (an interface in an exported signature is not a single-use export; go-standards §1 wins).
     Churn 0/10/0, self 0.
   - errcheck `exclude-functions: [errors.AsType]` and drop the `//nolint:errcheck` in
-    `cmd/tricorder-module` (B4); delete the line on the golangci-lint v2.15.0 bump.
+    `cmd/tricorder-module` (B4); the line was deleted on the golangci-lint v2.15.0 bump (#128):
+    errcheck v1.30.0 skips `errors.AsType` itself (`errcheck/errcheck.go:434,491-515`).
   - Duplicate pairs: `-ST1006` (revive receiver-naming covers it; C2a); `-ST1003` with its five extra
     initialisms moved into revive var-naming (C2c, its own commit, golden −14); gocritic
     `importShadow` and revive `import-shadowing` kept as complementary and documented (C2b).

@@ -3,6 +3,7 @@
 # every deviation from the floor carries a "deviation:" head comment (task floor:check).
 # Needs the custom binary built from .custom-gcl.yml; stock golangci-lint cannot load the
 # tricorder plugin. Consumers: set goimports local-prefixes to your module path.
+# Needs .custom-gcl.yml's top-level version: at v2.15.0 or later (errcheck v1.30.0).
 version: "2"
 
 run:
@@ -146,10 +147,6 @@ linters:
     errcheck:
       # Never discard an error with _ (Effective Go #blank_assign; D38).
       check-blank: true
-      # AsType's first result is the match, not a dropped error. errcheck v1.30.0 (golangci-lint
-      # v2.15.0) excludes it by default: delete this on the v2.15.0 bump (follow-up B4).
-      exclude-functions:
-        - errors.AsType
 
     # go-standards §4.4: %w wrapping, errors.Is/As instead of == and type assertions.
     errorlint:
