@@ -259,8 +259,11 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   still to run.
 - **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned plugin
   (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade.
-  In effect since the pin moved to v2.15.0 (#128; `pkg/commands/internal/builder.go:258` feeds
-  `main.version`, the binary salt in `pkg/commands/run.go:652-655`). A `path:` plugin still hits the subdirectory defect D171 works
+  In effect whenever the `golangci-lint` that runs `golangci-lint custom` is v2.15.0 or later,
+  whatever the top-level `version:` says (`pkg/commands/internal/builder.go:258` runs in that CLI and
+  feeds `main.version`, the binary salt in `pkg/commands/run.go:652-655`). The setup action and the
+  example workflow install 2.15.0; a consumer with an older v2 CLI on `PATH` still gets the old salt.
+  A `path:` plugin still hits the subdirectory defect D171 works
   around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
 - **`templates/taskfiles/go.yml`:** adopt tricorder's D25 deviation (`lint` through `gcl:build`
   and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder module`
