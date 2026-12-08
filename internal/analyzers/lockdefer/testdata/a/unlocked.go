@@ -146,3 +146,45 @@ func (s *store) unlockTwoPaths(c bool) {
 	}
 	s.mu.Unlock()
 }
+
+// A deferred Lock registered after the unlock runs before the pending
+// deferred unlock (deferred calls run last in, first out): it takes the
+// lock back (crypto/tls Config.ticketKeys).
+
+func (c *cache) unlockDeferRLock(ok bool) int {
+	c.rw.RLock()
+	defer c.rw.RUnlock()
+	if ok {
+		return len(c.m)
+	}
+	c.rw.RUnlock()
+	defer c.rw.RLock()
+	c.rw.Lock()
+	defer c.rw.Unlock()
+	c.m = nil
+	return 0
+}
+
+// So does a deferred literal that only locks again; its Lock is checked on
+// its own.
+
+func (s *store) unlockDeferLockLiteral() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mu.Unlock()
+	defer func() { s.mu.Lock() }() // want `^s.mu.Lock has no matching Unlock in this block; call defer s.mu.Unlock\(\) right after it \(a deferred unlock runs when the function returns, not where the unlock is now, and also on panic\) \(Uber: defer to clean up\)$`
+}
+
+// A deferred literal that unlocks before it locks again runs first and
+// unlocks the unlocked lock: it takes nothing back.
+
+func (s *store) unlockDeferRelockingLiteral(ch <-chan int) {
+	s.mu.Lock() // want `^s.mu.Lock is unlocked on line 184 while the Unlock deferred on line 183 is still pending; at return the deferred Unlock runs on an unlocked mutex`
+	defer s.mu.Unlock()
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Unlock()
+		<-ch
+		s.mu.Lock()
+	}()
+}

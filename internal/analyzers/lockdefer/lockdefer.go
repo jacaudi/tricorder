@@ -44,9 +44,11 @@ re-Lock only when the lock was released before it) is reported: at return
 the second runs on a lock that is not held (for a sync.Mutex, a run-time
 error); a deferred function literal that locks the receiver again is no
 second one. An unlock while its deferred unlock is pending, with no Lock
-again before an exit that runs deferred calls or a path that can run the
-Lock again, is reported too: at return the deferred unlock runs on a lock
-that is not held. A re-Lock that restores a
+again (or deferred Lock, which runs first, also in a function literal
+that does not unlock) before an exit that runs
+deferred calls or a path that can run the Lock again, is reported too: at
+return the deferred unlock runs on a lock that is not held. A re-Lock that
+restores a
 lock taken outside its list (unlock before blocking, then Lock again: the
 list's first unlock or Lock of the receiver is an unlock) is not checked on
 its own and holds the outer lock again; any other re-Lock of the receiver
@@ -227,6 +229,8 @@ func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]
 		s, _ := n.(ast.Stmt)
 		switch {
 		case s == nil:
+		case l.defersRelock(info, s, f):
+			f.Released = nil
 		case l.unlocks(info, s):
 			if f.Deferred != nil {
 				f.Released = s
@@ -246,6 +250,15 @@ func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]
 		}
 		return f, true
 	}
+}
+
+// defersRelock reports whether stmt defers l's Lock, or a function literal
+// that locks l and does not unlock it, while f has a Released unlock: it
+// runs before the pending deferred unlock (last in, first out) and takes l
+// back.
+func (l lock) defersRelock(info *types.Info, stmt ast.Stmt, f stmtident.Fact) bool {
+	d, ok := stmt.(*ast.DeferStmt)
+	return ok && f.Released != nil && (l.relocks(info, &ast.ExprStmt{X: d.Call}) || l.relockingDefer(info, stmt) && !l.defers(info, stmt))
 }
 
 // unlocks reports whether stmt is the expression statement x.Unlock(), or
