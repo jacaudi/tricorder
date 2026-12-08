@@ -56,12 +56,48 @@
       "semanticCommitScope": "{{{datasource}}}"
     },
     {
-      "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass.",
+      "description": "jacaudi's ruling (#122): an update only CI uses reads ci(<manager or datasource>):, hidden from the release notes; one the image or chart uses stays deps, decided by output (go-standards §9.6: artifact contents, signatures, SBOM, provenance, where and under which tags it is published). Actions, the setup action's tool pins (actionlint, zizmor, golangci-lint, govulncheck, hadolint) and scripts/commits's bun packages (the commit check, run only in CI) are CI's; the rules below take back what builds or publishes what ships.",
+      "matchManagers": [
+        "github-actions",
+        "custom.regex",
+        "bun"
+      ],
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": "These actions build, sign, attest or publish the image and chart, so they stay deps (#122, go-standards §9.6); helm, buildx and sigstore/cosign are the version inputs of azure/setup-helm (version:), docker/setup-buildx-action (version:) and sigstore/cosign-installer (cosign-release:), which Renovate's github-actions manager reads itself (lib/modules/manager/github-actions/known-actions/github-releases.ts:69-73, 120-124, 313-317); the last two are unset today, and setting one must not hide a change to what ships. A group branch takes the highest of chore, ci, build, fix and feat among its updates' types, and deps is not one of them (Renovate lib/workers/repository/updates/generate.ts:230,442-462, the same lines in 44.264.1, 45.17.0 and 45.17.1): in the base preset's GitHub Actions group with the ci actions they would read ci, so they get a group of their own, which holds only github-actions updates so its subject keeps one scope.",
+      "matchDepNames": [
+        "docker/build-push-action",
+        "docker/setup-buildx-action",
+        "docker/metadata-action",
+        "anchore/sbom-action",
+        "sigstore/cosign-installer",
+        "actions/attest",
+        "azure/setup-helm",
+        "helm",
+        "buildx",
+        "sigstore/cosign"
+      ],
+      "semanticCommitType": "deps",
+      "groupName": "image and chart publishing"
+    },
+    {
+      "description": "The custom.regex helm/helm pin in ci-chart.yml packages the chart, so it stays deps (#122, go-standards §9.6). It needs no group: the base preset's GitHub Actions group matches only the github-actions manager, so it has a branch of its own. azure/setup-helm's version: input, read by the github-actions manager as depName helm, joins the publishing group above.",
+      "matchDepNames": [
+        "helm/helm"
+      ],
+      "semanticCommitType": "deps"
+    },
+    {
+      "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass. The whole group is deps (#122): the toolchain builds what ships, and golangci-lint is deps by its own output too (consumers copy docs/examples/github-actions.yml, whose installer pin TestExampleInstallerPinned holds to the setup action's, which Renovate moves). govulncheck is ci by its own output, but Renovate types a group by the highest of chore, ci, build, fix and feat among its updates, and deps is not one of them (see the publishing rule), so every member is set to deps: deps is shown and ci hidden, so the group reads as the change it ships. go and golang are the go preset's members, listed again for go-version: inputs: setup-go's own, which the github-actions manager reads as depName go, and the go preset's custom.regex ones; the go.mod toolchain and the golang builder image never match the ci rule.",
       "matchDepNames": [
         "golangci/golangci-lint",
-        "golang.org/x/vuln"
+        "golang.org/x/vuln",
+        "go",
+        "golang"
       ],
-      "groupName": "go-toolchain"
+      "groupName": "go-toolchain",
+      "semanticCommitType": "deps"
     },
     {
       "description": "golangci-lint pins these exactly, or TestGoModPins caps them at golangci-lint's version (internal/repo/pins_test.go): a bump past it overrides golangci-lint's modules in consumers' custom-gcl. They move by hand with a golangci-lint bump. TestRenovateSkipsCappedModules fails when a direct require golangci-lint's go.mod also requires is missing here (#72).",
