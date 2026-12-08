@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.29
+# syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # check=error=true
 
 # The tricorder image: runs the MCP skills server (stdio by default, HTTP with
@@ -6,14 +6,16 @@
 #
 # go.mod's toolchain line is go1.27.4 and the build runs with GOTOOLCHAIN=local,
 # so the builder's own Go builds it rather than downloading a toolchain.
-# golang:1.27 tracks the latest 1.27 patch.
+# Each image is pinned to its manifest-list digest, keeping the tag (go-standards
+# §9.5); Renovate moves golang:1.27's digest to each new 1.27 patch without a
+# release-age wait, since, like distroless's, it carries no release timestamp.
 ARG VERSION=
 ARG COMMIT=
 ARG DATE=
 
 # The builder always runs on the build host's platform and cross-compiles
 # (CGO_ENABLED=0), so a multi-arch build never emulates the Go toolchain.
-FROM --platform=$BUILDPLATFORM golang:1.27 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
 ARG VERSION
 ARG COMMIT
 ARG DATE
@@ -30,7 +32,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       -ldflags "-s -w ${VERSION:+-X main.version=${VERSION}} ${COMMIT:+-X main.commit=${COMMIT}} ${DATE:+-X main.date=${DATE}}" \
       -o /tricorder ./cmd/tricorder
 
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=builder /tricorder /tricorder
 COPY LICENSE /
 

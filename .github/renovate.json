@@ -144,6 +144,14 @@
       "allowedVersions": "<1.28"
     },
     {
+      "description": "The Dockerfile's images (the syntax frontend and both FROM bases) are pinned to their manifest-list digest, keeping the tag, and Renovate keeps the digest current (go-standards §9.5, OpenSSF Scorecard Pinned-Dependencies). Scoped to the dockerfile manager, not the docker:pinDigests preset: a dry run showed the preset would also pin the helm-values manager's image in chart/values.yaml, whose empty tag the chart fills with v<appVersion>. timestamp-optional because the golang and distroless digests carry no release timestamp (gcr.io gives none, nonroot is not a version, and Docker Hub refuses anonymous tag paging past 1,000 tags); under the default timestamp-required their digest updates are held forever and get no branch (key-concepts/minimum-release-age.md, digest updates). With it they get a branch, and the digest rule below merges them once CI's build and smoke pass.",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "pinDigests": true,
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "description": "Digest updates automerge, each group's on its own digest-<group> branch so a digest never shares an auto-merge PR with a minor or major. minimumReleaseAge does not protect them: a force-pushed tag ages from its original release date (key-concepts/minimum-release-age.md).",
       "matchUpdateTypes": [
         "digest"
