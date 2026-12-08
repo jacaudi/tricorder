@@ -65,7 +65,8 @@ a lock handed to another function to release, such as a delegating func (w
 *wrap) Lock() { w.mu.Lock() }, a helper that returns the locked value, or a
 goroutine that unlocks it while this path parks (go func() { mu.Unlock()
 }(); select {}); a lock another function takes back after an unlock under
-its deferred unlock (defer s.relock(), or s.relock() before the return);
+its deferred unlock (defer s.relock(), or s.relock() before the return),
+or a TryLock loop that takes it back (for !mu.TryLock() { wait() });
 suppress with //nolint:tricorder // lockdefer: <why>
 
 (Uber: defer to clean up)`,
