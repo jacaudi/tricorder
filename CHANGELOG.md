@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.5](https://github.com/jacaudi/tricorder/compare/v0.8.4...v0.8.5) (2026-12-08)
+
+
+### Bug Fixes
+
+* **stmtident:** answer lockdefer and txrollback path questions on go/cfg ([#125](https://github.com/jacaudi/tricorder/issues/125)) ([0a04cae](https://github.com/jacaudi/tricorder/commit/0a04cae1c16691fd055417546223dd0503dc867e)), closes [#85](https://github.com/jacaudi/tricorder/issues/85)
+
 ## [0.8.4](https://github.com/jacaudi/tricorder/compare/v0.8.3...v0.8.4) (2026-12-07)
 
 
