@@ -56,8 +56,9 @@ returns, so a deferred unlock would not run there either; a path that ends
 the process does not hold it for good. Straight-line Lock…Unlock with no
 exit between is not reported (D180). Known false positive (design §7.1): a
 lock handed to another function to release, such as a delegating func (w
-*wrap) Lock() { w.mu.Lock() } or a helper that returns the locked value;
-suppress with //nolint:tricorder // lockdefer: <why>
+*wrap) Lock() { w.mu.Lock() }, a helper that returns the locked value, or a
+goroutine that unlocks it while this path parks (go func() { mu.Unlock()
+}(); select {}); suppress with //nolint:tricorder // lockdefer: <why>
 
 (Uber: defer to clean up)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-lockdefer",

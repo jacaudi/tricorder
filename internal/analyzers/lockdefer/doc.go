@@ -21,7 +21,8 @@
 // reported (D180).
 //
 // Known false positive (design §7.1): a lock handed to another function to
-// release, such as a delegating func (w *wrap) Lock() { w.mu.Lock() } or a
-// helper that returns the locked value. Suppress it with
+// release, such as a delegating func (w *wrap) Lock() { w.mu.Lock() }, a
+// helper that returns the locked value, or a goroutine that unlocks it while
+// this path parks (go func() { mu.Unlock() }(); select {}). Suppress it with
 // //nolint:tricorder // lockdefer: <why>.
 package lockdefer
