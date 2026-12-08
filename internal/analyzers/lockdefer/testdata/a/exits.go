@@ -198,3 +198,60 @@ func (s *store) relock(k string, strict bool) int {
 	s.mu.Unlock()
 	return 1
 }
+
+// A worker loop that unlocks, works and locks again releases the lock on
+// every iteration, also when the unlock and the Lock share a block: no path
+// holds it for good (issue #85).
+
+func (s *store) workerLoop(work func()) {
+	s.mu.Lock()
+	for {
+		s.mu.Unlock()
+		work()
+		s.mu.Lock()
+	}
+}
+
+func (s *store) workerOrReturn(stop bool, work func()) {
+	s.mu.Lock()
+	if stop {
+		s.mu.Unlock()
+		return
+	}
+	for {
+		s.mu.Unlock()
+		work()
+		s.mu.Lock()
+	}
+}
+
+func (s *store) condWorker(cond *sync.Cond, q []int, handle func(int)) {
+	s.mu.Lock()
+	for {
+		for len(q) == 0 {
+			cond.Wait()
+		}
+		x := q[0]
+		q = q[1:]
+		s.mu.Unlock()
+		handle(x)
+		s.mu.Lock()
+	}
+}
+
+// A loop that releases and takes the lock again, then parks in the same
+// block, holds it for good there (issue #85).
+
+func (s *store) workThenPark(stop bool, work func()) {
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns`
+	if stop {
+		s.mu.Unlock()
+		return
+	}
+	for {
+		s.mu.Unlock()
+		work()
+		s.mu.Lock()
+		select {}
+	}
+}

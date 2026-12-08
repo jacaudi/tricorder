@@ -2,6 +2,7 @@ package a
 
 import (
 	"database/sql"
+	"log"
 	"os"
 )
 
@@ -17,4 +18,29 @@ func ExitLastInLoop(db *sql.DB, n int) {
 		_, _ = tx.Exec("x")
 		os.Exit(1)
 	}
+}
+
+// A process exit on one path ends nothing: tx is never ended on the path
+// that runs forever.
+func ExitOrSpin(db *sql.DB, c bool) {
+	tx, err := db.Begin() // want `^tx from Begin stays open on a path that never returns \(an endless loop or select \{\}\); commit or roll it back before that path loops or parks`
+	if err != nil {
+		return
+	}
+	if c {
+		os.Exit(1)
+	}
+	for {
+		_, _ = tx.Exec("x")
+	}
+}
+
+// Every path after Begin ends the process: none holds tx for good.
+func BeginThenExit(db *sql.DB) {
+	tx, err := db.Begin()
+	if err != nil {
+		log.Fatal(err)
+	}
+	_, _ = tx.Exec("x")
+	os.Exit(0)
 }

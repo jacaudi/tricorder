@@ -140,3 +140,16 @@ func (s *store) deferEveryBranch(c bool) int {
 	}
 	return len(s.m)
 }
+
+// A deferred unlock in a branch that then returns covers that return
+// (issue #85).
+
+func (s *store) deferInBranchThenReturn(c bool) int {
+	s.mu.Lock()
+	if c {
+		defer s.mu.Unlock()
+		return 1
+	}
+	s.mu.Unlock()
+	return 0
+}

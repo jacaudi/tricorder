@@ -3,6 +3,7 @@ package lockdefer
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"slices"
 
@@ -21,51 +22,43 @@ var Analyzer = &analysis.Analyzer{
 
 Lock / RLock of a sync.Mutex, sync.RWMutex or sync.Locker on an effect-free
 receiver (a lock reached through a call is skipped), labeled or not, still
-held at a return, goto, panic, runtime.Goexit, test-stopping call (t.Fatal,
-t.FailNow, require.NoError: they call Goexit, which runs only deferred calls)
-or a break / continue that leaves the checked statements (os.Exit and
-log.Fatal are not exits: no deferred call runs), or past the end of its
-statement list with no later unlock,
-deferred unlock (defer x.Unlock() or a deferred closure that calls it),
-if/else chain ending in else, switch with default or select, labeled or
-not, that does either in every branch. In a loop (a for or range, or a goto
-loop: a goto after the Lock back to a label at or before it) a deferred
-unlock runs at function return, not at the end of the iteration, so the
-next Lock blocks:
-it is a release only as a statement of the Lock's list after which every
-path leaves every loop around the Lock in its function: a return, a call
-that never returns (panic, runtime.Goexit, a test stop that always stops
-such as t.Fatal or require.FailNow, or a process exit, os.Exit,
-syscall.Exit or log.Fatal*, after which no iteration runs), a break of the
-outermost loop or of a statement around it (for a goto loop, of a statement
-ending at or after its last goto back), a goto to a label after it, or
-an if/else chain ending in else, switch with default or select that leaves
-in every branch (a clause ending in fallthrough leaves when the next one
-does) and that no break leaves; past a goto loop's last goto back the
-Lock's list also leaves at its end when no jump after the unlock lands back
-in the loop (a goto past the loop that later jumps back in is not seen). A continue, a break of an inner loop or of
-that switch or select, a require assertion such as require.NoError (it
-returns when it holds), a goto back into the loop, a fallthrough or the end
-of the iteration after it, or one in every branch, holds the lock. The advice
-there is a function or closure that defers the unlock. In a statement list holding the exit, the nearest earlier unlock or
-re-Lock decides: an unlock releases the lock, and a re-Lock checked on its
-own owns the exit. A re-Lock that restores a lock
-taken outside its list (unlock before blocking, then Lock again: the list's
-first unlock or Lock of the receiver is an unlock) is not checked on its own;
-the outer lock owns the exits after it. A Lock after a deferred unlock of the
-same receiver in its list is not checked: that defer releases it. A labeled
-unlock counts, and a goto to a later label of the checked statements, also
-from inside a bare block, is not an exit when the statements from the label
-release the lock; nor is a goto back to a label after the Lock, also from
-inside a bare block (the check already scans the statements from that
-label). An unlock or
-deferred unlock in a bare block { … } counts (a defer runs at function
-return); one in an if, for or switch body counts only as a branch of such
-an if/else chain, switch or select, never in a for body. Straight-line Lock…Unlock with no exit
-between is not reported (D180). Known false positive (design §7.1): a lock handed to
-another function to release, such as a delegating func (w *wrap) Lock() {
-w.mu.Lock() } or a helper that returns the locked value; suppress with
-//nolint:tricorder // lockdefer: <why>
+held on a path of its function's control-flow graph (golang.org/x/tools/go/cfg)
+at a return, panic, runtime.Goexit or test-stopping call (t.Fatal,
+t.FailNow, require.NoError: they call Goexit, which runs only deferred
+calls), at a break, continue or goto that leaves the statements after the
+Lock in its list, or at their end; a path that took a forward goto to a
+label among them is reported at that goto. A call that never returns
+(panic, runtime.Goexit, a test stop that always stops such as t.Fatal or
+require.FailNow, or a process exit, os.Exit, syscall.Exit or log.Fatal*,
+which runs no deferred call), also in parentheses, ends its path. An
+unlock, labeled or not, releases the lock. A deferred unlock (defer
+x.Unlock() or a deferred closure that calls it) covers every function exit
+after it, but not a path that leaves the statements and can run the Lock
+again (a for or range loop, a goto loop): it runs at function return, not
+at the end of the iteration, so the next Lock blocks. The advice there,
+when the Lock can run again from right after it, is a function or closure
+that defers the unlock. A deferred unlock registered while one is pending
+(a for, range or goto loop that runs the defer again, or a second defer
+after an unlock and a re-Lock: a pending deferred unlock counts across a
+re-Lock only when the lock was released before it) is reported: at return
+the second runs on a lock that is not held (for a sync.Mutex, a run-time
+error); a deferred function literal that locks the receiver again is no
+second one. A re-Lock that restores a
+lock taken outside its list (unlock before blocking, then Lock again: the
+list's first unlock or Lock of the receiver is an unlock) is not checked on
+its own and holds the outer lock again; any other re-Lock of the receiver
+is checked on its own and owns what follows. A Lock after a deferred unlock
+of the same receiver in its list is not checked: that defer releases it. A
+lock is reported as held for good when a path reaches a point from which no
+path releases it, defers its unlock or ends the process (select {}, an
+endless loop), also when another path releases it: that path never
+returns, so a deferred unlock would not run there either; a path that ends
+the process does not hold it for good. Straight-line Lock…Unlock with no
+exit between is not reported (D180). Known false positive (design §7.1): a
+lock handed to another function to release, such as a delegating func (w
+*wrap) Lock() { w.mu.Lock() }, a helper that returns the locked value, or a
+goroutine that unlocks it while this path parks (go func() { mu.Unlock()
+}(); select {}); suppress with //nolint:tricorder // lockdefer: <why>
 
 (Uber: defer to clean up)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-lockdefer",
@@ -73,24 +66,40 @@ w.mu.Lock() } or a helper that returns the locked value; suppress with
 }
 
 func run(pass *analysis.Pass) (any, error) {
+	info := pass.TypesInfo
+	graphs := stmtident.NewGraphs(info)
 	for _, f := range scope.Files(pass, true) {
+		// restoring holds every lock statement of f, labels removed, and
+		// whether it restores a lock taken outside its list.
+		restoring := map[ast.Node]bool{}
+		var checked []func()
 		stmtident.Lists(f, func(list []ast.Stmt) {
 			for i, stmt := range list {
-				if l, ok := lockStmt(pass.TypesInfo, stmt); ok && !l.restores(pass.TypesInfo, list[:i]) && !l.deferredBefore(pass.TypesInfo, list[:i]) {
-					check(pass, f, l, list[i+1:])
+				l, ok := lockStmt(info, stmt)
+				if !ok {
+					continue
+				}
+				restoring[stmtident.Unlabel(stmt)] = l.restores(info, list[:i])
+				if !restoring[stmtident.Unlabel(stmt)] && !l.deferredBefore(info, list[:i]) {
+					checked = append(checked, func() { check(pass, graphs.Of(f, stmt), l, list[i+1:], restoring) })
 				}
 			}
 		})
+		for _, c := range checked {
+			c()
+		}
 	}
 	return nil, nil
 }
 
 // lock is a lock statement x.Lock() or x.RLock().
 type lock struct {
+	stmt   *ast.ExprStmt // the statement, labels removed
 	call   *ast.CallExpr
 	x      ast.Expr // the receiver, effect-free
 	name   string   // Lock or RLock
 	unlock string   // Unlock or RUnlock
+	mutex  bool     // a sync.Mutex's Lock
 }
 
 // lockStmt returns the lock stmt takes when stmt is an expression statement
@@ -116,38 +125,107 @@ func lockStmt(info *types.Info, stmt ast.Stmt) (lock, bool) {
 	}
 	switch fn.FullName() {
 	case "(*sync.Mutex).Lock", "(*sync.RWMutex).Lock", "(sync.Locker).Lock":
-		return lock{call, sel.X, fn.Name(), "Unlock"}, true
+		return lock{es, call, sel.X, fn.Name(), "Unlock", fn.FullName() == "(*sync.Mutex).Lock"}, true
 	case "(*sync.RWMutex).RLock":
-		return lock{call, sel.X, fn.Name(), "RUnlock"}, true
+		return lock{es, call, sel.X, fn.Name(), "RUnlock", false}, true
 	}
 	return lock{}, false
 }
 
-// check reports l unless rest, the statements after it in its list, releases
-// it with no exit before (stmtident.Held): an unlock, a deferred unlock, or an
-// if/else chain, switch or select whose every branch does either.
-func check(pass *analysis.Pass, file *ast.File, l lock, rest []ast.Stmt) {
-	info := pass.TypesInfo
+// check reports l when the statements after it, rest, leave it held at an
+// exit or at their end on a path of g, its function's graph
+// (stmtident.Graph.Held), or else defer its unlock twice.
+func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, restoring map[ast.Node]bool) {
+	var twice [2]ast.Node // a deferred unlock registered while that one was pending
+	v := g.Held(stmtident.Region{Taken: l.stmt, Rest: rest, Start: []stmtident.Fact{{Open: true}}, Transfer: l.transfer(pass.TypesInfo, restoring, &twice)})
 	x := exprident.Print(l.x)
+	if twice[1] != nil && !v.Held {
+		l.reportTwice(pass, rest, twice)
+	}
 	advice := fmt.Sprintf("call defer %s.%s() right after it (a deferred unlock runs when the function returns, not where the unlock is now, and also on panic)", x, l.unlock)
-	loop := stmtident.GotoLoop(info, file, l.call)
-	if loop != nil {
+	if v.Loop {
 		advice = fmt.Sprintf("move the locked section into a function or closure that calls defer %s.%s() (a defer directly in the loop would hold the lock until the function returns)", x, l.unlock)
 	}
-	// In a loop a deferred unlock runs at function return, not at the end of
-	// the iteration, so the next Lock blocks: it is a release only where every
-	// path after it leaves loop, the outermost loop around the Lock.
-	leaving := stmtident.LeavingDefer(info, file, loop, rest, func(s ast.Stmt) bool { return l.defers(info, s) })
-	release := func(s ast.Stmt) bool {
-		return l.unlocks(info, s) || l.defers(info, s) && (loop == nil || s == leaving)
-	}
-	owned := func(n ast.Node, stack []ast.Node) bool { return !l.unlockedBefore(info, n, stack) }
-	exit, kind, held := stmtident.Held(info, rest, release, owned)
 	switch {
-	case exit != nil:
-		pass.Reportf(l.call.Pos(), "%s.%s is still held at the %s on line %d; %s (Uber: defer to clean up)", x, l.name, kind, pass.Fset.Position(exit.Pos()).Line, advice)
-	case held:
+	case v.Parked:
+		pass.Reportf(l.call.Pos(), "%s.%s is held for good on a path that never returns (an endless loop or select {}); call %s.%s() before that path loops or parks (a deferred unlock runs only when the function returns) (Uber: defer to clean up)", x, l.name, x, l.unlock)
+	case v.Held && v.Pos != token.NoPos:
+		pass.Reportf(l.call.Pos(), "%s.%s is still held at the %s on line %d; %s (Uber: defer to clean up)", x, l.name, v.Kind, pass.Fset.Position(v.Pos).Line, advice)
+	case v.Held:
 		pass.Reportf(l.call.Pos(), "%s.%s has no matching %s in this block; %s (Uber: defer to clean up)", x, l.name, l.unlock, advice)
+	}
+}
+
+// reportTwice reports l's unlock deferred twice: by the defers twice holds,
+// or, when that is one defer run again, in its loop or after the goto back
+// to it (a jump to before l leaves the checked statements, so one of the two
+// runs it again).
+func (l lock) reportTwice(pass *analysis.Pass, rest []ast.Stmt, twice [2]ast.Node) {
+	atReturn := "at return the second runs on a lock that is not held"
+	if l.mutex {
+		atReturn = `at return the second runs on an unlocked mutex (sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock")`
+	}
+	line := func(n ast.Node) int { return pass.Fset.Position(n.Pos()).Line }
+	x := exprident.Print(l.x)
+	if twice[0] == twice[1] {
+		how := "in its loop"
+		if back := gotoBack(pass.TypesInfo, rest, twice[1]); back != nil {
+			how = fmt.Sprintf("after the goto on line %d", line(back))
+		}
+		pass.Reportf(l.call.Pos(), "%s.%s has its %s deferred twice: the defer on line %d runs again %s; %s", x, l.name, l.unlock, line(twice[1]), how, atReturn)
+		return
+	}
+	pass.Reportf(l.call.Pos(), "%s.%s has its %s deferred twice (lines %d and %d): %s", x, l.name, l.unlock, line(twice[0]), line(twice[1]), atReturn)
+}
+
+// gotoBack returns the first goto in rest, outside function literals, after
+// d that jumps to a label in rest at or before d, or nil.
+func gotoBack(info *types.Info, rest []ast.Stmt, d ast.Node) *ast.BranchStmt {
+	var back *ast.BranchStmt
+	for _, s := range rest {
+		ast.Inspect(s, func(n ast.Node) bool {
+			if _, lit := n.(*ast.FuncLit); lit || back != nil {
+				return false
+			}
+			if b, ok := n.(*ast.BranchStmt); ok && b.Tok == token.GOTO && b.Pos() > d.Pos() {
+				if label := info.Uses[b.Label]; label != nil && rest[0].Pos() <= label.Pos() && label.Pos() <= d.Pos() {
+					back = b
+				}
+			}
+			return true
+		})
+	}
+	return back
+}
+
+// transfer is l's step through a node: an unlock releases it, a deferred
+// unlock covers the exits after it but not a path back to the Lock (one
+// registered while another is pending is recorded in twice, but a deferred
+// literal that locks l again is not), and a re-Lock that restores l
+// (restoring) takes it again. One that does not is checked on its own and
+// owns what follows: l's path ends there, unless l was released before it
+// with its deferred unlock still pending, which then counts on into twice
+// (two read locks, each with a deferred RUnlock, balance).
+func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]ast.Node) stmtident.Transfer {
+	return func(n ast.Node, f stmtident.Fact) (stmtident.Fact, bool) {
+		s, _ := n.(ast.Stmt)
+		switch {
+		case s == nil:
+		case l.unlocks(info, s):
+			f.Open = false
+		case l.defers(info, s) && f.Deferred == nil:
+			f.Deferred = s
+		case l.defers(info, s):
+			if !l.relockingDefer(info, s) && (twice[1] == nil || s.Pos() < twice[1].Pos()) {
+				*twice = [2]ast.Node{f.Deferred, s}
+			}
+		case l.relocks(info, s):
+			if !restoring[s] && (f.Deferred == nil || f.Open) {
+				return f, false // that Lock is checked on its own and owns what follows
+			}
+			f.Open = restoring[s]
+		}
+		return f, true
 	}
 }
 
@@ -198,6 +276,26 @@ func (l lock) isUnlock(info *types.Info, e ast.Expr) bool {
 	return ok && isFunc && fn.Name() == l.unlock && exprident.Same(info, sel.X, l.x)
 }
 
+// relockingDefer reports whether stmt defers a function literal that also
+// takes l again (unlock, wait, Lock): it leaves the lock held for a
+// deferred unlock registered before it, so it is no second one.
+func (l lock) relockingDefer(info *types.Info, stmt ast.Stmt) bool {
+	d, _ := stmt.(*ast.DeferStmt)
+	lit, ok := ast.Unparen(d.Call.Fun).(*ast.FuncLit)
+	if !ok {
+		return false
+	}
+	found := false
+	ast.Inspect(lit.Body, func(n ast.Node) bool {
+		if s, ok := n.(ast.Stmt); ok && l.relocks(info, s) {
+			found = true
+		}
+		_, isLit := n.(*ast.FuncLit)
+		return !found && !isLit
+	})
+	return found
+}
+
 // relocks reports whether stmt is a lock statement taking l again: the same
 // receiver, released by the same unlock method.
 func (l lock) relocks(info *types.Info, stmt ast.Stmt) bool {
@@ -225,26 +323,4 @@ func (l lock) restores(info *types.Info, before []ast.Stmt) bool {
 // unlock: that defer releases l at return, and a second one would unlock twice.
 func (l lock) deferredBefore(info *types.Info, before []ast.Stmt) bool {
 	return slices.ContainsFunc(before, func(s ast.Stmt) bool { return l.defers(info, s) })
-}
-
-// unlockedBefore reports whether l does not own the exit n: in the innermost
-// statement list holding n (inside the checked statement; stack never enters
-// a function literal) that has an earlier unlock or re-lock of l, the nearest
-// one decides. An unlock releases the lock on every path to n, which narrows
-// design §7.1's "its own innermost statement list" (plan-level ruling 3): the
-// inner return in if err != nil { mu.Unlock(); if x { return a }; return b }
-// holds no lock. A re-lock checked on its own owns n; one that restores l
-// (restores) leaves l holding the lock, so l owns n.
-func (l lock) unlockedBefore(info *types.Info, n ast.Node, stack []ast.Node) bool {
-	for before := range stmtident.Earlier(n, stack) {
-		for j, s := range slices.Backward(before) {
-			if l.unlocks(info, s) {
-				return true
-			}
-			if l.relocks(info, s) {
-				return !l.restores(info, before[:j])
-			}
-		}
-	}
-	return false
 }

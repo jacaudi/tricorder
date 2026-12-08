@@ -5,8 +5,12 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/checker"
 	"golang.org/x/tools/go/packages"
+
+	"github.com/jacaudi/tricorder/internal/analyzers/lockdefer"
+	"github.com/jacaudi/tricorder/internal/analyzers/txrollback"
 )
 
 var ruleID = regexp.MustCompile(`^[a-z]+$`)
@@ -90,6 +94,31 @@ func BenchmarkAll(b *testing.B) {
 	}
 	for b.Loop() {
 		if _, err := checker.Analyze(All(), pkgs, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkPathRules times lockdefer and txrollback alone over their own analysistest fixtures,
+// where every function holds a Lock or a Begin, so the time is their path checks: BenchmarkAll's
+// e2e module has few of them and its dependency fact passes would hide a change there. It exists
+// to show the cost of moving those checks onto go/cfg control-flow graphs (issue #85). Loading
+// and type-checking are outside the timer.
+func BenchmarkPathRules(b *testing.B) {
+	var pkgs []*packages.Package
+	for _, dir := range []string{"lockdefer/testdata/a", "txrollback/testdata/a"} {
+		cfg := &packages.Config{Mode: packages.LoadAllSyntax, Tests: true, Dir: dir}
+		loaded, err := packages.Load(cfg, "./...")
+		if err != nil {
+			b.Fatal(err)
+		}
+		if packages.PrintErrors(loaded) > 0 {
+			b.Fatalf("%s has load errors", dir)
+		}
+		pkgs = append(pkgs, loaded...)
+	}
+	for b.Loop() {
+		if _, err := checker.Analyze([]*analysis.Analyzer{lockdefer.Analyzer, txrollback.Analyzer}, pkgs, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

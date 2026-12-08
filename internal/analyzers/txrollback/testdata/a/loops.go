@@ -168,12 +168,12 @@ func DeferAndReturnInBranch(db *sql.DB, keys []string) error {
 	return nil
 }
 
-// A function with a goto is judged as one straight list, as on main: the
-// loop rule does not apply and the defer counts (a miss; issue #85).
+// A goto back to the loop's label runs Begin again while only the deferred
+// Rollback would end tx (issue #85).
 func GotoRetry(db *sql.DB) error {
 retry:
 	for {
-		tx, err := db.Begin()
+		tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back at the goto on line 181; move the transaction into a function`
 		if err != nil {
 			return err
 		}
@@ -184,7 +184,7 @@ retry:
 
 func GotoOverDeferInLoop(db *sql.DB, keys []string, d bool) error {
 	for _, k := range keys {
-		tx, err := db.Begin() // want `at the goto on line 192; move the transaction into a function`
+		tx, err := db.Begin() // want `at the goto on line 192; defer a Rollback right after Begin`
 		if err != nil {
 			return err
 		}
@@ -247,12 +247,12 @@ again:
 	return run()
 }
 
-// The literal around Begin has its own goto: it is judged as on main, where
-// the defer counts (a miss; issue #85).
+// The literal around Begin has its own goto, after the loop: the end of the
+// iteration still leaves tx open with only the deferred Rollback (issue #85).
 func GotoInsideLiteralAroundBegin(db *sql.DB, n int) error {
 	run := func() error {
 		for range n {
-			tx, err := db.Begin()
+			tx, err := db.Begin() // want `^tx from Begin is neither committed nor rolled back by the end of its block; move the transaction into a function`
 			if err != nil {
 				return err
 			}

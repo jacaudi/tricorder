@@ -84,3 +84,65 @@ func (s *store) relockUnderOtherDefer(other *store, ch <-chan int, c bool) {
 	}
 	s.mu.Unlock()
 }
+
+// A Lock released before a later Lock of its receiver is checked on its own
+// does not answer for that later Lock (issue #85): only the later Lock,
+// restored in a branch or a loop and held at the return, is reported.
+
+func (s *store) releasedThenRestored(ch <-chan int, c bool) {
+	s.mu.Lock()
+	<-ch
+	s.mu.Unlock()
+	s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 101; call defer s.mu.Unlock\(\) right after it`
+	if c {
+		s.mu.Unlock()
+		<-ch
+		s.mu.Lock()
+		return
+	}
+	s.mu.Unlock()
+}
+
+func (s *store) releasedThenRestoredInLoop(ch <-chan int, keys []string) {
+	s.mu.Lock()
+	n := len(s.m)
+	s.mu.Unlock()
+	s.mu.Lock() // want `^s.mu.Lock is still held at the return on line 118; call defer s.mu.Unlock\(\) right after it`
+	for range keys {
+		s.mu.Unlock()
+		<-ch
+		s.mu.Lock()
+		n++
+	}
+	if n > 3 {
+		return
+	}
+	s.mu.Unlock()
+}
+
+// The released first section owns no deferred unlock of a later one: only
+// the Lock whose unlock is deferred in a loop, or deferred twice, reports.
+
+func (s *store) releasedThenDeferInLoop(keys []string) int {
+	s.mu.Lock()
+	n := len(s.m)
+	s.mu.Unlock()
+	for range keys {
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section`
+		defer s.mu.Unlock()
+		n++
+	}
+	return n
+}
+
+func (s *store) threeSections(ch <-chan int) {
+	s.mu.Lock()
+	<-ch
+	s.mu.Unlock()
+	s.mu.Lock() // want `^s.mu.Lock has its Unlock deferred twice \(lines 143 and 147\)`
+	defer s.mu.Unlock()
+	<-ch
+	s.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+}

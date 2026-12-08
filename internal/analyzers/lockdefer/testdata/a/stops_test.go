@@ -86,7 +86,7 @@ func (s *store) goexitAfterDeferInLoop(keys []string) {
 
 func (s *store) requireNoErrorAfterDeferInLoop(t *testing.T, keys []string) {
 	for _, k := range keys {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the require.NoError on line 92; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		_, err := os.Stat(k)
 		require.NoError(t, err)
@@ -95,7 +95,7 @@ func (s *store) requireNoErrorAfterDeferInLoop(t *testing.T, keys []string) {
 
 func (s *store) requireEqualAfterDeferInLoop(t *testing.T, keys []string) {
 	for _, k := range keys {
-		s.mu.Lock() // want `^s.mu.Lock is still held at the require.Equal on line 100; move the locked section`
+		s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block; move the locked section into a function or closure that calls defer s.mu.Unlock\(\)`
 		defer s.mu.Unlock()
 		require.Equal(t, 1, s.m[k])
 	}
@@ -134,5 +134,84 @@ func (s *store) exitOneBranchAfterDeferInLoop(keys []string) {
 		if k == "" {
 			os.Exit(1)
 		}
+	}
+}
+
+// go/cfg ends a block only at an unparenthesised call that never returns;
+// one in parentheses leaves the loop too.
+
+func (s *store) parenFatalAfterDeferInLoop(t *testing.T, keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		(t.Fatal("x"))
+	}
+}
+
+func (s *store) parenGoexitAfterDeferInLoop(keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		(runtime.Goexit())
+	}
+}
+
+func (s *store) parenLogFatalAfterDeferInLoop(keys []string) {
+	for range keys {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		(log.Fatal("x"))
+	}
+}
+
+// A process exit ends the path: no later iteration locks again (issue #85).
+
+func (s *store) exitInLoopNoDefer() {
+	for {
+		s.mu.Lock()
+		os.Exit(1)
+	}
+}
+
+// A process exit on one path releases nothing: the lock is never released
+// on the path that parks forever.
+
+func (s *store) exitOrPark(c bool) {
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(an endless loop or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
+	if c {
+		os.Exit(1)
+	}
+	select {}
+}
+
+// When every path ends the process, none holds the lock for good: a branch,
+// a select whose every case ends it, or a loop left only by a process exit
+// before it changes nothing.
+
+func (s *store) branchThenExit(verbose bool) {
+	s.mu.Lock()
+	if verbose {
+		s.m = nil
+	}
+	os.Exit(1)
+}
+
+func (s *store) selectExitEveryCase(sig <-chan int, errc <-chan error) {
+	s.mu.Lock()
+	select {
+	case <-sig:
+		os.Exit(0)
+	case err := <-errc:
+		log.Fatal(err)
+	}
+}
+
+func (s *store) loopLeftByExit(ready func() bool) {
+	s.mu.Lock()
+	for {
+		if ready() {
+			os.Exit(1)
+		}
+		s.m = nil
 	}
 }
