@@ -31,12 +31,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tool pins annotated `# renovate: datasource=<ds> depName=<name>` (setup action: actionlint, golangci-lint, govulncheck, hadolint, zizmor; ci-chart.yml: helm). Any number of `#` lines may sit between the annotation and the `KEY: value` line. From jacaudi/stormglass#295.",
+      "description": "Tool pins annotated `# renovate: datasource=<ds> depName=<name>` (setup action: actionlint, golangci-lint, govulncheck, hadolint, zizmor; ci-chart.yml: helm). Any number of `#` lines may sit between the annotation and the `KEY: value` line. From jacaudi/stormglass#295. A `SHA256: <hex>` line after it, `#` lines between, is captured as the pin's currentDigest (#129; Renovate 45.17.0 lib/modules/manager/custom/regex/readme.md, Required capture groups and Digest pinning: an optional currentDigest group in the same match string, updated in place). Its annotation names datasource=github-release-attachments, whose getDigest finds the asset the digest pins in the currentValue release (a checksum manifest under 5 KiB, else the hashed asset) and returns the same asset's digest in the new one (lib/modules/datasource/github-release-attachments/index.ts, getDigest); it fetches releases/tags/<currentValue>, so VERSION is the release tag, v included. When a new release changes its asset layout (no checksum file, or no asset with the pinned name; hadolint did this at v2.15.0), Renovate cannot map the digest and opens no PR, leaving a \"Could not determine new digest\" warning on the Renovate Dashboard; then move VERSION and SHA256 by hand in one commit.",
       "managerFilePatterns": [
         "/\\.ya?ml$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n(?:\\s*#[^\\n]*\\n)*\\s*\\w+: ['\"]?(?:[\\w-]+@)?(?<currentValue>[^\\s'\"]+)"
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n(?:\\s*#[^\\n]*\\n)*\\s*\\w+: ['\"]?(?:[\\w-]+@)?(?<currentValue>[^\\s'\"]+)(?:['\"]?\\n(?:\\s*#[^\\n]*\\n)*\\s*SHA256: (?<currentDigest>[a-f0-9]{64}))?"
       ]
     }
   ],
@@ -49,7 +49,7 @@
       "semanticCommitType": "deps"
     },
     {
-      "description": "jacaudi's choice (#112): a custom regex manager's name says how Renovate found the pin, not what it is, so its updates (the tool pins in .github/actions/setup/action.yml and ci-chart.yml, and the go preset's go-version inputs) name their source instead: deps(github-releases):, deps(go):, deps(golang-version):. matchManagers takes the custom. prefix for custom managers (Renovate docs, configuration-options matchManagers).",
+      "description": "jacaudi's choice (#112): a custom regex manager's name says how Renovate found the pin, not what it is, so its updates (the tool pins in .github/actions/setup/action.yml and ci-chart.yml, and the go preset's go-version inputs) name their source instead: deps(github-releases):, ci(github-release-attachments):, deps(go):, deps(golang-version):. matchManagers takes the custom. prefix for custom managers (Renovate docs, configuration-options matchManagers).",
       "matchManagers": [
         "custom.regex"
       ],
