@@ -43,7 +43,7 @@ implementation.
 ## Quick Start
 
 You need Go 1.26 or later, golangci-lint v2 on `PATH`, and the network:
-`golangci-lint custom` clones golangci-lint v2.14.0 on every build.
+`golangci-lint custom` clones golangci-lint v2.15.0 on every build.
 
 In the repository you want to lint:
 

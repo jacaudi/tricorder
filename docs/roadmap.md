@@ -258,8 +258,9 @@ now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
   release-please (see Maintenance, "Releasing"). The live consumer test of `docs/examples/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
   still to run.
 - **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned plugin
-  (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade
-  once the pin moves to v2.15.0. A `path:` plugin still hits the subdirectory defect D171 works
+  (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade.
+  In effect since the pin moved to v2.15.0 (#128; `pkg/commands/internal/builder.go:258` feeds
+  `main.version`, the binary salt in `pkg/commands/run.go:652-655`). A `path:` plugin still hits the subdirectory defect D171 works
   around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
 - **`templates/taskfiles/go.yml`:** adopt tricorder's D25 deviation (`lint` through `gcl:build`
   and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder module`

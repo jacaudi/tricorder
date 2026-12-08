@@ -22,7 +22,7 @@ import (
 // overrides the host's. A golangci-lint bump changes this constant, the two
 // custom-gcl.yml files, and the go.mod copy named by golangciGoMod, together.
 const (
-	golangciVersion = "v2.14.0"
+	golangciVersion = "v2.15.0"
 	pluginImport    = "github.com/jacaudi/tricorder/plugin"
 )
 
