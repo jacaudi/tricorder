@@ -505,7 +505,9 @@ ruled by jacaudi; one line each, with the reason.
   `Release-As` commit. The workflow uses a GitHub App token when the `APP_ID` and `APP_PRIVATE_KEY`
   secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.
 - **Bumping golangci-lint:** update the top-level `version:` of `docs/examples/custom-gcl.yml` by hand
-  (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, the golangci-lint
+  (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, README.md's Quick
+  Start line (`golangci-lint custom` clones golangci-lint vX; `TestReadmePinsAnnotated` fails on a
+  stale one), the golangci-lint
   `VERSION:` in `docs/examples/github-actions.yml` (`TestExampleInstallerPinned` holds it to the setup
   action's Renovate-moved pin), the `go.mod`
   `x/tools` pin, the `golangciVersion` constant in `internal/repo/pins_test.go` and the copy of
@@ -519,7 +521,9 @@ ruled by jacaudi; one line each, with the reason.
   describes. Renovate leaves the capped modules alone (the `enabled: false` rule for the golangci-lint pins
   in `.github/renovate.json`), so raise the direct requires it lists toward the new release's versions by
   hand, add any module `TestRenovateSkipsCappedModules` names to that rule, and drop the entries
-  golangci-lint no longer requires. Then re-run the modernize-overlap check (Phase 4, D150) and `task e2e`.
+  golangci-lint no longer requires. Raise the floor in `config/golangci.yml`'s header when a config
+  change needs the new release (as B4's did at v2.15.0). Then re-run the modernize-overlap check
+  (Phase 4, D150) and `task e2e`.
 - **Adding a rule:** update `RULES.md` in the same commit as the analyzer. Write the analyzer's
   `Doc` as a one-sentence title, a blank line and the detail (clauses, exemptions, known false
   positives, citations); add the rule's `RULES.md` row with its Source(s), Status and Phase

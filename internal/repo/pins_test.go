@@ -20,7 +20,8 @@ import (
 // amended by Phase 6 D250 and again by the tricorder-mcp design). The plugin must never
 // require a newer version of any module than the host binary does, or it silently
 // overrides the host's. A golangci-lint bump changes this constant, the two
-// custom-gcl.yml files, and the go.mod copy named by golangciGoMod, together.
+// custom-gcl.yml files, README.md's Quick Start line, and the go.mod copy named by
+// golangciGoMod, together.
 const (
 	golangciVersion = "v2.15.0"
 	pluginImport    = "github.com/jacaudi/tricorder/plugin"
