@@ -238,3 +238,20 @@ func (s *store) condWorker(cond *sync.Cond, q []int, handle func(int)) {
 		s.mu.Lock()
 	}
 }
+
+// A loop that releases and takes the lock again, then parks in the same
+// block, holds it for good there (issue #85).
+
+func (s *store) workThenPark(stop bool, work func()) {
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns`
+	if stop {
+		s.mu.Unlock()
+		return
+	}
+	for {
+		s.mu.Unlock()
+		work()
+		s.mu.Lock()
+		select {}
+	}
+}

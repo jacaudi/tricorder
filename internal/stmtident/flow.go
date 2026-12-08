@@ -282,6 +282,8 @@ type point struct {
 //     resource for good: it reaches a block from which no path releases it,
 //     defers its release or ends the process, also when another path
 //     releases it. A path that ends the process holds nothing for good.
+//     Verdict.Parked tells this report from the others: that path never
+//     returns, so a deferred release would not run there either.
 //
 // A path that took a forward goto to a label in the region is reported at
 // that goto. A call that never returns (never) ends its path, also in
@@ -429,8 +431,10 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 
 // parked reports whether a path holds the resource for good: a block it
 // leaves still held from which no path releases it, defers its release or
-// ends the process, whatever other paths do (the dead end after the last
-// case of a select with no default is no path).
+// ends the process, or that it leaves held with nowhere to go (select {}
+// after a release and a restoring Lock in the same block), whatever other
+// paths do. The dead end after the last case of a select with no default
+// is no path.
 func (c *check) parked() bool {
 	ends := maps.Clone(c.freed) // the blocks from which a path stops holding it
 	work := slices.Collect(maps.Keys(c.freed))
@@ -445,7 +449,7 @@ func (c *check) parked() bool {
 		}
 	}
 	for b := range c.stuck {
-		if !ends[b] && !c.g.noPath[b] {
+		if !c.g.noPath[b] && (!ends[b] || len(b.Succs) == 0) {
 			return true
 		}
 	}
