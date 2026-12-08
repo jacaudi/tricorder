@@ -2,6 +2,7 @@ package a
 
 import (
 	"database/sql"
+	"log"
 	"os"
 )
 
@@ -32,4 +33,14 @@ func ExitOrSpin(db *sql.DB, c bool) {
 	for {
 		_, _ = tx.Exec("x")
 	}
+}
+
+// Every path after Begin ends the process: none holds tx for good.
+func BeginThenExit(db *sql.DB) {
+	tx, err := db.Begin()
+	if err != nil {
+		log.Fatal(err)
+	}
+	_, _ = tx.Exec("x")
+	os.Exit(0)
 }

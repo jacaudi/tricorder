@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"maps"
 	"slices"
 
 	"golang.org/x/tools/go/cfg"
@@ -68,8 +69,9 @@ type Graph struct {
 	nodes  map[ast.Node]place
 	preds  map[*cfg.Block][]*cfg.Block
 	jumps  map[*cfg.Block]*ast.BranchStmt
-	exits  map[ast.Node]exit // the nodes holding an exit (exitKind)
-	cuts   map[ast.Node]bool // the expression statements calling a function that never returns
+	exits  map[ast.Node]exit   // the nodes holding an exit (exitKind)
+	cuts   map[ast.Node]bool   // the expression statements calling a function that never returns
+	noPath map[*cfg.Block]bool // the dead end after the last case of a select with no default
 }
 
 type blockKey struct {
@@ -91,7 +93,8 @@ type exit struct {
 func newGraph(info *types.Info, body *ast.BlockStmt) *Graph {
 	c := cfg.New(body, func(call *ast.CallExpr) bool { return !never(info, call) })
 	g := &Graph{blocks: c.Blocks, kinds: map[blockKey]*cfg.Block{}, nodes: map[ast.Node]place{},
-		preds: map[*cfg.Block][]*cfg.Block{}, jumps: map[*cfg.Block]*ast.BranchStmt{}, exits: map[ast.Node]exit{}, cuts: map[ast.Node]bool{}}
+		preds: map[*cfg.Block][]*cfg.Block{}, jumps: map[*cfg.Block]*ast.BranchStmt{}, exits: map[ast.Node]exit{}, cuts: map[ast.Node]bool{},
+		noPath: map[*cfg.Block]bool{}}
 	for _, b := range c.Blocks {
 		g.kinds[blockKey{b.Kind, b.Stmt}] = b
 		for _, s := range b.Succs {
@@ -208,6 +211,9 @@ func (g *Graph) clauses(body *ast.BlockStmt, cur *cfg.Block, bodyKind, nextKind 
 		g.list(list, g.block(bodyKind, c))
 		cur = g.block(nextKind, c)
 	}
+	if nextKind == cfg.KindSelectAfterCase && len(body.List) > 0 && !slices.ContainsFunc(body.List, isDefault) {
+		g.noPath[cur] = true // a select with no default waits: no path goes on after its last case
+	}
 	g.list(dflt, cur)
 }
 
@@ -270,15 +276,17 @@ type point struct {
 //     deferred, or one is but Taken can run again before it does, so the
 //     next take finds the resource held;
 //   - the region's end, when no path reaches an exit, the region's end, a
-//     release or a deferred release (a process exit releases nothing): the
-//     resource is never released.
+//     release or a deferred release, and a path holds the resource for good:
+//     it reaches a block from which no path ends the process. A process exit
+//     releases nothing, but a path that ends the process holds nothing for
+//     good.
 //
 // A path that took a forward goto to a label in the region is reported at
 // that goto. A call that never returns (never) ends its path, also in
 // parentheses.
 func (g *Graph) Held(r Region) Verdict {
 	c := check{g: g, r: r, at: g.nodes[r.Taken], again: g.reaches(g.nodes[r.Taken]), seen: map[point]bool{},
-		entered: map[*cfg.Block]bool{}, stuck: map[*cfg.Block]bool{}}
+		entered: map[*cfg.Block]bool{}, stuck: map[*cfg.Block]bool{}, exited: map[*cfg.Block]bool{}}
 	if s, ok := r.Checked.(*ast.IfStmt); ok {
 		c.cond = s.Cond
 	}
@@ -290,7 +298,7 @@ func (g *Graph) Held(r Region) Verdict {
 		c.work = c.work[:len(c.work)-1]
 		c.visit(p.b, 0, p.f)
 	}
-	c.first.Held = c.first.Held || len(c.stuck) > 0 && !c.leftHeld()
+	c.first.Held = c.first.Held || !c.leftHeld() && c.parked()
 	c.first.Loop = c.loop()
 	return c.first
 }
@@ -307,6 +315,7 @@ type check struct {
 	// entered and stuck hold the blocks an open fact with no deferred
 	// release enters, and leaves.
 	entered, stuck map[*cfg.Block]bool
+	exited         map[*cfg.Block]bool // the blocks where a path ends the process still holding it
 	work           []point
 }
 
@@ -373,6 +382,7 @@ func (c *check) through(b *cfg.Block, from int, f Fact) (Fact, bool) {
 		if c.g.cuts[n] {
 			if f.Open && f.Deferred == nil {
 				delete(c.entered, b) // the process ends with it held: no way out
+				c.exited[b] = true
 			}
 			return f, false
 		}
@@ -399,6 +409,30 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 	default:
 		c.report(f, token.NoPos, "")
 	}
+}
+
+// parked reports whether a path holds the resource for good: a block it
+// leaves still held from which no path ends the process (the dead end after
+// the last case of a select with no default is no path).
+func (c *check) parked() bool {
+	ends := maps.Clone(c.exited) // the held blocks from which a path ends the process
+	work := slices.Collect(maps.Keys(c.exited))
+	for len(work) > 0 {
+		b := work[len(work)-1]
+		work = work[:len(work)-1]
+		for _, p := range c.g.preds[b] {
+			if c.stuck[p] && !ends[p] {
+				ends[p] = true
+				work = append(work, p)
+			}
+		}
+	}
+	for b := range c.stuck {
+		if !ends[b] && !c.g.noPath[b] {
+			return true
+		}
+	}
+	return false
 }
 
 // leftHeld reports whether a path stops holding the resource with no

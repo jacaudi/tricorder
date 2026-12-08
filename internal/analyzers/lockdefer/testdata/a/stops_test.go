@@ -183,3 +183,35 @@ func (s *store) exitOrPark(c bool) {
 	}
 	select {}
 }
+
+// When every path ends the process, none holds the lock for good: a branch,
+// a select whose every case ends it, or a loop left only by a process exit
+// before it changes nothing.
+
+func (s *store) branchThenExit(verbose bool) {
+	s.mu.Lock()
+	if verbose {
+		s.m = nil
+	}
+	os.Exit(1)
+}
+
+func (s *store) selectExitEveryCase(sig <-chan int, errc <-chan error) {
+	s.mu.Lock()
+	select {
+	case <-sig:
+		os.Exit(0)
+	case err := <-errc:
+		log.Fatal(err)
+	}
+}
+
+func (s *store) loopLeftByExit(ready func() bool) {
+	s.mu.Lock()
+	for {
+		if ready() {
+			os.Exit(1)
+		}
+		s.m = nil
+	}
+}
