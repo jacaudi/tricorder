@@ -51,11 +51,12 @@ an = Begin covers Begin's tx on the paths that register it (a direct defer
 there binds a nil tx; Go spec, "Defer statements"), and a direct Commit or
 Rollback before it runs on the nil tx, so Begin is not reached. The advice,
 when Begin can run again from right after the error check, is a function
-that defers a Rollback. A transaction is reported at the end of its
-statements when a path holds it open for good: it reaches a point from
-which no path ends it, defers its end or ends the process, also when
-another path ends it; a path that ends the process does not. go tx.Commit() and go tx.Rollback() do not release:
-the call can run after the function returns, and so after its caller
+that defers a Rollback. A transaction is reported as open for good when a
+path reaches a point from which no path ends it, defers its end or ends the
+process, also when another path ends it: that path never returns, so a
+deferred Rollback would not run there either; a path that ends the process
+does not. go tx.Commit() and go tx.Rollback() do not release: the call can
+run after the function returns, and so after its caller
 expects the work committed. Not checked: a tx used other than as tx.<method>
 (returned, stored, passed to a call, also as an embedded field such as
 tx.Tx, or a tx.Commit or tx.Rollback method
@@ -235,6 +236,8 @@ func (t tx) check(pass *analysis.Pass, graph func() *stmtident.Graph, rest []ast
 		advice = "move the transaction into a function that defers a Rollback that handles its error (a defer in the loop would run only when the function returns)"
 	}
 	switch {
+	case v.Parked:
+		pass.Reportf(t.call.Pos(), "%s from %s stays open on a path that never returns (a for with no way out, or select {}); commit or roll it back before that path loops or parks (a deferred Rollback runs only when the function returns) (go-standards §10.4)", name, t.begin)
 	case v.Held && v.Pos != token.NoPos:
 		pass.Reportf(t.call.Pos(), "%s from %s is neither committed nor rolled back at the %s on line %d; %s (go-standards §10.4)", name, t.begin, v.Kind, pass.Fset.Position(v.Pos).Line, advice)
 	case v.Held:

@@ -177,7 +177,7 @@ func (s *store) exitInLoopNoDefer() {
 // on the path that parks forever.
 
 func (s *store) exitOrPark(c bool) {
-	s.mu.Lock() // want `^s.mu.Lock has no matching Unlock in this block;`
+	s.mu.Lock() // want `^s.mu.Lock is held for good on a path that never returns \(a for with no way out, or select \{\}\); call s.mu.Unlock\(\) before that path loops or parks`
 	if c {
 		os.Exit(1)
 	}

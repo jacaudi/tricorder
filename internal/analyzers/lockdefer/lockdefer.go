@@ -49,10 +49,11 @@ list's first unlock or Lock of the receiver is an unlock) is not checked on
 its own and holds the outer lock again; any other re-Lock of the receiver
 is checked on its own and owns what follows. A Lock after a deferred unlock
 of the same receiver in its list is not checked: that defer releases it. A
-lock is reported at the end of its statements when a path holds it for
-good: it reaches a point from which no path releases it, defers its unlock
-or ends the process (select {}, a for with no way out), also when another
-path releases it; a path that ends the process does not hold it for good. Straight-line Lock…Unlock with no
+lock is reported as held for good when a path reaches a point from which no
+path releases it, defers its unlock or ends the process (select {}, a for
+with no way out), also when another path releases it: that path never
+returns, so a deferred unlock would not run there either; a path that ends
+the process does not hold it for good. Straight-line Lock…Unlock with no
 exit between is not reported (D180). Known false positive (design §7.1): a
 lock handed to another function to release, such as a delegating func (w
 *wrap) Lock() { w.mu.Lock() } or a helper that returns the locked value;
@@ -145,6 +146,8 @@ func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, res
 		advice = fmt.Sprintf("move the locked section into a function or closure that calls defer %s.%s() (a defer directly in the loop would hold the lock until the function returns)", x, l.unlock)
 	}
 	switch {
+	case v.Parked:
+		pass.Reportf(l.call.Pos(), "%s.%s is held for good on a path that never returns (a for with no way out, or select {}); call %s.%s() before that path loops or parks (a deferred unlock runs only when the function returns) (Uber: defer to clean up)", x, l.name, x, l.unlock)
 	case v.Held && v.Pos != token.NoPos:
 		pass.Reportf(l.call.Pos(), "%s.%s is still held at the %s on line %d; %s (Uber: defer to clean up)", x, l.name, v.Kind, pass.Fset.Position(v.Pos).Line, advice)
 	case v.Held:

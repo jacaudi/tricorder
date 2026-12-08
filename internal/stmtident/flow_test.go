@@ -168,7 +168,8 @@ func isG(e ast.Expr) bool {
 }
 
 // held formats Held's verdict on body as kind@line, end for the region's
-// end, or "" when the resource is released; +loop when Verdict.Loop.
+// end, parked for a resource held for good (Verdict.Parked), or "" when the
+// resource is released; +loop when Verdict.Loop.
 func held(t *testing.T, body string, checked int) string {
 	t.Helper()
 	g, r := prepare(t, body, checked)
@@ -176,6 +177,8 @@ func held(t *testing.T, body string, checked int) string {
 	s := ""
 	switch {
 	case !v.Held:
+	case v.Parked:
+		s = "parked"
 	case v.Pos == token.NoPos:
 		s = "end"
 	default:
@@ -216,11 +219,11 @@ func TestRegion(t *testing.T) {
 		// go/cfg sees no never-returning call in parentheses.
 		{"parenthesised_panic_after_a_deferred_release", "for { x = 0; defer g(); (panic(x)) }", ""},
 		// Never released, and no exit reached.
-		{"endless_loop", "x = 0; for { x++ }", "end"},
-		{"empty_select", "x = 0; select {}", "end"},
+		{"endless_loop", "x = 0; for { x++ }", "parked"},
+		{"empty_select", "x = 0; select {}", "parked"},
 		{"select_whose_only_case_releases", "x = 0; var c chan int; select { case <-c: g() }; return", ""},
 		{"endless_loop_after_a_deferred_release", "x = 0; defer g(); for { x++ }", ""},
-		{"parks_in_one_branch_released_in_the_other", "x = 0; if x > 0 { select {} }; g()", "end"},
+		{"parks_in_one_branch_released_in_the_other", "x = 0; if x > 0 { select {} }; g()", "parked"},
 		{"released_in_an_endless_loop", "x = 0; if x > 0 { goto in }; x++; in: g(); goto in", ""},
 	}
 	for _, tt := range tests {

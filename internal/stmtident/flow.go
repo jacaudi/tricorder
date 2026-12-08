@@ -260,6 +260,9 @@ type Verdict struct {
 	Pos  token.Pos // the exit, or token.NoPos for the region's end
 	Kind string    // the exit: return, break, continue, goto, or the call Exit names
 	Loop bool      // Taken runs again from where the plain advice defers the release
+	// Parked marks the region's end reported because a path holds the
+	// resource for good: it never returns, so no deferred release runs.
+	Parked bool
 }
 
 type point struct {
@@ -297,7 +300,9 @@ func (g *Graph) Held(r Region) Verdict {
 		c.work = c.work[:len(c.work)-1]
 		c.visit(p.b, 0, p.f)
 	}
-	c.first.Held = c.first.Held || c.parked()
+	if !c.first.Held && c.parked() {
+		c.first.Held, c.first.Parked = true, true
+	}
 	c.first.Loop = c.loop()
 	return c.first
 }
