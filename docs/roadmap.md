@@ -5,18 +5,31 @@ The multi-phase plan for codifying personal Go standards, modern Go and idiomati
 setup. Every phase reuses the Phase 1 architecture
 (`docs/designs/2026-09-27-tricorder-design.md`): one
 package per rule, one line in `All()`, the §4.2 message contract, and version gates. Each phase
-has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`, and each
-slice runs in its own session and merges locally into `main`.
+has a design in `docs/designs/` and one implementation plan per slice in `docs/plans/`.
 
-**Where things stand (2026-11-09):** Phases 1–6 are done (Phase 5 shipped slices 5a, 5a.1, 5b, 5c,
-5dg-a and 5dg-b; Phase 6 shipped the `tricorder-module` command, tagged `v0.5.0` after the final
-review). On 2026-11-09 every follow-up and the repo-structure checker went through the decision
-flow; the outcome is the Phase 7 slice plan under Follow-ups. Later that day the 16 open `RULES.md` rows
-were closed (GS-4, 7, 13, 16, 17, 30, 32, 40, 47, 48, 54, 55, 68, 82, 86 and EG-D2; the rules are
-`strenum`, `enumgroup`, `chainlen`, `xtestfunc`, `omitzeronum`, `onemock` and `ifaceowner`, the rest
-config and status changes), so no row is GAP or
-`unscheduled`, and Phase 7's D1–D3 shipped with them (7c below). Fleet integration is deferred.
-`RULES.md` lists every rule `All()` and `modrules.All()` hold.
+**Where things stand (2026-12-08):** v0.8.5 is the latest release. Phases 1–7 are done; 7c's D4 and
+7d's types/fmt half were parked, then closed as not planned on 2026-12-08
+([#10](https://github.com/jacaudi/tricorder/issues/10),
+[#11](https://github.com/jacaudi/tricorder/issues/11)). The restructure (design
+`docs/designs/2026-12-01-tricorder-restructure-design.md`, released in v0.8.0) replaced the
+`tricorder-mcp` and `tricorder-module` commands with one `tricorder` command and its `mcp` and
+`module` subcommands. The repository is public; work lands through pull requests into the protected
+`main`, and release-please cuts the releases (see Maintenance, "Releasing"). Done since v0.8.5: the
+Dockerfile's base images are pinned by digest
+([PR #135](https://github.com/jacaudi/tricorder/pull/135), closes
+[#107](https://github.com/jacaudi/tricorder/issues/107)); the plugin builds with golangci-lint
+v2.15.0 and the `errors.AsType` exclusion is gone
+([PR #138](https://github.com/jacaudi/tricorder/pull/138), closes
+[#128](https://github.com/jacaudi/tricorder/issues/128)); two e2e fixtures moved off GO-2026-5024
+([PR #133](https://github.com/jacaudi/tricorder/pull/133), closes
+[#118](https://github.com/jacaudi/tricorder/issues/118)); Renovate moves the SHA256 beside each tool
+`VERSION` ([PR #134](https://github.com/jacaudi/tricorder/pull/134), closes
+[#129](https://github.com/jacaudi/tricorder/issues/129)); and `lockdefer` reports an `Unlock` while
+its deferred `Unlock` is pending ([PR #140](https://github.com/jacaudi/tricorder/pull/140), closes
+[#126](https://github.com/jacaudi/tricorder/issues/126)). Open work is tracked as GitHub issues;
+what has to land before v1.0.0 is the
+[v1.0.0 milestone](https://github.com/jacaudi/tricorder/milestone/1). `RULES.md` lists every rule
+`All()` and `modrules.All()` hold.
 
 **How to pick up a phase or slice:**
 1. Read this file and the phase's design.
@@ -157,26 +170,6 @@ Same addendum, §5.12–§5.26 and §9b (the run's amendments), built without a 
   goprintffuncname is off in favour of `printfname` (D214). `All()` holds 91 rules; the upstream
   golden has 314 lines. Phase 5 is done: no RULES.md row is GAP or PARTIAL `P5`.
 
-### Phase 6: Module-Wide Analysis (Done 2026-11-09)
-
-Design `docs/designs/2026-11-08-tricorder-phase6-design.md`
-(D232–D252, with §12, the run's amendments), from the evidence pack
-`docs/research/2026-11-08-phase6-evidence.md`, built without a
-transcribed plan (D204) and tagged `v0.5.0`.
-- **`tricorder-module`:** a second command that loads the whole module, because a golangci-lint
-  plugin sees one package at a time (D232). `internal/modcheck` (load, the `Module` facts, `Report`
-  with the `//tricorder:ignore` directive, `Write` for text, JSON and SARIF) and one package per
-  rule under `internal/modrules/`, listed by `modrules.All()`: `singleimpl` (GS-43), `localiface`
-  (UP-74), `modalias` (UP-21, the module-wide clause) and `geninst` (UP-82). cobra is a direct
-  dependency (D250). tricorder's own `lint` task runs the command (D247). The upstream golden
-  has 321 lines; RULES.md has a `TM-` table and no row is GAP, PARTIAL or NOT-STATIC `P6`.
-- The consumer install path is `go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0`
-  from the module root; `config/custom-gcl.yml` now pins the current release.
-
----
-
-## Remaining Work
-
 ### Phase 5: Slices 5d–5g (Done 2026-11-08)
 
 **Designed in one addendum (2026-11-06):**
@@ -212,7 +205,27 @@ Kept off the list because existing linters cover them: test helpers calling `t.H
 (`thelper`), exiting with pending defers (gocritic `exitAfterDefer`), goroutines in `init()`
 (`gochecknoinits`), and flags defined only in `main` (depguard `flags-in-main-only`).
 
-### Separate Sub-Project: Repo-Structure Checker
+### Phase 6: Module-Wide Analysis (Done 2026-11-09)
+
+Design `docs/designs/2026-11-08-tricorder-phase6-design.md`
+(D232–D252, with §12, the run's amendments), from the evidence pack
+`docs/research/2026-11-08-phase6-evidence.md`, built without a
+transcribed plan (D204) and tagged `v0.5.0`.
+- **`tricorder-module`** (since v0.8.0, the `tricorder module` subcommand): a second command that
+  loads the whole module, because a golangci-lint plugin sees one package at a time (D232).
+  `internal/modcheck` (load, the `Module` facts, `Report` with the `//tricorder:ignore` directive,
+  `Write` for text, JSON and SARIF) and one package per
+  rule under `internal/modrules/`, listed by `modrules.All()`: `singleimpl` (GS-43), `localiface`
+  (UP-74), `modalias` (UP-21, the module-wide clause) and `geninst` (UP-82). cobra is a direct
+  dependency (D250). tricorder's own `lint` task runs the command (D247). The upstream golden
+  has 321 lines; RULES.md has a `TM-` table and no row is GAP, PARTIAL or NOT-STATIC `P6`.
+- The consumer install path is `go run github.com/jacaudi/tricorder/cmd/tricorder-module@v0.5.0`
+  (since v0.8.0: `go run github.com/jacaudi/tricorder/cmd/tricorder@vX module`) from the module
+  root; `config/custom-gcl.yml` now pins the current release (moved to
+  `docs/examples/custom-gcl.yml` in commit 90020d4).
+
+
+### Repo-Structure Checker (Done 2026-11-28, Slice 7e)
 
 **Decided 2026-11-09** through the decision flow
 (`docs/research/2026-11-09-followups/decisions.md`, group A,
@@ -243,88 +256,29 @@ fleet templates with fleet integration. Slice 7e below builds them.
 - **Already enforced:** `go mod tidy -diff` (`tidy:check`) and `govulncheck` (`vuln`); they gain
   RULES.md GS rows only.
 
-### Fleet Integration
+### Phase 7: Follow-Up Slices (Done 2026-11-28)
 
-**Deferred by jacaudi (2026-11-09, follow-up B6).** `tricorder module` runs only in tricorder for
-now. Facts for when it resumes (evidence `research/2026-11-09-followups/B.md`):
-- **Access:** `github.com/jacaudi/tricorder` is a private repository, so consumers' `golangci-lint
-  custom` (the plugin) and `go run …/cmd/tricorder@vX module` need `GOPRIVATE` and a read credential
-  in every CI, plus Renovate host rules — or the repository made public. Undecided.
-- **Renovate:** a bare `go run …@vX` line in a taskfile is not bumped (verified, Renovate 44.7.1).
-  Use an annotated `TRICORDER_VERSION` var plus a taskfile regex custom manager in
-  jacaudi/renovate-config. The fleet's existing `# renovate:` annotations are not extracted under
-  the shared presets either.
-- **Release:** published. `v0.1.0`–`v0.7.0` were tagged by hand; later releases come from
-  release-please (see Maintenance, "Releasing"). The live consumer test of `docs/examples/custom-gcl.yml` that Phase 1 could only check statically (design §2) is
-  still to run.
-- **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned plugin
-  (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder upgrade.
-  In effect whenever the `golangci-lint` that runs `golangci-lint custom` is v2.15.0 or later,
-  whatever the top-level `version:` says (`pkg/commands/internal/builder.go:258` runs in that CLI and
-  feeds `main.version`, the binary salt in `pkg/commands/run.go:652-655`). The setup action and the
-  example workflow install 2.15.0; a consumer with an older v2 CLI on `PATH` still gets the old salt.
-  A `path:` plugin still hits the subdirectory defect D171 works
-  around (kept, not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
-- **`templates/taskfiles/go.yml`:** adopt tricorder's D25 deviation (`lint` through `gcl:build`
-  and `bin/custom-gcl run`; `fmt`/`fmt:check` through `bin/custom-gcl fmt`), then the `tricorder module`
-  line with the tags derived from `run.build-tags` (B1b), the repo-structure tasks (slice 7e), and the
-  `bench` and `bench:compare` tasks (#5). Its `build` task should set `CGO_ENABLED=0` (§9.3).
-- **`templates/lint/.golangci.yml`:** replace it with, or generate it from, tricorder's
-  `config/golangci.yml`, so the fleet has one baseline and not two (D12). Add
-  `templates/.custom-gcl.yml`.
-- **`templates/actions/setup/action.yml`:** align its golangci-lint pin (2.12.2) with tricorder's,
-  keeping the `# renovate:` annotation; confirm git and network access for `golangci-lint custom` in
-  CI; cache `bin/custom-gcl` keyed on `.custom-gcl.yml` plus the plugin version.
-- **`templates/ignore/gitignore.base` drift:** the template commits `.worktrees/` to `.gitignore`,
-  while feature-workflow keeps it in `.git/info/exclude`. Reconcile the template.
-- **READMEs:** stormglass, fleet-cli and diyddns rewritten to §11.1's order (A6).
-- **Decide:** whether CI builds the custom binary per repo (about 13 s cold and 7 s warm locally) or
-  downloads a prebuilt `custom-gcl` released by tricorder (faster, but adds a release pipeline).
+The slices come from the decision table under Follow-Ups: Decided 2026-11-09, below; D4 and 7d's
+types/fmt half were parked, then closed as not planned on 2026-12-08
+([#10](https://github.com/jacaudi/tricorder/issues/10),
+[#11](https://github.com/jacaudi/tricorder/issues/11)). Each slice starts with a short design
+addendum (D152) that takes the table's decisions as settled and fixes shapes, messages, tests and
+golden lines. Order: 7a and 7b first (7b's helpers are used by 7c and 7d); 7e is independent.
 
-### Standards-vs-Canon Conflicts
-
-Standing instruction (2026-09-27): wherever go-standards contradicts established Go practice,
-present the pros and cons to jacaudi and get a decision **before** encoding the rule. A conflict
-the Phase 1 design §5 precedence does not settle goes the same way. Phase 1's conflicts are
-settled (D21–D24). Every conflict found in the same audit is now settled too:
-
-| Conflict | go-standards | Established practice | Settled |
-|---|---|---|---|
-| Fluent and composable builders | §5.2, §5.3 bless method chains | Chains can't return errors mid-chain; Google prefers option structs or functional options | 2026-09-28: keep builders with a sticky error, and `Build()` returns `(T, error)`. §5.2 and Appendix D amended in P3; `buildererr` enforces it |
-| Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast; stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | 2026-10-16: Go canon (D155). §5.4 becomes "fail fast on fixed inputs" in `docs/proposed/go-standards.md`; `mustcall` enforces it |
-| iota enum JSON | §4.2: implement `MarshalJSON`/`UnmarshalJSON` | `encoding.TextMarshaler` also covers map keys, YAML, flags and slog | 2026-09-28: `MarshalText`/`UnmarshalText`. §4.2, §4.3 and Appendix A reworded in P3; `enumtext` enforces it |
-| `doc.go` always | §11.2: package docs live in `doc.go` | Go Doc Comments: any one file; `doc.go` is a convention for large packages | 2026-09-28: keep and enforce (stricter than canon, not contrary); `pkgdocfile` in slice 5f (D157) |
-| No global Cobra command vars | §6: `newXxxCmd()` constructors | cobra-cli generates `var rootCmd` + `init()`; the Go canon on globals supports go-standards | 2026-09-28: keep §6 and enforce it; `cobravar` enforces it (GS-19) |
-
----
-
-## Follow-Ups: Decided 2026-11-09
-
-Every unscheduled follow-up (and the repo-structure checker's checks) went through jacaudi's decision
-flow (`docs/research/2026-11-08-decision-flow.svg`): an Opus agent per
-group researched each item and quoted its primary sources, and every step-3 item, plus two
-cross-checks, was re-verified from step 1 by Fable, briefed cold; all confirmed. The decision table is
-`docs/research/2026-11-09-followups/decisions.md`; the evidence
-per item is in `A.md`–`F.md` there, the verifications in `verify-*-result.md`. IDs below are the table's.
-
-### Phase 7: Follow-Up Slices (Proposed)
-
-Each slice starts with a short design addendum (D152) that takes the table's decisions as settled
-and fixes shapes, messages, tests and golden lines. Order: 7a and 7b first (7b's helpers are used by 7c
-and 7d); 7e is independent.
-
-- **7a — baseline config and docs (no analyzer code).** Done 2026-11-28, `a066f77..e74014c` on
-  `feat/phase7`, except B5: the tricorder-mcp design's §4.4 amendment already replaced the pin test
+- **7a — baseline config and docs (no analyzer code).** Done 2026-11-28, commit 22bad06, except B5:
+  the tricorder-mcp design's §4.4 amendment already replaced the pin test
   (every require checked against golangci-lint's committed `go.mod`, with `x/mod/semver`), so B5's
   "seven requires, exactly" no longer fits: superseded, with no code change (jacaudi, 2026-11-28).
   `TestGoModPins` checks every require, direct and indirect, against the committed golangci-lint
-  v2.14.0 `go.mod`, which is the real invariant (nothing newer than the host). B2 is GS-89; B4 also dropped
+  `go.mod` (v2.14.0 then; v2.15.0 since [#138](https://github.com/jacaudi/tricorder/pull/138)), which
+  is the real invariant (nothing newer than the host). B2 is GS-89; B4 also dropped
   `cmd/tricorder-mcp`'s copy of the nolint. The E9a roadmap clause was already gone.
   - iface `unexported` (B2): enable it, exclude `_test.go`, add a GS row and the §12/D240 carve-out
     (an interface in an exported signature is not a single-use export; go-standards §1 wins).
     Churn 0/10/0, self 0.
   - errcheck `exclude-functions: [errors.AsType]` and drop the `//nolint:errcheck` in
-    `cmd/tricorder-module` (B4); the line was deleted on the golangci-lint v2.15.0 bump (#128):
+    `cmd/tricorder-module` (B4); the line was deleted on the golangci-lint v2.15.0 bump
+    ([#128](https://github.com/jacaudi/tricorder/issues/128)):
     errcheck v1.30.0 skips `errors.AsType` itself (`errcheck/errcheck.go:434,491-515`).
   - Duplicate pairs: `-ST1006` (revive receiver-naming covers it; C2a); `-ST1003` with its five extra
     initialisms moved into revive var-naming (C2c, its own commit, golden −14); gocritic
@@ -336,7 +290,7 @@ and 7d); 7e is independent.
     rewordings — `timeunit` unit-bearing types are reported on purpose (F12), `printfstyle`'s local
     func-literal wrapper miss (F2), `ctxerr` and consumer-site interfaces (E9b), `ptrparam`'s reason
     not to use `ifaceident.Fixed` (C4), `subtestname` defers `tt := tt` to `forvar` (C9).
-- **7b — shared helpers (DRY tier A).** Done 2026-11-28, `56c9349..6ab4a00` on `feat/phase7`.
+- **7b — shared helpers (DRY tier A).** Done 2026-11-28, commit 22bad06.
   Golden −2: 7e's incidental `cmdlayout` lines on `up028/mainform` and `up050` are silenced with
   `//tricorder:ignore cmdlayout`, as the fixtures already silence `versionvars`. No other golden
   line changed: no corpus or fixture holds `type P = *T`, `TryGo`, `AfterFunc` or a constrained
@@ -350,10 +304,11 @@ and 7d); 7e is independent.
     `ctxerr` strips an index expression (`calls fns`); addendum §5.1 amended.
   - `ifaceident` validates bound type parameters against their constraints (C6); `getter` and
     `printfname` tests cover the implementer a constraint excludes.
-- **7c — idioms, errors and imports analyzers.** Done 2026-11-28, `7a32c6e..0bc2102` on
-  `feat/phase7`, except D4 (parked by jacaudi) and H1 (ruled below, built 2026-11-29 in `eda658c`). D1–D3
+- **7c — idioms, errors and imports analyzers.** Done 2026-11-28, commit 22bad06,
+  except D4 (parked by jacaudi) and H1 (ruled below, built 2026-11-29 in commit a03a82e). D1–D3
   shipped 2026-11-09 with the 16 rows. Golden +1: `up098.go:32`, C8's call-argument case.
-  - D4, D132's fixes for `clearloop` maps and `sliceindex`: parked by jacaudi.
+  - D4, D132's fixes for `clearloop` maps and `sliceindex`: parked by jacaudi
+    ([#10](https://github.com/jacaudi/tricorder/issues/10)).
   - `mustcall` reports a package-level `Must*` initializer that reads files, outside package main
     (D8). gochecknoglobals skips a `Must*` initializer through a `source:` exclusion, and go-standards
     §5.4 drops its nolint sentence (D6). The tree had no `//nolint:gochecknoglobals` to remove.
@@ -364,13 +319,16 @@ and 7d); 7e is independent.
     import) is not built in Phase 7: a per-package analyzer cannot tell whether the module builds a
     binary. jacaudi ruled on 2026-11-28 that H1 becomes a tricorder setting: `application: true`
     exempts `internal/` from libloglevel's Info+ check. Built 2026-11-29 in the review-adoptions
-    batch (`eda658c`). A `tricorder module` rule follows after B6 (issue #7).
+    batch (commit a03a82e). A `tricorder module` rule was to follow after B6; jacaudi dropped it on
+    2026-12-08 ([#7](https://github.com/jacaudi/tricorder/issues/7), closed: the `application`
+    setting is the boundary).
   - `blankimport` reports the later blank imports of a group, which revive skips (C7). `linebreak`
     reports a header broken inside a call's arguments (C8: D218's text; self 0); RULES.md UP-98
     (PARTIAL while C8 was open) now has golden evidence for it.
   - `cmpor`, `oncefunc` and `sortedkeys` report when the package name is shadowed (D5).
 - **7d — concurrency and types/fmt analyzers.** Concurrency half done 2026-11-28,
-  `9b6f9e5..9dea3fc` on `feat/phase7`; the types/fmt half (F1, F3, F6–F11) is parked by jacaudi.
+  commit 22bad06; the types/fmt half (F1, F3, F6–F11) is parked by jacaudi
+  ([#11](https://github.com/jacaudi/tricorder/issues/11)).
   No golden line changed: no upstream or current fixture holds a `select` release, labeled `Lock`,
   restoring re-`Lock`, a lock held at `t.Fatal`/`Goexit`, a copy into a non-print interface
   parameter, a type-parameter range, or a function only started with `go`.
@@ -392,8 +350,8 @@ and 7d); 7e is independent.
     cross-package e2e fixture (F3) and Sprintf-like wrappers (F6); `timeunit` module-path fact for
     nested modules (F9); `blankvar` side-effect clause (F10) and file-qualified zero values (F11);
     the deferred 5c fixtures (F7) and `ptrparam`'s generic-interface fixture (F8).
-- **7e — repo-structure checks in tricorder.** Done 2026-11-28, `762cf24..6d1b50e` on
-  `feat/phase7`. The repo-structure checker section above:
+- **7e — repo-structure checks in tricorder.** Done 2026-11-28, commit 22bad06.
+  The repo-structure checker section above:
   `pkgdir`, `cmdlayout`, `examplelayout` and `pkgname` (C1, importer-shadowed package names) as
   `tricorder-module` rules; the taskfile, vendor, cgo, cross-compile, fuzz-corpus and README-order
   tasks; tricorder's README rewritten to §11.1.
@@ -407,18 +365,62 @@ and 7d); 7e is independent.
     0.24.2). The README's Skills and MCP server sections moved to `docs/skills.md` and
     `docs/mcp-server.md`.
 
+---
+
+## Standards-vs-Canon Conflicts
+
+Standing instruction (2026-09-27): wherever go-standards contradicts established Go practice,
+present the pros and cons to jacaudi and get a decision **before** encoding the rule. A conflict
+the Phase 1 design §5 precedence does not settle goes the same way. Phase 1's conflicts are
+settled (D21–D24). Every conflict found in the same audit is now settled too:
+
+| Conflict | go-standards | Established practice | Settled |
+|---|---|---|---|
+| Fluent and composable builders | §5.2, §5.3 bless method chains | Chains can't return errors mid-chain; Google prefers option structs or functional options | 2026-09-28: keep builders with a sticky error, and `Build()` returns `(T, error)`. §5.2 and Appendix D amended in P3; `buildererr` enforces it |
+| Validate at first use | §5.4: no `(T, error)` for compile-time inputs; validate at first use | Fail fast; stdlib uses `Must*` for compile-time inputs (`regexp.MustCompile`) | 2026-10-16: Go canon (D155). §5.4 becomes "fail fast on fixed inputs" in `docs/proposed/go-standards.md`; `mustcall` enforces it |
+| iota enum JSON | §4.2: implement `MarshalJSON`/`UnmarshalJSON` | `encoding.TextMarshaler` also covers map keys, YAML, flags and slog | 2026-09-28: `MarshalText`/`UnmarshalText`. §4.2, §4.3 and Appendix A reworded in P3; `enumtext` enforces it |
+| `doc.go` always | §11.2: package docs live in `doc.go` | Go Doc Comments: any one file; `doc.go` is a convention for large packages | 2026-09-28: keep and enforce (stricter than canon, not contrary); `pkgdocfile` in slice 5f (D157) |
+| No global Cobra command vars | §6: `newXxxCmd()` constructors | cobra-cli generates `var rootCmd` + `init()`; the Go canon on globals supports go-standards | 2026-09-28: keep §6 and enforce it; `cobravar` enforces it (GS-19) |
+
+
+---
+
+## Follow-Ups: Decided 2026-11-09
+
+Every unscheduled follow-up (and the repo-structure checker's checks) went through jacaudi's decision
+flow (`docs/research/2026-11-08-decision-flow.svg`): an Opus agent per
+group researched each item and quoted its primary sources, and every step-3 item, plus two
+cross-checks, was re-verified from step 1 by Fable, briefed cold; all confirmed. The decision table is
+`docs/research/2026-11-09-followups/decisions.md`; the evidence
+per item is in `A.md`–`F.md` there, the verifications in `verify-*-result.md`. IDs below are the table's.
+The outcome is the Phase 7 slice plan, under Done. Later that day the 16 open `RULES.md` rows were
+closed (GS-4, 7, 13, 16, 17, 30, 32, 40, 47, 48, 54, 55, 68, 82, 86 and EG-D2; the rules are
+`strenum`, `enumgroup`, `chainlen`, `xtestfunc`, `omitzeronum`, `onemock` and `ifaceowner`, the
+rest config and status changes), so no row is GAP or `unscheduled` (as of 2026-12-08, one is:
+GS-103, PARTIAL `unscheduled`), and Phase 7's D1–D3 shipped with them (7c).
+
 ### Resolved Without New Work
 
 Dropped as stated; the researched replacement was confirmed by Fable (evidence in the table).
 - B1a `--disable` stays a flag (reopen if two fleet repos carry the same `--disable`). B3 no
   baseline alias map (only `pb` is mandated; a repo adds importas entries if it wants fixed names).
 - D5 replaced by "report always" (7c, done). E7 no cancellation-inspector exemption (D153 nolint route).
-  E8 replaced by the errgroup message (7d). E9a already shipped (6a44193). E9b, F2, F12, C4, C9:
+  E8 replaced by the errgroup message (7d). E9a already shipped (commit 679b41d). E9b, F2, F12, C4, C9:
   doc lines only (7a). C2b: both linters kept (7a).
 
 ### Deferred by jacaudi (2026-11-09)
 
-- Fleet integration of `tricorder module` (B6); see Fleet integration above.
+- Fleet integration of `tricorder module` (B6), tracked in
+  [#131](https://github.com/jacaudi/tricorder/issues/131), whose body holds the facts this file
+  listed for it. One stays here, a consumer fact:
+  - **Consumer lint cache:** golangci-lint v2.15.0 hashes `Module@Version` for a version-pinned
+    plugin (PR #6827), so a consumer pinned by `version:` gets a fresh cache salt on each tricorder
+    upgrade. In effect whenever the `golangci-lint` that runs `golangci-lint custom` is v2.15.0 or
+    later, whatever the top-level `version:` says (`pkg/commands/internal/builder.go:258` runs in
+    that CLI and feeds `main.version`, the binary salt in `pkg/commands/run.go:652-655`). The setup
+    action and the example workflow install 2.15.0; a consumer with an older v2 CLI on `PATH` still
+    gets the old salt. A `path:` plugin still hits the subdirectory defect D171 works around (kept,
+    not reported upstream: jacaudi, 2026-10-16 and 2026-11-09).
 - Filing the golangci-lint `dirhash.go` cache-salt defect upstream (D9): kept not reported.
 
 ### Triggers
