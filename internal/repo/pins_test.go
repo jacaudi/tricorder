@@ -65,11 +65,13 @@ func TestGolangciVersionPinned(t *testing.T) {
 	}
 }
 
-// installStep is the part of a workflow or composite-action step TestExampleInstallerPinned reads.
+// installStep is the part of a workflow or composite-action step TestExampleInstallerPinned and
+// TestRenovateMovesToolDigests read.
 type installStep struct {
 	Name string `json:"name"`
 	Env  struct {
 		VERSION string `json:"VERSION"`
+		SHA256  string `json:"SHA256"`
 	} `json:"env"`
 }
 
@@ -627,6 +629,79 @@ func TestRenovateScopesCommitSubjects(t *testing.T) {
 	}
 }
 
+// TestRenovateMovesToolDigests holds each SHA256 pin in the setup action to .github/renovate.json
+// (#129): a custom manager's matchString captures it as the currentDigest of the VERSION beside
+// it, under datasource github-release-attachments, so a Renovate bump moves both in one commit.
+// That datasource's getDigest fetches releases/tags/<currentValue>, so VERSION is the release
+// tag, v included. Each such tool is captured once across every matchString, or it gets two
+// updates.
+func TestRenovateMovesToolDigests(t *testing.T) {
+	const config, source = ".github/renovate.json", ".github/actions/setup/action.yml"
+	var renovate struct {
+		CustomManagers []struct {
+			MatchStrings []string `json:"matchStrings"`
+		} `json:"customManagers"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	content := readFile(t, source)
+	var captured []map[string]string
+	for _, m := range renovate.CustomManagers {
+		for _, s := range m.MatchStrings {
+			re, err := regexp.Compile(s)
+			if err != nil {
+				t.Fatalf("%s: matchString %q: %v", config, s, err)
+			}
+			for _, match := range re.FindAllStringSubmatch(content, -1) {
+				groups := map[string]string{}
+				for i, name := range re.SubexpNames() {
+					if name != "" && match[i] != "" {
+						groups[name] = match[i]
+					}
+				}
+				captured = append(captured, groups)
+			}
+		}
+	}
+	var action struct {
+		Runs struct {
+			Steps []installStep `json:"steps"`
+		} `json:"runs"`
+	}
+	if err := yaml.Unmarshal([]byte(content), &action); err != nil {
+		t.Fatalf("%s: %v", source, err)
+	}
+	want := map[string]string{"Install zizmor": "zizmorcore/zizmor", "Install hadolint": "hadolint/hadolint"}
+	for _, s := range action.Runs.Steps {
+		if s.Env.SHA256 == "" {
+			continue
+		}
+		dep, ok := want[s.Name]
+		if !ok {
+			t.Errorf("%s: step %q pins a SHA256; add its depName to this test", source, s.Name)
+			continue
+		}
+		delete(want, s.Name)
+		var got []map[string]string
+		for _, g := range captured {
+			if g["depName"] == dep {
+				got = append(got, g)
+			}
+		}
+		wantGroups := map[string]string{"datasource": "github-release-attachments", "depName": dep, "currentValue": s.Env.VERSION, "currentDigest": s.Env.SHA256}
+		if len(got) != 1 || !maps.Equal(got[0], wantGroups) {
+			t.Errorf("%s: %s's pin is captured as %v; want once, as %v", config, dep, got, wantGroups)
+		}
+		if !strings.HasPrefix(s.Env.VERSION, "v") {
+			t.Errorf("%s: %s's VERSION %q is not its release tag; getDigest looks the digest up at releases/tags/<VERSION>", source, dep, s.Env.VERSION)
+		}
+	}
+	for name := range want {
+		t.Errorf("%s: no step %q with an env.SHA256", source, name)
+	}
+}
+
 // TestRenovateTypesCIOnlyUpdates holds .github/renovate.json to jacaudi's ruling on #122: an
 // update only CI uses reads ci(<scope>):, hidden from the release notes, and one the image or
 // chart uses reads deps(<scope>):, decided by output (go-standards §9.6). A group branch takes
@@ -650,6 +725,7 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 		{"github-actions", "googleapis/release-please-action", "googleapis/release-please-action", "ci", ""},
 		{"custom.regex", "rhysd/actionlint", "rhysd/actionlint", "ci", ""},
 		{"custom.regex", "hadolint/hadolint", "hadolint/hadolint", "ci", ""},
+		{"custom.regex", "zizmorcore/zizmor", "zizmorcore/zizmor", "ci", ""},
 		{"bun", "bun", "bun", "ci", ""},
 		{"dockerfile", "docker/dockerfile", "docker/dockerfile", "deps", ""}, // the syntax frontend turns the Dockerfile into the image's layers and config
 		{"dockerfile", "gcr.io/distroless/static-debian13", "gcr.io/distroless/static-debian13", "deps", ""},
