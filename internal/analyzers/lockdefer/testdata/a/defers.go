@@ -147,7 +147,7 @@ func (s *store) deferredUnlockRelock(ch <-chan int) {
 }
 
 func (c *cache) deferTwiceRLock(again bool) {
-	c.rw.RLock() // want `^c.rw.RLock has its RUnlock deferred twice: the defer on line 152 runs again after the goto on line 155; at return the second runs on a lock that is not held$`
+	c.rw.RLock() // want `^c.rw.RLock has its RUnlock deferred twice: the defer on line 152 runs again after the goto on line 155; at return the second runs on a lock that is not held \(sync.RWMutex.RUnlock: "It is a run-time error if rw is not locked for reading on entry to RUnlock"\)$`
 retry:
 	defer c.rw.RUnlock()
 	if again {

@@ -230,8 +230,12 @@ func isDefault(c ast.Stmt) bool {
 
 // Fact is what one path knows of a resource at a point of its function.
 type Fact struct {
-	Open     bool            // the resource is held
-	Deferred ast.Node        // the first deferred release the path registered, or nil
+	Open     bool     // the resource is held
+	Deferred ast.Node // the first deferred release the path registered, or nil
+	// Released is a release run while Deferred was pending, the resource
+	// not taken again since, or nil: the deferred release would release a
+	// resource not held.
+	Released ast.Node
 	via      *ast.BranchStmt // the first forward goto the path took to a label in the region
 }
 
@@ -263,6 +267,9 @@ type Verdict struct {
 	// Parked marks the region's end reported because a path holds the
 	// resource for good: it never returns, so no deferred release runs.
 	Parked bool
+	// Released is, of the facts with a Released at a function exit or on a
+	// path back to Taken, the one with the first Released, or the zero Fact.
+	Released Fact
 }
 
 type point struct {
@@ -305,19 +312,20 @@ func (g *Graph) Held(r Region) Verdict {
 	if !c.first.Held && c.parked() {
 		c.first.Held, c.first.Parked = true, true
 	}
-	c.first.Loop = c.loop()
+	c.first.Loop, c.first.Released = c.loop(), c.released
 	return c.first
 }
 
 // check is one Held call.
 type check struct {
-	g     *Graph
-	r     Region
-	at    place
-	cond  ast.Expr // the check's condition, whose true edge no path follows
-	again func(*cfg.Block, int) bool
-	first Verdict
-	seen  map[point]bool
+	g        *Graph
+	r        Region
+	at       place
+	cond     ast.Expr // the check's condition, whose true edge no path follows
+	again    func(*cfg.Block, int) bool
+	first    Verdict
+	released Fact // Verdict.Released
+	seen     map[point]bool
 	// freed holds the blocks in which a held fact, open with no deferred
 	// release, is released, deferred or ended (also by a process exit),
 	// even if a Lock that restores it follows; stuck those it leaves held.
@@ -348,6 +356,14 @@ func (c *check) report(f Fact, pos token.Pos, kind string) {
 	}
 }
 
+// release records f, at a function exit or on a path back to Taken, when it
+// has the first Released.
+func (c *check) release(f Fact) {
+	if f.Released != nil && (c.released.Released == nil || f.Released.Pos() < c.released.Released.Pos()) {
+		c.released = f
+	}
+}
+
 // visit runs f through b from its from-th node, then along b's edges.
 func (c *check) visit(b *cfg.Block, from int, f Fact) {
 	f, ok := c.through(b, from, f)
@@ -373,14 +389,20 @@ func (c *check) through(b *cfg.Block, from int, f Fact) (Fact, bool) {
 			if f.Open && (f.Deferred == nil || c.again(b, j)) {
 				c.report(f, token.NoPos, "")
 			}
+			if _, exit := c.g.exits[n]; exit || c.again(b, j) {
+				c.release(f) // falling off the function's end returns
+			}
 			return f, false
 		}
 		var ok bool
 		if f, ok = c.step(b, n, f); !ok {
 			return f, false
 		}
-		if e, ok := c.g.exits[n]; ok && holds(f) && n != ast.Node(c.r.Checked) {
-			c.report(f, e.pos, e.kind)
+		if e, ok := c.g.exits[n]; ok {
+			if holds(f) && n != ast.Node(c.r.Checked) {
+				c.report(f, e.pos, e.kind)
+			}
+			c.release(f)
 		}
 		if c.g.cuts[n] {
 			if holds(f) {
@@ -412,6 +434,9 @@ func holds(f Fact) bool {
 // region, else out of it.
 func (c *check) leave(b, t *cfg.Block, f Fact) {
 	br := c.g.jumps[b]
+	if !c.member(t) && c.again(t, 0) {
+		c.release(f)
+	}
 	switch {
 	case c.member(t):
 		if f.via == nil && br != nil && br.Tok == token.GOTO && t.Stmt.Pos() > br.Pos() {

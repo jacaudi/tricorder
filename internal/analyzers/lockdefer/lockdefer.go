@@ -43,7 +43,10 @@ after an unlock and a re-Lock: a pending deferred unlock counts across a
 re-Lock only when the lock was released before it) is reported: at return
 the second runs on a lock that is not held (for a sync.Mutex, a run-time
 error); a deferred function literal that locks the receiver again is no
-second one. A re-Lock that restores a
+second one. An unlock while its deferred unlock is pending, with no Lock
+again before an exit that runs deferred calls or a path that can run the
+Lock again, is reported too: at return the deferred unlock runs on a lock
+that is not held. A re-Lock that restores a
 lock taken outside its list (unlock before blocking, then Lock again: the
 list's first unlock or Lock of the receiver is an unlock) is not checked on
 its own and holds the outer lock again; any other re-Lock of the receiver
@@ -134,14 +137,13 @@ func lockStmt(info *types.Info, stmt ast.Stmt) (lock, bool) {
 
 // check reports l when the statements after it, rest, leave it held at an
 // exit or at their end on a path of g, its function's graph
-// (stmtident.Graph.Held), or else defer its unlock twice.
+// (stmtident.Graph.Held), or else defer its unlock twice, or else unlock it
+// while its deferred unlock is pending (Verdict.Released).
 func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, restoring map[ast.Node]bool) {
 	var twice [2]ast.Node // a deferred unlock registered while that one was pending
 	v := g.Held(stmtident.Region{Taken: l.stmt, Rest: rest, Start: []stmtident.Fact{{Open: true}}, Transfer: l.transfer(pass.TypesInfo, restoring, &twice)})
 	x := exprident.Print(l.x)
-	if twice[1] != nil && !v.Held {
-		l.reportTwice(pass, rest, twice)
-	}
+	line := func(n ast.Node) int { return pass.Fset.Position(n.Pos()).Line }
 	advice := fmt.Sprintf("call defer %s.%s() right after it (a deferred unlock runs when the function returns, not where the unlock is now, and also on panic)", x, l.unlock)
 	if v.Loop {
 		advice = fmt.Sprintf("move the locked section into a function or closure that calls defer %s.%s() (a defer directly in the loop would hold the lock until the function returns)", x, l.unlock)
@@ -153,7 +155,22 @@ func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, res
 		pass.Reportf(l.call.Pos(), "%s.%s is still held at the %s on line %d; %s (Uber: defer to clean up)", x, l.name, v.Kind, pass.Fset.Position(v.Pos).Line, advice)
 	case v.Held:
 		pass.Reportf(l.call.Pos(), "%s.%s has no matching %s in this block; %s (Uber: defer to clean up)", x, l.name, l.unlock, advice)
+	case twice[1] != nil:
+		l.reportTwice(pass, rest, twice)
+	case v.Released.Released != nil:
+		pass.Reportf(l.call.Pos(), "%s.%s is unlocked on line %d while the %s deferred on line %d is still pending; at return the deferred %s runs on %s", x, l.name, line(v.Released.Released), l.unlock, line(v.Released.Deferred), l.unlock, l.unheld())
 	}
+}
+
+// unheld is what a deferred unlock runs on once l is released.
+func (l lock) unheld() string {
+	switch {
+	case l.mutex:
+		return `an unlocked mutex (sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock")`
+	case l.unlock == "RUnlock":
+		return `a lock that is not held (sync.RWMutex.RUnlock: "It is a run-time error if rw is not locked for reading on entry to RUnlock")`
+	}
+	return "a lock that is not held"
 }
 
 // reportTwice reports l's unlock deferred twice: by the defers twice holds,
@@ -161,10 +178,7 @@ func check(pass *analysis.Pass, g *stmtident.Graph, l lock, rest []ast.Stmt, res
 // to it (a jump to before l leaves the checked statements, so one of the two
 // runs it again).
 func (l lock) reportTwice(pass *analysis.Pass, rest []ast.Stmt, twice [2]ast.Node) {
-	atReturn := "at return the second runs on a lock that is not held"
-	if l.mutex {
-		atReturn = `at return the second runs on an unlocked mutex (sync.Mutex.Unlock: "It is a run-time error if m is not locked on entry to Unlock")`
-	}
+	atReturn := "at return the second runs on " + l.unheld()
 	line := func(n ast.Node) int { return pass.Fset.Position(n.Pos()).Line }
 	x := exprident.Print(l.x)
 	if twice[0] == twice[1] {
@@ -198,20 +212,25 @@ func gotoBack(info *types.Info, rest []ast.Stmt, d ast.Node) *ast.BranchStmt {
 	return back
 }
 
-// transfer is l's step through a node: an unlock releases it, a deferred
+// transfer is l's step through a node: an unlock releases it (Released when
+// a deferred unlock is pending, until l is taken again), a deferred
 // unlock covers the exits after it but not a path back to the Lock (one
 // registered while another is pending is recorded in twice, but a deferred
 // literal that locks l again is not), and a re-Lock that restores l
 // (restoring) takes it again. One that does not is checked on its own and
 // owns what follows: l's path ends there, unless l was released before it
-// with its deferred unlock still pending, which then counts on into twice
-// (two read locks, each with a deferred RUnlock, balance).
+// with its deferred unlock still pending: it takes l again under that
+// unlock, which counts on into twice (two read locks, each with a deferred
+// RUnlock, balance).
 func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]ast.Node) stmtident.Transfer {
 	return func(n ast.Node, f stmtident.Fact) (stmtident.Fact, bool) {
 		s, _ := n.(ast.Stmt)
 		switch {
 		case s == nil:
 		case l.unlocks(info, s):
+			if f.Deferred != nil {
+				f.Released = s
+			}
 			f.Open = false
 		case l.defers(info, s) && f.Deferred == nil:
 			f.Deferred = s
@@ -223,7 +242,7 @@ func (l lock) transfer(info *types.Info, restoring map[ast.Node]bool, twice *[2]
 			if !restoring[s] && (f.Deferred == nil || f.Open) {
 				return f, false // that Lock is checked on its own and owns what follows
 			}
-			f.Open = restoring[s]
+			f.Open, f.Released = true, nil
 		}
 		return f, true
 	}
