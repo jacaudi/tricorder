@@ -106,8 +106,12 @@ change opens a release PR for a patch bump. `ci(<scope>)` is a change to the bui
 leaves those outputs the same (a stricter Dockerfile check, a `.dockerignore` line that drops
 nothing shipped), plus test and lint jobs, lint settings for this repo's own checks (hadolint,
 yamllint, zizmor and the like), the commit check, this repo's Renovate config (which writes the
-`deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `docs`, `chore`
-and `style`.
+`deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `chore` and
+`style`. `docs` is shown: `docs(standards)` and `docs(rules)` under "Standards", any other scope
+under "Documentation" (the scope match is exact), and any `docs` commit opens a release PR for a
+patch bump, since the skills embed the standards and `RULES.md` and ship in the binary.
+`CHANGELOG.md` is the record of a standards change; its reason goes in the PR body and the
+commit body (#155).
 `config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments
 included, is `feat(config)` or `fix(config)`, whatever else the commit does. Split a change that
 fits more than one type into separate PRs whenever possible
@@ -118,8 +122,8 @@ change that touches what users get is `build`. This is jacaudi's rule (#111), ad
 departures: dependency bumps are `deps`, workflow changes to what users get are `build`, and build
 machinery that leaves the outputs the same is `ci`. The check cannot tell which type a change needs
 (go-standards §9.6), but on branches and on main's squash message it fails a body line that
-parses as a header of a shown type (`build`, `deps`, `feat`, `fix`, `perf`, `refactor`,
-`revert`), or of any type when it carries a `BREAKING CHANGE` or `Release-As` note, which
+parses as a header of a shown type (`build`, `deps`, `docs`, `feat`, `fix`, `perf`,
+`refactor`, `revert`), or of any type when it carries a `BREAKING CHANGE` or `Release-As` note, which
 release-please would read as its own changelog entry, and any message that does not parse.
 
 Reverting `pull-request-title-pattern` in `.github/release-please-config.json` to an unscoped
