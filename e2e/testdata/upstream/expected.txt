@@ -84,6 +84,8 @@ ireturn up073/up073.go:29
 modernize/any up080/up080.go:7
 modernize/atomictypes up064/up064.go:8
 modernize/stringsbuilder up111/up111.go:13
+musttag up079/sigs.go:15
+musttag up079/sigs.go:8
 musttag up079/up079.go:17
 musttag up079/up079.go:22
 musttag up079/up079.go:28

@@ -609,8 +609,10 @@ func TestBaselineRunsPreventiveLinters(t *testing.T) {
 
 // TestBaselineBansYAMLAndErrorsLibraries pins commit a03a82e, H4 and #154:
 // one YAML library, go.yaml.in/yaml/v4. The archived gopkg.in/yaml.v3, the
-// fork's v2 and v3 majors, sigs.k8s.io/yaml and goccy/go-yaml are denied with
-// a message that names v4, as is cockroachdb/errors; the v4 major is not.
+// fork's v2 and v3 majors and goccy/go-yaml are denied with a message that
+// names v4, as is cockroachdb/errors. The v4 major is not, nor is
+// sigs.k8s.io/yaml: go-standards §10.1 approves it for Kubernetes types, a
+// scope depguard cannot see.
 func TestBaselineBansYAMLAndErrorsLibraries(t *testing.T) {
 	out := lintDir(t, copyModule(t, "depban"), repoPath(t, "config", "golangci.yml"), "--enable-only", "depguard")
 	if out.exit != 1 {
@@ -626,7 +628,6 @@ func TestBaselineBansYAMLAndErrorsLibraries(t *testing.T) {
 		"crdb/crdb.go:4 import 'github.com/cockroachdb/errors' is not allowed from list 'banned': fmt.Errorf with %w and errors.Is/As (go-standards §4.4)",
 		"fork/fork.go:4 import 'go.yaml.in/yaml/v3' is not allowed from list 'banned': one YAML library: go.yaml.in/yaml/v3 is a frozen major; use go.yaml.in/yaml/v4 (go-standards §10.2)",
 		"goccy/goccy.go:4 import 'github.com/goccy/go-yaml' is not allowed from list 'banned': one YAML library: use go.yaml.in/yaml/v4 (go-standards §10.2)",
-		"sigs/sigs.go:4 import 'sigs.k8s.io/yaml' is not allowed from list 'banned': one YAML library: use go.yaml.in/yaml/v4 with yaml tags (go-standards §10.2)",
 		"yamlv2/yamlv2.go:4 import 'go.yaml.in/yaml/v2' is not allowed from list 'banned': one YAML library: go.yaml.in/yaml/v2 is a frozen major; use go.yaml.in/yaml/v4 (go-standards §10.2)",
 	}
 	if !slices.Equal(got, want) {

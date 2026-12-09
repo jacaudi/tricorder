@@ -329,10 +329,20 @@ linters:
         - name: (*github.com/spf13/viper.Viper).UnmarshalKey
           tag: mapstructure
           arg-pos: 1
-        # UP-79 (U#use-field-tags-in-marshaled-structs): the entries below cover go.yaml.in/yaml/v4, the one
-        # YAML library go-standards §10.1 names, which reads yaml tags and ignores json tags. musttag's
-        # builtins cover only gopkg.in/yaml.v3. yaml.Node is an alias of internal/libyaml.Node, and musttag
-        # matches its methods only under that path.
+        # UP-79 (U#use-field-tags-in-marshaled-structs): the entries below cover the YAML libraries
+        # go-standards §10.1 names. sigs.k8s.io/yaml, for Kubernetes types, reads json tags.
+        - name: sigs.k8s.io/yaml.Marshal
+          tag: json
+          arg-pos: 0
+        - name: sigs.k8s.io/yaml.Unmarshal
+          tag: json
+          arg-pos: 1
+        - name: sigs.k8s.io/yaml.UnmarshalStrict
+          tag: json
+          arg-pos: 1
+        # go.yaml.in/yaml/v4, for everything else, reads yaml tags and ignores json tags. musttag's builtins
+        # cover only gopkg.in/yaml.v3. yaml.Node is an alias of internal/libyaml.Node, and musttag matches
+        # its methods only under that path.
         - name: go.yaml.in/yaml/v4.Load
           tag: yaml
           arg-pos: 1
@@ -417,16 +427,15 @@ linters:
               desc: Huma generates OpenAPI (go-standards §10.5)
             - pkg: github.com/mattn/go-sqlite3
               desc: cgo; use modernc.org/sqlite (go-standards §9.3)
-            # One YAML library: go.yaml.in/yaml/v4 stays allowed. Deny each other major by name; the prefix
-            # go.yaml.in/yaml/v would match v4 too.
+            # YAML: go.yaml.in/yaml/v4 stays allowed, the one library outside Kubernetes types. Deny each other
+            # major by name; the prefix go.yaml.in/yaml/v would match v4 too. sigs.k8s.io/yaml stays allowed for
+            # Kubernetes types (go-standards §10.1); depguard cannot tell those apart, so the standard carries that scope.
             - pkg: gopkg.in/yaml
               desc: gopkg.in/yaml.v2 and yaml.v3 are archived; use go.yaml.in/yaml/v4 (go-standards §10.2)
             - pkg: go.yaml.in/yaml/v2
               desc: "one YAML library: go.yaml.in/yaml/v2 is a frozen major; use go.yaml.in/yaml/v4 (go-standards §10.2)"
             - pkg: go.yaml.in/yaml/v3
               desc: "one YAML library: go.yaml.in/yaml/v3 is a frozen major; use go.yaml.in/yaml/v4 (go-standards §10.2)"
-            - pkg: sigs.k8s.io/yaml
-              desc: "one YAML library: use go.yaml.in/yaml/v4 with yaml tags (go-standards §10.2)"
             - pkg: github.com/goccy/go-yaml
               desc: "one YAML library: use go.yaml.in/yaml/v4 (go-standards §10.2)"
             - pkg: github.com/golang/mock

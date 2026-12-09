@@ -259,7 +259,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-22 | `RunE`, never `Run` | go-standards §6 | tricorder `cobrarune` | ENFORCED | P1 |
 | GS-23 | Cobra `Short`/`Long`/`Example` format | go-standards §6.2 | tricorder `cobrahelp` — missing: Title Case inside `Short` (not decidable) | PARTIAL | — |
 | GS-24 | `--json` mode, 2-space indent, `message` field | go-standards §6.1 | — | NOT-STATIC | — |
-| GS-25 | No logrus/zerolog/echo/gin/mattn-sqlite/yaml.v*/`go.yaml.in/yaml/v2`/`go.yaml.in/yaml/v3`/`sigs.k8s.io/yaml`/goccy go-yaml/cockroachdb errors/gomock; one YAML library, `go.yaml.in/yaml/v4` | go-standards §7, 9.3, 10; home-ops review 2026-11-28 §4 item 4 (H4); commit a03a82e; the owner (2026-11-29; 2026-12-09, #154) | depguard deny list (e2e `TestBaselineBansYAMLAndErrorsLibraries`) | ENFORCED | P1 (baseline) |
+| GS-25 | No logrus/zerolog/echo/gin/mattn-sqlite/yaml.v*/`go.yaml.in/yaml/v2`/`go.yaml.in/yaml/v3`/goccy go-yaml/cockroachdb errors/gomock; one YAML library, `go.yaml.in/yaml/v4`, except `sigs.k8s.io/yaml` for Kubernetes types (a scope the standard carries; depguard allows the import) | go-standards §7, 9.3, 10; home-ops review 2026-11-28 §4 item 4 (H4); commit a03a82e; the owner (2026-11-29; 2026-12-09, #154) | depguard deny list (e2e `TestBaselineBansYAMLAndErrorsLibraries`) | ENFORCED | P1 (baseline) |
 | GS-26 | No package-level loggers | go-standards §7; home-ops review 2026-11-28 §5 (the org's global logger not taken) | sloglint `no-global:all`, gochecknoglobals | ENFORCED | P1 (baseline) |
 | GS-27 | Library code doesn't log at Info or above | go-standards §7 | tricorder `libloglevel` (`Log`/`LogAttrs` at a constant level ≥ Info, and `Info`/`Warn`/`Error` by name, outside package `main` and `cmd/`, and `internal/` with the `application` setting; D7 moved forbidigo's two slog patterns here) | ENFORCED | P5 |
 | GS-28 | `*_integration_test.go` has `//go:build integration` | go-standards §8.1 | tricorder `integtag` | ENFORCED | P3 |
@@ -612,7 +612,7 @@ was mapped.
 | UP-76 | Embedded fields first, followed by a blank line | U#embedding-in-structs | embeddedstructfieldcheck | ENFORCED | P2 |
 | UP-77 | Enums start at `iota + 1` unless zero is the meaningful default | U#start-enums-at-one | — (design §5, D15) | DECLINED | — |
 | UP-78 | `time.Duration` for periods, `time.Time` for instants; at an external boundary, an int period carries its unit in its name (Uber gives instants an RFC 3339 string; the fleet names the unit, as revive `epoch-naming` does) | U#use-time-to-handle-time | revive `epoch-naming`; tricorder `timeunit` | ENFORCED | P5 |
-| UP-79 | Tag fields of marshaled structs | U#use-field-tags-in-marshaled-structs | musttag (with `go.yaml.in/yaml/v4` entries) | ENFORCED | P2 |
+| UP-79 | Tag fields of marshaled structs | U#use-field-tags-in-marshaled-structs | musttag (with `go.yaml.in/yaml/v4` and `sigs.k8s.io/yaml` entries) | ENFORCED | P2 |
 | UP-80 | Use `any`, not `interface{}` | GD#use-any | revive `use-any`; modernize `any` | ENFORCED | P2 |
 | UP-81 | Type aliases are rare: mainly for migration, not where a defined type is needed | GD#type-aliases | tricorder `typealias` (cross-package aliases are the migration case) | ENFORCED | P5 |
 | UP-82 | Don't write generics with only one instantiation | GD#generics | tricorder-module `geninst` — exported generics in importable packages are not static (other modules may instantiate them) | ENFORCED | P6 |
