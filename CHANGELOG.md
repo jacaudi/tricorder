@@ -1,5 +1,48 @@
 # Changelog
 
+## [1.0.0](https://github.com/jacaudi/tricorder/compare/v0.8.5...v1.0.0) (2026-12-09)
+
+
+### Features
+
+* **config:** check errors and dot imports in tests, keep the OTel SDK in cmd/ ([#164](https://github.com/jacaudi/tricorder/issues/164)) ([b7fc54e](https://github.com/jacaudi/tricorder/commit/b7fc54e2b44fe0488493205259e13916f1522fc2)), closes [#153](https://github.com/jacaudi/tricorder/issues/153)
+* **config:** go.yaml.in/yaml/v4 for YAML, sigs.k8s.io/yaml for Kubernetes types ([#163](https://github.com/jacaudi/tricorder/issues/163)) ([90d4e77](https://github.com/jacaudi/tricorder/commit/90d4e77169a86ef3a563cd63ea105eb62518f1fa))
+* **fieldiface:** report an exported struct field whose type is an unexported interface ([#167](https://github.com/jacaudi/tricorder/issues/167)) ([5bc574e](https://github.com/jacaudi/tricorder/commit/5bc574e449cf17e358c8fab0a5ac7f0e7e61e4c3)), closes [#160](https://github.com/jacaudi/tricorder/issues/160)
+* **mcp:** derive GOMEMLIMIT on the HTTP path and drop the chart's 48MiB ([#166](https://github.com/jacaudi/tricorder/issues/166)) ([d1ab695](https://github.com/jacaudi/tricorder/commit/d1ab6953c43568bd88431adc969af61db4dcd809)), closes [#158](https://github.com/jacaudi/tricorder/issues/158)
+
+
+### Bug Fixes
+
+* **config:** build with golangci-lint v2.15.0 and drop the errors.AsType exclusion ([#138](https://github.com/jacaudi/tricorder/issues/138)) ([164f9df](https://github.com/jacaudi/tricorder/commit/164f9dfb8f1e2a0b01358171cf43ad5eb765fda6)), closes [#128](https://github.com/jacaudi/tricorder/issues/128)
+* **lockdefer:** count only sure deferred unlocks as deferred twice ([#148](https://github.com/jacaudi/tricorder/issues/148)) ([97b56fa](https://github.com/jacaudi/tricorder/commit/97b56fa648d4fe4ef024054de55e2a521c51629d)), closes [#139](https://github.com/jacaudi/tricorder/issues/139)
+* **lockdefer:** report an Unlock while its deferred Unlock is pending ([#140](https://github.com/jacaudi/tricorder/issues/140)) ([6d24ae4](https://github.com/jacaudi/tricorder/commit/6d24ae4cf0cd2b1cc2ff51723b7c7ca5cddb1fa0)), closes [#126](https://github.com/jacaudi/tricorder/issues/126)
+* **strenumcodec:** allow MarshalText beside UnmarshalText on a string enum ([#165](https://github.com/jacaudi/tricorder/issues/165)) ([21b8cd7](https://github.com/jacaudi/tricorder/commit/21b8cd76b8f0310e485eb40b4201db1b303422b6)), closes [#150](https://github.com/jacaudi/tricorder/issues/150)
+
+
+### Dependencies
+
+* **dockerfile:** upgrading golang from 45a6381 to a9a4851 ([#162](https://github.com/jacaudi/tricorder/issues/162)) ([d758052](https://github.com/jacaudi/tricorder/commit/d758052134e6be816806c61275b03c6a5f588e30))
+* **dockerfile:** upgrading golang from 6c84d96 to 45a6381 ([#149](https://github.com/jacaudi/tricorder/issues/149)) ([a761032](https://github.com/jacaudi/tricorder/commit/a761032eef698145a5878af68480f8dc64f9b7cd))
+
+
+### Standards
+
+* **standards:** apply the decided deviation changes to the standards text ([#156](https://github.com/jacaudi/tricorder/issues/156)) ([c432993](https://github.com/jacaudi/tricorder/commit/c43299315a5a489be4e371a9c42b5a029041cd56)), closes [#151](https://github.com/jacaudi/tricorder/issues/151)
+* **standards:** clone §14.1's slog record and finish §13.1's shutdown ([#147](https://github.com/jacaudi/tricorder/issues/147)) ([34f7ad8](https://github.com/jacaudi/tricorder/commit/34f7ad8a899b79382d4d648c7858acfb9d2d5cd9)), closes [#146](https://github.com/jacaudi/tricorder/issues/146)
+* **standards:** every banned library names an approved replacement ([#157](https://github.com/jacaudi/tricorder/issues/157)) ([290883b](https://github.com/jacaudi/tricorder/commit/290883be70e97ae3bce915e8319418c53e017846)), closes [#152](https://github.com/jacaudi/tricorder/issues/152)
+* **standards:** retire §17 in favour of release-please's CHANGELOG ([#161](https://github.com/jacaudi/tricorder/issues/161)) ([9de38a4](https://github.com/jacaudi/tricorder/commit/9de38a43ebb12b369eefc7469482d0ee59419e70)), closes [#155](https://github.com/jacaudi/tricorder/issues/155)
+
+
+### Documentation
+
+* **readme:** state the surface 1.x keeps stable ([#145](https://github.com/jacaudi/tricorder/issues/145)) ([75204a6](https://github.com/jacaudi/tricorder/commit/75204a6e66a4c68fe040e96d5628881aba7d74da)), closes [#142](https://github.com/jacaudi/tricorder/issues/142)
+* **roadmap:** cut it to history and a pointer to the v1.0.0 milestone ([#144](https://github.com/jacaudi/tricorder/issues/144)) ([106594e](https://github.com/jacaudi/tricorder/commit/106594ef9f7060f2f4259387bc874038f2c9c317)), closes [#130](https://github.com/jacaudi/tricorder/issues/130) [#116](https://github.com/jacaudi/tricorder/issues/116)
+
+
+### Miscellaneous Chores
+
+* **release:** release 1.0.0 ([#170](https://github.com/jacaudi/tricorder/issues/170)) ([cb6d30e](https://github.com/jacaudi/tricorder/commit/cb6d30ed0b7163abe469954c6e5ec5c6373415ba)), closes [#132](https://github.com/jacaudi/tricorder/issues/132)
+
 ## [0.8.5](https://github.com/jacaudi/tricorder/compare/v0.8.4...v0.8.5) (2026-12-08)
 
 

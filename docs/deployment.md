@@ -16,7 +16,7 @@ Install the binary and let the MCP client start it:
 
 <!-- x-release-please-start-version -->
 ```bash
-go install github.com/jacaudi/tricorder/cmd/tricorder@v0.8.5
+go install github.com/jacaudi/tricorder/cmd/tricorder@v1.0.0
 ```
 <!-- x-release-please-end -->
 
@@ -30,7 +30,7 @@ The client starts the container and speaks MCP over its stdin and stdout; `-i` k
 
 <!-- x-release-please-start-version -->
 ```bash
-docker run -i --rm ghcr.io/jacaudi/tricorder:v0.8.5 mcp
+docker run -i --rm ghcr.io/jacaudi/tricorder:v1.0.0 mcp
 ```
 <!-- x-release-please-end -->
 
@@ -41,7 +41,7 @@ only:
 
 ```bash
 docker run -d --rm -e TRICORDER_MCP_ADDR=0.0.0.0:8080 -p 127.0.0.1:8080:8080 \
-  ghcr.io/jacaudi/tricorder:v0.8.5 mcp # x-release-please-version
+  ghcr.io/jacaudi/tricorder:v1.0.0 mcp # x-release-please-version
 ```
 
 The endpoint is `http://127.0.0.1:8080/mcp`, with `/healthz` and `/readyz` beside it.
@@ -84,7 +84,7 @@ stops each command instead of dropping the pin. The cosign flag reads Fulcio OID
 
 <!-- x-release-please-start-version -->
 ```bash
-commit=$(git rev-parse --verify 'v0.8.5^{commit}')
+commit=$(git rev-parse --verify 'v1.0.0^{commit}')
 gh attestation verify oci://ghcr.io/jacaudi/tricorder@sha256:<index digest> --repo jacaudi/tricorder \
   --signer-workflow jacaudi/tricorder/.github/workflows/ci-build.yml --source-ref refs/heads/main \
   --source-digest "${commit:?}"
@@ -106,7 +106,7 @@ Copy the file from this repository, then:
 
 <!-- x-release-please-start-version -->
 ```bash
-helm install tricorder oci://ghcr.io/jacaudi/charts/tricorder --version 0.8.5 -n tricorder --create-namespace -f helm-values.yaml
+helm install tricorder oci://ghcr.io/jacaudi/charts/tricorder --version 1.0.0 -n tricorder --create-namespace -f helm-values.yaml
 ```
 <!-- x-release-please-end -->
 
