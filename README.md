@@ -54,7 +54,7 @@ cp ../tricorder/docs/examples/custom-gcl.yml .custom-gcl.yml
 cp ../tricorder/config/golangci.yml .golangci.yml
 golangci-lint custom                     # builds bin/custom-gcl
 bin/custom-gcl run ./...
-go run github.com/jacaudi/tricorder/cmd/tricorder@v0.8.5 module --tags <the repo's run.build-tags>
+go run github.com/jacaudi/tricorder/cmd/tricorder@v0.8.6 module --tags <the repo's run.build-tags>
 ```
 <!-- x-release-please-end -->
 
@@ -62,7 +62,7 @@ Not optional: in `.golangci.yml`, set goimports `local-prefixes` to your module
 path; it ships set to tricorder's. Run `bin/custom-gcl`, not the stock
 `golangci-lint`, which fails with `plugin "tricorder" not found`.
 
-The copied config pins tricorder `v0.8.5`. <!-- x-release-please-version -->
+The copied config pins tricorder `v0.8.6`. <!-- x-release-please-version -->
 [Usage](docs/usage.md) covers upgrades, editor setup, and `tricorder module`'s
 flags and exit codes.
 

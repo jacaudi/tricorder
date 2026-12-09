@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.6](https://github.com/jacaudi/tricorder/compare/v0.8.5...v0.8.6) (2026-12-09)
+
+
+### Bug Fixes
+
+* **config:** build with golangci-lint v2.15.0 and drop the errors.AsType exclusion ([#138](https://github.com/jacaudi/tricorder/issues/138)) ([164f9df](https://github.com/jacaudi/tricorder/commit/164f9dfb8f1e2a0b01358171cf43ad5eb765fda6)), closes [#128](https://github.com/jacaudi/tricorder/issues/128)
+* **lockdefer:** report an Unlock while its deferred Unlock is pending ([#140](https://github.com/jacaudi/tricorder/issues/140)) ([6d24ae4](https://github.com/jacaudi/tricorder/commit/6d24ae4cf0cd2b1cc2ff51723b7c7ca5cddb1fa0)), closes [#126](https://github.com/jacaudi/tricorder/issues/126)
+
+
+### Dependencies
+
+* **dockerfile:** upgrading golang from 6c84d96 to 45a6381 ([#149](https://github.com/jacaudi/tricorder/issues/149)) ([a761032](https://github.com/jacaudi/tricorder/commit/a761032eef698145a5878af68480f8dc64f9b7cd))
+
 ## [0.8.5](https://github.com/jacaudi/tricorder/compare/v0.8.4...v0.8.5) (2026-12-08)
 
 
