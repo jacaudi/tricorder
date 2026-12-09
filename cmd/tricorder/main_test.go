@@ -230,7 +230,7 @@ func TestStdioSession(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- cmd.ExecuteContext(t.Context())
-		_ = outW.Close()
+		_ = outW.Close() //nolint:errcheck // io.PipeWriter.Close always returns nil, and this goroutine may outlive the test
 	}()
 
 	cs, err := newSkillsClient(t).Connect(t.Context(), &mcp.IOTransport{Reader: outR, Writer: inW}, nil)
@@ -308,7 +308,9 @@ func TestStreamableHTTPSessionAndGracefulShutdown(t *testing.T) {
 		t.Errorf("shutdown returned %v, want nil", err)
 	}
 	if c, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", addr); err == nil {
-		_ = c.Close()
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
 		t.Error("the listener still accepts connections after shutdown")
 	}
 	// Stdout is the event stream: one JSON object per line.
@@ -362,7 +364,11 @@ func TestAddrInUseFailsFast(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	isolateConfig(t)
 	t.Setenv(addrEnv, ln.Addr().String())
 	cmd := newTestRoot()
@@ -391,14 +397,18 @@ func TestStdioStopsOnSignal(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- cmd.ExecuteContext(ctx)
-		_ = outW.Close() // the process's exit closes stdout; the client's Close waits for that EOF
+		_ = outW.Close() //nolint:errcheck // io.PipeWriter.Close always returns nil; the process's exit closes stdout, and the client's Close waits for that EOF
 	}()
 
 	cs, err := newSkillsClient(t).Connect(ctx, &mcp.IOTransport{Reader: outR, Writer: inW}, nil)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	t.Cleanup(func() { _ = cs.Close() })
+	t.Cleanup(func() {
+		if err := cs.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	cancel()
 	if err := waitDone(t, done); err != nil {
 		t.Errorf("the server stopped with %v on a signal, want nil", err)
@@ -463,7 +473,11 @@ func TestHTTPFatalErrorIsAnErrorEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	isolateConfig(t)
 	t.Setenv(addrEnv, ln.Addr().String())
 	var stdout, stderr bytes.Buffer

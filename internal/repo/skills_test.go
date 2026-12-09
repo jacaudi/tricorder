@@ -761,7 +761,7 @@ func linkPath(dir, target string) string {
 // source view of a file: its query has plain=1.
 func plainView(target string) bool {
 	_, query, _ := strings.Cut(target, "?")
-	values, _ := url.ParseQuery(query) // a malformed pair is dropped; the rest still count
+	values, _ := url.ParseQuery(query) //nolint:errcheck // a malformed pair is dropped; ParseQuery still returns the rest, which count
 	return values.Get("plain") == "1"
 }
 

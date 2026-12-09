@@ -88,8 +88,14 @@ func TestLoadFromASubdirectoryKeepsBothDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	root, _ := filepath.Abs(filepath.Join("testdata", "directives"))
-	work, _ := filepath.Abs(sub)
+	root, err := filepath.Abs(filepath.Join("testdata", "directives"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	work, err := filepath.Abs(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
 	samePath(t, m.Root, root)
 	samePath(t, m.WorkDir, work)
 	if len(m.Pkgs) == 0 {

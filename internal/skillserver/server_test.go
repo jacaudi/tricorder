@@ -57,14 +57,22 @@ func newClient(t *testing.T, srv *mcp.Server) *mcp.ClientSession {
 	if err != nil {
 		t.Fatalf("server connect: %v", err)
 	}
-	t.Cleanup(func() { _ = ss.Close() })
+	t.Cleanup(func() {
+		if err := ss.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	c := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v0"}, nil)
 	registerSkillMethods(t, c)
 	cs, err := c.Connect(t.Context(), ct, nil)
 	if err != nil {
 		t.Fatalf("client connect: %v", err)
 	}
-	t.Cleanup(func() { _ = cs.Close() })
+	t.Cleanup(func() {
+		if err := cs.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	return cs
 }
 
@@ -195,7 +203,10 @@ func TestResourcesReadServesEveryFileWithItsDigest(t *testing.T) {
 		t.Fatalf("skills/get: %v", err)
 	}
 	var entry skillEntry
-	b, _ := json.Marshal(got["skill"])
+	b, err := json.Marshal(got["skill"])
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := json.Unmarshal(b, &entry); err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +308,10 @@ func TestEmbeddedSkillsAreServedCompletely(t *testing.T) {
 	var list struct {
 		Skills []skillEntry `json:"skills"`
 	}
-	b, _ := json.Marshal(got)
+	b, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := json.Unmarshal(b, &list); err != nil {
 		t.Fatal(err)
 	}

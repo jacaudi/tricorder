@@ -30,5 +30,9 @@ func setApplication(t *testing.T, value string) {
 	if err := Analyzer.Flags.Set("application", value); err != nil {
 		t.Fatalf("set application: %v", err)
 	}
-	t.Cleanup(func() { _ = Analyzer.Flags.Set("application", "false") })
+	t.Cleanup(func() {
+		if err := Analyzer.Flags.Set("application", "false"); err != nil {
+			t.Error(err)
+		}
+	})
 }

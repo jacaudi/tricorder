@@ -1,7 +1,7 @@
 package up025
 
 import (
-	. "testing" // UP-25: dot import in a test file (C04 allows)
+	. "testing" // UP-25: dot import in a test file, reported (C04)
 )
 
 func TestUpper(t *T) {
