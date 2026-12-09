@@ -1,4 +1,4 @@
-// Package yamlv4 uses the fork's v4 major for its Node API, which go-standards §10.1 allows.
+// Package yamlv4 uses the fork's v4 major, the one YAML library go-standards §10.1 allows.
 package yamlv4
 
 import "go.yaml.in/yaml/v4"

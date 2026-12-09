@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v4"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
-	"sigs.k8s.io/yaml"
 )
 
 // golangciVersion is the golangci-lint release the plugin builds into (design §4.4,
@@ -68,11 +68,11 @@ func TestGolangciVersionPinned(t *testing.T) {
 // installStep is the part of a workflow or composite-action step TestExampleInstallerPinned and
 // TestRenovateMovesToolDigests read.
 type installStep struct {
-	Name string `json:"name"`
+	Name string `yaml:"name"`
 	Env  struct {
-		VERSION string `json:"VERSION"`
-		SHA256  string `json:"SHA256"`
-	} `json:"env"`
+		VERSION string `yaml:"VERSION"`
+		SHA256  string `yaml:"SHA256"`
+	} `yaml:"env"`
 }
 
 // TestExampleInstallerPinned holds the example workflow's golangci-lint installer to the
@@ -83,13 +83,13 @@ func TestExampleInstallerPinned(t *testing.T) {
 	const source, example = ".github/actions/setup/action.yml", "docs/examples/github-actions.yml"
 	var action struct {
 		Runs struct {
-			Steps []installStep `json:"steps"`
-		} `json:"runs"`
+			Steps []installStep `yaml:"steps"`
+		} `yaml:"runs"`
 	}
 	var workflow struct {
 		Jobs map[string]struct {
-			Steps []installStep `json:"steps"`
-		} `json:"jobs"`
+			Steps []installStep `yaml:"steps"`
+		} `yaml:"jobs"`
 	}
 	if err := yaml.Unmarshal([]byte(readFile(t, source)), &action); err != nil {
 		t.Fatalf("%s: %v", source, err)
@@ -666,8 +666,8 @@ func TestRenovateMovesToolDigests(t *testing.T) {
 	}
 	var action struct {
 		Runs struct {
-			Steps []installStep `json:"steps"`
-		} `json:"runs"`
+			Steps []installStep `yaml:"steps"`
+		} `yaml:"runs"`
 	}
 	if err := yaml.Unmarshal([]byte(content), &action); err != nil {
 		t.Fatalf("%s: %v", source, err)
