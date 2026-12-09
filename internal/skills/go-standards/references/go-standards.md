@@ -906,7 +906,7 @@ return g.Wait()
 
 ### 13.1 Graceful Shutdown Pattern
 
-Every network service must shut down gracefully. Serve with an explicit `http.ServeMux`, never `http.DefaultServeMux` (forbidigo). The correct sequence:
+Every network service must shut down gracefully. Serve with an explicit `http.ServeMux`, never `http.DefaultServeMux` (forbidigo). The Google Go Style Guide allows the default mux in binaries but does not recommend it; this standard bans it everywhere because any blank import of `net/http/pprof` registers `/debug/pprof/` on it (gosec G108). The correct sequence:
 
 ```
 Signal received
@@ -1108,6 +1108,8 @@ A `/readyz` that also checks dependencies (§14.2):
 
 ## 14. Observability
 
+OpenTelemetry is the one stack for traces and metrics. Library code imports only the API, `go.opentelemetry.io/otel`; only `cmd/` installs and configures the SDK, `go.opentelemetry.io/otel/sdk`. The specification says "Instrumentation authors MUST NOT directly reference any SDK package of any kind, only the API" ([overview](https://opentelemetry.io/docs/specs/otel/overview/)), and without an SDK "the API calls should be no-ops" ([library guidelines](https://opentelemetry.io/docs/specs/otel/library-guidelines/)). Logs stay on `slog` (§7). When they must also leave over OTLP, bridge them with `go.opentelemetry.io/contrib/bridges/otelslog`, pinned to an exact version: the bridge is still v0.x, although OpenTelemetry Go's Logs signal is Stable.
+
 ### 14.1 Trace-Correlated Logging
 
 Wrap any `slog.Handler` to inject `trace_id` and `span_id` from context into every log record. This enables joining logs and traces in backends like Grafana/Loki:
@@ -1150,7 +1152,7 @@ func (h *TraceHandler) WithGroup(name string) slog.Handler {
 
 - **Metrics:** Use OpenTelemetry with a Prometheus exporter. Expose `/metrics` on a separate port (not mixed with application traffic).
 - **Tracing:** Use W3C TraceContext propagation. One span per inbound request. Pass `ctx` to all downstream calls so spans nest correctly.
-- **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — all deps reachable). See §13.2.
+- **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — all deps reachable). See §13.2, whose `LivenessHandler` and `ReadinessHandler` mount at these two paths respectively.
 - **Structured logs:** Always log through the injected logger's `…Context` methods (`logger.InfoContext(ctx, ...)`) so trace IDs propagate (sloglint `context: scope`). Never the package-level `slog.Info`/`slog.InfoContext` (sloglint `no-global: all`, §7).
 
 ---
