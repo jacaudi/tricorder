@@ -279,6 +279,7 @@ linters:
     # go-standards §12: interfaces at the consumer, no duplicates, no single-use exports.
     # unexported (GS-89, §1): an exported function or method takes or returns no unexported
     # interface, which go doc cannot show; revive unexported-return covers results too.
+    # tricorder fieldiface covers exported struct fields (iface checks signatures only).
     iface:
       enable:
         - identical
