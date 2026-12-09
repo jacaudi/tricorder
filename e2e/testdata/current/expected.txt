@@ -44,6 +44,7 @@ examplefile: examplefile.go:4
 fatalloop: fatalloop_test.go:8
 fieldcompare: fieldcompare_test.go:13
 fieldcompare: fieldcompare_test.go:21
+fieldiface: fieldiface.go:9
 flagname: flagname.go:7
 getter: getter.go:6
 gofatal: gofatal_test.go:11
