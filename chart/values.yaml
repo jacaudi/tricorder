@@ -28,8 +28,8 @@ controller:
 env:
   # How long /readyz answers 503 before the server stops.
   TRICORDER_MCP_DRAIN: "5s"
-  # Keep below resources.limits.memory.
-  GOMEMLIMIT: "48MiB"
+  # GOMEMLIMIT: unset. The server sets it to 90% of resources.limits.memory;
+  # set GOMEMLIMIT (bytes) or AUTOMEMLIMIT (a ratio) here to override.
 
 # -- Environment sources (ConfigMap or Secret references)
 envFrom: []

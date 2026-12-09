@@ -30,7 +30,6 @@ spec:
       tag: ""
     env:
       TRICORDER_MCP_DRAIN: "5s"
-      GOMEMLIMIT: "48MiB"
     resources:
       requests:
         cpu: 10m

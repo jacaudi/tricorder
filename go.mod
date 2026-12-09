@@ -7,6 +7,7 @@ toolchain go1.27.4
 require golang.org/x/tools v0.52.0
 
 require (
+	github.com/KimMachineGun/automemlimit v1.0.2
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/golangci/plugin-module-register v0.1.2
 	github.com/modelcontextprotocol/go-sdk v1.9.0
@@ -22,6 +23,7 @@ require (
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
+	github.com/pbnjay/memory v0.0.0-20210728143218-7b4eea64cf58 // indirect
 	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/sagikazarmark/locafero v0.11.0 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
