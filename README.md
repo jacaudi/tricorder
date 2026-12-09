@@ -85,6 +85,41 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 | `tricorder mcp` | `cmd/tricorder/`, `internal/skills/` | Serves the Agent Skills to MCP clients |
 | Rules and standards | `RULES.md`, `docs/standards/` | The source of every rule, copied into the skills |
 
+### Stability
+
+tricorder follows [Semantic Versioning 2.0.0](https://semver.org/). From 1.0.0
+every 1.x release keeps this [public API](https://semver.org/#spec-item-5):
+
+- the linter name `tricorder` that `//nolint:tricorder` names, the rule names
+  in RULES.md's [analyzer](RULES.md#tricorder-analyzers) and
+  [module](RULES.md#tricorder-module-rules) tables, and the `<rule>: ` prefix
+  of each finding's text;
+- the plugin import path `github.com/jacaudi/tricorder/plugin` and its settings
+  `disable` and `application`;
+- the command path `github.com/jacaudi/tricorder/cmd/tricorder`, and its config
+  file in the working directory: `config.yaml`, `config.yml`, `config.json` or
+  `config.toml`;
+- `tricorder module`'s flags `--tags`, `--disable` and `--format`, also read as
+  `TRICORDER_MODULE_<FLAG>` and `module.<flag>`, and `--json`; its `text`,
+  `json` and `sarif` formats; its exit codes 0, 1 and 2; and its directive
+  `//tricorder:ignore <rule>[,<rule>] // <why>`;
+- `tricorder mcp`'s `TRICORDER_MCP_ADDR` and `TRICORDER_MCP_DRAIN` (`mcp.addr`,
+  `mcp.drain`), its `/mcp`, `GET /healthz` and `GET /readyz` endpoints, and the
+  skill paths `skill://<name>/SKILL.md` of `go-standards`, `tricorder-lint` and
+  `use-modern-go`;
+- the image `ghcr.io/jacaudi/tricorder`, and the Helm chart
+  `oci://ghcr.io/jacaudi/charts/tricorder` and its keys in
+  [`chart/values.yaml`](chart/values.yaml).
+
+Which code a rule reports is not part of this API: a new rule ships in a
+[minor release](https://semver.org/#spec-item-7), and a fix that makes a rule
+report more can ship in a [patch](https://semver.org/#spec-item-6); either can
+fail a CI run that passed before. Removing or renaming anything above is a
+[major release](https://semver.org/#spec-item-8), under the module path
+`github.com/jacaudi/tricorder/v2` that
+[Go's import compatibility rule](https://go.dev/ref/mod#major-version-suffixes)
+requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
+
 ## Documentation
 
 **Use**
