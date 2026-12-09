@@ -6,6 +6,15 @@ The audience is human engineers and AI agents working together. Standards optimi
 
 **Companion reference:** [Modern Go Guidelines](modern-go-guidelines.md) — version-specific idioms from Go 1.0 through 1.26. Always use modern alternatives when available for the project's target version.
 
+**External references.** This standard builds on the sources below. Where a rule here speaks, it wins. Where it is silent, follow them, except where tricorder's [`RULES.md`](https://github.com/jacaudi/tricorder/blob/main/RULES.md) records a departure (`DECLINED` rows) or settles a conflict between them ([Upstream conflicts](https://github.com/jacaudi/tricorder/blob/main/RULES.md#upstream-conflicts)). [Modern Go Guidelines](modern-go-guidelines.md) wins over Effective Go where Go has changed since 2009.
+
+- [Effective Go](https://go.dev/doc/effective_go): baseline idiomatic Go.
+- [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) and [Go Test Comments](https://go.dev/wiki/TestComments): review checklists.
+- [Go Doc Comments](https://go.dev/doc/comment): doc comment syntax.
+- [Google Go Style Guide](https://google.github.io/styleguide/go/): its guide is canonical and wins over its decisions; its best practices are not canonical.
+- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): commit subjects (§9.6 adds a required scope).
+- [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md): community best practice, informative only; it binds through its `ENFORCED` rows in `RULES.md` and nowhere else.
+
 ---
 
 ## My Toolchain Preferences
@@ -33,7 +42,7 @@ These preferences apply to greenfield work:
 |---------|----------|-------|
 | **HTTP (SDKs)** | stdlib `net/http` only | Zero deps — consumers inject `*http.Client` |
 | **HTTP (services)** | [Huma](https://huma.rocks/) | Code-first OpenAPI 3.1; use `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) when route groups or layered middleware are needed; built-in Scalar renderer |
-| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/scalar/scalar-go` for non-Huma services |
+| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/bdpiprava/scalar-go` for non-Huma services (community-maintained; the `scalar-go` on [Scalar's Go page](https://scalar.com/products/api-references/integrations/go)) |
 
 **HTTP decision tree:**
 - Writing an SDK or library others import → stdlib `net/http` only, no router deps
@@ -635,7 +644,7 @@ Subsections: [10.1 Allowed Libraries](#101-allowed-libraries), [10.2 Banned Libr
 
 ### 10.1 Allowed Libraries
 
-Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
+Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org; rows added later were checked the day they were added): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
 
 Use these before introducing alternatives.
 
@@ -648,15 +657,18 @@ Use these before introducing alternatives.
 | `log/slog` (stdlib) | Structured logging, the default | everywhere | Go release | Active |
 | `go.uber.org/zap` | High-throughput logging; only with a benchmark (§7) | exception | v1.28.0 · 2026-04-28 | Active |
 | `charm.land/log/v2` | Styled slog handler for CLIs | CLIs | v2.0.1 · 2026-09-03 | Active |
+| `go.opentelemetry.io/otel` | OpenTelemetry API: traces and metrics (§14) | everywhere | v1.48.0 · 2026-12-03 | Active |
+| `go.opentelemetry.io/otel/sdk` | OpenTelemetry SDK: providers and exporters (§14) | `cmd/` only | v1.48.0 · 2026-12-03 | Active |
 | `github.com/danielgtaylor/huma/v2` | HTTP services, OpenAPI 3.1 | services | v2.41.0 · 2026-11-17 | Active |
 | `github.com/go-chi/chi/v5` | Router, only under Huma (`humachi`) | services | v5.5.0 · 2026-10-14 | Active |
 | `net/http` (stdlib) | HTTP client; SDKs use nothing else | everywhere | Go release | Active |
-| `github.com/scalar/scalar-go` | API docs renderer outside Huma | services | v0.7.0 · 2026-11-25 | Active |
+| `github.com/bdpiprava/scalar-go` | API docs renderer outside Huma (community-maintained) | services | v0.13.0 · 2025-11-04 | Slowing (last push 2026-06-22) |
 | `sigs.k8s.io/yaml` | YAML via JSON tags | everywhere | v1.6.0 · 2025-07-24 | Steady (Kubernetes SIG) |
 | `go.yaml.in/yaml/v3` | YAML Node API, the maintained `gopkg.in/yaml.v3` fork | Node API only (positions, comments, key order, duplicate-key errors) | v3.0.6 · 2026-10-13 | Maintenance (stable, frozen API; security fixes only) |
 | `go.yaml.in/yaml/v4` | YAML Node API, the fork's developed major | Node API only (positions, comments, key order, duplicate-key errors) | v4.0.0 · 2026-11-04 | Active |
 | `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.63.0 · 2026-11-22 | Active |
 | `k8s.io/client-go` | Kubernetes API client | operators | v0.37.3 · 2026-11-25 | Active |
+| `github.com/KimMachineGun/automemlimit` | Sets `GOMEMLIMIT` from the cgroup limit (§9.3) | services' `cmd/` | v1.0.2 · 2026-11-04 | Active |
 | `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-19 | Active |
 | `go.uber.org/goleak` | Goroutine leak checks (required where goroutines start, §8.6) | tests | v1.3.0 · 2023-10-24 | Steady (commits 2026-09) |
 | `golang.org/x/sync` (errgroup) | Fallible fan-out (§13) | everywhere | v0.25.0 · 2026-10-15 | Active (Go team) |
