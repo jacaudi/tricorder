@@ -105,6 +105,7 @@ revive/deep-exit up049/up049.go:12
 revive/deep-exit up049/up049.go:19
 revive/deep-exit up050/up050.go:24
 revive/dot-imports up025/up025.go:4
+revive/dot-imports up025/up025_test.go:4
 revive/enforce-slice-style up086/up086.go:17
 revive/enforce-slice-style up087/up087.go:7
 revive/enforce-slice-style up112/up112.go:15

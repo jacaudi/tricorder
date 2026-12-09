@@ -55,7 +55,11 @@ var _ = Contains
 	for i, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
 			s := f.Imports[i]
-			if got, _ := strconv.Unquote(s.Path.Value); got != tt.path {
+			got, err := strconv.Unquote(s.Path.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.path {
 				t.Fatalf("import %d is %s, want %s", i, got, tt.path)
 			}
 			pn := ImportName(info, s)

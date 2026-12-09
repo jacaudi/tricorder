@@ -114,7 +114,7 @@ linters:
           # A module that builds a binary sets `application: true`: libloglevel then lets internal/ log at Info+ (go-standards §7).
           # tricorder leaves it unset: plugin/ runs its internal/ packages in golangci-lint, another module's process, so they are library code.
 
-    # go-standards §8.5 minimum set; fieldalignment and shadow are noise for this codebase style.
+    # go-standards §8.5; fieldalignment and shadow are noise for this codebase style.
     govet:
       enable-all: true
       disable:
@@ -211,6 +211,7 @@ linters:
         - name: forbidden-call-in-wg-go
         - name: unsecure-url-scheme
         # upstream conflict defaults (design §5)
+        # The CRC import-cycle case is the only dot import allowed: //nolint:revive // dot-imports: <the cycle it breaks>.
         - name: dot-imports
         - name: deep-exit
         # Effective Go (D37)
@@ -373,7 +374,7 @@ linters:
             - pkg: github.com/rs/zerolog
               desc: use log/slog (go-standards §7)
             - pkg: log$
-              desc: use log/slog (go-standards §7; Effective Go, D37)
+              desc: use log/slog (go-standards §7, D37)
             - pkg: github.com/labstack/echo
               desc: use Huma (go-standards §10.5)
             - pkg: github.com/gin-gonic/gin
@@ -476,9 +477,9 @@ linters:
         - pattern: ^runtime\.NumCPU$
           msg: "use runtime.GOMAXPROCS(0) (Effective Go #parallel)"
         - pattern: ^os\.Is(NotExist|Exist|Permission|Timeout)$
-          msg: "use errors.Is(err, fs.ErrNotExist) etc. (Effective Go #blank_assign)"
+          msg: "use errors.Is(err, fs.ErrNotExist) etc. (pkg.go.dev/os#IsNotExist)"
         - pattern: ^http\.(Handle|HandleFunc)$
-          msg: "use an explicit http.ServeMux (Effective Go #web_server)"
+          msg: "use an explicit http.ServeMux (go-standards §13.1)"
         # GS-55 (§15 "TLS for all network communication"): analyze-types names a method as
         # <package>.<Type>.<Method>, so the server methods are http.Server.ListenAndServe and
         # http.Server.Serve. ServeTLS and ListenAndServeTLS stay legal.
@@ -509,8 +510,8 @@ linters:
         linters:
           - gocyclo
           - dupl
+          # gosec skips test files by default ("gosec will ignore test files", github.com/securego/gosec#excluding-test-files-and-folders); errcheck checks them (CRC "Handle Errors").
           - gosec
-          - errcheck
           - unparam
           - prealloc
       # deviation: G101 without its entropy gate (GS-54, go-standards §15) reports `token == ""`,
@@ -531,11 +532,6 @@ linters:
       - path: _test\.go
         linters:
           - godoclint
-      # deviation: dot imports stay allowed in tests (design §5); text pins it to that rule only.
-      - path: _test\.go
-        linters:
-          - revive
-        text: "^dot-imports: "
       # deviation: argument-limit targets APIs; wide test helpers are not flagged (UP-83, Phase 3 D82).
       - path: _test\.go
         linters:

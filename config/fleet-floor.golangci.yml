@@ -60,7 +60,7 @@ linters:
     generated: lax
     rules:
       - path: _test\.go
-        linters: [gocyclo, dupl, gosec, errcheck, unparam, prealloc]
+        linters: [gocyclo, dupl, gosec, unparam, prealloc]
     paths:
       - third_party$
       - builtin$

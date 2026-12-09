@@ -73,7 +73,7 @@ func TestShutdownDrainsInFlightRequests(t *testing.T) {
 	go func() { served <- serveHTTP(ctx, stop, srv, mcpConfig{Addr: addr}, slog.New(slog.DiscardHandler)) }()
 
 	cs := connectHTTP(t.Context(), t, mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v0"}, nil), addr)
-	defer cs.Close()
+	defer cs.Close() //nolint:errcheck // read-only
 	type readOutcome struct {
 		res *mcp.ReadResourceResult
 		err error
@@ -189,7 +189,9 @@ func TestStdioCancelledCallDoesNotHoldEOF(t *testing.T) {
 				t.Fatal(err)
 			}
 			start := time.Now()
-			_ = inW.Close()
+			if err := inW.Close(); err != nil {
+				t.Fatal(err)
+			}
 			select {
 			case err := <-served:
 				if err != nil {
@@ -227,7 +229,11 @@ func stuckServer(hold func()) *mcp.Server {
 func TestStdioStopsSignalHandlingOnFirstSignal(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	inR, inW := io.Pipe() // never written: the session's input stays open after the call
-	t.Cleanup(func() { _ = inW.Close() })
+	t.Cleanup(func() {
+		if err := inW.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	ctx, signalled := context.WithCancel(t.Context())
 	defer signalled()
 	stopped := make(chan struct{})
@@ -270,7 +276,9 @@ func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
 		ctx, stop := signal.NotifyContext(t.Context(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		srv := stuckServer(func() { fmt.Fprintln(os.Stderr, "in flight"); select {} })
-		_ = serveStdio(ctx, stop, srv, os.Stdin, os.Stdout)
+		if err := serveStdio(ctx, stop, srv, os.Stdin, os.Stdout); err != nil {
+			t.Error(err)
+		}
 		return
 	}
 	if runtime.GOOS == "windows" {
@@ -294,8 +302,10 @@ func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
 	// Wait before the stderr reads end is wrong per os/exec, but harmless here: "in flight" comes before any signal, and nothing after the exit is read.
 	go func() { exited <- cmd.Wait() }()
 	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		<-exited
+		if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			t.Error(err)
+		}
+		<-exited //nolint:errcheck // only waits for the reap; the exit was judged in the test body
 	})
 	inFlight := make(chan struct{})
 	go func() {
@@ -318,9 +328,11 @@ func TestStdioSecondSignalEndsAStuckShutdown(t *testing.T) {
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()
 	for start := time.Now(); time.Since(start) < 3*time.Second; {
-		_ = cmd.Process.Signal(syscall.SIGTERM) // fails only once the child is gone, which the select sees
+		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			t.Error(err)
+		}
 		select {
-		case <-exited:
+		case <-exited: //nolint:errcheck // the exit is judged from cmd.ProcessState below
 			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !ws.Signaled() || ws.Signal() != syscall.SIGTERM {
 				t.Errorf("child exited with %v, want killed by SIGTERM", cmd.ProcessState)
 			}
@@ -508,7 +520,9 @@ func TestServeHTTPOnLoopbackLogsNoWarn(t *testing.T) {
 	}()
 	for deadline := time.Now().Add(waitFor); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if c, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", addr); err == nil {
-			_ = c.Close()
+			if err := c.Close(); err != nil {
+				t.Error(err)
+			}
 			break
 		}
 	}
@@ -559,7 +573,7 @@ func probe(t *testing.T, method, addr, path, body string) (code int, ctype, text
 	if err != nil {
 		return 0, "", "", err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // read-only
 	b, err := io.ReadAll(resp.Body)
 	return resp.StatusCode, resp.Header.Get("Content-Type"), string(b), err
 }

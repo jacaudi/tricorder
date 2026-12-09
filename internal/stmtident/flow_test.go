@@ -360,7 +360,7 @@ func TestGraphsOf(t *testing.T) {
 }
 
 // parseBody type-checks func f(x int) { body } and returns its file, body and
-// type info. A type error is ignored, so a body may hold a break with no loop.
+// type info.
 func parseBody(t *testing.T, body string) (*ast.File, *ast.BlockStmt, *types.Info) {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -369,7 +369,9 @@ func parseBody(t *testing.T, body string) (*ast.File, *ast.BlockStmt, *types.Inf
 		t.Fatalf("ParseFile(%q): %v", body, err)
 	}
 	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Types: map[ast.Expr]types.TypeAndValue{}}
-	_, _ = (&types.Config{Error: func(error) {}}).Check("p", fset, []*ast.File{file}, info)
+	if _, err := new(types.Config).Check("p", fset, []*ast.File{file}, info); err != nil {
+		t.Fatalf("Check(%q): %v", body, err)
+	}
 	fn, ok := file.Decls[1].(*ast.FuncDecl)
 	if !ok {
 		t.Fatalf("Decls[1] is %T, want *ast.FuncDecl", file.Decls[1])

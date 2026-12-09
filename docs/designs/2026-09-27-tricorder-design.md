@@ -246,7 +246,7 @@ resolved with D31):**
 | Line length (Uber's 99 columns) | Not enforced | `lll` stays off |
 | `iota + 1`, channel size 0/1, `&T{}` vs `new(T)`, naked bool args | Not enforced | — (but §4.2 now requires a meaningful zero value, D15) |
 | Capacity hints | **Enforced in simple cases** | `prealloc`, in the fleet floor (D14) |
-| Dot imports | Banned, except in `_test.go` files | revive `dot-imports` plus the exclusion `{path: _test\.go, linters: [revive], text: "^dot-imports: "}`. The `text:` is required: without it the rule silences every floor revive rule in tests. Known looseness: this also exempts same-package tests, where the canon allows only external tests |
+| Dot imports | Banned, except in `_test.go` files | revive `dot-imports` plus the exclusion `{path: _test\.go, linters: [revive], text: "^dot-imports: "}`. The `text:` is required: without it the rule silences every floor revive rule in tests. Known looseness: this also exempts same-package tests, where the canon allows only external tests. Superseded 2026-12-09: the exclusion is gone; dot imports are reported in tests too, and the CRC cycle case uses //nolint:revive. |
 | `os.Exit` / `log.Fatal` | Only in `main` | revive `deep-exit` |
 | Import grouping | std / third-party / local | goimports `local-prefixes` set to the module (D31) |
 | Compile-time interface assertions | Allowed, not required | — (D31) |
@@ -505,7 +505,7 @@ design's analyzers, and adds every `upstream-rules.md` row as `UNMAPPED`.
   50).
 - **Keep off:** `intrange` (contradicts the modern-Go rules) and `testpackage` (contradicts
   §8.1).
-- **§5 defaults:** revive `dot-imports` (with the text-pinned `_test\.go` exclusion from §5) and `deep-exit`;
+- **§5 defaults:** revive `dot-imports` (with the text-pinned `_test\.go` exclusion from §5; superseded 2026-12-09: the exclusion is gone, see §5) and `deep-exit`;
   goimports `local-prefixes: [github.com/jacaudi/tricorder]`. Consumers change that value to
   their own module path; a comment says so.
 - **Additions from the samber review:**

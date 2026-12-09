@@ -26,7 +26,7 @@ func TestStreamableHTTPSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	t.Cleanup(func() { _ = cs.Close() })
+	t.Cleanup(func() { _ = cs.Close() }) //nolint:errcheck // read-only
 
 	if _, ok := cs.InitializeResult().Capabilities.Extensions[extensionID]; !ok {
 		t.Errorf("server/discover capabilities = %+v, want the skills extension", cs.InitializeResult().Capabilities)
@@ -83,7 +83,7 @@ func post(t *testing.T, ts *httptest.Server, method, extraParams string) (status
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // read-only
 	if err := json.NewDecoder(resp.Body).Decode(&msg); err != nil {
 		t.Fatalf("%s: decode: %v", method, err)
 	}
@@ -158,7 +158,7 @@ func TestStreamableHTTPValidatesOrigin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer resp.Body.Close()
+			defer resp.Body.Close() //nolint:errcheck // read-only
 			if resp.StatusCode != tt.want {
 				t.Errorf("status = %d, want %d", resp.StatusCode, tt.want)
 			}
