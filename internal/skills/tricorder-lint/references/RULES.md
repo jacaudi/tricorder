@@ -395,7 +395,7 @@ outdated (audit §4).
 | EG-N1 | Lowercase single-word package names | Effective Go #package-names | revive `package-naming` (`badpkg_name`, `mixedPkg`) | ENFORCED | P1 (baseline) |
 | EG-N2 | Package name = directory | Effective Go #package-names | revive `package-directory-mismatch` (D37) | ENFORCED | P1 (baseline) |
 | EG-N3 | Short names; don't pre-worry about collisions | Effective Go #package-names | §3 | NOT-STATIC | — |
-| EG-N4 | No dot imports except tests | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`), which covers test files too; the import-cycle test carries `//nolint:revive // dot-imports: <the cycle it breaks>` (C04) | ENFORCED | P1 (baseline) |
+| EG-N4 | No dot imports, tests included | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`), which covers test files too; the import-cycle test carries `//nolint:revive // dot-imports: <the cycle it breaks>` (C04) | ENFORCED | P1 (baseline) |
 | EG-N5 | Use the package name to avoid repetition | Effective Go #package-names | revive stutter (`names.go:36`), §3 | ENFORCED | P1 (baseline) |
 | EG-N6 | Sole type's constructor is `New` | Effective Go #package-names | tricorder `ctorname` | ENFORCED | P5 |
 | EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | — (go-standards §11.2: a short name plus a doc comment over a long name) | NOT-STATIC | go-standards text |
