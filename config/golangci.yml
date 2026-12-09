@@ -329,14 +329,46 @@ linters:
         - name: (*github.com/spf13/viper.Viper).UnmarshalKey
           tag: mapstructure
           arg-pos: 1
-        # UP-79 (U#use-field-tags-in-marshaled-structs): the next two entries cover the YAML
-        # library go-standards §10.1 names, which reads json tags.
-        - name: sigs.k8s.io/yaml.Marshal
-          tag: json
-          arg-pos: 0
-        - name: sigs.k8s.io/yaml.Unmarshal
-          tag: json
+        # UP-79 (U#use-field-tags-in-marshaled-structs): the entries below cover go.yaml.in/yaml/v4, the one
+        # YAML library go-standards §10.1 names, which reads yaml tags and ignores json tags. musttag's
+        # builtins cover only gopkg.in/yaml.v3. yaml.Node is an alias of internal/libyaml.Node, and musttag
+        # matches its methods only under that path.
+        - name: go.yaml.in/yaml/v4.Load
+          tag: yaml
           arg-pos: 1
+        - name: go.yaml.in/yaml/v4.Unmarshal
+          tag: yaml
+          arg-pos: 1
+        - name: go.yaml.in/yaml/v4.Dump
+          tag: yaml
+          arg-pos: 0
+        - name: go.yaml.in/yaml/v4.Marshal
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4.Loader).Load
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4.Dumper).Dump
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4.Decoder).Decode
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4.Encoder).Encode
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4/internal/libyaml.Node).Decode
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4/internal/libyaml.Node).Load
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4/internal/libyaml.Node).Encode
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v4/internal/libyaml.Node).Dump
+          tag: yaml
+          arg-pos: 0
 
     # go-standards §7, §9.3, §10.2, §16; samber review bans (design §8).
     depguard:
@@ -385,13 +417,18 @@ linters:
               desc: Huma generates OpenAPI (go-standards §10.5)
             - pkg: github.com/mattn/go-sqlite3
               desc: cgo; use modernc.org/sqlite (go-standards §9.3)
-            # go.yaml.in/yaml/v3 and /v4, the maintained fork, stay allowed for the Node API (commit a03a82e).
+            # One YAML library: go.yaml.in/yaml/v4 stays allowed. Deny each other major by name; the prefix
+            # go.yaml.in/yaml/v would match v4 too.
             - pkg: gopkg.in/yaml
-              desc: gopkg.in/yaml.v2 and yaml.v3 are archived; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)
+              desc: gopkg.in/yaml.v2 and yaml.v3 are archived; use go.yaml.in/yaml/v4 (go-standards §10.2)
             - pkg: go.yaml.in/yaml/v2
-              desc: go.yaml.in/yaml/v2 is the old major; use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)
+              desc: "one YAML library: go.yaml.in/yaml/v2 is a frozen major; use go.yaml.in/yaml/v4 (go-standards §10.2)"
+            - pkg: go.yaml.in/yaml/v3
+              desc: "one YAML library: go.yaml.in/yaml/v3 is a frozen major; use go.yaml.in/yaml/v4 (go-standards §10.2)"
+            - pkg: sigs.k8s.io/yaml
+              desc: "one YAML library: use go.yaml.in/yaml/v4 with yaml tags (go-standards §10.2)"
             - pkg: github.com/goccy/go-yaml
-              desc: "one YAML library: use sigs.k8s.io/yaml, or go.yaml.in/yaml/v3 or /v4 for the Node API (go-standards §10.2)"
+              desc: "one YAML library: use go.yaml.in/yaml/v4 (go-standards §10.2)"
             - pkg: github.com/golang/mock
               desc: prefer hand-written fakes (go-standards §8.4)
             - pkg: go.uber.org/mock

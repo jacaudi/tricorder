@@ -163,7 +163,7 @@ func (s *LifecycleStatus) UnmarshalText(text []byte) error { ... }
 
 - **The zero value is a meaningful default or an explicit `Unknown`.** A zero struct field must never silently read as a real state: `var e Entry` should not mean `Active`.
 - Implement `fmt.Stringer` (enforced by tricorder `enumstringer` for sequential iota groups).
-- Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` / `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair is used by `encoding/json` for values and map keys (so also by `sigs.k8s.io/yaml`, which goes through JSON), by both slog handlers, by `flag.TextVar` / `pflag.TextVar`, and by Viper through [§10.3](#103-viper-pattern-file--env)'s `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
+- Implement `encoding.TextMarshaler` and `encoding.TextUnmarshaler` (`MarshalText` / `UnmarshalText`), not `MarshalJSON` / `UnmarshalJSON`. One pair is used by `encoding/json` and `go.yaml.in/yaml/v4` for values and map keys, by both slog handlers, by `flag.TextVar` / `pflag.TextVar`, and by Viper through [§10.3](#103-viper-pattern-file--env)'s `TextUnmarshallerHookFunc`. Every encoding carries the name, never the int. Exported iota enums always implement both (enforced by tricorder `enumtext`). `MarshalText` rejects values outside the declared range, and `UnmarshalText` rejects unknown names; see [Appendix A](#appendix-a-iota-enum-reference).
 - Adding the pair to an enum that is already serialized changes its wire format from the int to the name. Data stored as ints needs a migration, during which `UnmarshalText` may also accept the decimal form.
 - Group related constants in a single `const ( ... )` block with the type declared on the first entry.
 - Computed units are not sequential enums; write them without a bare `iota` line so `iotamixing` accepts them: `KB ByteSize = 1 << (10 * (iota + 1))`.
@@ -663,9 +663,7 @@ Use these before introducing alternatives.
 | `github.com/go-chi/chi/v5` | Router, only under Huma (`humachi`) | services | v5.5.0 · 2026-10-14 | Active |
 | `net/http` (stdlib) | HTTP client; SDKs use nothing else | everywhere | Go release | Active |
 | `github.com/bdpiprava/scalar-go` | API docs renderer outside Huma (community-maintained) | services | v0.13.0 · 2025-11-04 | Slowing (last push 2026-06-22) |
-| `sigs.k8s.io/yaml` | YAML via JSON tags | everywhere | v1.6.0 · 2025-07-24 | Steady (Kubernetes SIG) |
-| `go.yaml.in/yaml/v3` | YAML Node API, the maintained `gopkg.in/yaml.v3` fork | Node API only (positions, comments, key order, duplicate-key errors) | v3.0.6 · 2026-10-13 | Maintenance (stable, frozen API; security fixes only) |
-| `go.yaml.in/yaml/v4` | YAML Node API, the fork's developed major | Node API only (positions, comments, key order, duplicate-key errors) | v4.0.0 · 2026-11-04 | Active |
+| `go.yaml.in/yaml/v4` | YAML, the one library: values through `yaml` tags (`Load` with `WithKnownFields` rejects unknown fields; duplicate keys are rejected by default) and the Node API (positions, comments, key order) | everywhere | v4.0.0 · 2026-11-04 | Active |
 | `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.64.0 · 2026-12-01 | Active |
 | `k8s.io/client-go` | Kubernetes API client | operators | v0.37.3 · 2026-11-25 | Active |
 | `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-17 | Active |
@@ -683,7 +681,7 @@ Use these before introducing alternatives.
 
 ### 10.2 Banned Libraries
 
-depguard in `config/golangci.yml` denies these; a row marked planned is not in the config yet. The Status key is in [§10.1](#101-allowed-libraries). Every banned library names an approved replacement: a standard-library package, or a library with a §10.1 row. A pattern this standard specifies by section counts only where no library exists, and only for a row the test lists (today `go.uber.org/dig`). tricorder's `TestBannedRowsNameApprovedReplacement` enforces it.
+depguard in `config/golangci.yml` denies these; a row marked planned is not in the config yet. The Status key is in [§10.1](#101-allowed-libraries). Every banned library names an approved replacement: a standard-library package, or a library with a §10.1 row. A pattern this standard specifies by section counts only where no library exists, and only for a row the test lists (today `go.uber.org/dig`). tricorder's `TestBannedRowsNameApprovedReplacement` enforces it. depguard checks the imports in your code, not the build graph: a dependency may still link another YAML library (viper v1.21.0 links `go.yaml.in/yaml/v3`, and cobra v1.10.2 requires it in the module graph only).
 
 | Library | What it does | Why banned / use instead | Latest release (checked 2026-11-28) | Status |
 |---|---|---|---|---|
@@ -695,8 +693,10 @@ depguard in `config/golangci.yml` denies these; a row marked planned is not in t
 | `github.com/gofiber/fiber` | fasthttp web framework, not `net/http` | `github.com/danielgtaylor/huma/v2` (§10.5) | v3.7.0 · 2026-11-09 | Active |
 | `github.com/swaggo/*` | OpenAPI from comments | `github.com/danielgtaylor/huma/v2` generates OpenAPI | v2.0.0-rc6 · 2026-09-13 | Active (v2 still RC) |
 | `github.com/mattn/go-sqlite3` | SQLite via cgo | `modernc.org/sqlite` (§9.3) | v1.14.53 · 2026-11-05 | Active |
-| `gopkg.in/yaml` | YAML (`yaml.v2`, `yaml.v3`) | `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` or `/v4` for the Node API | last commit 2025-04-01 | Archived |
-| `go.yaml.in/yaml/v2` | YAML, the fork's old major | `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` or `/v4` for the Node API | v2.4.5 · 2026-11-02 | Maintenance |
+| `gopkg.in/yaml` | YAML (`yaml.v2`, `yaml.v3`) | `go.yaml.in/yaml/v4` | last commit 2025-04-01 | Archived |
+| `go.yaml.in/yaml/v2` | YAML, the fork's old major | one YAML library: `go.yaml.in/yaml/v4` | v2.4.5 · 2026-11-02 | Maintenance |
+| `go.yaml.in/yaml/v3` | YAML, the fork's frozen major | one YAML library: `go.yaml.in/yaml/v4` | v3.0.6 · 2026-10-13 | Maintenance |
+| `sigs.k8s.io/yaml` | YAML via JSON tags | one YAML library: `go.yaml.in/yaml/v4` with `yaml` tags | v1.6.0 · 2025-07-24 | Steady (Kubernetes SIG) |
 | `github.com/golang/mock` | Generated mocks | hand-written fakes and `net/http/httptest` (§8.4) | v1.6.0 · 2021-06-11 | Archived |
 | `go.uber.org/mock` | Generated mocks (golang/mock fork) | hand-written fakes and `net/http/httptest` (§8.4) | v0.6.0 · 2025-08-18 | Active |
 | `go.uber.org/dig` | Reflection DI container | manual constructor wiring (§16) | v1.19.0 · 2025-05-13 | Slowing |
@@ -720,7 +720,7 @@ depguard in `config/golangci.yml` denies these; a row marked planned is not in t
 | `github.com/KimMachineGun/automemlimit` | Sets `GOMEMLIMIT` from the cgroup limit | banned outside `cmd/` and tests (§9.3); Allowed there: `github.com/KimMachineGun/automemlimit`, as `memlimit.Set` in `run()` | see Allowed | Scope ban |
 | `go.opentelemetry.io/otel/sdk`, `go.opentelemetry.io/otel/exporters` | OpenTelemetry SDK and exporters | banned outside `cmd/` and tests (§14); Allowed there: `go.opentelemetry.io/otel/sdk` and its exporters. Libraries use the API, `go.opentelemetry.io/otel` | see Allowed | Scope ban |
 | `flag`, `github.com/spf13/pflag` | Flags | banned outside `cmd/`, `examples/` and tests (GD#flags); Allowed there: `github.com/spf13/pflag` | see Allowed | Scope ban |
-| `github.com/goccy/go-yaml` | YAML | one YAML library (H4): `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` or `/v4` for the Node API | v1.19.2 · 2026-01-08 | Active |
+| `github.com/goccy/go-yaml` | YAML | one YAML library (H4): `go.yaml.in/yaml/v4` | v1.19.2 · 2026-01-08 | Active |
 | `github.com/cockroachdb/errors` | pkg/errors superset with Sentry | `fmt.Errorf` `%w` (H4) | v1.14.0 · 2026-06-18 | Active |
 
 ### 10.3 Viper Pattern (File + Env)

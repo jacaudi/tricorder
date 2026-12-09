@@ -104,8 +104,9 @@ func TestNewCatalogRejects(t *testing.T) {
 		{"duplicate-key", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\nname: a\ndescription: d\n---\n")}}, "a/SKILL.md"},
 		{"invalid-YAML", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: [a\n---\n")}}, "a/SKILL.md"},
 		// The Agent Skills specification defines these fields as strings, and metadata as a
-		// map of strings to strings. YAML 1.1, which the parser speaks, would coerce each
-		// value below into a boolean, a number or a string the author did not write.
+		// map of strings to strings. A YAML parser would coerce each value below into a
+		// boolean, a number or a string the author did not write; yes, on, NO and n only
+		// under YAML 1.1, which a host's parser may speak.
 		{"description-yes", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "yes"))}}, "quote it"},
 		{"description-on", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "on"))}}, "quote it"},
 		{"description-NO", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "NO"))}}, "quote it"},
@@ -150,6 +151,16 @@ func TestNewCatalogRejects(t *testing.T) {
 		{"unclosed-fence", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "```\nSee [ref](references/gone.md).\n")}}, "unclosed code fence"},
 		{"broken-link-with-a-parenthesised-title", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d") + "See [ref](references/gone.md (Title)).\n")}}, "link references/gone.md does not resolve"},
 		// A merge key would let a mapping set a string field to a value YAML coerced.
+		// The parser resolves these plain scalars to a timestamp, a merge key or an int that
+		// yamlTyped does not spell out; checkString asks the parser's own resolution.
+		{"license-a-short-timestamp", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nlicense: 2024-01-02 3:4:5\n---\n")}}, "quote it"},
+		{"license-a-plain-merge-key", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nlicense: <<\n---\n")}}, "quote it"},
+		{"license-a-signed-underscore-int", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nlicense: +_1\n---\n")}}, "quote it"},
+		{"license-an-underscore-hex", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nlicense: 0_x1F\n---\n")}}, "quote it"},
+		{"metadata-a-short-timestamp", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nmetadata:\n  k: 2024-01-02 3:4:5\n---\n")}}, "quote it"},
+		{"metadata-a-plain-merge-key", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nmetadata:\n  k: <<\n---\n")}}, "quote it"},
+		{"metadata-key-a-short-timestamp", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nmetadata:\n  2024-01-02 3:4:5: x\n---\n")}}, "quote it"},
+		{"metadata-key-a-plain-merge-key", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nmetadata:\n  <<: x\n---\n")}}, "a/SKILL.md"},
 		{"merge-key", fstest.MapFS{"a/SKILL.md": {Data: []byte("---\nname: a\ndescription: d\nbase: &b {license: yes}\n<<: *b\n---\n")}}, "merge key"},
 		{"file-name-with-a-percent", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/100%.md": {Data: []byte("x")}}, "a/100%.md"},
 		{"file-name-with-a-space", fstest.MapFS{"a/SKILL.md": {Data: []byte(skill("a", "d"))}, "a/my file.md": {Data: []byte("x")}}, "a/my file.md"},

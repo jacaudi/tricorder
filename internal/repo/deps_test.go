@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"sigs.k8s.io/yaml"
+	"go.yaml.in/yaml/v4"
 )
 
 var codeSpan = regexp.MustCompile("`([^`]+)`")
@@ -24,12 +24,12 @@ func TestBannedTableCoversDepguard(t *testing.T) {
 				Depguard struct {
 					Rules map[string]struct {
 						Deny []struct {
-							Pkg string `json:"pkg"`
-						} `json:"deny"`
-					} `json:"rules"`
-				} `json:"depguard"`
-			} `json:"settings"`
-		} `json:"linters"`
+							Pkg string `yaml:"pkg"`
+						} `yaml:"deny"`
+					} `yaml:"rules"`
+				} `yaml:"depguard"`
+			} `yaml:"settings"`
+		} `yaml:"linters"`
 	}
 	if err := yaml.Unmarshal([]byte(readFile(t, "config/golangci.yml")), &cfg); err != nil {
 		t.Fatalf("parse config/golangci.yml: %v", err)
