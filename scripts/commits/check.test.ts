@@ -2,7 +2,11 @@ import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { DefaultChangelogNotes } from "release-please/build/src/changelog-notes/default";
 import { parseConventionalCommits } from "release-please/build/src/commit";
+import { buildStrategy } from "release-please/build/src/factory";
+import { Manifest } from "release-please/build/src/manifest";
+import { setLogger } from "release-please/build/src/util/logger";
 import { PullRequestTitle } from "release-please/build/src/util/pull-request-title";
+import { TagName } from "release-please/build/src/util/tag-name";
 import { Version } from "release-please/build/src/version";
 import config from "../../.github/release-please-config.json";
 import { checkMessage, commitProblems, entryTypes, extraEntries, parseFailure, problems } from "./check";
@@ -323,8 +327,8 @@ test("release-please titles a release PR chore(release): release <version>", () 
 // at 316-318). These tests pin the config's mechanics: which types are shown, and that a commit typed
 // build is shown. Which type a change takes is go-standards §9.6's rule, not something they check;
 // #102 is its model build case (typed ci on main, retyped here).
-test("the changelog shows exactly build, deps, feat, fix, perf, refactor and revert", () => {
-  expect([...types].sort()).toEqual(["build", "deps", "feat", "fix", "perf", "refactor", "revert"]);
+test("the changelog shows exactly build, deps, docs, feat, fix, perf, refactor and revert", () => {
+  expect([...types].sort()).toEqual(["build", "deps", "docs", "feat", "fix", "perf", "refactor", "revert"]);
 });
 
 test("release-please writes a build commit under Build and Release and drops ci and test commits", async () => {
@@ -348,4 +352,37 @@ test("release-please writes a build commit under Build and Release and drops ci 
   expect(notes).not.toContain("open security PRs");
   expect(notes).not.toContain("Continuous Integration");
   expect(notes).not.toContain("anchor-only links");
+});
+
+// #155 (F6): with go-standards §17 retired, CHANGELOG.md is the record of a standards change. A
+// docs(standards) or docs(rules) commit is listed under Standards, any other docs commit under
+// Documentation, and either opens a patch release PR, since the skills ship in the binary. The
+// section's scope key is undocumented in release-please, which passes changelog-sections through to
+// the preset (17.6.0 changelog-notes/default.js:40); the preset matches the scope exactly and takes
+// the first matching row (conventional-changelog-conventionalcommits 6.1.0 writer-opts.js:60-71).
+// This replays release-please's own config path (Manifest.fromManifest, buildStrategy,
+// buildReleasePullRequest) on the real config, faking only GitHub's file reads, so a release-please
+// bump that drops the pass-through fails here.
+async function releasePullRequest(message: string) {
+  const quiet = { debug() {}, info() {}, warn() {}, error() {}, trace() {} };
+  setLogger(quiet); // the title pattern has no ${scope} or ${component}, which release-please warns about on its global logger
+  const github = {
+    repository: { owner: "jacaudi", repo: "tricorder", defaultBranch: "main" },
+    getFileJson: async (path: string) => (path === "config" ? config : { ".": "0.8.5" }),
+  };
+  const manifest = await Manifest.fromManifest(github as never, "main", "config", "manifest", { logger: quiet });
+  const strategy = await buildStrategy({ github: github as never, ...manifest.repositoryConfig["."], logger: quiet, targetBranch: "main" });
+  const latest = { tag: new TagName(Version.parse("0.8.5"), "", "-", true), sha: "base", notes: "" };
+  return strategy.buildReleasePullRequest(parseConventionalCommits([{ sha: "0000000", message }], quiet), latest);
+}
+
+test.each([
+  ["docs(standards): x", "Standards"],
+  ["docs(rules): x", "Standards"],
+  ["docs(readme): x", "Documentation"],
+  ["docs(go-standards): x", "Documentation"], // the scope match is exact
+])("release-please lists %s under %s and opens a patch release PR", async (message, section) => {
+  const pr = await releasePullRequest(message);
+  expect(pr?.version?.toString()).toBe("0.8.6");
+  expect(pr?.body.toString().split("\n").filter((l) => l.startsWith("### "))).toEqual([`### ${section}`]);
 });
