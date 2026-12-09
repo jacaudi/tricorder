@@ -60,7 +60,7 @@ func (gs *Graphs) Of(file *ast.File, n ast.Node) *Graph {
 }
 
 // Graph is a function body's control-flow graph, built by
-// golang.org/x/tools/go/cfg with the calls that never return (never), and
+// golang.org/x/tools/go/cfg with the calls that never return (Never), and
 // the jump statement that ends each block: go/cfg makes a jump an edge from
 // the block current at it, not a node.
 type Graph struct {
@@ -91,7 +91,7 @@ type exit struct {
 }
 
 func newGraph(info *types.Info, body *ast.BlockStmt) *Graph {
-	c := cfg.New(body, func(call *ast.CallExpr) bool { return !never(info, call) })
+	c := cfg.New(body, func(call *ast.CallExpr) bool { return !Never(info, call) })
 	g := &Graph{blocks: c.Blocks, kinds: map[blockKey]*cfg.Block{}, nodes: map[ast.Node]place{},
 		preds: map[*cfg.Block][]*cfg.Block{}, jumps: map[*cfg.Block]*ast.BranchStmt{}, exits: map[ast.Node]exit{}, cuts: map[ast.Node]bool{},
 		noPath: map[*cfg.Block]bool{}}
@@ -108,7 +108,7 @@ func newGraph(info *types.Info, body *ast.BlockStmt) *Graph {
 			// go/cfg asks mayReturn only for an unparenthesised call
 			// (builder.go), so (panic(x)) does not end its block.
 			if es, ok := n.(*ast.ExprStmt); ok {
-				if call, ok := ast.Unparen(es.X).(*ast.CallExpr); ok && never(info, call) {
+				if call, ok := ast.Unparen(es.X).(*ast.CallExpr); ok && Never(info, call) {
 					g.cuts[n] = true
 				}
 			}
@@ -118,10 +118,10 @@ func newGraph(info *types.Info, body *ast.BlockStmt) *Graph {
 	return g
 }
 
-// never reports whether call never returns: panic, runtime.Goexit, a test
+// Never reports whether call never returns: panic, runtime.Goexit, a test
 // stop that always stops (testident.AlwaysStops) or a process exit
 // (ProcessExit).
-func never(info *types.Info, call *ast.CallExpr) bool {
+func Never(info *types.Info, call *ast.CallExpr) bool {
 	return objident.Builtin(info, call, "panic") || objident.PkgFunc(info, call, "runtime") == "Goexit" ||
 		testident.AlwaysStops(info, call) || ProcessExit(info, call)
 }
@@ -297,7 +297,7 @@ type point struct {
 //     returns, so a deferred release would not run there either.
 //
 // A path that took a forward goto to a label in the region is reported at
-// that goto. A call that never returns (never) ends its path, also in
+// that goto. A call that never returns (Never) ends its path, also in
 // parentheses.
 func (g *Graph) Held(r Region) Verdict {
 	c := check{g: g, r: r, at: g.nodes[r.Taken], again: g.reaches(g.nodes[r.Taken]), seen: map[point]bool{},
