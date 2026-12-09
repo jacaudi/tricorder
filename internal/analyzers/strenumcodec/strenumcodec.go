@@ -11,10 +11,11 @@ import (
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
 
-// Analyzer reports custom JSON and text codecs declared on string enums.
+// Analyzer reports custom JSON codecs and an unpaired MarshalText declared on
+// string enums.
 var Analyzer = &analysis.Analyzer{
 	Name: "strenumcodec",
-	Doc: `reports a string enum that declares MarshalJSON, MarshalText or UnmarshalJSON
+	Doc: `reports a string enum that declares MarshalJSON, UnmarshalJSON or a MarshalText without UnmarshalText
 
 (go-standards §4.3)`,
 	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-strenumcodec",
@@ -35,8 +36,13 @@ func run(pass *analysis.Pass) (any, error) {
 				continue
 			}
 			switch fd.Name.Name {
-			case "MarshalJSON", "MarshalText":
-				pass.Reportf(fd.Name.Pos(), "string enum %s declares %s; a string enum already marshals as its value, so delete it (go-standards §4.3)", tn.Name(), fd.Name.Name)
+			case "MarshalJSON":
+				pass.Reportf(fd.Name.Pos(), "string enum %s declares MarshalJSON; a string enum already marshals as its value, so delete it (go-standards §4.3)", tn.Name())
+			case "MarshalText":
+				// encoding's interfaces come in pairs, and flag.TextVar takes a TextMarshaler default.
+				if obj, _, _ := types.LookupFieldOrMethod(types.NewPointer(tn.Type()), false, nil, "UnmarshalText"); obj == nil || scope.IsTestFilename(pass.Fset.Position(obj.Pos()).Filename) {
+					pass.Reportf(fd.Name.Pos(), "string enum %s declares MarshalText without UnmarshalText; a string enum already marshals as its value, so add MarshalText only beside an UnmarshalText, to pair with it for flag.TextVar (go-standards §4.3)", tn.Name())
+				}
 			case "UnmarshalJSON":
 				pass.Reportf(fd.Name.Pos(), "string enum %s declares UnmarshalJSON; validate in UnmarshalText, which encoding/json, viper's TextUnmarshallerHookFunc and flag.TextVar all call (go-standards §4.3)", tn.Name())
 			}

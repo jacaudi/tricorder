@@ -24,4 +24,4 @@ const (
 	TokenDefault Token = "changeme"
 )
 
-func (t Token) MarshalText() ([]byte, error) { return []byte("****"), nil } // want `string enum Token declares MarshalText`
+func (t Token) MarshalText() ([]byte, error) { return []byte("****"), nil } // want `^string enum Token declares MarshalText without UnmarshalText; a string enum already marshals as its value, so add MarshalText only beside an UnmarshalText, to pair with it for flag\.TextVar \(go-standards §4\.3\)$`
