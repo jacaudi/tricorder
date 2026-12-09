@@ -645,21 +645,19 @@ Subsections: [10.1 Allowed Libraries](#101-allowed-libraries), [10.2 Banned Libr
 
 ### 10.1 Allowed Libraries
 
-Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org; rows added later were checked the day they were added): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
+Status key (checked 2026-12-09 against the GitHub API and proxy.golang.org; a release date is the tagged commit's time from proxy.golang.org): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
 
 Use these before introducing alternatives.
 
-| Library | What it does | Where | Latest release (checked 2026-11-28) | Status |
+| Library | What it does | Where | Latest release (checked 2026-12-09) | Status |
 |---|---|---|---|---|
-| `github.com/spf13/cobra` | CLI commands, flags, help | `cmd/` and tests | v1.10.2 · 2025-12-04 | Steady |
+| `github.com/spf13/cobra` | CLI commands, flags, help | `cmd/` and tests | v1.10.2 · 2025-12-03 | Steady |
 | `github.com/spf13/viper` | Config: file + env + defaults | `cmd/` and tests | v1.21.0 · 2025-09-08 | Slowing (last commit 2026-01-12) |
 | `github.com/go-viper/mapstructure/v2` | Decode hooks for the Viper pattern | `cmd/` and tests | v2.5.0 · 2026-01-12 | Steady |
-| `github.com/spf13/pflag` | POSIX flags (under cobra) | `cmd/`, `examples/` and tests | v1.1.0 · 2026-11-06 | Active |
+| `github.com/spf13/pflag` | POSIX flags (under cobra) | `cmd/`, `examples/` and tests | v1.1.0 · 2026-10-29 | Active |
 | `log/slog` (stdlib) | Structured logging, the default | everywhere | Go release | Active |
 | `go.uber.org/zap` | High-throughput logging; only with a benchmark (§7) | exception | v1.28.0 · 2026-04-28 | Active |
 | `charm.land/log/v2` | Styled slog handler for CLIs | CLIs | v2.0.1 · 2026-09-03 | Active |
-| `go.opentelemetry.io/otel` | OpenTelemetry API: traces and metrics (§14) | everywhere | v1.48.0 · 2026-12-03 | Active |
-| `go.opentelemetry.io/otel/sdk` | OpenTelemetry SDK: providers and exporters (§14) | `cmd/` only | v1.48.0 · 2026-12-03 | Active |
 | `github.com/danielgtaylor/huma/v2` | HTTP services, OpenAPI 3.1 | services | v2.41.0 · 2026-11-17 | Active |
 | `github.com/go-chi/chi/v5` | Router, only under Huma (`humachi`) | services | v5.5.0 · 2026-10-14 | Active |
 | `net/http` (stdlib) | HTTP client; SDKs use nothing else | everywhere | Go release | Active |
@@ -667,17 +665,20 @@ Use these before introducing alternatives.
 | `sigs.k8s.io/yaml` | YAML via JSON tags | everywhere | v1.6.0 · 2025-07-24 | Steady (Kubernetes SIG) |
 | `go.yaml.in/yaml/v3` | YAML Node API, the maintained `gopkg.in/yaml.v3` fork | Node API only (positions, comments, key order, duplicate-key errors) | v3.0.6 · 2026-10-13 | Maintenance (stable, frozen API; security fixes only) |
 | `go.yaml.in/yaml/v4` | YAML Node API, the fork's developed major | Node API only (positions, comments, key order, duplicate-key errors) | v4.0.0 · 2026-11-04 | Active |
-| `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.63.0 · 2026-11-22 | Active |
+| `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.64.0 · 2026-12-01 | Active |
 | `k8s.io/client-go` | Kubernetes API client | operators | v0.37.3 · 2026-11-25 | Active |
-| `github.com/KimMachineGun/automemlimit` | Sets `GOMEMLIMIT` from the cgroup limit (§9.3) | services' `cmd/` | v1.0.2 · 2026-11-04 | Active |
-| `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-19 | Active |
+| `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-17 | Active |
 | `go.uber.org/goleak` | Goroutine leak checks (required where goroutines start, §8.6) | tests | v1.3.0 · 2023-10-24 | Steady (commits 2026-09) |
 | `golang.org/x/sync` (errgroup) | Fallible fan-out (§13) | everywhere | v0.25.0 · 2026-10-15 | Active (Go team) |
-| `golang.org/x/*` (others) | Near-stdlib; import on purpose | everywhere, except the Banned rows | e.g. x/crypto v0.59.0 · 2026-11-11 | Active (Go team) |
+| `golang.org/x/*` (others) | Near-stdlib; import on purpose | everywhere, except the Banned rows | e.g. x/crypto v0.60.0 · 2026-12-04 | Active (Go team) |
+| `github.com/KimMachineGun/automemlimit` | Sets `GOMEMLIMIT` to 90% of the cgroup limit; `memlimit.Set` in `run()` (§9.3) | services, `cmd/` only | v1.0.2 · 2026-11-04 | Active |
+| `go.opentelemetry.io/otel` | OpenTelemetry API: traces, metrics, logs (§14) | everywhere | v1.48.0 · 2026-12-03 | Active |
+| `go.opentelemetry.io/otel/sdk`, `/sdk/metric`, `/sdk/log`, `/exporters/*` | OpenTelemetry SDK and exporters (§14) | `cmd/` only | v1.48.0 · 2026-12-03 (v0.x: Prometheus exporter v0.70.0, OTLP log exporters v0.24.0) | Active (v0.x exporters: unstable API) |
+| `go.opentelemetry.io/contrib/bridges/otelslog` | slog handler that bridges to OTel Logs; v0.x, pin it (§14) | `cmd/` only | v0.21.1 · 2026-12-05 | Active (v0.x: unstable API) |
 | `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2` | TUI framework, widgets, styling | TUIs | v2.2.0 / v2.2.2 / v2.1.1 · Nov 2026 | Active |
-| `github.com/caarlos0/env/v11` | Env-tag struct config | `cmd/` and tests | v11.4.2 · 2026-11-03 | Active |
+| `github.com/caarlos0/env/v11` | Env-tag struct config | `cmd/` and tests | v11.4.2 · 2026-11-02 | Active |
 | golangci-lint + tricorder | Linting | dev tool | v2.15.0 · 2026-10-16 | Active |
-| Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.54.0 · 2026-10-01 | Active |
+| Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.55.0 · 2026-12-01 | Active |
 
 ### 10.2 Banned Libraries
 
