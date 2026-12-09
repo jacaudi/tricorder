@@ -304,8 +304,8 @@ _, err := eks.NewCluster("my-cluster").
 ### 5.4 What to Avoid
 
 - **No reflection-driven config injection** for public APIs. The compiler should know the field exists.
-- **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly.
-- **No `init()` functions** (gochecknoinits, everywhere including `cmd/`). Validate configuration in `run()` at startup (§15.3), build lookup tables with pure `var x = f()` expressions, and wire flags through Cobra. Effective Go treats `init` as normal for verifying program state; this standard does not, because `init` runs on import, inside tests, and hides failures. **The single exception** is a golangci-lint module plugin's registration, which golangci-lint only triggers by blank-importing the package: exactly one `init()` containing only `register.Plugin(...)`, with `//nolint:gochecknoinits // module plugins register only via package init`.
+- **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly (gochecknoglobals; Google Go Style Guide, [Global state](https://google.github.io/styleguide/go/best-practices#global-state)). Code Review Comments' Contexts section lists globals as a permitted place for application data; this standard does not, because package state makes tests order-dependent and hides a function's inputs.
+- **No `init()` functions** (gochecknoinits, everywhere including `cmd/`). Validate configuration in `run()` at startup (§15.3), build a lookup table inside the function that uses it or with a `Must*` initializer (gochecknoglobals reports other package `var`s, error values, `regexp.MustCompile` and `//go:embed` aside; see "Fail fast on fixed inputs" below), and wire flags through Cobra. Effective Go treats `init` as normal for verifying program state; this standard does not, because `init` runs on import, inside tests, and hides failures. **The single exception** is a golangci-lint module plugin's registration, which golangci-lint only triggers by blank-importing the package: exactly one `init()` containing only `register.Plugin(...)`, with `//nolint:gochecknoinits // module plugins register only via package init`.
 - **Make the zero value useful.** Design types so `var t T` is ready to use (like `sync.Mutex` or `bytes.Buffer`) or clearly invalid, never subtly wrong.
 - **Fail fast on fixed inputs.** A constructor that can fail returns `(T, error)`, whatever its inputs. When the inputs are fixed at build time (constants, `//go:embed` data), also offer, or call, a `Must*` form at package initialization (a package-level `var`), in `main`, or in a test, so a bad input stops the program at startup and fails `go test` (tricorder `mustcall`; Google style: Must functions). A package-level `var` built this way needs no `//nolint:gochecknoglobals`: the baseline excludes a `Must*` initializer, which runs once at package initialization. Its inputs never read files there, since an importer's tests run in another working directory; embed them and parse them with `template.ParseFS` (tricorder `mustcall`). If validation is expensive, name it `Validate()` and let callers invoke it.
 
@@ -349,7 +349,7 @@ if jsonOutput {
 - `Long` is a full paragraph, includes 1–2 example invocations.
 - `Example` is a multiline block with realistic usage. Agents read this.
 
-tricorder `cobrahelp` checks the `Short` form, and that every runnable command sets `Long` and `Example`.
+tricorder `cobrahelp` checks the `Short` form, and that every runnable command sets `Long` and `Example`. Both fields are optional in Cobra. The `Example` half follows community practice: clig.dev's "Lead with examples" ([help](https://clig.dev/#help)) and kubectl's "`Example` should contain usage examples covering the common cases" ([kubectl conventions](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-cli/kubectl-conventions.md#documentation-conventions)). The `Long` half is this standard's own rule: agents read the help.
 
 ```go
 &cobra.Command{
@@ -841,6 +841,7 @@ Every repository also has a `LICENSE` file at its root.
 - Every exported symbol has a doc comment.
 - Doc comments start with the symbol name: `// NewScheduler creates...`, not `// Creates a...`.
 - Package-level docs live in a `doc.go` file in the package.
+- A `package main` doc comment begins with the capitalized command name (`// Gofmt formats Go programs.`), the form [Go Doc Comments](https://go.dev/doc/comment#cmd) says the first sentence "conventionally begins with" (tricorder `cmddoc`). Code Review Comments and Google's guide also accept other forms, such as `Command gofmt …`; this standard narrows to the one form on purpose, so the rule is exact and checkable (D158).
 - Comments explain non-obvious constraints (a hidden invariant, why a workaround exists); they never narrate what the code says or describe the change that introduced it — that belongs in the commit message.
 - Prefer a short name plus a doc comment over a long name that tries to be its own documentation.
 
@@ -1310,7 +1311,7 @@ The limit (verified 2026-11-28): after `os.Unsetenv`, `os.Getenv` and `os/exec` 
 These are real inconsistencies that may exist across projects. The standards above pick a direction, but existing code may not yet match.
 
 - **Logging framework**: resolved — §7 as written (adopt slog incrementally; zap only with a benchmark).
-- **Dependency injection style**: resolved — manual constructors plus functional options (§5.1). DI containers (`go.uber.org/dig`, `go.uber.org/fx`) are banned by depguard: they are reflection-driven (§5.4) and defer misconfiguration past startup.
+- **Dependency injection style**: resolved — manual constructors plus functional options (§5.1). DI containers (`go.uber.org/dig`, `go.uber.org/fx`) are banned by depguard: they are reflection-driven (§5.4) and defer misconfiguration past compile time.
 - **CLI flag inheritance**: resolved — per-command flags; persistent only for `--json`, `--verbose`, `--config`, `--log-format` (§6).
 - **Module paths**: standardize on a single convention; eliminate local `replace` directives.
 - **JSON output coverage**: audit all CLIs for `--json` support completeness.
