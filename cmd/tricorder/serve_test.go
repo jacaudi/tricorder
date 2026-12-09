@@ -73,7 +73,11 @@ func TestShutdownDrainsInFlightRequests(t *testing.T) {
 	go func() { served <- serveHTTP(ctx, stop, srv, mcpConfig{Addr: addr}, slog.New(slog.DiscardHandler)) }()
 
 	cs := connectHTTP(t.Context(), t, mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v0"}, nil), addr)
-	defer cs.Close() //nolint:errcheck // read-only
+	defer func() {
+		if err := cs.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	type readOutcome struct {
 		res *mcp.ReadResourceResult
 		err error

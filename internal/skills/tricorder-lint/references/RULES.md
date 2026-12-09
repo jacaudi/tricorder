@@ -395,7 +395,7 @@ outdated (audit §4).
 | EG-N1 | Lowercase single-word package names | Effective Go #package-names | revive `package-naming` (`badpkg_name`, `mixedPkg`) | ENFORCED | P1 (baseline) |
 | EG-N2 | Package name = directory | Effective Go #package-names | revive `package-directory-mismatch` (D37) | ENFORCED | P1 (baseline) |
 | EG-N3 | Short names; don't pre-worry about collisions | Effective Go #package-names | §3 | NOT-STATIC | — |
-| EG-N4 | No dot imports except tests | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`), which covers test files too | ENFORCED | P1 (baseline) |
+| EG-N4 | No dot imports except tests | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`), which covers test files too; the import-cycle test carries `//nolint:revive // dot-imports: <the cycle it breaks>` (C04) | ENFORCED | P1 (baseline) |
 | EG-N5 | Use the package name to avoid repetition | Effective Go #package-names | revive stutter (`names.go:36`), §3 | ENFORCED | P1 (baseline) |
 | EG-N6 | Sole type's constructor is `New` | Effective Go #package-names | tricorder `ctorname` | ENFORCED | P5 |
 | EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | — (go-standards §11.2: a short name plus a doc comment over a long name) | NOT-STATIC | go-standards text |
@@ -558,7 +558,7 @@ was mapped.
 | UP-22 | Rename imports only to resolve a collision (or when the package name doesn't match the path) | CRC#imports, GD#import-renaming, U#import-aliasing | revive `redundant-import-alias`; tricorder `importalias` | ENFORCED | P5 |
 | UP-23 | Import groups separated by blank lines, stdlib first (Uber: 2 groups; Google: std / other / proto / side-effect) | CRC#imports, U#import-group-ordering, GD#import-grouping | goimports — missing: stdlib first when groups are already separated (declined: `gci`, C03, D50) | PARTIAL | — |
 | UP-24 | Blank imports only in `package main` or tests (exception: `embed` with `//go:embed`) | CRC#import-blank, GD#import-blank-import-_, EG#blank_import | revive `blank-imports` (the first of a group of blank imports); tricorder `blankimport` (a commented one, and the later members of a group, which revive skips: C7) | ENFORCED | P5 |
-| UP-25 | No dot imports | CRC#import-dot, EG#package-names, GD#import-dot-import- | revive `dot-imports`, test files included; staticcheck `ST1001` (exempts tests, `st1001.go:65`) | ENFORCED | P2 |
+| UP-25 | No dot imports | CRC#import-dot, EG#package-names, GD#import-dot-import- | revive `dot-imports`, test files included; staticcheck `ST1001` (exempts tests, `st1001.go:65`); the import-cycle test carries `//nolint:revive // dot-imports: <the cycle it breaks>` (C04) | ENFORCED | P2 |
 | UP-26 | Every exported top-level name has a doc comment | CRC#doc-comments, GD#doc-comments, DC (intro) | revive `exported`; godoclint | ENFORCED | P2 |
 | UP-27 | Doc comment begins with the symbol name, is a full sentence, and ends with a period | CRC#comment-sentences, GD#doc-comments, GD#comment-sentences, DC#type, DC#func | revive `exported`; staticcheck `ST1020`; godoclint; godot | ENFORCED | P2 |
 | UP-28 | Package comment: exactly one file has it, adjacent to the `package` clause, starts with "Package <name>"; for `main` it starts with the capitalized command name | CRC#package-comments, GD#package-comments, DC#package, DC#cmd | godoclint; revive `package-comments`; staticcheck `ST1000`; tricorder `cmddoc` | ENFORCED | P5 |

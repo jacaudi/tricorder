@@ -26,7 +26,11 @@ func TestStreamableHTTPSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	t.Cleanup(func() { _ = cs.Close() }) //nolint:errcheck // read-only
+	t.Cleanup(func() {
+		if err := cs.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 
 	if _, ok := cs.InitializeResult().Capabilities.Extensions[extensionID]; !ok {
 		t.Errorf("server/discover capabilities = %+v, want the skills extension", cs.InitializeResult().Capabilities)

@@ -68,7 +68,11 @@ func newClient(t *testing.T, srv *mcp.Server) *mcp.ClientSession {
 	if err != nil {
 		t.Fatalf("client connect: %v", err)
 	}
-	t.Cleanup(func() { _ = cs.Close() }) //nolint:errcheck // read-only
+	t.Cleanup(func() {
+		if err := cs.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	return cs
 }
 
