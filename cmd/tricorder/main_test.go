@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"testing"
@@ -417,6 +419,10 @@ func TestStdioStopsOnSignal(t *testing.T) {
 	if strings.Contains(stderr.String(), `"level":"ERROR"`) {
 		t.Errorf("stderr = %q, want no ERROR record after a clean signal stop", stderr.String())
 	}
+	// A desktop process sets no memory limit (Go GC guide, "Suggested uses").
+	if strings.Contains(stderr.String(), `"msg":"memory limit"`) {
+		t.Errorf("stderr = %q, want no memory limit event over stdio", stderr.String())
+	}
 }
 
 // A failure is reported once (go-standards §6.3): as {"message": ...} on stdout when
@@ -467,52 +473,72 @@ func TestExecuteReportsAFailureOnce(t *testing.T) {
 
 // Over HTTP stdout is the event stream (twelve-factor XI): a failure that stops the
 // server is an Error event there, once, with the exit status still non-zero, and
-// nothing goes to stderr.
+// nothing goes to stderr. That holds for a GOMEMLIMIT failure too, which stops the
+// server before its memory limit event; a listen failure comes after that event.
 func TestHTTPFatalErrorIsAnErrorEvent(t *testing.T) {
-	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name         string
+		automemlimit string // "" leaves it unset
+		wantErr      string // in the Error event
+		wantMemLimit bool   // the memory limit event precedes the failure
+	}{
+		{"listen", "", "address already in use", true},
+		{"memory-limit", "lots", "cannot parse AUTOMEMLIMIT: lots", false},
 	}
-	defer func() {
-		if err := ln.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	isolateConfig(t)
-	t.Setenv(addrEnv, ln.Addr().String())
-	var stdout, stderr bytes.Buffer
-	cmd := newTestRoot()
-	cmd.SetOut(&stdout)
-	cmd.SetErr(&stderr)
-	err = execute(t.Context(), cmd)
-	if got := exitCode(err); got != 1 {
-		t.Errorf("exitCode = %d (error %v), want 1", got, err)
-	}
-	if !errors.Is(err, syscall.EADDRINUSE) {
-		t.Errorf("error = %v, want one wrapping EADDRINUSE", err)
-	}
-	if stderr.Len() != 0 {
-		t.Errorf("stderr = %q, want none: the event stream carries the failure", stderr.String())
-	}
-	var errorEvents int
-	for line := range strings.Lines(stdout.String()) {
-		var rec struct {
-			Level     string `json:"level"`
-			Error     string `json:"error"`
-			Transport string `json:"transport"`
-		}
-		if err := json.Unmarshal([]byte(line), &rec); err != nil {
-			t.Errorf("stdout line %q is not JSON: %v", line, err)
-			continue
-		}
-		if rec.Level == "ERROR" {
-			errorEvents++
-			if !strings.Contains(rec.Error, "address already in use") || rec.Transport != "http" {
-				t.Errorf("error event = %+v, want the listen failure on the http transport", rec)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-	}
-	if errorEvents != 1 {
-		t.Errorf("stdout = %q, want exactly one Error event", stdout.String())
+			defer func() {
+				if err := ln.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
+			isolateConfig(t)
+			t.Setenv(addrEnv, ln.Addr().String())
+			t.Setenv("GOMEMLIMIT", "")
+			setAutoMemLimit(t, tt.automemlimit)
+			t.Cleanup(func() { debug.SetMemoryLimit(math.MaxInt64) })
+			var stdout, stderr bytes.Buffer
+			cmd := newTestRoot()
+			cmd.SetOut(&stdout)
+			cmd.SetErr(&stderr)
+			err = execute(t.Context(), cmd)
+			if got := exitCode(err); got != 1 {
+				t.Errorf("exitCode = %d (error %v), want 1", got, err)
+			}
+			if stderr.Len() != 0 {
+				t.Errorf("stderr = %q, want none: the event stream carries the failure", stderr.String())
+			}
+			var errorEvents int
+			var memLimit bool
+			for line := range strings.Lines(stdout.String()) {
+				var rec struct {
+					Level     string `json:"level"`
+					Msg       string `json:"msg"`
+					Error     string `json:"error"`
+					Transport string `json:"transport"`
+				}
+				if err := json.Unmarshal([]byte(line), &rec); err != nil {
+					t.Errorf("stdout line %q is not JSON: %v", line, err)
+					continue
+				}
+				memLimit = memLimit || rec.Msg == "memory limit"
+				if rec.Level == "ERROR" {
+					errorEvents++
+					if !strings.Contains(rec.Error, tt.wantErr) || rec.Transport != "http" {
+						t.Errorf("error event = %+v, want %q on the http transport", rec, tt.wantErr)
+					}
+				}
+			}
+			if errorEvents != 1 {
+				t.Errorf("stdout = %q, want exactly one Error event", stdout.String())
+			}
+			if memLimit != tt.wantMemLimit {
+				t.Errorf("stdout = %q, want a memory limit event: %t", stdout.String(), tt.wantMemLimit)
+			}
+		})
 	}
 }

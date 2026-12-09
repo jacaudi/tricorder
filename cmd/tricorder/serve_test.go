@@ -9,12 +9,14 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,6 +25,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/goleak"
@@ -509,6 +512,78 @@ func TestBeyondLoopback(t *testing.T) {
 		if got := beyondLoopback(tt.addr); got != tt.want {
 			t.Errorf("beyondLoopback(%q) = %t, want %t", tt.addr, got, tt.want)
 		}
+	}
+}
+
+// Over HTTP, a service in a container, GOMEMLIMIT is 90% of the cgroup's limit; over
+// stdio, a client-started desktop process, it is unset (Go GC guide, "Suggested
+// uses"). No cgroup means no limit, any other provider error stops the server, and
+// GOMEMLIMIT in the environment wins: the runtime read it at startup, so the
+// provider's 64Mi never applies. AUTOMEMLIMIT sets the ratio. Over HTTP the limit in
+// effect is one Info record, no cgroup included; an error is only returned (run
+// reports it), never logged too (go-standards §4.4). Not parallel: the limit and
+// the env are global.
+func TestSetMemLimit(t *testing.T) {
+	boom := errors.New("boom")
+	fails := func(err error) memlimit.Provider { return func() (uint64, error) { return 0, err } }
+	tests := []struct {
+		name         string
+		http         bool
+		gomemlimit   string
+		automemlimit string // "" leaves it unset
+		provider     memlimit.Provider
+		wantLimit    int64
+		wantErr      error
+	}{
+		{"http-64Mi", true, "", "", memlimit.Limit(64 << 20), 60397977, nil},
+		{"stdio-64Mi", false, "", "", memlimit.Limit(64 << 20), math.MaxInt64, nil},
+		{"http-cgroups-not-supported", true, "", "", fails(memlimit.ErrCgroupsNotSupported), math.MaxInt64, nil},
+		{"http-no-cgroup", true, "", "", fails(memlimit.ErrNoCgroup), math.MaxInt64, nil},
+		{"http-provider-error", true, "", "", fails(boom), math.MaxInt64, boom},
+		{"http-GOMEMLIMIT-wins", true, "57MiB", "", memlimit.Limit(64 << 20), math.MaxInt64, nil},
+		{"http-AUTOMEMLIMIT-ratio", true, "", "0.75", memlimit.Limit(64 << 20), 50331648, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GOMEMLIMIT", tt.gomemlimit)
+			setAutoMemLimit(t, tt.automemlimit)
+			debug.SetMemoryLimit(math.MaxInt64)
+			t.Cleanup(func() { debug.SetMemoryLimit(math.MaxInt64) })
+			var buf bytes.Buffer
+			noTime := func(_ []string, a slog.Attr) slog.Attr {
+				if a.Key == slog.TimeKey {
+					return slog.Attr{}
+				}
+				return a
+			}
+			logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{ReplaceAttr: noTime}))
+			if err := setMemLimit(tt.http, logger, tt.provider); !errors.Is(err, tt.wantErr) {
+				t.Errorf("setMemLimit = %v, want %v", err, tt.wantErr)
+			}
+			if got := debug.SetMemoryLimit(-1); got != tt.wantLimit {
+				t.Errorf("GOMEMLIMIT = %d, want %d", got, tt.wantLimit)
+			}
+			var wantLog string
+			if tt.http && tt.wantErr == nil {
+				wantLog = fmt.Sprintf(`{"level":"INFO","msg":"memory limit","gomemlimit":%d}`+"\n", tt.wantLimit)
+			}
+			if got := buf.String(); got != wantLog {
+				t.Errorf("log = %q, want %q", got, wantLog)
+			}
+		})
+	}
+}
+
+// setAutoMemLimit sets AUTOMEMLIMIT for t, or unsets it for "": memlimit cannot
+// parse an empty ratio. t.Setenv restores the caller's value afterwards.
+func setAutoMemLimit(t *testing.T, v string) {
+	t.Helper()
+	t.Setenv("AUTOMEMLIMIT", v)
+	if v != "" {
+		return
+	}
+	if err := os.Unsetenv("AUTOMEMLIMIT"); err != nil {
+		t.Fatal(err)
 	}
 }
 

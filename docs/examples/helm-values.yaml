@@ -11,8 +11,6 @@ env:
   # How long /readyz answers 503 before the server stops; keep it below
   # terminationGracePeriodSeconds minus the server's 10 s shutdown grace.
   TRICORDER_MCP_DRAIN: "5s"
-  # Keep below resources.limits.memory.
-  GOMEMLIMIT: "48MiB"
 
 resources:
   requests:

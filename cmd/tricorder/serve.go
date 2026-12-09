@@ -13,11 +13,13 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
@@ -50,11 +52,31 @@ func run(cmd *cobra.Command, cfg mcpConfig) error {
 	if cfg.Addr != "" {
 		transport, logOut = transportHTTP, cmd.OutOrStdout()
 	}
-	err = serve(ctx, stop, cmd, cfg, slog.New(eventHandler(logOut, transport)))
+	logger := slog.New(eventHandler(logOut, transport))
+	if err = setMemLimit(cfg.Addr != "", logger, memlimit.FromCgroup); err == nil {
+		err = serve(ctx, stop, cmd, cfg, logger)
+	}
 	if err != nil && cfg.Addr != "" {
 		return httpError{err}
 	}
 	return err
+}
+
+// setMemLimit sets GOMEMLIMIT to 90% of p's limit when the server is a service, over
+// HTTP; over stdio it is a client-started desktop process and sets none (Go GC guide,
+// "Suggested uses"). No cgroup to read, as on macOS, means no limit. GOMEMLIMIT or
+// AUTOMEMLIMIT in the environment overrides it. It logs the limit in effect at Info;
+// an error it returns, run reports.
+func setMemLimit(httpMode bool, logger *slog.Logger, p memlimit.Provider) error {
+	if !httpMode {
+		return nil
+	}
+	// No memlimit.WithLogger: it would log the error run reports (go-standards §4.4).
+	if _, err := memlimit.Set(memlimit.WithProvider(p)); err != nil && !errors.Is(err, memlimit.ErrCgroupsNotSupported) && !errors.Is(err, memlimit.ErrNoCgroup) {
+		return err
+	}
+	logger.Info("memory limit", "gomemlimit", debug.SetMemoryLimit(-1))
+	return nil
 }
 
 const (
