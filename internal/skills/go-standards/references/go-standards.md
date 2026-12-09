@@ -897,7 +897,7 @@ Signal received
   7. Exit
 ```
 
-Reference implementation (stdlib only; compiled and lint-checked in tricorder's `docs/standards/snippets/cmd/server`). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
+Reference implementation (stdlib plus §13.2's `health.Checker`; compiled and lint-checked in tricorder's `docs/standards/snippets/cmd/server`). It covers steps 1–4, 6 and 7; step 5 goes where its comment marks, after `srv.Shutdown`, since this example has no workers. `drainDelay` is an example value: size it to your load balancers, and keep it plus the drain timeout within the Pod's termination grace period (30 seconds by default in Kubernetes). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
 
 ```go
 // Set at build time with -ldflags -X (§9.2).
@@ -913,18 +913,24 @@ func main() {
 	// Pass the real TracerProvider.Shutdown / MeterProvider.Shutdown here;
 	// a no-op keeps this example free of OpenTelemetry dependencies.
 	shutdown := func(context.Context) error { return nil }
-	if err := run(context.Background(), logger, shutdown); err != nil {
+	// drainDelay must cover the time load balancers take to stop routing here once /readyz fails.
+	const drainDelay = 5 * time.Second
+	if err := run(context.Background(), logger, drainDelay, shutdown); err != nil {
 		logger.Error("server stopped with error", "error", err)
 		os.Exit(1)
 	}
 }
 
-// run serves HTTP until SIGINT or SIGTERM, then drains in-flight requests.
-func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context) error) error {
+// run serves HTTP until SIGINT or SIGTERM, then reports not ready, waits
+// drainDelay and drains in-flight requests.
+func run(ctx context.Context, logger *slog.Logger, drainDelay time.Duration, shutdown func(context.Context) error) error {
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	var checker health.Checker // §13.2; Starting until Set
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", checker.LivenessHandler)
+	mux.HandleFunc("GET /readyz", checker.ReadinessHandler)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-time.After(2 * time.Second):
@@ -946,6 +952,7 @@ func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context
 	}
 
 	errCh := make(chan error, 1)
+	checker.Set(health.Ready) // probes reach /readyz only through srv, so none sees Ready before it serves
 	go func() {
 		logger.InfoContext(ctx, "server starting", "addr", srv.Addr)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) { //nolint:forbidigo // TLS terminates at the ingress; the shutdown sequence is transport-agnostic
@@ -962,6 +969,9 @@ func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context
 	}
 	stop() // restore default signal handling: a second SIGINT/SIGTERM kills a stuck drain
 
+	checker.Set(health.Draining) // step 1: /readyz reports 503
+	time.Sleep(drainDelay)       // step 2: keep serving while load balancers deregister
+
 	// ctx is already cancelled here. WithoutCancel keeps its values but not its
 	// cancellation, so the drain gets its full grace period.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
@@ -969,6 +979,7 @@ func run(ctx context.Context, logger *slog.Logger, shutdown func(context.Context
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("shutdown server: %w", err)
 	}
+	// Step 5: cancel background workers here and wait for them; this example has none.
 	if err := shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("flush telemetry: %w", err)
 	}
@@ -1095,6 +1106,7 @@ func (h *TraceHandler) Enabled(ctx context.Context, level slog.Level) bool {
 func (h *TraceHandler) Handle(ctx context.Context, rec slog.Record) error {
 	sc := trace.SpanContextFromContext(ctx)
 	if sc.IsValid() {
+		rec = rec.Clone() // Record copies share state; modify only a clone (slog.Record docs)
 		rec.AddAttrs(
 			slog.String("trace_id", sc.TraceID().String()),
 			slog.String("span_id", sc.SpanID().String()),
