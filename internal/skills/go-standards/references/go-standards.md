@@ -716,6 +716,8 @@ depguard in `config/golangci.yml` denies these; a row marked planned is not in t
 | `github.com/go-viper/mapstructure` | Map → struct decoding | banned outside `cmd/` and tests (§5.4); Allowed there: `github.com/go-viper/mapstructure/v2` | v2.5.0 · 2026-01-12 | Steady (scope ban) |
 | `github.com/mitchellh/mapstructure` | Map → struct decoding | banned outside `cmd/` and tests; use the go-viper fork, `github.com/go-viper/mapstructure/v2` | last commit 2024-06 | Archived |
 | `github.com/spf13/viper`, `github.com/spf13/cobra` | Config, CLI | banned outside `cmd/` and tests (§6); Allowed there: `github.com/spf13/viper`, `github.com/spf13/cobra` | see Allowed | Scope ban |
+| `github.com/KimMachineGun/automemlimit` | Sets `GOMEMLIMIT` from the cgroup limit | banned outside `cmd/` and tests (§9.3); Allowed there: `github.com/KimMachineGun/automemlimit`, as `memlimit.Set` in `run()` | see Allowed | Scope ban |
+| `go.opentelemetry.io/otel/sdk`, `go.opentelemetry.io/otel/exporters` | OpenTelemetry SDK and exporters | banned outside `cmd/` and tests (§14); Allowed there: `go.opentelemetry.io/otel/sdk` and its exporters. Libraries use the API, `go.opentelemetry.io/otel` | see Allowed | Scope ban |
 | `flag`, `github.com/spf13/pflag` | Flags | banned outside `cmd/`, `examples/` and tests (GD#flags); Allowed there: `github.com/spf13/pflag` | see Allowed | Scope ban |
 | `github.com/goccy/go-yaml` | YAML | one YAML library (H4): `sigs.k8s.io/yaml`; `go.yaml.in/yaml/v3` or `/v4` for the Node API | v1.19.2 · 2026-01-08 | Active |
 | `github.com/cockroachdb/errors` | pkg/errors superset with Sentry | `fmt.Errorf` `%w` (H4) | v1.14.0 · 2026-06-18 | Active |

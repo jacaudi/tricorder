@@ -452,6 +452,17 @@ linters:
               desc: config is loaded in cmd/ and passed down (go-standards §6, D13)
             - pkg: github.com/spf13/cobra
               desc: commands live in cmd/ (go-standards §6)
+        app-owner-in-cmd-only:
+          files:
+            - "!$test"
+            - "!**/cmd/**"
+          deny:
+            - pkg: github.com/KimMachineGun/automemlimit
+              desc: GOMEMLIMIT is set by memlimit.Set in cmd/ run() (go-standards §9.3)
+            - pkg: go.opentelemetry.io/otel/exporters
+              desc: exporters are configured by the application owner in cmd/ (go-standards §14)
+            - pkg: go.opentelemetry.io/otel/sdk
+              desc: libraries use the OTel API only; the SDK is installed in cmd/ (go-standards §14)
         # UP-68 (GD#flags): flags are defined only in package main; examples/ holds package main programs (D24).
         flags-in-main-only:
           files:
