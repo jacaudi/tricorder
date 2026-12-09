@@ -6,6 +6,15 @@ The audience is human engineers and AI agents working together. Standards optimi
 
 **Companion reference:** [Modern Go Guidelines](modern-go-guidelines.md) — version-specific idioms from Go 1.0 through 1.26. Always use modern alternatives when available for the project's target version.
 
+**External references.** This standard builds on the sources below. Where a rule here speaks, it wins. Where it is silent, follow them, except where tricorder's [`RULES.md`](https://github.com/jacaudi/tricorder/blob/main/RULES.md) records a departure (`DECLINED` rows) or settles a conflict between them ([Upstream conflicts](https://github.com/jacaudi/tricorder/blob/main/RULES.md#upstream-conflicts)). [Modern Go Guidelines](modern-go-guidelines.md) wins over Effective Go where Go has changed since 2009.
+
+- [Effective Go](https://go.dev/doc/effective_go): baseline idiomatic Go.
+- [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) and [Go Test Comments](https://go.dev/wiki/TestComments): review checklists.
+- [Go Doc Comments](https://go.dev/doc/comment): doc comment syntax.
+- [Google Go Style Guide](https://google.github.io/styleguide/go/): its guide is canonical and wins over its decisions; its best practices are not canonical.
+- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): commit subjects (§9.6 adds a required scope).
+- [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md): community best practice, informative only; it binds through its `ENFORCED` rows in `RULES.md` and nowhere else.
+
 ---
 
 ## My Toolchain Preferences
@@ -33,7 +42,7 @@ These preferences apply to greenfield work:
 |---------|----------|-------|
 | **HTTP (SDKs)** | stdlib `net/http` only | Zero deps — consumers inject `*http.Client` |
 | **HTTP (services)** | [Huma](https://huma.rocks/) | Code-first OpenAPI 3.1; use `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) when route groups or layered middleware are needed; built-in Scalar renderer |
-| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/scalar/scalar-go` for non-Huma services |
+| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/bdpiprava/scalar-go` for non-Huma services (community-maintained; the `scalar-go` on [Scalar's Go page](https://scalar.com/products/api-references/integrations/go)) |
 
 **HTTP decision tree:**
 - Writing an SDK or library others import → stdlib `net/http` only, no router deps
@@ -64,6 +73,7 @@ These are the load-bearing values. When a rule below conflicts with one of these
 - **Design for AI agents.** JSON output modes, structured help text, actionable error messages. Agents are first-class users.
 - **Compile-time over runtime.** Use Go's type system to make invalid states unrepresentable. Prefer named types and enums over stringly-typed APIs.
 - **Test-driven design is mandatory.** Tests describe intended behavior; code conforms to tests, not the other way around.
+- **Idempotent by default.** Operations that can run more than once — reconcilers, code generators, CLI subcommands, migrations — must be safe to re-run, including after being killed partway: identical input yields identical output and state, with no accumulating side effects. The strongest form of this is a stateless process. When an operation genuinely cannot be idempotent (a schema migration), say so explicitly and guard it: record what was applied, or wrap the result in a transaction so a killed run leaves nothing behind ([12-Factor IX](https://12factor.net/disposability): "all jobs are reentrant"; a Kubernetes Job's program ["may sometimes be started twice"](https://kubernetes.io/docs/concepts/workloads/controllers/job/#handling-pod-and-container-failures)).
 
 ---
 
@@ -103,7 +113,7 @@ All projects follow a consistent top-level layout. Variations are allowed but mu
 - **Module path**: use your organization's canonical path (e.g. `github.com/acme/project`). Standalone tools may use a shorter path, but must document why in their README.
 - **No local `replace` directives** in committed `go.mod` files. Use `go.work` for multi-module development locally; never ship a `replace` directive pointing at a local path.
 - **Package names** are short, lowercase, no underscores or camelCase. `infralib/core`, not `infraLib/Core`.
-- **Go directive policy.** Pin the `go` directive to the lowest `1.N.0` your dependencies allow and raise it only when the code or a dependency needs a newer version. Version-gated linters key off it. After a toolchain bump, run `go fix ./...` and review the diff.
+- **Go directive policy.** Pin the `go` directive to the lowest `1.N.0` your dependencies allow and raise it only when the code or a dependency needs a newer version. Version-gated linters key off it. After a toolchain bump, run `go fix` as the Go team's [`go fix` post](https://go.dev/blog/gofix) says: "start from a clean git state so that the change consists only of edits from go fix"; preview with `go fix -diff ./...`; run `go fix ./...` "more than once until it reaches a fixed point; twice is usually enough"; and if the project makes heavy use of files tagged for other platforms, run it again per `GOOS`/`GOARCH`, since each run "analyzes only a specific build configuration".
 - **Packages namespace constants and types.** A constant `core.LifecycleStatus` is preferred over a free-floating `CoreLifecycleStatus`. Let the package name carry the prefix.
 
 ---
@@ -170,14 +180,15 @@ Use a named `string` type (§4.1) when the underlying value is meaningful and st
 ### 4.4 Errors
 
 - **Wrap with context using `%w`**: `fmt.Errorf("load state from %s: %w", path, err)`. Wrapped errors must remain checkable via `errors.Is` / `errors.As`.
-- **Sentinel errors are exported as `ErrFoo`** when callers need to branch on them: `var ErrNotFound = errors.New("not found")`.
+- **Sentinel errors are exported as `ErrFoo`** when callers need to branch on them: `var ErrNotFound = errors.New("store: not found")`.
+- **Every error string identifies its origin** (Effective Go #errors: "naming the operation or package"). A wrap or a leaf message names the operation, as above, and a wrap never repeats the package. A sentinel, or another message that names no operation and can leave its package unwrapped, starts with `<pkg>: `. A message its own package wraps with the operation before returning it (Appendix D's builder errors), or that a binary reports itself at startup (§15.3's `validateSecrets`), needs no prefix. Exempt: shared contract sentinels in the `io.EOF` style, and a sentinel returned only inside a structured error that names the origin (`strconv.ErrSyntax` inside `*strconv.NumError`).
 - **Validation errors are structured types** so they can be marshaled to JSON for agent consumers. See [Appendix B](#appendix-b-structured-errors) for the reference implementation.
 - **Error messages are actionable**: state what failed, what was expected, and (when possible) what to do about it.
 - **`%v` at a deliberate public boundary.** `%w` is the default. When an exported API must not leak its internal error chain, wrap with `%v` and mark it: `//nolint:errorlint // hide internal chain`.
 - **Classify once, at the boundary.** Turn internal errors into an HTTP status, exit code, or condition in one `errors.Is`/`errors.As` switch at the edge, not throughout business logic.
-- **Return errors, not in-band values.** Use an extra `error` or `ok` result, never `-1`/`""` sentinels.
+- **Return errors, not in-band values.** Signal failure with an extra `error` or `ok` result, never a `-1`/`""` sentinel (tricorder `inband`). Where `-1` or `""` is a valid result, it stays, as Code Review Comments allows.
 - **Never discard an error with `_`** (errcheck `check-blank`). For writes, join the close error: `defer func() { err = errors.Join(err, f.Close()) }()`. For read-only closes: `defer f.Close() //nolint:errcheck // read-only`.
-- **Handle an error once**: either log it or return it, never both.
+- **Handle an error once**: either log it or return it, never both (tricorder `logandreturn`). "Never both" is this standard's absolute form of Google's "it’s usually better not to log it yourself" ([Logging errors](https://google.github.io/styleguide/go/best-practices#error-logging)) and Uber's "it should typically handle each error only once" ([Handle Errors Once](https://github.com/uber-go/guide/blob/master/style.md#handle-errors-once)).
 
 ```go
 // Bad
@@ -293,8 +304,8 @@ _, err := eks.NewCluster("my-cluster").
 ### 5.4 What to Avoid
 
 - **No reflection-driven config injection** for public APIs. The compiler should know the field exists.
-- **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly.
-- **No `init()` functions** (gochecknoinits, everywhere including `cmd/`). Validate configuration in `run()` at startup (§15.3), build lookup tables with pure `var x = f()` expressions, and wire flags through Cobra. Effective Go treats `init` as normal for verifying program state; this standard does not, because `init` runs on import, inside tests, and hides failures. **The single exception** is a golangci-lint module plugin's registration, which golangci-lint only triggers by blank-importing the package: exactly one `init()` containing only `register.Plugin(...)`, with `//nolint:gochecknoinits // module plugins register only via package init`.
+- **No global singletons** unless absolutely required (process-wide logging is the only blessed example). Pass dependencies explicitly (gochecknoglobals; Google Go Style Guide, [Global state](https://google.github.io/styleguide/go/best-practices#global-state)). Code Review Comments' Contexts section lists globals as a permitted place for application data; this standard does not, because package state makes tests order-dependent and hides a function's inputs.
+- **No `init()` functions** (gochecknoinits, everywhere including `cmd/`). Validate configuration in `run()` at startup (§15.3), build a lookup table inside the function that uses it or with a `Must*` initializer (gochecknoglobals reports other package `var`s, error values, `regexp.MustCompile` and `//go:embed` aside; see "Fail fast on fixed inputs" below), and wire flags through Cobra. Effective Go treats `init` as normal for verifying program state; this standard does not, because `init` runs on import, inside tests, and hides failures. **The single exception** is a golangci-lint module plugin's registration, which golangci-lint only triggers by blank-importing the package: exactly one `init()` containing only `register.Plugin(...)`, with `//nolint:gochecknoinits // module plugins register only via package init`.
 - **Make the zero value useful.** Design types so `var t T` is ready to use (like `sync.Mutex` or `bytes.Buffer`) or clearly invalid, never subtly wrong.
 - **Fail fast on fixed inputs.** A constructor that can fail returns `(T, error)`, whatever its inputs. When the inputs are fixed at build time (constants, `//go:embed` data), also offer, or call, a `Must*` form at package initialization (a package-level `var`), in `main`, or in a test, so a bad input stops the program at startup and fails `go test` (tricorder `mustcall`; Google style: Must functions). A package-level `var` built this way needs no `//nolint:gochecknoglobals`: the baseline excludes a `Must*` initializer, which runs once at package initialization. Its inputs never read files there, since an importer's tests run in another working directory; embed them and parse them with `template.ParseFS` (tricorder `mustcall`). If validation is expensive, name it `Validate()` and let callers invoke it.
 
@@ -313,7 +324,7 @@ All CLIs use [Cobra](https://github.com/spf13/cobra). Conventions:
 - **Handlers write through the command:** `cmd.OutOrStdout()` / `cmd.ErrOrStderr()`, never `os.Stdout`/`os.Stderr`, so tests capture output with `SetOut`/`SetErr` (tricorder `cobraout`).
 - **Handlers take their context from `cmd.Context()`**, never `context.Background()` (tricorder `cobractx`); `main` passes the root context with `ExecuteContext`.
 - **`main.go` is wiring only**: parse config, build the logger, construct dependencies, run, translate the top-level error into an exit code. Business logic lives in `internal/`.
-- **Subcommands, reconcilers and code generators are idempotent**: running one twice with the same input leaves the same state, with no accumulating side effects.
+- **Subcommands are idempotent** (§1).
 
 ### 6.1 JSON Output Mode
 
@@ -338,7 +349,7 @@ if jsonOutput {
 - `Long` is a full paragraph, includes 1–2 example invocations.
 - `Example` is a multiline block with realistic usage. Agents read this.
 
-tricorder `cobrahelp` checks the `Short` form, and that every runnable command sets `Long` and `Example`.
+tricorder `cobrahelp` checks the `Short` form, and that every runnable command sets `Long` and `Example`. Both fields are optional in Cobra. The `Example` half follows community practice: clig.dev's "Lead with examples" ([help](https://clig.dev/#help)) and kubectl's "`Example` should contain usage examples covering the common cases" ([kubectl conventions](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-cli/kubectl-conventions.md#documentation-conventions)). The `Long` half is this standard's own rule: agents read the help.
 
 ```go
 &cobra.Command{
@@ -567,7 +578,7 @@ CGO is permitted only when there is no pure-Go alternative for a hard requiremen
 
 **Exception: the race detector.** `go test -race` requires cgo on linux (`go: -race requires cgo`). Race-enabled test runs set `CGO_ENABLED=1`; built and released binaries stay `CGO_ENABLED=0`.
 
-**Containers:** services set `GOMEMLIMIT` (about 85% of the container memory limit) so the GC reclaims before the cgroup OOM-kills the process. `GOMAXPROCS` needs nothing: it respects cgroup CPU limits since Go 1.25.
+**Containers:** services set `GOMEMLIMIT` to 90% of the container memory limit so the GC reclaims before the cgroup OOM-kills the process; the [GC guide](https://go.dev/doc/gc-guide#Suggested_uses) advises "5-10% of headroom". Derive it in `run()` with `memlimit.Set` from `github.com/KimMachineGun/automemlimit` (90% of the cgroup limit by default) and return its error, except `memlimit.ErrCgroupsNotSupported` and `memlimit.ErrNoCgroup`, which mean no container limit applies. Not its blank import, which does the same work in a dependency's `init()` (§5.4). An explicit `GOMEMLIMIT` in the deployment wins: `Set` skips when it is set. `AUTOMEMLIMIT` also overrides it from the deployment: a ratio in (0.0, 1.0] replaces the 90%, and `off` skips `Set`. CLIs set no limit: the guide says "Don't use the memory limit" for "a CLI tool". `GOMAXPROCS` needs nothing: it respects cgroup CPU limits since Go 1.25.
 
 ### 9.4 Cross-Compilation
 
@@ -601,12 +612,21 @@ cosign verify <image>@<digest> \
 
 - **Every commit subject is `type(scope): subject`.** Subjects follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/#specification) with a **required** scope. This is jacaudi's rule on top of the spec, where the scope is optional: "A scope MAY be provided after a type" (item 4). Every subject the rule accepts is still a valid Conventional Commit.
 - **The scope names the section of the codebase** the change touches: `fix(rules): …`, `ci(commits): …`. A blank scope, `deps( ): …`, is no scope.
-- **`build` is decided by output, not by which file changed.** `build` and `ci` classify changes to the build and release machinery; a change to the product's code or documentation keeps its own type (`feat`, `fix`, `perf`, `refactor`, `docs`, `test`), including documentation the artifacts embed, such as the skills' references in the image, even though it alters the artifact's bytes. Read literally, "an artifact's contents" below would make every code change `build` (8f7ca51 `refactor(testident)` moved go test's test-name rule into a shared package) and every standards edit `build` (the references are embedded); Angular's `docs` ("Documentation only changes") and `refactor` ("A code change that neither fixes a bug nor adds a feature") rows cover them (lines 49 and 53 of the guidelines linked below). A changelog is "a file which contains a curated, chronologically ordered list of notable changes for each version of a project" ([Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)), and a release whose outputs are identical has nothing notable in it. `feat`, `fix` and `perf` describe the product and come first: adding an artifact users install or run is `feat` (the Helm chart, #43), and an image bug is `fix(image)` (#55). `build(<scope>)` is any other change to what users get: an artifact's contents; its signatures, SBOMs or provenance; or where and under which tags it is published. The model case is #102, which would have been `build(supply-chain)`: images are now signed, with an SBOM and SLSA provenance. It is shown in the release notes under "Build and Release", and a build-only change opens a release PR for a patch bump, 0.8.4 to 0.8.5 (release-please 17.6.0 `versioning-strategies/default.js:64,76-84`). `ci(<scope>)` is a change to the build machinery that leaves those outputs the same: a stricter Dockerfile check (#81's `# check=error=true` is `ci` under this test; its `build(docker)` subject on main stays as history), a `.dockerignore` line that drops nothing shipped, a task the publish job calls when its output does not change; plus test and lint jobs, lint settings for this repo's own checks, the commit check, this repo's Renovate config (which writes the `deps` and `ci` types) and release-PR mechanics (title pattern, changelog config). It is hidden. `config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments included, is `feat(config)` or `fix(config)` (`perf` if it applies), whatever else the commit does: #103, which added a commented two-rule layering example to its depguard section, should have been `feat(config)`. A commit that mixes types takes the one the release notes show, the first of `feat`, `fix`, `perf`, `build`, `refactor`: a `docs` change that also refactors code is `refactor` (#58, typed `docs(mcp)`, dropped a no-op timer stop in `serve.go` and is `refactor(mcp)`), and a change that touches what users get is `build`.
-- **The `build`/`ci` rule is jacaudi's (issue #111), adapted from [Angular's commit-message guidelines](https://github.com/angular/angular/blob/7f3f3d7da1ed9f978fef5ac39f78dea292832b4c/contributing-docs/commit-message-guidelines.md),** as the scope rule is jacaudi's on top of Conventional Commits. Angular, the convention Conventional Commits 1.0.0 cites for types beyond `feat` and `fix`, defines build as "Changes that affect the build system or external dependencies (example scopes: gulp, broccoli, npm)" and ci as "Changes to our CI configuration files and scripts (examples: GitHub Actions)" (lines 47–48). The rule departs from it three ways: dependency bumps are `deps` (this repo's Renovate config), not `build`; a workflow change that alters what users get (signing, SBOM, provenance) is `build`, not `ci`; build machinery that leaves the outputs the same is `ci`, not `build`. Not mechanically checked: the type is a judgement about what users get, which `scripts/commits` does not try to make. A commit body line starting `build(x):` or `build:` would be read by release-please as its own build entry and can open a release; the commit check fails such a line on branches and on main's squash message.
+- **`build` is decided by output, not by which file changed.** `build` and `ci` classify changes to the build and release machinery; a change to the product's code or documentation keeps its own type (`feat`, `fix`, `perf`, `refactor`, `docs`, `test`), including documentation the artifacts embed, such as the skills' references in the image, even though it alters the artifact's bytes. Read literally, "an artifact's contents" below would make every code change `build` (8f7ca51 `refactor(testident)` moved go test's test-name rule into a shared package) and every standards edit `build` (the references are embedded); Angular's `docs` ("Documentation only changes") and `refactor` ("A code change that neither fixes a bug nor adds a feature") rows cover them (lines 49 and 53 of the guidelines linked below). A changelog is "a file which contains a curated, chronologically ordered list of notable changes for each version of a project" ([Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)), and a release whose outputs are identical has nothing notable in it. `feat`, `fix` and `perf` describe the product and come first: adding an artifact users install or run is `feat` (the Helm chart, #43), and an image bug is `fix(image)` (#55). `build(<scope>)` is any other change to what users get: an artifact's contents; its signatures, SBOMs or provenance; or where and under which tags it is published. The model case is #102, which would have been `build(supply-chain)`: images are now signed, with an SBOM and SLSA provenance. It is shown in the release notes under "Build and Release", and a build-only change opens a release PR for a patch bump, 0.8.4 to 0.8.5 (release-please 17.6.0 `versioning-strategies/default.js:64,76-84`). `ci(<scope>)` is a change to the build machinery that leaves those outputs the same: a stricter Dockerfile check (#81's `# check=error=true` is `ci` under this test; its `build(docker)` subject on main stays as history), a `.dockerignore` line that drops nothing shipped, a task the publish job calls when its output does not change; plus test and lint jobs, lint settings for this repo's own checks, the commit check, this repo's Renovate config (which writes the `deps` and `ci` types) and release-PR mechanics (title pattern, changelog config). It is hidden. `config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments included, is `feat(config)` or `fix(config)` (`perf` if it applies), whatever else the commit does: #103, which added a commented two-rule layering example to its depguard section, should have been `feat(config)`. Split a change that fits more than one type into separate PRs whenever possible: the [Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#what-do-i-do-if-the-commit-conforms-to-more-than-one-of-the-commit-types) says "Go back and make multiple commits whenever possible". A commit that still mixes types takes the one the release notes show, the first of `feat`, `fix`, `perf`, `build`, `refactor`: a `docs` change that also refactors code is `refactor` (#58, typed `docs(mcp)`, dropped a no-op timer stop in `serve.go` and is `refactor(mcp)`), and a change that touches what users get is `build`.
+- **The `build`/`ci` rule is jacaudi's (issue #111), adapted from [Angular's commit-message guidelines](https://github.com/angular/angular/blob/7f3f3d7da1ed9f978fef5ac39f78dea292832b4c/contributing-docs/commit-message-guidelines.md),** as the scope rule is jacaudi's on top of Conventional Commits. Angular, the convention Conventional Commits 1.0.0 cites for types beyond `feat` and `fix`, defines build as "Changes that affect the build system or external dependencies (example scopes: gulp, broccoli, npm)" and ci as "Changes to our CI configuration files and scripts (examples: GitHub Actions)" (lines 47–48). The rule departs from it three ways: dependency bumps are `deps` (this repo's Renovate config), not `build`; a workflow change that alters what users get (signing, SBOM, provenance) is `build`, not `ci`; build machinery that leaves the outputs the same is `ci`, not `build`. Not mechanically checked: the type is a judgement about what users get, which `scripts/commits` does not try to make. The body is not free-form, though Conventional Commits allows that: release-please reads a body line that parses as a commit header as its own changelog entry, and an entry of a shown type can open a release. The commit check therefore fails, on branches and on main's squash message, a body line that parses as a header of a shown type (`build`, `deps`, `feat`, `fix`, `perf`, `refactor`, `revert`), or of any type when it carries a `BREAKING CHANGE` or `Release-As` note, and any message that does not parse.
 - **It holds for every subject:** the PR title, the squash subject on main, every branch commit, and bot commits. Renovate writes `deps(<manager>): …` (`semanticCommitScope: "{{{manager}}}"` with an empty `commitMessagePrefix`), except that updates from the custom regex manager read `deps(<datasource>): …`, such as `deps(github-releases): …` (a `matchManagers: ["custom.regex"]` package rule sets `semanticCommitScope: "{{{datasource}}}"`); release-please titles its PR, and so its commit, `chore(release): release <version>` (`pull-request-title-pattern`). An update only CI uses reads `ci(<manager or datasource>): …`, hidden, and one the image or chart uses stays `deps`, decided by output as `build` is: Go modules, the Go toolchain, base images, the chart's dependencies, the actions and pins that build or publish the image and chart, and the golangci-lint pin, which the example workflow consumers copy follows. Renovate types a group by the highest of `chore`, `ci`, `build`, `fix`, `feat` among its updates, and `deps` is not one of them (Renovate `lib/workers/repository/updates/generate.ts`), so the publish-path actions are `deps` in a group of their own and the go-toolchain group is `deps` as a whole (tricorder #122).
 - **Enforcement:** tricorder's `scripts/commits` check, whose tests run in `task ci`. CI's `commits` job runs it on every push: on a branch it fails a commit whose subject has no scope, has no description after `: `, or is not conventional; on main it fails such a squash subject. Run `task repo:commits:check-message FILE=<file>` on the squash message before `gh pr merge`.
-- **A revert is `revert(<scope>): <original description>`** with a footer naming the reverted commit (`Refs: <sha>` or `This reverts commit <sha>.`). GitHub's Revert button and `git revert` write `Revert "<original subject>"`, which is not conventional and fails the check: reword it. The [Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#how-does-conventional-commits-handle-revert-commits) recommends "using the `revert` type, and a footer that references the commit SHAs that are being reverted".
+- **A revert is `revert(<scope>): <original description>`** naming the reverted commit in a `Refs: <sha>` footer or a `This reverts commit <sha>.` body line (not a footer: a footer token has no spaces, spec items 8-9). GitHub's Revert button and `git revert` write `Revert "<original subject>"`, which is not conventional and fails the check: reword it. The [Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#how-does-conventional-commits-handle-revert-commits) says: "One recommendation is to use the `revert` type, and a footer that references the commit SHAs that are being reverted".
 - **Update a branch that falls behind main by rebase** (`gh pr update-branch --rebase`, or Renovate's and release-please's own rebase), never with a merge commit, the release PR included: the check fails a `Merge branch …` subject, and `ci`, which needs `commits`, is the required check.
+
+### 9.7 Container Images
+
+A service image is a [multi-stage build](https://docs.docker.com/build/building/best-practices/#use-multi-stage-builds) that ships only the binary and runs it as a non-root user. This repository's `Dockerfile` follows it.
+
+- **Build in the official `golang:<version>` image, not `-alpine`.** The golang official image's docs call the alpine variant "*not* officially supported by the Go project" ([docker-library, golang alpine variant](https://github.com/docker-library/docs/blob/master/golang/variant-alpine.md)). Build with `CGO_ENABLED=0` (§9.3).
+- **Run on `gcr.io/distroless/static-debian13:nonroot`.** Name the Debian release: without it, distroless "will change in the future to a newer version of Debian" ([distroless](https://github.com/GoogleContainerTools/distroless#base-operating-system)). Use `distroless/base-debian13` only when cgo needs libc (§9.3).
+- **No `USER` line.** `:nonroot` already runs as the numeric user `65532`. `USER nonroot:nonroot` replaces it with a name, and the kubelet refuses a non-numeric user under `runAsNonRoot` because it "cannot verify user is non-root" ([`verifyRunAsNonRoot`](https://github.com/kubernetes/kubernetes/blob/master/pkg/kubelet/kuberuntime/security_context_others.go)).
+- **Pin both `FROM` images by digest,** and let Renovate keep the digests current (§9.5).
 
 ---
 
@@ -625,36 +645,40 @@ Subsections: [10.1 Allowed Libraries](#101-allowed-libraries), [10.2 Banned Libr
 
 ### 10.1 Allowed Libraries
 
-Status key (checked 2026-11-28 against the GitHub API and proxy.golang.org): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
+Status key (checked 2026-12-09 against the GitHub API and proxy.golang.org; a release date is the tagged commit's time from proxy.golang.org): **Active** = a release in the last 6 months. **Steady** = commits continue, releases are rare. **Slowing** = no release for 12+ months and few recent commits. **Maintenance** = the maintainers say so in the README. **Archived** = read-only on GitHub. **Superseded** = the stdlib or runtime now does it.
 
 Use these before introducing alternatives.
 
-| Library | What it does | Where | Latest release (checked 2026-11-28) | Status |
+| Library | What it does | Where | Latest release (checked 2026-12-09) | Status |
 |---|---|---|---|---|
-| `github.com/spf13/cobra` | CLI commands, flags, help | `cmd/` and tests | v1.10.2 · 2025-12-04 | Steady |
+| `github.com/spf13/cobra` | CLI commands, flags, help | `cmd/` and tests | v1.10.2 · 2025-12-03 | Steady |
 | `github.com/spf13/viper` | Config: file + env + defaults | `cmd/` and tests | v1.21.0 · 2025-09-08 | Slowing (last commit 2026-01-12) |
 | `github.com/go-viper/mapstructure/v2` | Decode hooks for the Viper pattern | `cmd/` and tests | v2.5.0 · 2026-01-12 | Steady |
-| `github.com/spf13/pflag` | POSIX flags (under cobra) | `cmd/`, `examples/` and tests | v1.1.0 · 2026-11-06 | Active |
+| `github.com/spf13/pflag` | POSIX flags (under cobra) | `cmd/`, `examples/` and tests | v1.1.0 · 2026-10-29 | Active |
 | `log/slog` (stdlib) | Structured logging, the default | everywhere | Go release | Active |
 | `go.uber.org/zap` | High-throughput logging; only with a benchmark (§7) | exception | v1.28.0 · 2026-04-28 | Active |
 | `charm.land/log/v2` | Styled slog handler for CLIs | CLIs | v2.0.1 · 2026-09-03 | Active |
 | `github.com/danielgtaylor/huma/v2` | HTTP services, OpenAPI 3.1 | services | v2.41.0 · 2026-11-17 | Active |
 | `github.com/go-chi/chi/v5` | Router, only under Huma (`humachi`) | services | v5.5.0 · 2026-10-14 | Active |
 | `net/http` (stdlib) | HTTP client; SDKs use nothing else | everywhere | Go release | Active |
-| `github.com/scalar/scalar-go` | API docs renderer outside Huma | services | v0.7.0 · 2026-11-25 | Active |
+| `github.com/bdpiprava/scalar-go` | API docs renderer outside Huma (community-maintained) | services | v0.13.0 · 2025-11-04 | Slowing (last push 2026-06-22) |
 | `sigs.k8s.io/yaml` | YAML via JSON tags | everywhere | v1.6.0 · 2025-07-24 | Steady (Kubernetes SIG) |
 | `go.yaml.in/yaml/v3` | YAML Node API, the maintained `gopkg.in/yaml.v3` fork | Node API only (positions, comments, key order, duplicate-key errors) | v3.0.6 · 2026-10-13 | Maintenance (stable, frozen API; security fixes only) |
 | `go.yaml.in/yaml/v4` | YAML Node API, the fork's developed major | Node API only (positions, comments, key order, duplicate-key errors) | v4.0.0 · 2026-11-04 | Active |
-| `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.63.0 · 2026-11-22 | Active |
+| `modernc.org/sqlite` | SQLite in pure Go (no cgo) | everywhere | v1.64.0 · 2026-12-01 | Active |
 | `k8s.io/client-go` | Kubernetes API client | operators | v0.37.3 · 2026-11-25 | Active |
-| `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-19 | Active |
+| `github.com/stretchr/testify` | Test assertions (optional) | tests | v1.12.1 · 2026-08-17 | Active |
 | `go.uber.org/goleak` | Goroutine leak checks (required where goroutines start, §8.6) | tests | v1.3.0 · 2023-10-24 | Steady (commits 2026-09) |
 | `golang.org/x/sync` (errgroup) | Fallible fan-out (§13) | everywhere | v0.25.0 · 2026-10-15 | Active (Go team) |
-| `golang.org/x/*` (others) | Near-stdlib; import on purpose | everywhere, except the Banned rows | e.g. x/crypto v0.59.0 · 2026-11-11 | Active (Go team) |
+| `golang.org/x/*` (others) | Near-stdlib; import on purpose | everywhere, except the Banned rows | e.g. x/crypto v0.60.0 · 2026-12-04 | Active (Go team) |
+| `github.com/KimMachineGun/automemlimit` | Sets `GOMEMLIMIT` to 90% of the cgroup limit; `memlimit.Set` in `run()` (§9.3) | services, `cmd/` only | v1.0.2 · 2026-11-04 | Active |
+| `go.opentelemetry.io/otel` | OpenTelemetry API: traces, metrics, logs (§14) | everywhere | v1.48.0 · 2026-12-03 | Active |
+| `go.opentelemetry.io/otel/sdk`, `/sdk/metric`, `/sdk/log`, `/exporters/*` | OpenTelemetry SDK and exporters (§14) | `cmd/` only | v1.48.0 · 2026-12-03 (v0.x: Prometheus exporter v0.70.0, OTLP log exporters v0.24.0) | Active (v0.x exporters: unstable API) |
+| `go.opentelemetry.io/contrib/bridges/otelslog` | slog handler that bridges to OTel Logs; v0.x, pin it (§14) | `cmd/` only | v0.21.1 · 2026-12-05 | Active (v0.x: unstable API) |
 | `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2` | TUI framework, widgets, styling | TUIs | v2.2.0 / v2.2.2 / v2.1.1 · Nov 2026 | Active |
-| `github.com/caarlos0/env/v11` | Env-tag struct config | `cmd/` and tests | v11.4.2 · 2026-11-03 | Active |
+| `github.com/caarlos0/env/v11` | Env-tag struct config | `cmd/` and tests | v11.4.2 · 2026-11-02 | Active |
 | golangci-lint + tricorder | Linting | dev tool | v2.15.0 · 2026-10-16 | Active |
-| Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.54.0 · 2026-10-01 | Active |
+| Task (`github.com/go-task/task/v3`) | Task runner (`taskfile.yml`) | dev tool | v3.55.0 · 2026-12-01 | Active |
 
 ### 10.2 Banned Libraries
 
@@ -794,7 +818,7 @@ The linters enforce the first four rules; the reasons are here.
 
 ### 11.1 README.md
 
-The root README follows the README standard, which wins over this section and Appendix H on README and `docs/` layout and required content. This section restates its section order so the rule ships with these standards.
+The root README follows the README standard (`~/.config/reference/readme-standard.md`), which wins over this section and Appendix H on README and `docs/` layout and required content. This section restates its section order so the rule ships with these standards. Where the `readme-docs` skill is installed, use it to write or update a README and `docs/` to that standard: it dispatches its `docs-writer` agent, which works in its own git worktree and ends in a draft PR or MR, or in local commits when the repo has no PR path.
 
 A product repo (anything others install, run or import) has these sections, in this order, and no other `##` sections:
 
@@ -818,6 +842,7 @@ Every repository also has a `LICENSE` file at its root.
 - Every exported symbol has a doc comment.
 - Doc comments start with the symbol name: `// NewScheduler creates...`, not `// Creates a...`.
 - Package-level docs live in a `doc.go` file in the package.
+- A `package main` doc comment begins with the capitalized command name (`// Gofmt formats Go programs.`), the form [Go Doc Comments](https://go.dev/doc/comment#cmd) says the first sentence "conventionally begins with" (tricorder `cmddoc`). Code Review Comments and Google's guide also accept other forms, such as `Command gofmt …`; this standard narrows to the one form on purpose, so the rule is exact and checkable (D158).
 - Comments explain non-obvious constraints (a hidden invariant, why a workaround exists); they never narrate what the code says or describe the change that introduced it — that belongs in the commit message.
 - Prefer a short name plus a doc comment over a long name that tries to be its own documentation.
 
@@ -884,7 +909,7 @@ return g.Wait()
 
 ### 13.1 Graceful Shutdown Pattern
 
-Every network service must shut down gracefully. Serve with an explicit `http.ServeMux`, never `http.DefaultServeMux` (forbidigo). The correct sequence:
+Every network service must shut down gracefully. Serve with an explicit `http.ServeMux`, never `http.DefaultServeMux` (forbidigo). The Google Go Style Guide allows the default mux in binaries but does not recommend it; this standard bans it everywhere because any blank import of `net/http/pprof` registers `/debug/pprof/` on it (gosec G108). The correct sequence:
 
 ```
 Signal received
@@ -1086,6 +1111,8 @@ A `/readyz` that also checks dependencies (§14.2):
 
 ## 14. Observability
 
+OpenTelemetry is the one stack for traces and metrics. Library code imports only the API, `go.opentelemetry.io/otel`; only `cmd/` installs and configures the SDK, `go.opentelemetry.io/otel/sdk`. The specification says "Instrumentation authors MUST NOT directly reference any SDK package of any kind, only the API" ([overview](https://opentelemetry.io/docs/specs/otel/overview/)), and without an SDK "the API calls should be no-ops" ([library guidelines](https://opentelemetry.io/docs/specs/otel/library-guidelines/)). Logs stay on `slog` (§7). When they must also leave over OTLP, bridge them with `go.opentelemetry.io/contrib/bridges/otelslog`, pinned to an exact version: the bridge is still v0.x, although OpenTelemetry Go's Logs signal is Stable.
+
 ### 14.1 Trace-Correlated Logging
 
 Wrap any `slog.Handler` to inject `trace_id` and `span_id` from context into every log record. This enables joining logs and traces in backends like Grafana/Loki:
@@ -1128,7 +1155,7 @@ func (h *TraceHandler) WithGroup(name string) slog.Handler {
 
 - **Metrics:** Use OpenTelemetry with a Prometheus exporter. Expose `/metrics` on a separate port (not mixed with application traffic).
 - **Tracing:** Use W3C TraceContext propagation. One span per inbound request. Pass `ctx` to all downstream calls so spans nest correctly.
-- **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — all deps reachable). See §13.2.
+- **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — all deps reachable). See §13.2, whose `LivenessHandler` and `ReadinessHandler` mount at these two paths respectively.
 - **Structured logs:** Always log through the injected logger's `…Context` methods (`logger.InfoContext(ctx, ...)`) so trace IDs propagate (sloglint `context: scope`). Never the package-level `slog.Info`/`slog.InfoContext` (sloglint `no-global: all`, §7).
 
 ---
@@ -1285,7 +1312,7 @@ The limit (verified 2026-11-28): after `os.Unsetenv`, `os.Getenv` and `os/exec` 
 These are real inconsistencies that may exist across projects. The standards above pick a direction, but existing code may not yet match.
 
 - **Logging framework**: resolved — §7 as written (adopt slog incrementally; zap only with a benchmark).
-- **Dependency injection style**: resolved — manual constructors plus functional options (§5.1). DI containers (`go.uber.org/dig`, `go.uber.org/fx`) are banned by depguard: they are reflection-driven (§5.4) and defer misconfiguration past startup.
+- **Dependency injection style**: resolved — manual constructors plus functional options (§5.1). DI containers (`go.uber.org/dig`, `go.uber.org/fx`) are banned by depguard: they are reflection-driven (§5.4) and defer misconfiguration past compile time.
 - **CLI flag inheritance**: resolved — per-command flags; persistent only for `--json`, `--verbose`, `--config`, `--log-format` (§6).
 - **Module paths**: standardize on a single convention; eliminate local `replace` directives.
 - **JSON output coverage**: audit all CLIs for `--json` support completeness.

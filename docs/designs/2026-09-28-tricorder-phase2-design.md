@@ -254,7 +254,7 @@ reproduce these counts, since the fixtures and config are fixed.
 ## 7. Configuration changes (Task 4, `config/golangci.yml`)
 
 Every addition carries a head comment on the line above that cites its source and UP row, per
-Phase 1 §8. For example: `# UP-1 (CRC#receiver-names): receiver names are 1–2 letters (D48).`
+Phase 1 §8. For example: `# UP-1 (CRC#receiver-names): tricorder caps receiver names at 2 letters; the sources say usually 1–2 (D48).`
 Settings that equal the linter's defaults are not written. All values were verified with
 `bin/custom-gcl config verify`, a run, and `task floor:check`.
 

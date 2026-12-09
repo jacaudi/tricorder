@@ -87,8 +87,8 @@ branch that falls behind main by rebase (`gh pr update-branch --rebase`, or Reno
 release-please's own rebase), never with a merge commit, the release PR included: the check fails
 a `Merge branch …` subject, and `ci`, which needs `commits`, is the required check. GitHub's
 Revert button and `git revert` write `Revert "<original subject>"`, which the check fails:
-reword it to `revert(<scope>): <original description>` with a footer naming the reverted commit
-(`Refs: <sha>` or `This reverts commit <sha>.`), as the
+reword it to `revert(<scope>): <original description>`, naming the reverted commit in a
+`Refs: <sha>` footer or a `This reverts commit <sha>.` body line, as the
 [Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#how-does-conventional-commits-handle-revert-commits)
 recommends; `revert` is a shown changelog section here.
 
@@ -109,14 +109,18 @@ yamllint, zizmor and the like), the commit check, this repo's Renovate config (w
 `deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `docs`, `chore`
 and `style`.
 `config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments
-included, is `feat(config)` or `fix(config)`, whatever else the commit does. A commit that mixes
-types takes the one the release notes show, the first of `feat`, `fix`, `perf`, `build`,
-`refactor`: a `docs` change that also refactors code is `refactor`, and a change that touches what
-users get is `build`. This is jacaudi's rule (#111), adapted from Angular's guidelines with three
+included, is `feat(config)` or `fix(config)`, whatever else the commit does. Split a change that
+fits more than one type into separate PRs whenever possible
+([Conventional Commits FAQ](https://www.conventionalcommits.org/en/v1.0.0/#what-do-i-do-if-the-commit-conforms-to-more-than-one-of-the-commit-types)).
+A commit that still mixes types takes the one the release notes show, the first of `feat`,
+`fix`, `perf`, `build`, `refactor`: a `docs` change that also refactors code is `refactor`, and a
+change that touches what users get is `build`. This is jacaudi's rule (#111), adapted from Angular's guidelines with three
 departures: dependency bumps are `deps`, workflow changes to what users get are `build`, and build
 machinery that leaves the outputs the same is `ci`. The check cannot tell which type a change needs
-(go-standards §9.6), but it fails a body line starting `build:` or `build(x):`, which
-release-please would read as its own build entry, on branches and on main's squash message.
+(go-standards §9.6), but on branches and on main's squash message it fails a body line that
+parses as a header of a shown type (`build`, `deps`, `feat`, `fix`, `perf`, `refactor`,
+`revert`), or of any type when it carries a `BREAKING CHANGE` or `Release-As` note, which
+release-please would read as its own changelog entry, and any message that does not parse.
 
 Reverting `pull-request-title-pattern` in `.github/release-please-config.json` to an unscoped
 pattern while a `chore(release): release <version>` PR is merged but not yet tagged strands that

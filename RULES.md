@@ -252,7 +252,7 @@ idiom; tricorder's idiom rules report only in files whose Go version has it.
 | GS-15 | Options take values, not pointers | go-standards §5.1 | tricorder `optionstyle` | ENFORCED | P3 |
 | GS-16 | Builder chains ≤ ~6 calls | go-standards §5.2 | tricorder `chainlen` | ENFORCED | P7 |
 | GS-17 | No reflection-driven config | go-standards §5.4 | depguard bans `reflect`, `kelseyhightower/envconfig`, `caarlos0/env` and both `mapstructure` modules outside tests and `cmd/`; `cli-config-in-cmd-only` bans viper (SR-13) | ENFORCED | P7 |
-| GS-18 | No global singletons | go-standards §5.4 | gochecknoglobals (it accepts `version`, and `commit` and `date` in any package: D76, D129; a `Must*` initializer by a baseline `source:` exclusion: D6), gochecknoinits | ENFORCED | P1 (baseline) |
+| GS-18 | No global singletons | go-standards §5.4, GB#global-state | gochecknoglobals (it accepts `version`, and `commit` and `date` in any package: D76, D129; a `Must*` initializer by a baseline `source:` exclusion: D6), gochecknoinits | ENFORCED | P1 (baseline) |
 | GS-19 | `newXxxCmd()`, no global `var cmd` | go-standards §6 | tricorder `cobravar` | ENFORCED | P3 |
 | GS-20 | `Flags()` rather than `PersistentFlags()` | go-standards §6 | tricorder `persistflag` (replaces the forbidigo pattern) — missing: persistent flag sets passed to helpers or stored in fields (not decidable per function) | PARTIAL | — |
 | GS-21 | Kebab-case long flags, 1-char short flags | go-standards §6 | tricorder `flagname` | ENFORCED | P3 |
@@ -397,7 +397,7 @@ outdated (audit §4).
 | EG-N4 | No dot imports except tests | Effective Go #package-names | ST1001 (exempts tests, `st1001.go:65`) + revive dot-imports (`names.go:5`) | ENFORCED | P1 (baseline) |
 | EG-N5 | Use the package name to avoid repetition | Effective Go #package-names | revive stutter (`names.go:36`), §3 | ENFORCED | P1 (baseline) |
 | EG-N6 | Sole type's constructor is `New` | Effective Go #package-names | tricorder `ctorname` | ENFORCED | P5 |
-| EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | Could go in go-standards | NOT-STATIC | — |
+| EG-N7 | Long names ≠ readable; prefer doc comments | Effective Go #package-names | — (go-standards §11.2: a short name plus a doc comment over a long name) | NOT-STATIC | go-standards text |
 | EG-N8 | No `Get` prefix | Effective Go #Getters | tricorder `getter` | ENFORCED | P5 |
 | EG-N9 | Setter `SetX` | Effective Go #Getters | Compatible with §5.1 | NOT-STATIC | — |
 | EG-N10 | One-method interface named with `-er` | Effective Go #interface-names | tricorder `ifacename` | ENFORCED | P5 |
@@ -406,7 +406,7 @@ outdated (audit §4).
 | EG-S1 | No semicolons; one statement per line | Effective Go #semicolons | gofmt splits `a := 1; b := 2` | ENFORCED | P1 (baseline) |
 | EG-S2 | Brace on the same line | Effective Go #semicolons | Compiler + gofmt | ENFORCED | P1 (baseline) |
 | EG-CS1 | Multi-line if bodies | Effective Go #if | gofmt | ENFORCED | P1 (baseline) |
-| EG-CS2 | if/switch init statement scopes locals | Effective Go #if | Keep `noinlineerr` off (it bans this) | NOT-STATIC | — |
+| EG-CS2 | if/switch init statement scopes locals | Effective Go #if | Keep `noinlineerr` off (it bans this). The example also logs the error and returns it, incidental to its point; tricorder `logandreturn` reports that on purpose (UP-44, GB#logging-errors) | NOT-STATIC | — |
 | EG-CS3 | No else after return | Effective Go #if | revive indent-error-flow (`control.go:9`) | ENFORCED | P1 (baseline) |
 | EG-CS4 | …after break/continue/goto | Effective Go #if | revive `superfluous-else` (D37) | ENFORCED | P1 (baseline) |
 | EG-CS5 | Guard clauses; success path runs down the page | Effective Go #if | indent-error-flow, partial; revive early-return is available | ENFORCED | P1 (baseline) |
@@ -509,11 +509,11 @@ outdated (audit §4).
 | EG-ER12 | A method named `error` is fine | Effective Go #recover | — | NOT-STATIC | — |
 | EG-W1 | `flag` globals in main | Effective Go #web_server | §6 Cobra; gochecknoglobals reports a package-level flag var in any package, `cmd/` included (commit 05f4881) | ENFORCED | P1 (baseline) |
 | EG-W2 | ListenAndServe with no timeouts or graceful stop | Effective Go #web_server | gosec G114 (`main.go:18`); §13.1 | ENFORCED | P1 (baseline) |
-| EG-W3 | DefaultServeMux | Effective Go #web_server | forbidigo `^http\.(Handle\\|HandleFunc)$` (D37) | ENFORCED | P1 (baseline) |
+| EG-W3 | DefaultServeMux | Effective Go #web_server | forbidigo `^http\.(Handle\\|HandleFunc)$` (D37; the reason, `net/http/pprof` registering on the default mux, is in go-standards §13.1) | ENFORCED | P1 (baseline) |
 | EG-W4 | Ignored `templ.Execute` error | Effective Go #web_server | errcheck (`main.go:26`) | ENFORCED | P1 (baseline) |
 | EG-W5 | html/template auto-escaping | Effective Go #web_server | — | NOT-STATIC | — |
 | EG-W6 | chart.apis.google.com over http | Effective Go #web_server | 404; scheme not caught | DECLINED | — |
-| EG-W7 | `log.Fatal` only in main | Effective Go #web_server | revive deep-exit | ENFORCED | P1 (baseline) |
+| EG-W7 | Exit (`log.Fatal`) only in main; with `log` banned (EG-W8), `os.Exit` is the exit call | Effective Go #web_server | revive deep-exit | ENFORCED | P1 (baseline) |
 | EG-W8 | `log` vs slog | Effective Go #web_server | depguard `log$` (D37) | ENFORCED | P1 (baseline) |
 
 ## Upstream style-guide rules (mapped in Phase 2)
@@ -533,7 +533,7 @@ was mapped.
 
 | ID | Rule | Source(s) | Enforced by | Status | Phase |
 |---|---|---|---|---|---|
-| UP-1 | Receiver name is short (1–2 letters), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | revive `receiver-naming` (max-length 2; covers staticcheck `ST1006`, which is off); tricorder `recvname` | ENFORCED | P5 |
+| UP-1 | Receiver name is at most two letters (tricorder's cap, D48: the sources say one or two letters "often" and "usually", not a limit), abbreviates the type, is never `this`/`self`/`me`, and is never `_` (omit it if unused) | CRC#receiver-names, GD#receiver-names | revive `receiver-naming` (max-length 2; covers staticcheck `ST1006`, which is off); tricorder `recvname` | ENFORCED | P5 |
 | UP-2 | Receiver name is the same across all methods of a type | CRC#receiver-names, GD#receiver-names, DC#func | staticcheck `ST1016`; revive `receiver-naming` | ENFORCED | P2 |
 | UP-3 | MixedCaps, no underscores in identifiers (exempt: Test/Benchmark/Example funcs in `_test.go`; cgo/syscall) | EG#mixed-caps, GG#mixedcaps, GD#underscores, CRC#mixed-caps, U#function-names | revive `var-naming` | ENFORCED | P2 |
 | UP-4 | No ALL_CAPS or `k`-prefixed constant names | CRC#mixed-caps, GG#mixedcaps, GD#constant-names | revive `var-naming`; tricorder `namecase` | ENFORCED | P5 |
@@ -567,7 +567,7 @@ was mapped.
 | UP-32 | Wrap long comment lines (80–100 common; no fixed number) | GD#comment-line-length | — (comment wrapping is line length: C02, D50) | DECLINED | — |
 | UP-33 | Runnable `Example*` funcs belong in `_test.go` files; new packages should have examples | GD#examples, CRC#examples | tricorder `examplefile` ("packages have examples" is not static, D174) | ENFORCED | P5 |
 | UP-34 | Error strings not capitalized (unless proper noun, acronym or exported name) and no trailing punctuation | CRC#error-strings, GD#error-strings | revive `error-strings`; staticcheck `ST1005`; tricorder `errstring` (trailing `?`) | ENFORCED | P5 |
-| UP-35 | Error strings identify their origin (`"image: unknown format"`) | EG#errors; home-ops review 2026-11-28 §5 (the `"<package>: %w"` prefix not taken) | — (origin prefix conflicts with go-standards §4.4, Appendix B: D50) | DECLINED | — |
+| UP-35 | Error strings identify their origin (`"image: unknown format"`) | EG#errors; home-ops review 2026-11-28 §5 (the `"<package>: %w"` prefix not taken) | — (go-standards §4.4: a sentinel, or a message naming no operation, starts with `<pkg>: `, and a wrap names the operation without the package; whether a message names an operation is a judgement no analyzer makes. D50 still declines a package prefix on wraps) | NOT-STATIC | go-standards text |
 | UP-36 | Don't discard errors with `_`; Google allows it only with a comment explaining why | CRC#handle-errors, GD#handle-errors, EG#blank_assign; home-ops review 2026-11-28 §5 (`_ =` not taken: 483 unchecked production errors) | errcheck (`check-blank`, D38) | ENFORCED | P2 |
 | UP-37 | `error` is the last result | GD#returning-errors | revive `error-return`; staticcheck `ST1008` | ENFORCED | P2 |
 | UP-38 | Exported funcs return the `error` interface, not a concrete error type | GD#returning-errors | tricorder `typednilerr` (exported funcs whose last result is a concrete error type) | ENFORCED | P5 |
@@ -581,7 +581,7 @@ was mapped.
 | UP-46 | Use comma-ok type assertions | U#handle-type-assertion-failures | forcetypeassert | ENFORCED | P2 |
 | UP-47 | No panic for normal error handling or in libraries (init / `Must*` / internal panic-recover excepted); panics must not escape the package | CRC#dont-panic, GD#dont-panic, EG#panic, EG#recover, U#dont-panic, GB#when-to-panic | tricorder `libpanic` (`Must*` functions, recovering functions and `init()` functions (gochecknoinits reports those) are exempt; a helper whose panic its caller recovers needs a justified nolint) | ENFORCED | P3 |
 | UP-48 | In tests, use `t.Fatal`/`t.FailNow`, not panic | U#dont-panic | tricorder `testpanic` | ENFORCED | P3 |
-| UP-49 | `os.Exit` / `log.Fatal*` only in `main()`, and at most once there (the `run()` pattern) | U#exit-in-main, U#exit-once | revive `deep-exit`; tricorder `mainexit` (exit once in `main`) | ENFORCED | P5 |
+| UP-49 | `os.Exit` only in `main()`, and at most once there (the `run()` pattern); `log.Fatal*` is out with the `log` ban (EG-W8) | U#exit-in-main, U#exit-once | revive `deep-exit`; tricorder `mainexit` (exit once in `main`) | ENFORCED | P5 |
 | UP-50 | Don't exit in a function that has pending defers (they are skipped) | U#exit-in-main, GB#cleanup (cites GoTip #110) | gocritic `exitAfterDefer` | ENFORCED | P2 |
 | UP-51 | `ctx context.Context` is the first parameter; test helpers use ctx, then t, then the rest | CRC#contexts, GD#contexts, GD#test-helpers | revive `context-as-argument` | ENFORCED | P2 |
 | UP-52 | No `context.Context` struct fields, including option structs (exemption: signature forced by an interface) | CRC#contexts, GD#contexts, GB#option-structure | containedctx | ENFORCED | P2 |
@@ -677,7 +677,7 @@ of the Phase 1 design §5 (D31).
 | C09 | Capacity hints | `prealloc` in simple cases (D14) |
 | C10 | `%w` default | `%w` default; `%v` at a deliberate public boundary (D16) |
 | C11 | Assertion libraries | testify allowed, one style per file (D23) |
-| C12 | Where to exit | `os.Exit`/`log.Fatal` only in `main` (revive `deep-exit`) |
+| C12 | Where to exit | `os.Exit` only in `main` (revive `deep-exit`); `log.Fatal` is out with the `log` ban (EG-W8) |
 | C13 | `init()` | No `init()` except plugin registration (D26, D36) |
 | C14 | `recover` | No blanket `recover()` (D20, D36) |
 | C15 | Doc comment first word | Doc comments start with the symbol name (go-standards §11.2) |

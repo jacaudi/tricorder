@@ -23,7 +23,7 @@ These preferences apply to greenfield work:
 |---------|----------|-------|
 | **HTTP (SDKs)** | stdlib `net/http` only | Zero deps — consumers inject `*http.Client` |
 | **HTTP (services)** | [Huma](https://huma.rocks/) | Code-first OpenAPI 3.1; use `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) when route groups or layered middleware are needed; built-in Scalar renderer |
-| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/scalar/scalar-go` for non-Huma services |
+| **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/bdpiprava/scalar-go` for non-Huma services (community-maintained; the `scalar-go` on [Scalar's Go page](https://scalar.com/products/api-references/integrations/go)) |
 
 **HTTP decision tree:**
 - Writing an SDK or library others import → stdlib `net/http` only, no router deps
