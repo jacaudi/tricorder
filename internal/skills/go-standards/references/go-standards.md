@@ -64,6 +64,7 @@ These are the load-bearing values. When a rule below conflicts with one of these
 - **Design for AI agents.** JSON output modes, structured help text, actionable error messages. Agents are first-class users.
 - **Compile-time over runtime.** Use Go's type system to make invalid states unrepresentable. Prefer named types and enums over stringly-typed APIs.
 - **Test-driven design is mandatory.** Tests describe intended behavior; code conforms to tests, not the other way around.
+- **Idempotent by default.** Operations that can run more than once — reconcilers, code generators, CLI subcommands, migrations — must be safe to re-run, including after being killed partway: identical input yields identical output and state, with no accumulating side effects. The strongest form of this is a stateless process. When an operation genuinely cannot be idempotent (a schema migration), say so explicitly and guard it: record what was applied, or wrap the result in a transaction so a killed run leaves nothing behind ([12-Factor IX](https://12factor.net/disposability): "all jobs are reentrant"; a Kubernetes Job's program ["may sometimes be started twice"](https://kubernetes.io/docs/concepts/workloads/controllers/job/#handling-pod-and-container-failures)).
 
 ---
 
@@ -313,7 +314,7 @@ All CLIs use [Cobra](https://github.com/spf13/cobra). Conventions:
 - **Handlers write through the command:** `cmd.OutOrStdout()` / `cmd.ErrOrStderr()`, never `os.Stdout`/`os.Stderr`, so tests capture output with `SetOut`/`SetErr` (tricorder `cobraout`).
 - **Handlers take their context from `cmd.Context()`**, never `context.Background()` (tricorder `cobractx`); `main` passes the root context with `ExecuteContext`.
 - **`main.go` is wiring only**: parse config, build the logger, construct dependencies, run, translate the top-level error into an exit code. Business logic lives in `internal/`.
-- **Subcommands, reconcilers and code generators are idempotent**: running one twice with the same input leaves the same state, with no accumulating side effects.
+- **Subcommands are idempotent** (§1).
 
 ### 6.1 JSON Output Mode
 
