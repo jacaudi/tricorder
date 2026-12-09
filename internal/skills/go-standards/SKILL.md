@@ -1,6 +1,6 @@
 ---
 name: go-standards
-description: Index of the personal Go coding standards (go-standards sections 1 to 17 and appendices A to H), the modern Go guidelines and the 12-factor Go mapping. Use when writing or reviewing Go code, when a lint finding cites a go-standards section, or to find which section covers layout, errors, CLIs, testing, logging, concurrency, security or releases.
+description: Index of the personal Go coding standards (go-standards sections 1 to 16 and appendices A to H), the modern Go guidelines and the 12-factor Go mapping. Use when writing or reviewing Go code, when a lint finding cites a go-standards section, or to find which section covers layout, errors, CLIs, testing, logging, concurrency, security or releases.
 license: MIT
 metadata:
   version: "0.8.5" # x-release-please-version
@@ -64,7 +64,6 @@ greenfield work.
 | [14](references/sections/14.md) | Observability: trace-correlated logs, metrics, tracing, health endpoints | instrumenting a service |
 | [15](references/sections/15.md) | Security: input at boundaries, secrets, TLS, secure HTTP client (15.1), `Secret` type (15.2), fail-fast validation (15.3) | handling input, secrets or network clients |
 | [16](references/sections/16.md) | Open questions and unresolved inconsistencies | a standard looks undecided |
-| [17](references/sections/17.md) | Changelog | checking what changed and when |
 | [A](references/sections/appendix-a.md), [B](references/sections/appendix-b.md), [C](references/sections/appendix-c.md), [D](references/sections/appendix-d.md), [E](references/sections/appendix-e.md), [F](references/sections/appendix-f.md), [G](references/sections/appendix-g.md), [H](references/sections/appendix-h.md) | Reference implementations: iota enum, structured errors, functional options, fluent and composable builders, table-driven tests, version-injection taskfile, README template | copying a pattern |
 
 ## Companions
