@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/jacaudi/tricorder/compare/v1.0.0...v1.0.1) (2026-12-10)
+
+
+### Dependencies
+
+* **github-releases:** upgrading helm/helm from v4.3.2 to v4.3.3 ([#173](https://github.com/jacaudi/tricorder/issues/173)) ([a42cb56](https://github.com/jacaudi/tricorder/commit/a42cb56be4580c956ba4164234e57b1094176a60))
+
 ## [1.0.0](https://github.com/jacaudi/tricorder/compare/v0.8.5...v1.0.0) (2026-12-09)
 
 

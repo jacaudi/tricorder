@@ -3,7 +3,7 @@ name: go-standards
 description: Index of the personal Go coding standards (go-standards sections 1 to 16 and appendices A to H), the modern Go guidelines and the 12-factor Go mapping. Use when writing or reviewing Go code, when a lint finding cites a go-standards section, or to find which section covers layout, errors, CLIs, testing, logging, concurrency, security or releases.
 license: MIT
 metadata:
-  version: "1.0.0" # x-release-please-version
+  version: "1.0.1" # x-release-please-version
 ---
 
 # go-standards

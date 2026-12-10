@@ -7,4 +7,4 @@ destination: ./bin
 plugins:
   - module: github.com/jacaudi/tricorder
     import: github.com/jacaudi/tricorder/plugin
-    version: v1.0.0 # x-release-please-version
+    version: v1.0.1 # x-release-please-version
