@@ -15,7 +15,7 @@ ARG DATE=
 
 # The builder always runs on the build host's platform and cross-compiles
 # (CGO_ENABLED=0), so a multi-arch build never emulates the Go toolchain.
-FROM --platform=$BUILDPLATFORM golang:1.27@sha256:a9a48511c94092783cd3f8021dc1588e1a8c38c7a1a1365dc14014785c9da7bc AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS builder
 ARG VERSION
 ARG COMMIT
 ARG DATE
