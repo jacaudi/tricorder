@@ -322,6 +322,8 @@ func serveHTTP(ctx context.Context, stop context.CancelFunc, srv *mcp.Server, cf
 	ready.Store(true)
 	mux := http.NewServeMux()
 	mux.Handle(httpPath, skillserver.HTTPHandler(srv, logger))
+	// The probes stay on this port, beside /mcp: tricorder is the one named exception to
+	// go-standards §14.2's admin listener on :9090.
 	// http.Error writes any status with a text/plain line, so it answers the 200s too.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "ok", http.StatusOK) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {

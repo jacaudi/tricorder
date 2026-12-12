@@ -419,11 +419,11 @@ linters:
             - pkg: log$
               desc: use log/slog (go-standards §7, D37)
             - pkg: github.com/labstack/echo
-              desc: use Huma (go-standards §10.5)
+              desc: use net/http with a ServeMux, or Huma for a REST API others consume (go-standards §10.5)
             - pkg: github.com/gin-gonic/gin
-              desc: use Huma (go-standards §10.5)
+              desc: use net/http with a ServeMux, or Huma for a REST API others consume (go-standards §10.5)
             - pkg: github.com/gofiber/fiber
-              desc: fasthttp, non-stdlib handlers; use Huma (go-standards §10.5)
+              desc: fasthttp, non-stdlib handlers; use net/http with a ServeMux, or Huma for a REST API others consume (go-standards §10.5)
             - pkg: github.com/swaggo/
               desc: Huma generates OpenAPI (go-standards §10.5)
             - pkg: github.com/mattn/go-sqlite3
