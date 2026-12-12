@@ -16,7 +16,7 @@ This maps each factor to its idiomatic Go implementation using the blessed toolc
 | **IV. Backing Services** | Treat as attached resources | Define an interface (`type Store interface{...}`), inject via constructor. Connection string from env var (`DATABASE_URL`). | §12 (Interfaces), §5 (Constructors) |
 | **V. Build/Release/Run** | Strictly separate stages | Multi-stage Dockerfile: `go build` in the official `golang` image → `distroless/static-debian13:nonroot`. `-ldflags` version injection. | §9 (Build & Release), §9.7 (Container Images), Appendix G |
 | **VI. Processes** | Execute as stateless processes | No in-process session state. Use Redis/DB for shared state. Go's value semantics help — no hidden mutable globals. | §5.4 (no global singletons) |
-| **VII. Port Binding** | Export services via port binding | `net/http` is a self-contained server — no external container needed. Bind port via env var (`PORT`). | §15.1 (HTTP defaults) |
+| **VII. Port Binding** | Export services via port binding | `net/http` is a self-contained server — no external container needed. Bind port via env var (`PORT`). `/metrics`, `/healthz` and `/readyz` bind the admin port, 9090, never routed by the Service. | §13.1, §14.2 (admin listener), §15.1 (HTTP defaults) |
 | **VIII. Concurrency** | Scale out via the process model | Goroutines handle internal concurrency; horizontal scaling via K8s replicas handles external. Both coexist. | §13 (Concurrency) |
 | **IX. Disposability** | Fast startup, graceful shutdown | `signal.NotifyContext` → mark draining → drain delay → `Server.Shutdown(ctx)` | §13.1, §13.2 |
 | **X. Dev/Prod Parity** | Keep environments similar | Same binary in all environments. Devcontainers for local dev. Config differences only via env vars. | §9.3 (CGO_ENABLED=0) |
@@ -103,7 +103,10 @@ The reference implementation is go-standards §13.1 (compiled and lint-checked i
   second one force-kills a stuck drain.
 - An `http.Server` with `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout` and
   `MaxHeaderBytes`, serving an explicit `ServeMux`.
-- `ListenAndServe` errors other than `http.ErrServerClosed` reach `run` through a channel; no
+- The probes and `/metrics` on a second `http.Server`, the admin listener on `:9090` (go-standards
+  §14.2). Both ports are bound before either serves, the checker turns Ready only once the main
+  listener is bound, and the admin server stops last.
+- `Serve` errors other than `http.ErrServerClosed` reach `run` through a channel; no
   fire-and-forget goroutine.
 - The shutdown context is `context.WithTimeout(context.WithoutCancel(ctx), grace)`: the signal
   context is already cancelled, and a timeout derived from it drops in-flight requests.
