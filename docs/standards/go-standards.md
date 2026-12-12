@@ -41,16 +41,16 @@ These preferences apply to greenfield work:
 | Concern | Standard | Notes |
 |---------|----------|-------|
 | **HTTP (SDKs)** | stdlib `net/http` only | Zero deps — consumers inject `*http.Client` |
-| **HTTP (services)** | [Huma](https://huma.rocks/) | Code-first OpenAPI 3.1; use `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) when route groups or layered middleware are needed; built-in Scalar renderer |
+| **HTTP (REST API services)** | [Huma](https://huma.rocks/) | Only for a service whose REST API other services or clients consume: code-first OpenAPI 3.1, RFC 9457 problem details, an oasdiff breaking-change check in CI (§10.5); use `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) when route groups or layered middleware are needed; built-in Scalar renderer |
+| **HTTP (other services)** | stdlib `net/http` `ServeMux` | Every service without such an API, operators included; an explicit `http.NewServeMux()` (§13.1) |
 | **API Docs** | [Scalar](https://scalar.com/) | Dark theme; use `github.com/bdpiprava/scalar-go` for non-Huma services (community-maintained; the `scalar-go` on [Scalar's Go page](https://scalar.com/products/api-references/integrations/go)) |
 
-**HTTP decision tree:**
+**HTTP decision tree** (§10.5):
 - Writing an SDK or library others import → stdlib `net/http` only, no router deps
-- Writing a service with simple routing → Huma + `humago` (stdlib adapter)
-- Writing a service with complex routing/middleware → Huma + `humachi` (chi adapter)
-- All services produce an OpenAPI spec. Huma is always the service framework.
+- Writing a service whose REST API other services or clients consume → Huma, with OpenAPI 3.1, RFC 9457 problem details and an oasdiff breaking-change check; `humago` (stdlib adapter) for simple routing, `humachi` (chi adapter) for complex routing/middleware
+- Writing any other service → stdlib `net/http` with an explicit `ServeMux`, no framework
 - chi is only used as an adapter underneath Huma, not standalone
-- Avoid echo/gin — framework lock-in, non-stdlib handler signatures
+- Avoid echo/gin/fiber — framework lock-in, non-stdlib handler signatures
 
 ### TUIs (Standard +)
 
@@ -201,11 +201,17 @@ return fmt.Errorf("validate cluster name %q: must match [a-z0-9-]{1,63}, got %d 
 ### 4.5 Panics and Recover
 
 - **No `panic` in library code** except `Must*` functions, which exist for compile-time-known inputs (`regexp.MustCompile`) and are called at package initialization, in `main`, or in tests (tricorder `mustcall`). Return errors instead. (Enforced by tricorder `libpanic`; a function that recovers the panic itself is exempt, and so is `init()`, which gochecknoinits already reports, §5.4.) Google's best practices also allow panics for internal invariants and API misuse (`panic("unreachable")`); this standard does not exempt them automatically. Mark a genuine invariant with `//nolint:tricorder // libpanic: invariant <why>`. (Effective Go #panic agrees that "real library functions should avoid panic".)
-- **No blanket `recover()`.** Recovering a panic leaves corrupted state and held locks behind. Two uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), and log-then-re-panic. In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
+- **No blanket `recover()`.** Recovering a panic can leave corrupted state and held locks behind. Three uses are allowed: converting an internal panic to an error inside one package (Effective Go's `regexp` pattern, never exposing the panic), log-then-re-panic, and a server's recover at the edge of one unit of work (next rule). In the first, the helper that panics is reported by `libpanic`, because the `recover` is in its caller; mark it `//nolint:tricorder // libpanic: recovered in <Caller>`.
+- **A server recovers a panic only at the edge of one unit of work** (jacaudi's ruling, 2026-12-12). A unit is one HTTP request, one MCP tool call or one background job. The recover ends that unit with an internal error (a 500, a tool error, a failed job), and the other units carry on.
+  - Log the panic's type (`%T`) and stack (`debug.Stack()`), never its value: a panic value can hold request data or a secret, which must never reach a log (§15.2). Count it in a metric.
+  - Re-panic `http.ErrAbortHandler`: a handler panics with it to abort a response on purpose, and `net/http` then aborts the response without logging a stack trace (the `ErrAbortHandler` doc).
+  - A goroutine the unit spawns has its own recover at its top: `recover` stops only a panic in its own goroutine, and an unrecovered panic in any goroutine ends the process.
+  - Stop rule: repeated panics, or a panic while a lock is held, mark the process unhealthy, so `/healthz` fails (§13.2, §14.2) and the kubelet restarts it.
 - **Re-panic with the original value**: `pe, ok := e.(Error); if !ok { panic(e) }`, not an unchecked type assertion (forcetypeassert).
-- **Go canon is split here.** Effective Go #recover shows a server recovering failed goroutines, and `net/http` recovers handler panics itself; Google's guide calls that recovery "a historical mistake". This standard deliberately does not recover (D20, D36).
-  - For no recover: no corrupted state or held locks survive, and the crash restarts the process clean.
-  - Against: one bad request kills the in-flight requests of everyone else.
+- **Why recover per unit of work.** Without it, one bad request kills the in-flight requests of everyone else.
+  - `net/http` already recovers each request's panic ([`server.go:1960`](https://github.com/golang/go/blob/go1.27.4/src/net/http/server.go#L1960) at go1.27.4), but logs its value; the server's own recover sits inside it, so the value never reaches that log.
+  - The MCP Go SDK does not recover around a tool handler: v1.9.0 calls it at [`mcp/server.go:1074`](https://github.com/modelcontextprotocol/go-sdk/blob/v1.9.0/mcp/server.go#L1074) and has no `recover` anywhere, so the recover around a tool call is the server's own.
+  - Google's best practices warn that recovering "can result in propagating a corrupted state", since the program "could be holding locks or other resources", and report the consensus that `net/http`'s recovery "was a historical mistake" ([Program checks and panics](https://google.github.io/styleguide/go/best-practices#program-checks-and-panics)). The stop rule answers that: a recover is confined to one unit, and when state may be corrupt (panics repeat, or a lock was held) the process restarts clean. Effective Go #recover shows the same per-goroutine recovery for a server.
 
 ---
 
@@ -591,11 +597,12 @@ How CI pins what it runs and proves what it ships. These rules are language-neut
 - **Pin every action to a commit SHA.** Every `uses:` of an action or of another repository's reusable workflow names a full-length commit SHA with a `# vX.Y.Z` comment: `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. Local `./` refs are exempt. Why: "a tag can be moved or deleted if a bad actor gains access to the repository storing the action" ([GitHub, secure use](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)). Renovate's [`helpers:pinGitHubActionDigestsToSemver`](https://docs.renovatebot.com/presets-helpers/) preset keeps the SHA and the comment current, and pins an action added by tag. GitHub's secure-use page also says its [workflow lockfile](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) (`actions.lock`) supersedes SHA pins, and lockfiles are [generally available](https://github.blog/changelog/2026-10-28-github-actions-workflow-lockfiles-are-generally-available/) since 2026-10-28. SHA pins stay the rule because Renovate's `actions.lock` support is ["flagged as experimental"](https://docs.renovatebot.com/modules/manager/github-actions/); the lockfile becomes the rule once that support leaves experimental (follow-up #94).
 - **Pin base images by digest, keeping the tag.** Every `FROM` image, and the Dockerfile's `# syntax=` frontend, names its tag and its manifest-list digest: `FROM golang:1.27@sha256:<digest> AS builder`. Why: a tag moves (`golang:1.27` follows every 1.27.x patch, a distroless tag every rebuild), so the same commit can build a different image tomorrow, with provenance that records inputs nobody can fetch again. OpenSSF Scorecard's Pinned-Dependencies check asks Dockerfiles used in building and releasing to "pin dependencies by hash", and adds: "If you are using a manifest list to support builds across multiple architectures, you can pin to the manifest list hash" ([Scorecard checks](https://github.com/ossf/scorecard/blob/315fcf486ec33d15721263037cf7d5394251e386/docs/checks.md#pinned-dependencies)). Pin the index (`skopeo inspect --raw docker://<image>:<tag>` shows its platforms), not one platform's manifest, so one line serves every platform the build targets. Renovate keeps the digests current: it raises a digest update for any image already pinned, and a `packageRules` entry with `matchManagers: ["dockerfile"]` and [`pinDigests: true`](https://docs.renovatebot.com/configuration-options/#pindigests) pins an image added by tag. Set `minimumReleaseAgeBehaviour: "timestamp-optional"` in that entry: gcr.io, an unversioned tag such as `nonroot`, and Docker Hub for an image with over 1,000 tags such as `golang` (it refuses anonymous paging past them) give no release timestamp, and under the default a digest update without one is "held indefinitely" ([Renovate, minimum release age](https://docs.renovatebot.com/key-concepts/minimum-release-age/)). Scope it to the Dockerfile rather than extending the `docker:pinDigests` preset, which would also pin a Helm chart's values image (the helm-values manager) whose empty tag the chart fills in. The updates are `deps` (§9.6).
 - **Audit workflows with zizmor.** `task ci` runs [zizmor](https://docs.zizmor.sh/audits/) on `.github/` after actionlint. It finds template injection, excessive permissions and persisted credentials, and its `unpinned-uses` audit enforces the rule above. Ignores live in `.github/zizmor.yml`, each with its reason.
-- **No attestation manifests in the image index.** Set `provenance: false` and `sbom: false` on `docker/build-push-action`. Why: BuildKit stores them in the index as entries whose platform is `unknown/unknown` ([Docker, attestation storage](https://docs.docker.com/build/metadata/attestations/attestation-storage/)), and those entries break registry mirrors and pull-through caches that sync whole indexes (the fleet decision, authentik-operator `ci-build.yml`). The two rules below attach them as separate attestations instead.
-- **An SBOM for every pushed image, per platform.** syft scans one platform of a multi-arch index, so resolve each platform manifest digest from the pushed index, generate an SBOM of each with syft (`anchore/sbom-action`, SPDX JSON), and attach it as a signed attestation to that platform manifest digest with `actions/attest` (`sbom-path`, `push-to-registry: true`), as BuildKit attaches its SBOMs to each platform manifest too ([Docker, attestation storage](https://docs.docker.com/build/metadata/attestations/attestation-storage/)). Why: it lists what the image contains, so a new vulnerability can be matched against an image without pulling it.
-- **SLSA build provenance for every pushed image,** on the index digest, from `actions/attest` with `push-to-registry: true`. Why: [provenance](https://slsa.dev/spec/v1.0/provenance) records the workflow, commit and run that built the digest. Use `actions/attest`, not `actions/attest-build-provenance`: as of v4 the latter "is simply a wrapper" and "new implementations should use `actions/attest`" (its README). `actions/attest`, for the SBOM and for provenance, needs `id-token: write` and `attestations: write`, and `packages: write` to push the attestation to the registry.
-- **A keyless cosign signature on the index digest:** `cosign sign --yes <image>@<digest>`. Why: the short-lived certificate binds the signature to the workflow's OIDC identity, so there is no key to store or rotate ([Sigstore, keyless signing](https://docs.sigstore.dev/cosign/signing/overview/)). Sign the digest, never a tag: a tag can move. cosign needs `id-token: write`, and `packages: write` to push the signature to the registry. A caller of a reusable workflow must grant every permission the called job uses.
-- **How to verify** that main's run of the build workflow built and signed an image: provenance and the signature on the index digest, an SBOM on a platform manifest digest. Pin the repository, the workflow and main's ref: `gh attestation verify --help` says a reusable workflow needs `--signer-workflow` or `--signer-repo`, and a branch build is signed by the same workflow. The certificate and the provenance name that run's ref and commit, so for a rebuild dispatched from main, such as `release-republish`'s, they name main's head commit rather than the tag's. The `cosign verify` below needs cosign 2.6.3 or newer (v3 included); older releases find no signature (on 2.6.0–2.6.2, `--new-bundle-format` works around it).
+- **No attestation manifests in the image index.** Build with `provenance: false` and `sbom: false` on `docker/build-push-action` (`--provenance=false --sbom=false` on `docker buildx build`). Why: BuildKit stores them in the index as entries whose platform is `unknown/unknown` ([Docker, attestation storage](https://docs.docker.com/build/metadata/attestations/attestation-storage/)), and those entries break registry mirrors and pull-through caches that sync whole indexes (the fleet decision, authentik-operator `ci-build.yml`). The SBOM and the provenance are still **required** (jacaudi's ruling, 2026-12-12): the two rules below attach them as signed attestations kept outside the image index, on GitHub with `actions/attest` and on Forgejo or Crow CI with `cosign attest --key`.
+- **Required: an SBOM for every pushed image, per platform.** syft scans one platform of a multi-arch index, so resolve each platform manifest digest from the pushed index, generate an SBOM of each with syft (`anchore/sbom-action`, SPDX JSON), and attach it as a signed attestation to that platform manifest digest with `actions/attest` (`sbom-path`, `push-to-registry: true`), as BuildKit attaches its SBOMs to each platform manifest too ([Docker, attestation storage](https://docs.docker.com/build/metadata/attestations/attestation-storage/)). Why: it lists what the image contains, so a new vulnerability can be matched against an image without pulling it.
+- **Required: SLSA build provenance for every pushed image,** on the index digest, from `actions/attest` with `push-to-registry: true`. Why: [provenance](https://slsa.dev/spec/v1.0/provenance) records the workflow, commit and run that built the digest. Use `actions/attest`, not `actions/attest-build-provenance`: as of v4 the latter "is simply a wrapper" and "new implementations should use `actions/attest`" (its README). `actions/attest`, for the SBOM and for provenance, needs `id-token: write` and `attestations: write`, and `packages: write` to push the attestation to the registry.
+- **On Forgejo Actions or Crow CI, attest with `cosign attest --key`.** `actions/attest` is GitHub's, so these pipelines sign both attestations with a cosign key pair whose private key is a CI secret (a key file or a KMS URI): the SPDX JSON SBOM of each platform with `cosign attest --yes --key <key> --type spdxjson --predicate sbom.spdx.json <image>@<platform digest>`, and a SLSA v1 provenance predicate the pipeline writes (the repository, commit, pipeline and run that built the digest) with `cosign attest --yes --key <key> --type slsaprovenance1 --predicate provenance.json <image>@<digest>` ([`cosign attest`](https://github.com/sigstore/cosign/blob/main/doc/cosign_attest.md)). cosign pushes each attestation to the registry as its own artifact, not into the image index. Verify one with `cosign verify-attestation --key <public key> --type spdxjson <image>@<platform digest>` (`--type slsaprovenance1` on the index digest).
+- **Recommended: a cosign signature on the index digest.** Not required (jacaudi's ruling, 2026-12-12): the attestations above are signed already, and a signature serves a verifier or admission policy that checks signatures rather than attestations. On GitHub, sign keyless: `cosign sign --yes <image>@<digest>`. Why keyless: the short-lived certificate binds the signature to the workflow's OIDC identity, so there is no key to store or rotate ([Sigstore, keyless signing](https://docs.sigstore.dev/cosign/signing/overview/)). On Forgejo or Crow CI, sign with the attestation key: `cosign sign --yes --key <key> <image>@<digest>`. Sign the digest, never a tag: a tag can move. Keyless cosign needs `id-token: write`, and `packages: write` to push the signature to the registry. A caller of a reusable workflow must grant every permission the called job uses.
+- **How to verify on GitHub** that main's run of the build workflow built an image (and signed it, where it signs): provenance and any signature on the index digest, an SBOM on a platform manifest digest. Pin the repository, the workflow and main's ref: `gh attestation verify --help` says a reusable workflow needs `--signer-workflow` or `--signer-repo`, and a branch build is signed by the same workflow. The certificate and the provenance name that run's ref and commit, so for a rebuild dispatched from main, such as `release-republish`'s, they name main's head commit rather than the tag's. The `cosign verify` below needs cosign 2.6.3 or newer (v3 included); older releases find no signature (on 2.6.0–2.6.2, `--new-bundle-format` works around it).
 
 ```sh
 gh attestation verify oci://<image>@<digest> --repo <owner>/<repo> \
@@ -603,6 +610,7 @@ gh attestation verify oci://<image>@<digest> --repo <owner>/<repo> \
 gh attestation verify oci://<image>@<platform digest> --repo <owner>/<repo> \
   --signer-workflow <owner>/<repo>/.github/workflows/<workflow> --source-ref refs/heads/main \
   --predicate-type https://spdx.dev/Document/v2.3
+# Only for a signed image (recommended above):
 cosign verify <image>@<digest> \
   --certificate-identity-regexp '^https://github\.com/<owner>/<repo>/\.github/workflows/<workflow>@refs/heads/main$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -659,9 +667,9 @@ Use these before introducing alternatives.
 | `log/slog` (stdlib) | Structured logging, the default | everywhere | Go release | Active |
 | `go.uber.org/zap` | High-throughput logging; only with a benchmark (§7) | exception | v1.28.0 · 2026-04-28 | Active |
 | `charm.land/log/v2` | Styled slog handler for CLIs | CLIs | v2.0.1 · 2026-09-03 | Active |
-| `github.com/danielgtaylor/huma/v2` | HTTP services, OpenAPI 3.1 | services | v2.41.0 · 2026-11-17 | Active |
+| `github.com/danielgtaylor/huma/v2` | HTTP services whose REST API others consume: OpenAPI 3.1, RFC 9457 errors (§10.5) | REST API services | v2.41.0 · 2026-11-17 | Active |
 | `github.com/go-chi/chi/v5` | Router, only under Huma (`humachi`) | services | v5.5.0 · 2026-10-14 | Active |
-| `net/http` (stdlib) | HTTP client; SDKs use nothing else | everywhere | Go release | Active |
+| `net/http` (stdlib) | HTTP client, SDKs use nothing else; the server (`ServeMux`) of every service without a consumed REST API (§10.5) and every admin listener (§14.2) | everywhere | Go release | Active |
 | `github.com/bdpiprava/scalar-go` | API docs renderer outside Huma (community-maintained) | services | v0.13.0 · 2025-11-04 | Slowing (last push 2026-06-22) |
 | `go.yaml.in/yaml/v4` | YAML, the one library outside Kubernetes types: values through `yaml` tags (`Load` with `WithKnownFields` rejects unknown fields; duplicate keys are rejected by default) and the Node API (positions, comments, key order) | everywhere, except the JSON-tagged types below | v4.0.0 · 2026-11-04 | Active |
 | `sigs.k8s.io/yaml` | YAML through `encoding/json`: reads `json` tags and `MarshalJSON` / `UnmarshalJSON` | Kubernetes work: Kubernetes API objects and other JSON-tagged types (operators, controllers, manifests) | v1.6.0 · 2025-07-24 | Slowing (last commit 2025-12-14; Kubernetes SIG) |
@@ -689,9 +697,9 @@ depguard in `config/golangci.yml` denies these; a row marked planned is not in t
 | `github.com/sirupsen/logrus` | Structured logging | `log/slog` (§7) | v1.10.2 · 2026-08-25 | Maintenance |
 | `github.com/rs/zerolog` | Zero-alloc JSON logging | `log/slog` (§7) | v1.35.1 · 2026-04-20 | Active |
 | `log` (stdlib) | Unstructured logging | `log/slog` (D37) | Go release | Active |
-| `github.com/labstack/echo` | Web framework | `github.com/danielgtaylor/huma/v2` (§10.5) | v5.4.7 · 2026-11-20 | Active |
-| `github.com/gin-gonic/gin` | Web framework | `github.com/danielgtaylor/huma/v2` (§10.5) | v1.12.0 · 2026-02-28 | Active |
-| `github.com/gofiber/fiber` | fasthttp web framework, not `net/http` | `github.com/danielgtaylor/huma/v2` (§10.5) | v3.7.0 · 2026-11-09 | Active |
+| `github.com/labstack/echo` | Web framework | `net/http` with an explicit `ServeMux`; `github.com/danielgtaylor/huma/v2` for a REST API others consume (§10.5) | v5.4.7 · 2026-11-20 | Active |
+| `github.com/gin-gonic/gin` | Web framework | `net/http` with an explicit `ServeMux`; `github.com/danielgtaylor/huma/v2` for a REST API others consume (§10.5) | v1.12.0 · 2026-02-28 | Active |
+| `github.com/gofiber/fiber` | fasthttp web framework, not `net/http` | `net/http` with an explicit `ServeMux`; `github.com/danielgtaylor/huma/v2` for a REST API others consume (§10.5) | v3.7.0 · 2026-11-09 | Active |
 | `github.com/swaggo/*` | OpenAPI from comments | `github.com/danielgtaylor/huma/v2` generates OpenAPI | v2.0.0-rc6 · 2026-09-13 | Active (v2 still RC) |
 | `github.com/mattn/go-sqlite3` | SQLite via cgo | `modernc.org/sqlite` (§9.3) | v1.14.53 · 2026-11-05 | Active |
 | `gopkg.in/yaml` | YAML (`yaml.v2`, `yaml.v3`) | `go.yaml.in/yaml/v4` | last commit 2025-04-01 | Archived |
@@ -809,11 +817,15 @@ The linters enforce the first four rules; the reasons are here.
 
 ### 10.5 HTTP Decision Tree
 
-- Writing a service with simple routing → Huma + `humago` adapter (stdlib).
-- Writing a service with complex routing/middleware → Huma + `humachi` adapter (chi).
-- All services produce an OpenAPI spec. Huma is always the service framework.
+The framework follows the service's role (jacaudi's ruling, 2026-12-12):
+
+- **A service whose REST API other services or clients consume → Huma.** `humago` adapter (stdlib) for simple routing, `humachi` adapter (chi) for complex routing/middleware. Such a service:
+  - publishes its contract as OpenAPI 3.1, which Huma generates from the code;
+  - returns errors as RFC 9457 problem details (`application/problem+json`), Huma's default error model ([Huma, response errors](https://huma.rocks/features/response-errors/));
+  - runs an oasdiff breaking-change check in CI against the base branch's spec: `oasdiff breaking --fail-on ERR <base spec> <branch spec>` fails the build on a definite breaking change ([oasdiff, breaking changes](https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md)).
+- **Every other service → stdlib `net/http` with an explicit `http.ServeMux` (§13.1), no framework.** That covers operators, whose only HTTP is the admin listener (§14.2), and a service whose HTTP surface is a protocol another library serves, such as an MCP server.
 - chi is only used as an adapter underneath Huma, not as a standalone router.
-- Avoid echo/gin — framework lock-in, non-stdlib handler signatures.
+- Avoid echo/gin/fiber — framework lock-in, non-stdlib handler signatures (banned, §10.2).
 
 ---
 
@@ -925,7 +937,7 @@ Signal received
   7. Exit
 ```
 
-Reference implementation (stdlib plus §13.2's `health.Checker`; compiled and lint-checked in tricorder's `docs/standards/snippets/cmd/server`). It covers steps 1–4, 6 and 7; step 5 goes where its comment marks, after `srv.Shutdown`, since this example has no workers. `drainDelay` is an example value: size it to your load balancers, and keep it plus the drain timeout within the Pod's termination grace period (30 seconds by default in Kubernetes). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
+Reference implementation (stdlib plus §13.2's `health.Checker`; compiled and lint-checked in tricorder's `docs/standards/snippets/cmd/server`). It covers steps 1–4, 6 and 7; step 5 goes where its comment marks, after `srv.Shutdown`, since this example has no workers. The probes and `/metrics` are on the admin listener, `:9090` (§14.2), not on the application's mux. Both ports are bound before either serves, and the checker turns Ready only after the main listener is bound, so `/readyz` never reports Ready before the application can accept a connection; the admin server stops last, so probes see the whole drain. `drainDelay` is an example value: size it to your load balancers, and keep it plus the drain timeout within the Pod's termination grace period (30 seconds by default in Kubernetes). The shutdown context comes from `context.WithoutCancel(ctx)`: the signal context is already cancelled when shutdown starts, and a timeout derived from it drops in-flight requests.
 
 ```go
 // Set at build time with -ldflags -X (§9.2).
@@ -941,24 +953,25 @@ func main() {
 	// Pass the real TracerProvider.Shutdown / MeterProvider.Shutdown here;
 	// a no-op keeps this example free of OpenTelemetry dependencies.
 	shutdown := func(context.Context) error { return nil }
+	// Pass the Prometheus exporter's handler here (§14.2); NotFoundHandler keeps
+	// this example free of OpenTelemetry dependencies.
+	metrics := http.NotFoundHandler()
 	// drainDelay must cover the time load balancers take to stop routing here once /readyz fails.
 	const drainDelay = 5 * time.Second
-	if err := run(context.Background(), logger, drainDelay, shutdown); err != nil {
+	if err := run(context.Background(), logger, drainDelay, metrics, shutdown); err != nil {
 		logger.Error("server stopped with error", "error", err)
 		os.Exit(1)
 	}
 }
 
-// run serves HTTP until SIGINT or SIGTERM, then reports not ready, waits
-// drainDelay and drains in-flight requests.
-func run(ctx context.Context, logger *slog.Logger, drainDelay time.Duration, shutdown func(context.Context) error) error {
+// run serves the application on :8080, and /healthz, /readyz and /metrics on
+// the admin listener, :9090 (§14.2), until SIGINT or SIGTERM, then reports not
+// ready, waits drainDelay and drains in-flight requests.
+func run(ctx context.Context, logger *slog.Logger, drainDelay time.Duration, metrics http.Handler, shutdown func(context.Context) error) error {
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	var checker health.Checker // §13.2; Starting until Set
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", checker.LivenessHandler)
-	mux.HandleFunc("GET /readyz", checker.ReadinessHandler)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-time.After(2 * time.Second):
@@ -969,29 +982,41 @@ func run(ctx context.Context, logger *slog.Logger, drainDelay time.Duration, shu
 		}
 	})
 
-	srv := &http.Server{
-		Addr:              ":8080",
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
-		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    1 << 20,
+	var checker health.Checker // §13.2; Starting until Set
+	admin := http.NewServeMux()
+	admin.HandleFunc("GET /healthz", checker.LivenessHandler)
+	admin.HandleFunc("GET /readyz", checker.ReadinessHandler)
+	admin.Handle("GET /metrics", metrics)
+
+	srv := newServer(":8080", mux)
+	adminSrv := newServer(":9090", admin)
+
+	// Bind both ports before serving: /readyz may report Ready only while the
+	// main listener accepts connections.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", srv.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", srv.Addr, err)
+	}
+	adminLn, err := lc.Listen(ctx, "tcp", adminSrv.Addr)
+	if err != nil {
+		return errors.Join(fmt.Errorf("listen on %s: %w", adminSrv.Addr, err), ln.Close())
 	}
 
-	errCh := make(chan error, 1)
-	checker.Set(health.Ready) // probes reach /readyz only through srv, so none sees Ready before it serves
-	go func() {
-		logger.InfoContext(ctx, "server starting", "addr", srv.Addr)
-		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) { //nolint:forbidigo // TLS terminates at the ingress; the shutdown sequence is transport-agnostic
-			errCh <- err
+	errCh := make(chan error, 2)
+	serve := func(s *http.Server, l net.Listener, errs chan<- error) {
+		logger.InfoContext(ctx, "server starting", "addr", l.Addr().String())
+		if err := s.Serve(l); !errors.Is(err, http.ErrServerClosed) { //nolint:forbidigo // TLS terminates at the ingress; the shutdown sequence is transport-agnostic
+			errs <- err
 		}
-		close(errCh)
-	}()
+	}
+	go serve(adminSrv, adminLn, errCh)
+	go serve(srv, ln, errCh)
+	checker.Set(health.Ready) // ln is bound, and the kernel queues connections until Serve accepts them
 
 	select {
 	case err := <-errCh:
-		return fmt.Errorf("serve: %w", err)
+		return errors.Join(fmt.Errorf("serve: %w", err), srv.Close(), adminSrv.Close())
 	case <-ctx.Done():
 		logger.InfoContext(ctx, "shutdown signal received")
 	}
@@ -1005,14 +1030,31 @@ func run(ctx context.Context, logger *slog.Logger, drainDelay time.Duration, shu
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown server: %w", err)
+		return errors.Join(fmt.Errorf("shutdown server: %w", err), adminSrv.Close())
 	}
 	// Step 5: cancel background workers here and wait for them; this example has none.
 	if err := shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("flush telemetry: %w", err)
+		return errors.Join(fmt.Errorf("flush telemetry: %w", err), adminSrv.Close())
+	}
+	// The admin listener stops last, so probes and scrapes see the whole drain.
+	if err := adminSrv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown admin server: %w", err)
 	}
 	logger.InfoContext(shutdownCtx, "server stopped gracefully")
 	return nil
+}
+
+// newServer returns a server for addr with all four timeouts set (srvtimeout).
+func newServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
 }
 ```
 
@@ -1020,7 +1062,7 @@ Keep all four timeouts on every `http.Server` (tricorder `srvtimeout`). A handle
 
 ### 13.2 Health Check State Machine
 
-For Kubernetes deployments, readiness transitions to "not ready" before draining begins, giving load balancers time to deregister:
+For Kubernetes deployments, readiness transitions to "not ready" before draining begins, giving load balancers time to deregister. The handlers mount on the admin listener (§14.2), so the service sets `Ready` only once its main listener is bound (§13.1):
 
 ```go
 // State is the service lifecycle state that health probes report.
@@ -1156,9 +1198,13 @@ func (h *TraceHandler) WithGroup(name string) slog.Handler {
 
 ### 14.2 Conventions
 
-- **Metrics:** Use OpenTelemetry with a Prometheus exporter. Expose `/metrics` on a separate port (not mixed with application traffic).
+- **Metrics:** Use OpenTelemetry with a Prometheus exporter, served at `/metrics` on the admin listener.
 - **Tracing:** Use W3C TraceContext propagation. One span per inbound request. Pass `ctx` to all downstream calls so spans nest correctly.
-- **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — all deps reachable). See §13.2, whose `LivenessHandler` and `ReadinessHandler` mount at these two paths respectively.
+- **Health endpoints:** `/healthz` (liveness — process alive, no dep checks) and `/readyz` (readiness — the main listener is serving and all deps are reachable). See §13.2, whose `LivenessHandler` and `ReadinessHandler` mount at these two paths respectively.
+- **One admin listener** (jacaudi's ruling, 2026-12-12). Every deployable service, operators included, serves `/metrics`, `/healthz` and `/readyz` on one admin listener on port 9090, and nothing else there; its container port is named `admin`. §13.1's reference implementation shows it.
+  - Never expose it through the Service or the HTTPRoute: they route only the application's port. A NetworkPolicy admits traffic to the admin port only from the metrics scrapers and the kubelet's probe path.
+  - `/readyz` returns 200 only while the main listener is serving: not before it is bound, and not from the first shutdown signal on (§13.1 step 1).
+  - **tricorder is the one named exception.** `tricorder mcp` answers `/healthz` and `/readyz` on its main port beside `/mcp` (`serveHTTP` in `cmd/tricorder/serve.go`; the chart's `service.port`), has no admin listener and serves no `/metrics`. A fleet check of this rule skips it; each of those places carries a comment saying so.
 - **Structured logs:** Always log through the injected logger's `…Context` methods (`logger.InfoContext(ctx, ...)`) so trace IDs propagate (sloglint `context: scope`). Never the package-level `slog.Info`/`slog.InfoContext` (sloglint `no-global: all`, §7).
 
 ---

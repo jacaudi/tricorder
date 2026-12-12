@@ -58,7 +58,8 @@ serviceAccount:
 # -- Service configuration
 service:
   type: ClusterIP
-  # -- HTTP port: /mcp, /healthz, /readyz
+  # -- HTTP port: /mcp, /healthz, /readyz. The probes stay on this port: tricorder
+  # is the one named exception to go-standards §14.2's admin listener on 9090.
   port: 8080
 
 # -- Ingress. The server is plaintext with no authentication: terminate TLS and
