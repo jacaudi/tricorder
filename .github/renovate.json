@@ -21,7 +21,6 @@
     "**/node_modules/**",
     "**/bower_components/**",
     "**/vendor/**",
-    "**/examples/**",
     "**/__tests__/**",
     "**/test/**",
     "**/tests/**",
@@ -127,6 +126,23 @@
         "scripts/commits/**"
       ],
       "enabled": false
+    },
+    {
+      "description": "docs/examples are consumer templates: release-please owns tricorder's own pins there (#44), and Renovate leaves the rest alone. A package rule, not ignorePaths, so the rule below can take one pin back; an ignored file is never read (Renovate docs, configuration-options ignorePaths).",
+      "matchFileNames": [
+        "docs/examples/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The example workflow's golangci-lint installer moves with the setup action's, in the go-toolchain group's PR, so the two never part (#168: Renovate moved only the setup action and TestExampleInstallerPinned failed). After the rule above, so it re-enables just this pin.",
+      "matchFileNames": [
+        "docs/examples/github-actions.yml"
+      ],
+      "matchDepNames": [
+        "golangci/golangci-lint"
+      ],
+      "enabled": true
     },
     {
       "matchDepTypes": [
