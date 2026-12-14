@@ -509,11 +509,12 @@ ruled by jacaudi; one line each, with the reason.
 - **Bumping golangci-lint:** update the top-level `version:` of `docs/examples/custom-gcl.yml` by hand
   (release-please sets only the plugin `version:` below it), `.custom-gcl.yml`, README.md's Quick
   Start line (`golangci-lint custom` clones golangci-lint vX; `TestReadmePinsAnnotated` fails on a
-  stale one), the golangci-lint
-  `VERSION:` in `docs/examples/github-actions.yml` (`TestExampleInstallerPinned` holds it to the setup
-  action's Renovate-moved pin), the `go.mod`
+  stale one), the `go.mod`
   `x/tools` pin, the `golangciVersion` constant in `internal/repo/pins_test.go` and the copy of
-  golangci-lint's own `go.mod` at `internal/repo/testdata/golangci-lint-<version>.go.mod` together. Fetch
+  golangci-lint's own `go.mod` at `internal/repo/testdata/golangci-lint-<version>.go.mod` together.
+  The CLI installers are not on this list: Renovate's go-toolchain PR moves the `VERSION:` in
+  `.github/actions/setup/action.yml` and `docs/examples/github-actions.yml` together
+  (`TestExampleInstallerPinned`, #168). Fetch
   the copy with `gh api -H 'Accept: application/vnd.github.raw' 'repos/golangci/golangci-lint/contents/go.mod?ref=<version>' > internal/repo/testdata/golangci-lint-<version>.go.mod`
   and delete the old one; `TestGoModPins` derives its limits from it, so it fails on a missing file or on
   any require newer than the new release's, except the modules in `hostOverrides`

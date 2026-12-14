@@ -31,6 +31,7 @@ jobs:
 
       - name: Install golangci-lint
         env:
+          # renovate: datasource=github-releases depName=golangci/golangci-lint
           VERSION: 2.16.0
         run: |
           set -euo pipefail

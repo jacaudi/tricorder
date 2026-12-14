@@ -76,11 +76,25 @@ type installStep struct {
 }
 
 // TestExampleInstallerPinned holds the example workflow's golangci-lint installer to the
-// setup action's, which Renovate moves; Renovate ignores docs/examples (#44). This is the
-// golangci-lint CLI that runs `golangci-lint custom`, not golangciVersion, the release the
-// plugin builds into (the version: in custom-gcl.yml).
+// setup action's. Renovate moves both in one go-toolchain PR: the example carries the same
+// `# renovate:` annotation, and .github/renovate.json disables every docs/examples update
+// except this one by package rule, not ignorePaths, which no rule can undo for one file
+// (#44, #168). This is the golangci-lint CLI that runs `golangci-lint custom`, not
+// golangciVersion, the release the plugin builds into (the version: in custom-gcl.yml).
 func TestExampleInstallerPinned(t *testing.T) {
 	const source, example = ".github/actions/setup/action.yml", "docs/examples/github-actions.yml"
+	const config = ".github/renovate.json"
+	var renovate struct {
+		IgnorePaths []string `json:"ignorePaths"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	for _, p := range renovate.IgnorePaths {
+		if strings.Contains(p, "examples") {
+			t.Errorf("%s: ignorePaths entry %q hides %s from Renovate; disable docs/examples updates by package rule instead", config, p, example)
+		}
+	}
 	var action struct {
 		Runs struct {
 			Steps []installStep `yaml:"steps"`
@@ -104,6 +118,16 @@ func TestExampleInstallerPinned(t *testing.T) {
 	want, got := installerPin(t, source, action.Runs.Steps), installerPin(t, example, steps)
 	if want != "" && got != "" && got != want {
 		t.Errorf("%s installs golangci-lint %s, %s installs %s; keep them equal", example, got, source, want)
+	}
+	wantGroups := map[string]string{"datasource": "github-releases", "depName": "golangci/golangci-lint", "currentValue": got}
+	var captured []map[string]string
+	for _, g := range renovateCaptures(t, readFile(t, example)) {
+		if g["depName"] == wantGroups["depName"] {
+			captured = append(captured, g)
+		}
+	}
+	if len(captured) != 1 || !maps.Equal(captured[0], wantGroups) {
+		t.Errorf("%s: Renovate captures golangci-lint as %v; want once, as %v (annotate its VERSION as the setup action does)", example, captured, wantGroups)
 	}
 }
 
@@ -637,33 +661,8 @@ func TestRenovateScopesCommitSubjects(t *testing.T) {
 // updates.
 func TestRenovateMovesToolDigests(t *testing.T) {
 	const config, source = ".github/renovate.json", ".github/actions/setup/action.yml"
-	var renovate struct {
-		CustomManagers []struct {
-			MatchStrings []string `json:"matchStrings"`
-		} `json:"customManagers"`
-	}
-	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
-		t.Fatalf("%s: %v", config, err)
-	}
 	content := readFile(t, source)
-	var captured []map[string]string
-	for _, m := range renovate.CustomManagers {
-		for _, s := range m.MatchStrings {
-			re, err := regexp.Compile(s)
-			if err != nil {
-				t.Fatalf("%s: matchString %q: %v", config, s, err)
-			}
-			for _, match := range re.FindAllStringSubmatch(content, -1) {
-				groups := map[string]string{}
-				for i, name := range re.SubexpNames() {
-					if name != "" && match[i] != "" {
-						groups[name] = match[i]
-					}
-				}
-				captured = append(captured, groups)
-			}
-		}
-	}
+	captured := renovateCaptures(t, content)
 	var action struct {
 		Runs struct {
 			Steps []installStep `yaml:"steps"`
@@ -700,6 +699,40 @@ func TestRenovateMovesToolDigests(t *testing.T) {
 	for name := range want {
 		t.Errorf("%s: no step %q with an env.SHA256", source, name)
 	}
+}
+
+// renovateCaptures returns the named groups each of .github/renovate.json's custom-manager
+// matchStrings captures in content, one map per match, as Renovate reads a pin from a file.
+func renovateCaptures(t *testing.T, content string) []map[string]string {
+	t.Helper()
+	const config = ".github/renovate.json"
+	var renovate struct {
+		CustomManagers []struct {
+			MatchStrings []string `json:"matchStrings"`
+		} `json:"customManagers"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	var captured []map[string]string
+	for _, m := range renovate.CustomManagers {
+		for _, s := range m.MatchStrings {
+			re, err := regexp.Compile(s)
+			if err != nil {
+				t.Fatalf("%s: matchString %q: %v", config, s, err)
+			}
+			for _, match := range re.FindAllStringSubmatch(content, -1) {
+				groups := map[string]string{}
+				for i, name := range re.SubexpNames() {
+					if name != "" && match[i] != "" {
+						groups[name] = match[i]
+					}
+				}
+				captured = append(captured, groups)
+			}
+		}
+	}
+	return captured
 }
 
 // TestRenovateTypesCIOnlyUpdates holds .github/renovate.json to jacaudi's ruling on #122: an
