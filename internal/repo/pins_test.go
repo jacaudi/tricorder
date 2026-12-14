@@ -653,6 +653,49 @@ func TestRenovateScopesCommitSubjects(t *testing.T) {
 	}
 }
 
+// TestRenovateAutomergesGoSecurityPatches holds .github/renovate.json to jacaudi's ruling of
+// 2026-12-14: a Go toolchain patch that fixes a vulnerability automerges once CI passes, and every
+// other vulnerability fix waits for review. A new stdlib advisory fails govulncheck on every PR
+// until the fix lands (Dec 11-14: six runs, until #175 merged). Renovate applies vulnerabilityAlerts
+// as force, after every package rule (lib/workers/repository/process/vulnerabilities.ts and
+// init/vulnerability.ts, 45.32.5), so an automerge key there would beat both rules below; and
+// without the first rule the automerge preset's patch rule would automerge every patch-level fix.
+func TestRenovateAutomergesGoSecurityPatches(t *testing.T) {
+	const config, vuln = ".github/renovate.json", "isVulnerabilityAlert = true"
+	var renovate struct {
+		VulnerabilityAlerts map[string]json.RawMessage `json:"vulnerabilityAlerts"`
+		PackageRules        []struct {
+			MatchJsonata     []string `json:"matchJsonata"`
+			MatchDepNames    []string `json:"matchDepNames"`
+			MatchUpdateTypes []string `json:"matchUpdateTypes"`
+			Automerge        *bool    `json:"automerge"`
+		} `json:"packageRules"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	if _, ok := renovate.VulnerabilityAlerts["automerge"]; ok {
+		t.Errorf("%s: vulnerabilityAlerts sets automerge, which Renovate forces over every package rule; set it by package rule", config)
+	}
+	hold, goPatch := -1, -1
+	for i, r := range renovate.PackageRules {
+		if !slices.Equal(r.MatchJsonata, []string{vuln}) || r.Automerge == nil {
+			continue
+		}
+		switch {
+		case !*r.Automerge && r.MatchDepNames == nil && r.MatchUpdateTypes == nil:
+			hold = i
+		case *r.Automerge && slices.Equal(r.MatchDepNames, []string{"go"}) && slices.Equal(r.MatchUpdateTypes, []string{"patch"}):
+			goPatch = i
+		default:
+			t.Errorf("%s: package rule %d sets automerge on vulnerability fixes beyond the ruling", config, i)
+		}
+	}
+	if hold < 0 || goPatch < hold {
+		t.Errorf(`%s: got the vulnerability hold rule at %d and the Go patch rule at %d; want a rule matching %q with automerge false, then a later one adding matchDepNames ["go"] and matchUpdateTypes ["patch"] with automerge true`, config, hold, goPatch, vuln)
+	}
+}
+
 // TestRenovateMovesToolDigests holds each SHA256 pin in the setup action to .github/renovate.json
 // (#129): a custom manager's matchString captures it as the currentDigest of the VERSION beside
 // it, under datasource github-release-attachments, so a Renovate bump moves both in one commit.

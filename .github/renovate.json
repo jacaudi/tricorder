@@ -14,7 +14,6 @@
   "separateMinorPatch": true,
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "automerge": false,
     "branchTopic": "{{{datasource}}}-{{{depNameSanitized}}}-{{{updateType}}}-vulnerability"
   },
   "ignorePaths": [
@@ -175,6 +174,26 @@
       "automerge": true,
       "minimumReleaseAge": "3 days",
       "groupSlug": "digest-{{{groupName}}}"
+    },
+    {
+      "description": "Vulnerability fixes wait for review. Set here, not in vulnerabilityAlerts: Renovate applies that object as force, over every package rule (lib/workers/repository/process/vulnerabilities.ts, init/vulnerability.ts), so the Go rule below could not override it; without this rule the automerge preset's patch rule would automerge every patch-level fix. TestRenovateAutomergesGoSecurityPatches holds both rules.",
+      "matchJsonata": [
+        "isVulnerabilityAlert = true"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "jacaudi's ruling (2026-12-14): a Go toolchain patch that fixes a vulnerability automerges once CI passes. A new stdlib advisory fails govulncheck on every PR until the fix lands (Dec 11-14: six failed runs until #175 merged), and Go's minor revisions carry only security and critical fixes (go.dev/doc/devel/release). Only the go.mod toolchain line gets a Go advisory: Renovate maps depName go at depType toolchain to OSV's stdlib and skips the go directive (process/vulnerabilities.ts). After the rule above, so it overrides it for that one dep.",
+      "matchJsonata": [
+        "isVulnerabilityAlert = true"
+      ],
+      "matchDepNames": [
+        "go"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "automerge": true
     },
     {
       "description": "Under SemVer 2.0.0 §4 anything may change in a 0.x version, so 0.x dependencies never automerge, on zero- branches of their own so they never join an auto-merge branch. Last, so it overrides the automerge rules above.",
