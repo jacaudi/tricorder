@@ -31,7 +31,7 @@ jobs:
 
       - name: Install golangci-lint
         env:
-          VERSION: 2.15.0
+          VERSION: 2.16.0
         run: |
           set -euo pipefail
           curl -sSfL "https://github.com/golangci/golangci-lint/releases/download/v${VERSION}/golangci-lint-${VERSION}-linux-amd64.tar.gz" \
