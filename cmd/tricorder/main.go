@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"strings"
 
@@ -51,7 +50,7 @@ func main() {
 // joined with any failure to print it.
 func execute(ctx context.Context, cmd *cobra.Command) error {
 	ran, err := cmd.ExecuteContextC(ctx)
-	return errors.Join(err, reportError(ctx, ran, err))
+	return errors.Join(err, reportError(ran, err))
 }
 
 // exitCode maps the error a run returned to the exit status (go-standards §6.3):
@@ -67,20 +66,15 @@ func exitCode(err error) int {
 }
 
 // reportError prints err once (go-standards §6.3). It prints nothing for
-// errFindings: the findings already are the report. An httpError is an Error
-// event on stdout, the event stream of the server over HTTP. A jsonModeError, a
+// errFindings: the findings already are the report. A jsonModeError, a
 // failure after the config resolved to JSON, is {"message": "<error>"} on stdout.
 // Any other error (the config did not resolve, or validation failed before the
 // format was known) is that JSON too when the command's --json or --format json
 // flag asks for it, and "tricorder: <error>" on stderr otherwise. A flag error pflag raises before it
 // reaches --json is printed as text: --json was not parsed yet. It returns a
 // failed write.
-func reportError(ctx context.Context, ran *cobra.Command, err error) error {
+func reportError(ran *cobra.Command, err error) error {
 	if err == nil || errors.Is(err, errFindings) {
-		return nil
-	}
-	if he, ok := errors.AsType[httpError](err); ok {
-		slog.New(eventHandler(ran.OutOrStdout(), transportHTTP)).ErrorContext(ctx, "server stopped with error", "error", he.err)
 		return nil
 	}
 	_, jsonMode := errors.AsType[jsonModeError](err)
@@ -119,15 +113,13 @@ func noArgs(cmd *cobra.Command, args []string) error {
 func newRootCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "tricorder",
-		Short: "Lint Go modules and serve tricorder's Agent Skills",
+		Short: "Lint Go modules with tricorder's whole-module rules",
 		Long: `tricorder checks a Go module against tricorder's module-wide rules (tricorder
-module), serves tricorder's Agent Skills over MCP (tricorder mcp) and prints its
-version (tricorder version). Settings come from flags, then TRICORDER_*
+module) and prints its version (tricorder version). Settings come from flags, then TRICORDER_*
 environment variables, then a config file in the working directory (config.yaml,
 config.yml, config.json or config.toml; every other config.* file is ignored),
 then the defaults.`,
 		Example: `  tricorder module --tags integration,e2e
-  tricorder mcp
   tricorder version --json`,
 		Args:              noArgs,
 		SilenceUsage:      true,
@@ -140,7 +132,7 @@ then the defaults.`,
 		},
 	}
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
-	cmd.AddCommand(newMCPCmd(), newModuleCmd(), newVersionCmd())
+	cmd.AddCommand(newModuleCmd(), newVersionCmd())
 	// Cobra's help command keeps its text and completion; RunE, which cobra runs in
 	// preference to Run, replaces its run.
 	cmd.InitDefaultHelpCmd()

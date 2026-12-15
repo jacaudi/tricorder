@@ -33,8 +33,8 @@ implementation.
   as text, JSON or SARIF.
 - **Traceable findings** — every rule in `RULES.md` names its source: the
   go-standards section, Effective Go, or an upstream style guide.
-- **Agent Skills** *(optional)* — `tricorder mcp` serves the standards and the
-  rule list to coding agents over stdio or HTTP.
+- **Agent Skills** *(optional)* — the standards and the rule list, as skills for
+  coding agents.
 
 ## Quick Start
 
@@ -78,7 +78,6 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 | Baseline config | `config/golangci.yml` | The golangci-lint v2 settings a repo copies |
 | Plugin | `plugin/`, `internal/analyzers/` | One analyzer per rule, built into `bin/custom-gcl` |
 | `tricorder module` | `cmd/tricorder/`, `internal/modrules/` | Rules that need the whole module |
-| `tricorder mcp` | `cmd/tricorder/`, `internal/skills/` | Serves the Agent Skills to MCP clients |
 | Rules and standards | `RULES.md`, `docs/standards/` | The source of every rule, copied into the skills |
 
 ### Stability
@@ -98,11 +97,7 @@ every 1.x release keeps this [public API](https://semver.org/#spec-item-5):
 - `tricorder module`'s flags `--tags`, `--disable` and `--format`, also read as
   `TRICORDER_MODULE_<FLAG>` and `module.<flag>`, and `--json`; its `text`,
   `json` and `sarif` formats; its exit codes 0, 1 and 2; and its directive
-  `//tricorder:ignore <rule>[,<rule>] // <why>`;
-- `tricorder mcp`'s `TRICORDER_MCP_ADDR` and `TRICORDER_MCP_DRAIN` (`mcp.addr`,
-  `mcp.drain`), its `/mcp`, `GET /healthz` and `GET /readyz` endpoints, and the
-  skill paths `skill://<name>/SKILL.md` of `go-standards`, `tricorder-lint` and
-  `use-modern-go`.
+  `//tricorder:ignore <rule>[,<rule>] // <why>`.
 
 Which code a rule reports is not part of this API: a new rule ships in a
 [minor release](https://semver.org/#spec-item-7), and a fix that makes a rule
@@ -123,8 +118,6 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
   suppress it.
 - [Skills](docs/skills.md) — the Agent Skills tricorder ships and how they are
   generated.
-- [MCP Server](docs/mcp-server.md) — run `tricorder mcp` over stdio or HTTP, and
-  what it serves.
 
 **Standards**
 

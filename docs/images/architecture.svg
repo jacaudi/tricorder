@@ -74,7 +74,7 @@
 
   <rect class="mcp-box" x="660" y="88" width="172" height="84" rx="10"/>
   <text class="h" x="674" y="112">MCP Server</text>
-  <text class="b" x="674" y="132">tricorder mcp</text>
+  <text class="b" x="674" y="132">agent plugin</text>
   <text class="b" x="674" y="148">Serves the Agent Skills</text>
 
   <!-- Your repository -->

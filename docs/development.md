@@ -122,16 +122,15 @@ run `task repo:commits:check-message FILE=<file>` on it before `gh pr merge`.
 config/                  the baseline golangci.yml that repos copy
 plugin/                  the golangci-lint module plugin, tricorder: the one public package
 internal/analyzers/      one analyzer per rule, which the plugin runs
-cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/),
-                         and tricorder mcp, an MCP server for the Agent Skills in internal/skills/
+cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/)
 docs/examples/           custom-gcl.yml and the config and CI examples
 docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
                          (kept beside the text it illustrates: a justified §2 variation)
 ```
 
 A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with
-one implementation" run in `tricorder module` instead. The skills and the server are described in
-[Skills](skills.md) and [MCP Server](mcp-server.md).
+one implementation" run in `tricorder module` instead. The skills are described in
+[Skills](skills.md).
 
 ## Add a Rule
 

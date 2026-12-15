@@ -324,7 +324,7 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 	}
 	t.Run("repo", func(t *testing.T) {
 		_, extraFiles := releasePlease(t)
-		paths := []string{"README.md", "docs/usage.md", "docs/mcp-server.md"}
+		paths := []string{"README.md", "docs/usage.md"}
 		examples, err := os.ReadDir(repoPath(t, "docs/examples"))
 		if err != nil {
 			t.Fatal(err)
@@ -751,7 +751,7 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 		{"custom.regex", "rhysd/actionlint", "rhysd/actionlint", "ci", ""},
 		{"custom.regex", "zizmorcore/zizmor", "zizmorcore/zizmor", "ci", ""},
 		{"bun", "bun", "bun", "ci", ""},
-		{"gomod", "github.com/modelcontextprotocol/go-sdk", "github.com/modelcontextprotocol/go-sdk", "deps", ""},
+		{"gomod", "github.com/spf13/cobra", "github.com/spf13/cobra", "deps", ""},
 		{"gomod", "go", "go", "deps", "go-toolchain"},
 		// deps by its own output too, whatever its group: consumers copy docs/examples/github-actions.yml,
 		// whose installer pin TestExampleInstallerPinned holds to this one. govulncheck is ci by its

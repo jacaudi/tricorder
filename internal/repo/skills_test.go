@@ -17,9 +17,6 @@ import (
 	"testing"
 	"testing/fstest"
 	"unicode"
-
-	"github.com/jacaudi/tricorder/internal/skills"
-	"github.com/jacaudi/tricorder/internal/skillserver"
 )
 
 // skillsDir holds one directory per Agent Skill (https://agentskills.io/specification).
@@ -827,53 +824,6 @@ func TestSplitIsCurrentFlagsStaleFiles(t *testing.T) {
 				t.Error("splitIsCurrent() = true, want false")
 			}
 		})
-	}
-}
-
-// TestSkillsAreValid holds every skill under internal/skills to the Agent Skills
-// specification by building the catalog tricorder mcp builds at startup, from the
-// skills.FS it serves: a skill the server would refuse fails here first. The rules live
-// in internal/skillserver and are tested there.
-func TestSkillsAreValid(t *testing.T) {
-	if _, err := skillserver.New(skills.FS, "test", nil); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TestSkillsFSHoldsEveryFile proves skills.FS, the copy tricorder mcp serves,
-// holds every file under internal/skills/ and nothing else. Like //go:embed, it leaves out
-// files whose names begin with "." or "_".
-func TestSkillsFSHoldsEveryFile(t *testing.T) {
-	var want, got []string
-	dir := repoPath(t, skillsDir)
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		if d.IsDir() || !strings.Contains(rel, string(filepath.Separator)) || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_") {
-			return nil // skills.go and the like sit beside the skill directories
-		}
-		want = append(want, filepath.ToSlash(rel))
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", skillsDir, err)
-	}
-	err = fs.WalkDir(skills.FS, ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			got = append(got, p)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatalf("walk skills.FS: %v", err)
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("skills.FS holds %q, want the files under %s: %q; list every skill directory in skills.go's //go:embed", got, skillsDir, want)
 	}
 }
 

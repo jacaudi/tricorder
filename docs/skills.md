@@ -5,7 +5,7 @@ generated and kept current.
 
 [`internal/skills/`](../internal/skills/) holds go-standards' guidance as
 [Agent Skills](https://agentskills.io/specification), one directory per skill. It is the single
-source, and [`tricorder mcp`](mcp-server.md) is the only thing that serves it.
+source.
 
 | Skill | What it carries |
 |---|---|
@@ -19,16 +19,12 @@ outside an installed skill. Edit the source, then run
 `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies;
 `TestSkillReferencesAreCurrent` fails while they differ.
 
-`internal/skillserver` is the one validator of a skill: `tricorder mcp` refuses to start on a skill
-that fails it, and `TestSkillsAreValid` builds the same catalog from `skills.FS`. It holds each
-`SKILL.md` to the Agent Skills specification: the frontmatter `name` equals its directory and follows
-the name rules, `description` is 1–1024 characters, the string fields read as the strings written,
-and every relative link outside code (inline, with or without a title, or a reference definition)
-resolves to a file inside the skill directory.
-
-`internal/skills/skills.go` is package `skills`, which embeds every skill file as `skills.FS` so
-that `tricorder mcp` can serve them. A new skill is a new directory there and its name on the
-`//go:embed` line; `TestSkillsFSHoldsEveryFile` fails until it is listed.
+`validateSkill` in `internal/repo/skillspec_test.go` is the one validator of a skill, and
+`TestSkillsAreValid` runs it on every skill directory. It holds each `SKILL.md` to the Agent Skills
+specification: the frontmatter `name` equals its directory and follows the name rules,
+`description` is 1–1024 characters, `compatibility`, if present, is 1–500, `license` is `MIT`, and
+the string fields read as the strings written. A new skill is a new directory under
+`internal/skills/`.
 
 ## How the Modern-Go Guidance Is Generated
 

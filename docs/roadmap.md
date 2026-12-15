@@ -362,8 +362,7 @@ golden lines. Order: 7a and 7b first (7b's helpers are used by 7c and 7d); 7e is
   - The tasks are in `repo:ci` (`taskfile:check`, `readme:check`) and `go:ci` (`vendor:check`,
     `cgo:check` with an empty `CGO_ALLOW`, `cross:check`, `fuzz:check`); `lint`, `fmt` and
     `fmt:check` pass `-c .golangci.yml`. `readme:check` needs Node.js (`npx`, markdownlint-cli2
-    0.24.2). The README's Skills and MCP server sections moved to `docs/skills.md` and
-    `docs/mcp-server.md`.
+    0.24.2). The README's Skills section moved to `docs/skills.md`.
 
 ---
 
@@ -471,7 +470,7 @@ ruled by jacaudi; one line each, with the reason.
   `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
   `snippets/`. Edit them here, in the same commit as the rule or config change that follows from
   the edit. This is the only copy (jacaudi 2026-11-29, issue #9): tools outside the repo read it from
-  GitHub, or through the `go-standards` skill that `tricorder mcp` serves. Do not install a copy
+  GitHub, or through the `go-standards` skill. Do not install a copy
   in `~/.config/reference/`: the agent image re-syncs that directory at every start, so a local copy
   is lost at the next restart.
 - **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds copies of
@@ -485,10 +484,9 @@ ruled by jacaudi; one line each, with the reason.
   install the newer plugin and run `task skills:sync` (`internal/gen/mggsync` re-copies the skill from the
   newest installed plugin and rewrites `PROVENANCE.md` with each file's sha256; it is not a
   `go:generate` step), then `go generate ./...`, then the `-update` command.
-- **tricorder mcp:** `cmd/tricorder` is in the main module, so `task ci` covers it. Bump
-  `github.com/modelcontextprotocol/go-sdk` deliberately: re-run the Inspector check in
-  `docs/mcp-server.md`, and `TestGoModPins` must stay green: no require newer than golangci-lint's,
-  except the modules in `hostOverrides` (`internal/repo/pins_test.go`) at exactly their version.
+- **go.mod pins:** `cmd/tricorder` is in the main module, so `task ci` covers it. `TestGoModPins` must
+  stay green: no require newer than golangci-lint's, except the modules in `hostOverrides`
+  (`internal/repo/pins_test.go`) at exactly their version.
 - **Releasing (jacaudi 2026-11-29, commit 3de1ea4):** releases come from release-please PRs, never a hand-cut
   tag. On each push to `main`, the `release` job of `.github/workflows/ci.yaml` (which replaced
   `release.yml`; it runs only after `test`, `build` and `smoke` pass) opens or updates a release PR from the
