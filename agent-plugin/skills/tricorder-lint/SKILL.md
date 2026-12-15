@@ -1,7 +1,7 @@
 ---
 name: tricorder-lint
 description: Run the tricorder lint on Go code, read what a finding says and fix it. Use after editing Go code in a repo that uses tricorder, before committing, and whenever a lint finding names a tricorder rule such as ctxname or singleimpl or cites a go-standards section.
-compatibility: Needs a Go toolchain and bin/custom-gcl, the golangci-lint custom build of tricorder (golangci-lint custom).
+compatibility: "Needs a Go toolchain, bin/custom-gcl (the golangci-lint custom build of tricorder) and JetBrains' use-modern-go skill, which the tricorder plugin installs: as a dependency in Claude Code, by itself in OpenCode."
 license: MIT
 metadata:
   version: "1.0.0" # x-release-please-version
@@ -14,9 +14,33 @@ It scans Go code for drift from the personal Go standards, modern Go idioms and 
 idiomatic-Go canon. A second command, `tricorder module`, runs the rules that need the whole
 module (an interface with one implementation, for example).
 
+## Prerequisite
+
+Load the `use-modern-go` skill (JetBrains' Modern Go Guidelines) before writing or reviewing
+Go code; tricorder's rules assume its idioms. The tricorder plugin installs it: as a
+dependency in Claude Code, and by itself in OpenCode.
+
 ## When
 
 After editing Go code in a repo that carries `.custom-gcl.yml`, and before every commit.
+
+## Install the plugin
+
+Claude Code (JetBrains' marketplace first: tricorder depends on its plugin):
+
+```
+/plugin marketplace add JetBrains/go-modern-guidelines
+/plugin marketplace add jacaudi/tricorder
+/plugin install tricorder@tricorder
+```
+
+OpenCode:
+
+```
+opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
+```
+
+The first start downloads JetBrains' use-modern-go skill; if that fails, the plugin shows as failed with the reason in OpenCode's plugin list and log, and the next start retries.
 
 ## Run it
 

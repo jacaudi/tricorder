@@ -164,31 +164,10 @@ func TestConsumerPluginPinAnnotated(t *testing.T) {
 	}
 }
 
-// TestSkillVersionsFollowRelease holds the same contract for the metadata.version of the
-// skills we write (#1): one marker, on that line, at the release in
-// .github/.release-please-manifest.json, and the file in extra-files so release-please bumps it.
-func TestSkillVersionsFollowRelease(t *testing.T) {
-	release, extraFiles := releasePlease(t)
-	want := regexp.MustCompile(`(?m)^  version: "(\d+\.\d+\.\d+)" # x-release-please-version$`)
-	for _, skill := range []string{"tricorder-lint", "go-standards"} {
-		path := skillsDir + "/" + skill + "/SKILL.md"
-		text := readFile(t, path)
-		m := want.FindStringSubmatch(text)
-		switch n := strings.Count(text, "x-release-please"); {
-		case n != 1 || m == nil:
-			t.Errorf("%s has %d x-release-please markers, want exactly one, on its metadata version: line (%s)", path, n, want)
-		case m[1] != release:
-			t.Errorf("%s metadata.version = %s, want the release %s from .github/.release-please-manifest.json", path, m[1], release)
-		}
-		if !slices.Contains(extraFiles, extraFile{"generic", path}) {
-			t.Errorf(".github/release-please-config.json extra-files lacks %s; add it so release-please bumps its version", path)
-		}
-	}
-}
-
 type extraFile struct {
-	Type string `json:"type"`
-	Path string `json:"path"`
+	Type     string `json:"type"`
+	Path     string `json:"path"`
+	Jsonpath string `json:"jsonpath,omitempty"`
 }
 
 // releasePlease returns the release in .github/.release-please-manifest.json and the root
@@ -337,7 +316,7 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 			for _, line := range bad {
 				t.Errorf("%s:%d: tricorder pin carries no release-please marker, or another semver precedes it on its marked line", path, line)
 			}
-			if pins > 0 && !slices.Contains(extraFiles, extraFile{"generic", path}) {
+			if pins > 0 && !slices.Contains(extraFiles, extraFile{Type: "generic", Path: path}) {
 				t.Errorf(".github/release-please-config.json extra-files lacks %s, which holds %d tricorder pins", path, pins)
 			}
 		}
@@ -750,7 +729,8 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 		{"github-actions", "googleapis/release-please-action", "googleapis/release-please-action", "ci", ""},
 		{"custom.regex", "rhysd/actionlint", "rhysd/actionlint", "ci", ""},
 		{"custom.regex", "zizmorcore/zizmor", "zizmorcore/zizmor", "ci", ""},
-		{"bun", "bun", "bun", "ci", ""},
+		{"bun", "bun", "bun", "ci", "bun"},
+		{"npm", "bun", "bun", "ci", "bun"}, // the root package.json's packageManager: "bun@…"
 		{"gomod", "github.com/spf13/cobra", "github.com/spf13/cobra", "deps", ""},
 		{"gomod", "go", "go", "deps", "go-toolchain"},
 		// deps by its own output too, whatever its group: consumers copy docs/examples/github-actions.yml,

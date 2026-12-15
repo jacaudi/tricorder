@@ -10,6 +10,7 @@ tasks:
       - task: actions
       - task: yaml
       - task: commits:test
+      - task: plugin:test
 
   commits:check:
     desc: 'Fail when a commit in BASE..HEAD (BASE default origin/main) has a subject that is not type(scope): subject (#112), a body line release-please would read as an extra changelog entry (#54), or a message it cannot parse and would drop (#66)'
@@ -37,6 +38,11 @@ tasks:
     cmds:
       - bun install --frozen-lockfile
       - bun test
+
+  plugin:test:
+    desc: Test the OpenCode plugin (bun test)
+    cmds:
+      - bun test agent-plugin
 
   taskfile:check:
     desc: Assert the taskfile contract (go-standards §2, D11)

@@ -62,6 +62,14 @@
       "semanticCommitType": "ci"
     },
     {
+      "description": "bun is pinned twice, by packageManager in scripts/commits/package.json (the bun manager) and in the root package.json (the npm manager), and one PR moves both so the two never part (TestPluginManifests holds them equal). ci for both, as the rule above for the first: the root package.json's is the OpenCode plugin's manifest, but its packageManager pins only the runtime that loads server.ts and ships nothing built.",
+      "matchDepNames": [
+        "bun"
+      ],
+      "groupName": "bun",
+      "semanticCommitType": "ci"
+    },
+    {
       "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass. The whole group is deps (#122): the toolchain builds what ships, and golangci-lint is deps by its own output too (consumers copy docs/examples/github-actions.yml, whose installer pin TestExampleInstallerPinned holds to the setup action's, which Renovate moves). govulncheck is ci by its own output, but Renovate types a group by the highest of chore, ci, build, fix and feat among its updates, and deps is not one of them (Renovate lib/workers/repository/updates/generate.ts), so every member is set to deps: deps is shown and ci hidden, so the group reads as the change it ships. go and golang are the go preset's members, listed again for go-version: inputs: setup-go's own, which the github-actions manager reads as depName go, and the go preset's custom.regex ones; the go.mod toolchain never matches the ci rule.",
       "matchDepNames": [
         "golangci/golangci-lint",

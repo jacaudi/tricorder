@@ -1,6 +1,7 @@
 ---
 name: go-standards
 description: Index of the personal Go coding standards (go-standards sections 1 to 16 and appendices A to H), the modern Go guidelines and the 12-factor Go mapping. Use when writing or reviewing Go code, when a lint finding cites a go-standards section, or to find which section covers layout, errors, CLIs, testing, logging, concurrency, security or releases.
+compatibility: "Needs JetBrains' use-modern-go skill, which the tricorder plugin installs: as a dependency in Claude Code, by itself in OpenCode."
 license: MIT
 metadata:
   version: "1.0.0" # x-release-please-version
@@ -13,6 +14,12 @@ section N of [references/go-standards.md](references/go-standards.md). The file 
 the section: each one is a file under `references/sections/`, linked from the table below
 (`§8.5` is in [references/sections/8.md](references/sections/8.md); §10's subsections each have their
 own file: `§10.2` is in [references/sections/10.2.md](references/sections/10.2.md)).
+
+## Prerequisite
+
+Load the `use-modern-go` skill (JetBrains' Modern Go Guidelines) before writing or reviewing
+Go code; tricorder's rules assume its idioms. The tricorder plugin installs it: as a
+dependency in Claude Code, and by itself in OpenCode.
 
 Where samber/cc-skills-golang is also installed, these standards win over its overridable skills that conflict with them:
 

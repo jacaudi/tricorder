@@ -1,0 +1,11 @@
+{
+  "name": "tricorder",
+  "version": "1.0.0",
+  "description": "tricorder's Go lint and standards skills",
+  "author": { "name": "jacaudi" },
+  "homepage": "https://github.com/jacaudi/tricorder",
+  "repository": "https://github.com/jacaudi/tricorder",
+  "license": "MIT",
+  "keywords": ["go", "golang", "lint", "golangci-lint", "standards"],
+  "dependencies": [{ "name": "modern-go-guidelines", "marketplace": "goland-claude-marketplace" }]
+}
