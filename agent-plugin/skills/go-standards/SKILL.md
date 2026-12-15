@@ -21,6 +21,8 @@ Load the `use-modern-go` skill (JetBrains' Modern Go Guidelines) before writing 
 Go code; tricorder's rules assume its idioms. The tricorder plugin installs it: as a
 dependency in Claude Code, and by itself in OpenCode.
 
+## Precedence
+
 Where samber/cc-skills-golang is also installed, these standards win over its overridable skills that conflict with them:
 
 - This skill supersedes `samber/cc-skills-golang@golang-code-style` skill for tricorder projects.

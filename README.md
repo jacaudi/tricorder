@@ -33,8 +33,8 @@ implementation.
   as text, JSON or SARIF.
 - **Traceable findings** — every rule in `RULES.md` names its source: the
   go-standards section, Effective Go, or an upstream style guide.
-- **Agent Skills** *(optional)* — the standards and the rule list, as skills for
-  coding agents.
+- **Agent plugin** — the tricorder-lint and go-standards skills for Claude Code and OpenCode, with
+  JetBrains' use-modern-go installed as a prerequisite; see [Agent plugin](docs/skills.md).
 
 ## Quick Start
 
@@ -69,9 +69,29 @@ that name their rule:
 cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-standards §6) (tricorder)
 ```
 
+## Install the Agent Plugin
+
+Optional. The plugin gives a coding agent the standards and the rule list as skills. In Claude Code,
+add JetBrains' marketplace first, because tricorder depends on its plugin:
+
+```text
+/plugin marketplace add JetBrains/go-modern-guidelines
+/plugin marketplace add jacaudi/tricorder
+/plugin install tricorder@tricorder
+```
+
+In OpenCode:
+
+```bash
+opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
+```
+
+On first start the OpenCode plugin downloads JetBrains' use-modern-go skill and caches it; if that
+fails, the plugin shows as failed with the reason. [Agent plugin](docs/skills.md) has the details.
+
 ## How It Works
 
-![tricorder ships a baseline config, a plugin, the module rules and an MCP server; in your repository the copied .golangci.yml drives bin/custom-gcl, which golangci-lint custom builds with the plugin to check each package, go run starts tricorder module to check the whole module, and a coding agent reads the skills over stdio or HTTP.](docs/images/architecture.svg)
+![tricorder's parts: the golangci-lint plugin and baseline config, tricorder module, and the agent plugin with its skills.](docs/images/architecture.svg)
 
 | Component | Where | Role |
 |---|---|---|
@@ -108,6 +128,13 @@ fail a CI run that passed before. Removing or renaming anything above is a
 [Go's import compatibility rule](https://go.dev/ref/mod#major-version-suffixes)
 requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
+The agent plugin's names are part of the API too: marketplace and plugin `tricorder`, OpenCode
+package `opencode-tricorder`, and the skills `tricorder-lint` and `go-standards`. 1.1.0 removed
+`tricorder
+mcp`, the container image and the Helm chart, which 1.0.0 listed here. The Go import API did not
+change, so the removal shipped as a minor release; the published 1.0.0 image and chart stay
+available.
+
 ## Documentation
 
 **Use**
@@ -116,8 +143,8 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
   `tricorder module` flags and exit codes.
 - [Rules](agent-plugin/skills/tricorder-lint/references/RULES.md) — every rule, its source, what enforces it, and how to
   suppress it.
-- [Skills](docs/skills.md) — the Agent Skills tricorder ships and how they are
-  generated.
+- [Agent plugin](docs/skills.md) — the Claude Code and OpenCode plugin, its skills, and how they
+  are generated.
 
 **Standards**
 
@@ -141,7 +168,8 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
 - **JetBrains** — the `use-modern-go` skill and the
   [Modern Go Guidelines](https://github.com/JetBrains/go-modern-guidelines) CLI
-  (Apache-2.0), installed alongside: a Claude Code plugin dependency; downloaded at a pinned commit by the OpenCode plugin.
+  (Apache-2.0), installed alongside: a Claude Code plugin dependency, and downloaded at a pinned
+  commit by the OpenCode plugin.
 - **The Go team** — Effective Go, Go Code Review Comments, Go Doc Comments and
   Go Test Comments (CC BY 4.0), the canon behind many rules.
 - **Google** and **Uber** — their Go style guides (CC BY 3.0 and CC BY 4.0).

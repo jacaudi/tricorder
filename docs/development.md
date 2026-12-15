@@ -52,13 +52,12 @@ on top of [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 where the scope is optional. The check fails a subject with no scope or a blank one (`fix: x`,
 `deps( ): x`), one with no description after `: ` (`feat(cmd):`), and a branch commit whose
 subject is not conventional at all (`wip`, a merge, `Apply suggestions from code review`). The
-bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(dockerfile):`),
+bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(npm):`),
 except that a package rule scopes updates from the custom regex manager by datasource
 (`deps(github-releases): …`), and release-please titles its PR
 `chore(release): release <version>`. An update only CI uses reads `ci(<manager or datasource>): …`
-instead, hidden, and one the image or chart uses stays `deps`, decided by output as `build` is
-below; the publish-path actions are `deps` in a group of their own and the go-toolchain group is
-`deps` as a whole, since Renovate types a group with one `ci` update `ci` (#122). Update a
+instead, hidden, and one the shipped code or the agent plugin uses stays `deps`, decided by output
+as `build` is below; the go-toolchain group is `deps` as a whole, since Renovate types a group with one `ci` update `ci` (#122). Update a
 branch that falls behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and
 release-please's own rebase), never with a merge commit, the release PR included: the check fails
 a `Merge branch …` subject, and `ci`, which needs `commits`, is the required check. GitHub's
@@ -70,22 +69,21 @@ recommends; `revert` is a shown changelog section here.
 
 `build` and `ci` classify changes to the build and release machinery; a change to the product's
 code or documentation keeps its own type (`feat`, `fix`, `perf`, `refactor`, `docs`, `test`), even
-documentation the image embeds, such as the skills' references. Among machinery changes, `build`
+documentation the plugin ships, such as the skills' references. Among machinery changes, `build`
 is decided by output, not by which file changed: a changelog lists notable changes
 ([Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)), and a release whose outputs are
 identical has none. `feat`, `fix` and `perf` describe the product and come first; adding an
-artifact users install or run, such as the Helm chart, is `feat`. `build(<scope>)` is any other
+artifact users install or run, such as the agent plugin, is `feat`. `build(<scope>)` is any other
 change to what users get: an artifact's contents, its signatures, SBOMs or provenance, or where and
-under which tags it is published (#102's signed images with SBOM and provenance would have been
+under which tags it is published (signed release binaries with SBOM and provenance would be
 `build(supply-chain)`). The release notes show it under "Build and Release", and a build-only
 change opens a release PR for a patch bump. `ci(<scope>)` is a change to the build machinery that
-leaves those outputs the same (a stricter Dockerfile check, a `.dockerignore` line that drops
-nothing shipped), plus test and lint jobs, lint settings for this repo's own checks (yamllint,
+leaves those outputs the same (a stricter yamllint rule, a CI cache key), plus test and lint jobs, lint settings for this repo's own checks (yamllint,
 zizmor and the like), the commit check, this repo's Renovate config (which writes the
 `deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `chore` and
 `style`. `docs` is shown: `docs(standards)` and `docs(rules)` under "Standards", any other scope
 under "Documentation" (the scope match is exact), and any `docs` commit opens a release PR for a
-patch bump, since the skills embed the standards and `RULES.md` and ship in the binary.
+patch bump, since the skills carry the standards and `RULES.md` and ship in the plugin.
 `CHANGELOG.md` is the record of a standards change; its reason goes in the PR body and the
 commit body (#155).
 `config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments
@@ -126,7 +124,11 @@ cmd/tricorder/           tricorder module, the rules that need the whole module 
 docs/examples/           custom-gcl.yml and the config and CI examples
 docs/standards/snippets/ the compiled reference code for the standards in the go-standards skill
                          (kept as code, a justified §2 variation: the skill holds only the text)
-agent-plugin/skills/     the Agent Skills; go-standards holds the one copy of the standards
+agent-plugin/            the Claude Code and OpenCode plugin: server.ts, the use-modern-go lock file
+agent-plugin/skills/     the Agent Skills; go-standards holds the one copy of the standards,
+                         tricorder-lint the one copy of RULES.md
+internal/rulesurl/       the one place a finding's URL into RULES.md is built
+internal/gen/mgg/        go generate: the modern-go block and the lock file, from one pinned commit
 ```
 
 A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with

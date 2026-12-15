@@ -106,3 +106,21 @@ func TestPluginManifests(t *testing.T) {
 		}
 	}
 }
+
+// TestInstallStepsAddJetBrainsMarketplaceFirst pins design §5.2: without JetBrains' marketplace
+// added first, tricorder installs and then fails to load, so every install text adds it before
+// installing tricorder, and names the OpenCode install.
+func TestInstallStepsAddJetBrainsMarketplaceFirst(t *testing.T) {
+	const openCode = "opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'"
+	for _, path := range []string{"README.md", "docs/skills.md", "agent-plugin/skills/tricorder-lint/SKILL.md"} {
+		text := readFile(t, path)
+		a := strings.Index(text, "marketplace add JetBrains/go-modern-guidelines")
+		b := strings.Index(text, "plugin install tricorder@tricorder")
+		if a < 0 || b < 0 || a >= b {
+			t.Errorf("%s: JetBrains marketplace add at %d, tricorder install at %d; want both present and the marketplace first", path, a, b)
+		}
+		if !strings.Contains(text, openCode) {
+			t.Errorf("%s lacks the OpenCode install %q", path, openCode)
+		}
+	}
+}

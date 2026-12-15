@@ -50,9 +50,8 @@ in the working directory, then its defaults; the first that sets a key wins. The
 `config.yaml`, `config.yml`, `config.json` or `config.toml`; every other `config.*` file is
 ignored. When several of them exist, Viper reads the first in the order `config.json`,
 `config.toml`, `config.yaml`, `config.yml`. `module.*` keys are
-[`tricorder module`'s](#run-the-whole-module-checks); any other section, such as the `mcp:` section
-of a 1.0.0 file, is ignored. A config
-file that cannot be read or parsed exits 1; a value that does not decode or validate exits 2.
+[`tricorder module`'s](#run-the-whole-module-checks); any other section is ignored. A config file that
+cannot be read or parsed exits 1; a value that does not decode or validate exits 2.
 
 ```yaml
 module:

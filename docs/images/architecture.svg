@@ -1,11 +1,11 @@
 <svg viewBox="0 0 880 448" xmlns="http://www.w3.org/2000/svg" role="img"
-     aria-label="Architecture: tricorder ships a baseline config, a golangci-lint plugin, the module rules and an MCP server. In your repository, you copy the baseline config to .golangci.yml, golangci-lint custom builds the plugin into bin/custom-gcl, which the copied config drives and which checks each package; go run starts tricorder module, which checks the whole module; and a coding agent reads the Agent Skills from the MCP server over stdio or HTTP.">
+     aria-label="Architecture: tricorder ships a baseline config, a golangci-lint plugin, the module rules and an agent plugin with its skills. In your repository, you copy the baseline config to .golangci.yml, golangci-lint custom builds the plugin into bin/custom-gcl, which the copied config drives and which checks each package; go run starts tricorder module, which checks the whole module; and a coding agent in Claude Code or OpenCode reads the Agent Skills from the agent plugin.">
   <defs>
     <marker id="head-tri" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 Z" fill="var(--tri)"/>
     </marker>
-    <marker id="head-mcp" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="var(--mcp)"/>
+    <marker id="head-agent" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="var(--agent)"/>
     </marker>
     <marker id="head-neutral" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 Z" fill="var(--neutral)"/>
@@ -17,7 +17,7 @@
         --box-fill: #ffffff; --box-stroke: #8c959f;
         --tri: #0969da; --tri-fill: #eaf5ff;
         --run: #1a7f37; --run-fill: #e6f8ec;
-        --mcp: #8250df; --mcp-fill: #f8f0ff;
+        --agent: #8250df; --agent-fill: #f8f0ff;
         --neutral: #6e7781;
       }
       @media (prefers-color-scheme: dark) {
@@ -27,7 +27,7 @@
           --box-fill: #161b22; --box-stroke: #6e7681;
           --tri: #58a6ff; --tri-fill: #0c1f33;
           --run: #56d364; --run-fill: #10261a;
-          --mcp: #d2a8ff; --mcp-fill: #1e1329;
+          --agent: #d2a8ff; --agent-fill: #1e1329;
           --neutral: #8b949e;
         }
       }
@@ -42,10 +42,10 @@
       .box { fill: var(--box-fill); stroke: var(--box-stroke); stroke-width: 1.5; }
       .tri-box { fill: var(--tri-fill); stroke: var(--tri); stroke-width: 1.75; }
       .run-box { fill: var(--run-fill); stroke: var(--run); stroke-width: 1.75; }
-      .mcp-box { fill: var(--mcp-fill); stroke: var(--mcp); stroke-width: 1.75; }
+      .agent-box { fill: var(--agent-fill); stroke: var(--agent); stroke-width: 1.75; }
       .arrow { fill: none; stroke-width: 2; stroke-linecap: butt; }
       .a-tri-1 { stroke: var(--tri); marker-end: url(#head-tri); }
-      .a-mcp { stroke: var(--mcp); marker-start: url(#head-mcp); marker-end: url(#head-mcp); }
+      .a-agent { stroke: var(--agent); marker-end: url(#head-agent); }
       .a-neutral-1 { stroke: var(--neutral); marker-end: url(#head-neutral); }
     </style>
   </defs>
@@ -72,10 +72,10 @@
   <text class="b" x="470" y="132">tricorder module</text>
   <text class="b" x="470" y="148">Need the whole module</text>
 
-  <rect class="mcp-box" x="660" y="88" width="172" height="84" rx="10"/>
-  <text class="h" x="674" y="112">MCP Server</text>
-  <text class="b" x="674" y="132">agent plugin</text>
-  <text class="b" x="674" y="148">Serves the Agent Skills</text>
+  <rect class="agent-box" x="660" y="88" width="172" height="84" rx="10"/>
+  <text class="h" x="674" y="112">agent plugin</text>
+  <text class="b" x="674" y="132">(Claude Code, OpenCode)</text>
+  <text class="b" x="674" y="148">Ships the two skills</text>
 
   <!-- Your repository -->
   <rect class="zone" x="24" y="252" width="832" height="172" rx="14"/>
@@ -99,7 +99,7 @@
 
   <rect class="box" x="660" y="316" width="172" height="84" rx="10"/>
   <text class="h" x="674" y="340">Coding Agent</text>
-  <text class="b" x="674" y="360">Any MCP client</text>
+  <text class="b" x="674" y="360">Claude Code or OpenCode</text>
   <text class="b" x="674" y="376">Reads the skills</text>
 
   <line class="arrow a-neutral-1" x1="220" y1="358" x2="238" y2="358"/>
@@ -113,6 +113,6 @@
   <line class="arrow a-tri-1" x1="612" y1="172" x2="612" y2="302"/>
   <text class="lbl end" x="604" y="230">go run …@vX</text>
 
-  <line class="arrow a-mcp" x1="816" y1="186" x2="816" y2="302"/>
-  <text class="lbl end" x="808" y="230">stdio or HTTP</text>
+  <line class="arrow a-agent" x1="816" y1="172" x2="816" y2="302"/>
+  <text class="lbl end" x="808" y="230">plugin install</text>
 </svg>
