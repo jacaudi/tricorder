@@ -260,9 +260,6 @@ func TestValidateSkill(t *testing.T) {
 		{"compatibility-at-the-limit", "a", one("a", raw("compatibility: "+strings.Repeat("c", 500)+"\nlicense: MIT\n")), ""},
 		{"license-not-MIT", "a", one("a", raw("license: Apache-2.0\n")), "license must be MIT"},
 		{"license-missing", "a", one("a", raw("")), "license must be MIT"},
-		// use-modern-go is JetBrains' skill and keeps its own LICENSE until Task 3 removes it.
-		{"license-missing-beside-a-LICENSE-file", "a", map[string]string{"a/SKILL.md": raw(""), "a/LICENSE": "x"}, ""},
-		{"license-not-MIT-beside-a-LICENSE-file", "a", map[string]string{"a/SKILL.md": raw("license: Apache-2.0\n"), "a/LICENSE": "x"}, ""},
 
 		{"no-frontmatter", "a", one("a", "# a\n"), "frontmatter"},
 		{"unterminated-frontmatter", "a", one("a", "---\nname: a\n"), "frontmatter"},
@@ -566,12 +563,8 @@ func validateSkill(fsys fs.FS, dir string) error {
 			return fmt.Errorf("%s/%s: compatibility must be 1 to %d characters", dir, skillFile, maxCompatibilityLen)
 		}
 	}
-	// use-modern-go is JetBrains' skill and keeps its own LICENSE until it is removed;
-	// that file, not this check, then says what the skill is licensed under.
 	if license, _ := fm["license"].(string); license != "MIT" {
-		if _, err := fs.Stat(fsys, dir+"/LICENSE"); err != nil {
-			return fmt.Errorf("%s/%s: license must be MIT, got %q", dir, skillFile, license)
-		}
+		return fmt.Errorf("%s/%s: license must be MIT, got %q", dir, skillFile, license)
 	}
 	return nil
 }

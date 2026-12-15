@@ -2,7 +2,6 @@ package repo
 
 import (
 	"cmp"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -824,53 +823,5 @@ func TestSplitIsCurrentFlagsStaleFiles(t *testing.T) {
 				t.Error("splitIsCurrent() = true, want false")
 			}
 		})
-	}
-}
-
-// provenanceLine finds an entry of the list of upstream files in
-// use-modern-go/PROVENANCE.md, which internal/gen/mggsync writes: "  - `<path>` <sha256>".
-var provenanceLine = regexp.MustCompile("(?m)^ {2}- `([^`]+)` ([0-9a-f]{64})$")
-
-// TestVerbatimFilesMatchProvenance keeps use-modern-go's JetBrains files byte for byte
-// without the plugin: it recomputes the sha256 of every file PROVENANCE.md lists as
-// copied, and requires that every file in the skill directory beside LICENSE,
-// PROVENANCE.md and references/ is listed.
-func TestVerbatimFilesMatchProvenance(t *testing.T) {
-	const skill = skillsDir + "/use-modern-go"
-	listed := map[string]string{}
-	for _, m := range provenanceLine.FindAllStringSubmatch(readFile(t, skill+"/PROVENANCE.md"), -1) {
-		listed[m[1]] = m[2]
-	}
-	if len(listed) == 0 {
-		t.Fatalf("%s/PROVENANCE.md lists no copied file with a sha256; run `task skills:sync`", skill)
-	}
-	for path, want := range listed {
-		if got := fmt.Sprintf("%x", sha256.Sum256([]byte(readFile(t, skill+"/"+path)))); got != want {
-			t.Errorf("%s/%s has sha256 %s, PROVENANCE.md records %s: the file is meant to be JetBrains' bytes; restore it, or run `task skills:sync` for a newer plugin", skill, path, got, want)
-		}
-	}
-	root := repoPath(t, skill)
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		switch {
-		case rel == "references":
-			return filepath.SkipDir
-		case d.IsDir(), rel == "LICENSE", rel == "PROVENANCE.md":
-		default:
-			if _, ok := listed[rel]; !ok {
-				t.Errorf("%s/%s is not listed in PROVENANCE.md: a file that is not JetBrains' belongs in references/", skill, rel)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", skill, err)
 	}
 }

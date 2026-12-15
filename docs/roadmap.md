@@ -477,13 +477,9 @@ ruled by jacaudi; one line each, with the reason.
   `RULES.md` and `docs/standards/*.md` without a page's trailing `[← Back to README]` line, which
   would point outside an installed skill. After editing a source, run
   `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
-  commit. `internal/skills/use-modern-go/` is JetBrains' skill, unmodified (`SKILL.md`, `scripts/`);
-  `references/` and the generated block of `docs/standards/modern-go-guidelines.md` come from
-  `go generate ./...`: `internal/gen/mgg` runs the skill's own `scripts/run-tool.sh` (the CLI version
-  is its `scripts/VERSION`), and `task generate:check` is in `task ci`. To take a newer guideline set,
-  install the newer plugin and run `task skills:sync` (`internal/gen/mggsync` re-copies the skill from the
-  newest installed plugin and rewrites `PROVENANCE.md` with each file's sha256; it is not a
-  `go:generate` step), then `go generate ./...`, then the `-update` command.
+  commit. The generated block of `docs/standards/modern-go-guidelines.md` comes from
+  `go generate ./...`, and `task generate:check` is in `task ci`; use-modern-go is pinned by
+  JetBrains' plugin-release commit in internal/gen/mgg (2026-12-15).
 - **go.mod pins:** `cmd/tricorder` is in the main module, so `task ci` covers it. `TestGoModPins` must
   stay green: no require newer than golangci-lint's, except the modules in `hostOverrides`
   (`internal/repo/pins_test.go`) at exactly their version.

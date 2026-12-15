@@ -141,7 +141,7 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
 - **JetBrains** — the `use-modern-go` skill and the
   [Modern Go Guidelines](https://github.com/JetBrains/go-modern-guidelines) CLI
-  (Apache-2.0), shipped unmodified.
+  (Apache-2.0), installed alongside: a Claude Code plugin dependency; downloaded at a pinned commit by the OpenCode plugin.
 - **The Go team** — Effective Go, Go Code Review Comments, Go Doc Comments and
   Go Test Comments (CC BY 4.0), the canon behind many rules.
 - **Google** and **Uber** — their Go style guides (CC BY 3.0 and CC BY 4.0).

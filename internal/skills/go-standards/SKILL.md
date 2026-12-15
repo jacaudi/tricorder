@@ -69,12 +69,9 @@ greenfield work.
 ## Companions
 
 - [references/modern-go-guidelines.md](references/modern-go-guidelines.md): a snapshot of the Modern Go
-  Guidelines list plus the local deltas go-standards applies. The `use-modern-go` skill carries
-  the same list with the details and examples of each guideline: its `references/guidelines.md` is the
-  per-version index (each guideline with the Go version it applies from), and `references/<id>.md`
-  holds one guideline. Its scripts `go install` the guidelines CLI on first run, which needs a Go
-  toolchain and the network; where scripts or the network are not available, read
-  `skill://use-modern-go/references/guidelines.md` and `skill://use-modern-go/references/<id>.md`.
+  Guidelines list plus the local deltas go-standards applies. The source is JetBrains' `use-modern-go`
+  skill, installed alongside this plugin: it runs the guidelines CLI, whose `explain <id>` prints the
+  details and examples of each guideline. The CLI needs a Go toolchain and the network on first run.
 - [references/12-factor-go-mapping.md](references/12-factor-go-mapping.md): each twelve-factor
   principle as its Go implementation (config, logging, shutdown, backing services). Read it when
   touching `main`, config or process lifecycle.
