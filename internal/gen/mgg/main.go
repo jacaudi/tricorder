@@ -34,7 +34,9 @@ const (
 	// skillDir is the use-modern-go skill's directory inside the module.
 	skillDir = "plugin/skills/use-modern-go"
 
-	// JetBrains go-modern-guidelines plugin 1.1.1; bump by hand to the commit of JetBrains' next plugin release.
+	// JetBrains go-modern-guidelines plugin 1.1.1. Renovate proposes a bump monthly (the annotation below),
+	// and ./hack/regenerate.sh regenerates the files built from it.
+	// renovate: datasource=git-refs depName=https://github.com/JetBrains/go-modern-guidelines currentValue=main
 	skillCommit = "40781f167719913666fe2a7dc1c77ea6f256df0a"
 )
 

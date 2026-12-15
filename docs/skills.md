@@ -85,7 +85,7 @@ The source of truth for modern idioms is the Modern Go Guidelines CLI (JetBrains
 `list --go-version <v>` command prints the guidelines that apply to a Go version, newest first,
 and `explain <id>` prints one guideline's details and examples.
 
-`go generate ./...` runs one step, [`internal/gen/mgg`](../internal/gen/mgg/main.go). It downloads
+`./hack/regenerate.sh` (`task generate`) runs one step, [`internal/gen/mgg`](../internal/gen/mgg/main.go). It downloads
 JetBrains' module at the commit of its use-modern-go plugin release (`skillCommit`) into Go's
 checksum-verified module cache, runs that module's CLI at the version in the skill's
 `scripts/VERSION`, and writes:
@@ -107,7 +107,7 @@ tool can follow them, and the pin is bumped by hand:
 `mgg` lists the guidelines for Go 1.27 (`goVersion`), the newest the CLI knows, and also for Go
 9.99: if that list has an id the 1.27 list lacks, it fails and says to raise `goVersion`. The
 download needs the network once. The output has no dates and a fixed order, so a second run changes
-nothing. `task generate:check` (part of `task ci`) runs `go generate ./...` and fails on any
+nothing. `task generate:check` (part of `task ci`) runs `./hack/regenerate.sh` and fails on any
 difference.
 
 [← Back to README](../README.md)

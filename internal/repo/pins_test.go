@@ -742,6 +742,8 @@ func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
 		{"custom.regex", "golangci/golangci-lint", "golangci/golangci-lint", "deps", "go-toolchain"},
 		{"custom.regex", "golang.org/x/vuln", "golang.org/x/vuln", "deps", "go-toolchain"},
 		{"custom.regex", "go", "go", "deps", "go-toolchain"}, // the go preset's go-version: inputs
+		// the use-modern-go pin in internal/gen/mgg: shipped in the generated standards, so deps; Renovate finds it as a custom.regex dependency.
+		{"custom.regex", mggDep, mggDep, "deps", ""},
 	}
 	data := []byte(readFile(t, config))
 	for _, tt := range tests {
@@ -885,5 +887,80 @@ func TestRenovateApply(t *testing.T) {
 				t.Errorf("renovateApply = %q, %q; want %q, %q", gotType, gotGroup, tt.wantType, tt.wantGroup)
 			}
 		})
+	}
+}
+
+// mggDep and mggFile are the JetBrains go-modern-guidelines dependency and the file that pins it by commit.
+const (
+	mggDep  = "https://github.com/JetBrains/go-modern-guidelines"
+	mggFile = "internal/gen/mgg/main.go"
+)
+
+// TestRenovateCapturesSkillCommit holds .github/renovate.json to the skillCommit pin in
+// internal/gen/mgg/main.go: its custom manager captures that one constant as the git-refs
+// dependency's currentDigest, with the branch to track as currentValue, so Renovate proposes
+// the next JetBrains commit and the postUpgradeTasks regenerate the files built from it.
+func TestRenovateCapturesSkillCommit(t *testing.T) {
+	text := readFile(t, mggFile)
+	m := regexp.MustCompile(`(?m)^\s*skillCommit = "([0-9a-f]{40})"$`).FindStringSubmatch(text)
+	if m == nil {
+		t.Fatalf("%s: no skillCommit constant", mggFile)
+	}
+	want := map[string]string{"datasource": "git-refs", "depName": mggDep, "currentValue": "main", "currentDigest": m[1]}
+	got := renovateCaptures(t, text)
+	if len(got) != 1 || !maps.Equal(got[0], want) {
+		t.Errorf("%s: Renovate captures %v; want once, as %v", mggFile, got, want)
+	}
+}
+
+// TestRenovateRegeneratesSkillCommit holds the mgg package rule's postUpgradeTasks to the
+// self-hosted runner's allowlist (home-ops RENOVATE_ALLOWED_COMMANDS allows exactly
+// ^\./hack/regenerate\.sh$): that command, no arguments, an executable script, and
+// fileFilters naming files that exist.
+func TestRenovateRegeneratesSkillCommit(t *testing.T) {
+	const config, script = ".github/renovate.json", "hack/regenerate.sh"
+	var renovate struct {
+		PackageRules []struct {
+			MatchDepNames    []string `json:"matchDepNames"`
+			PostUpgradeTasks struct {
+				Commands      []string `json:"commands"`
+				FileFilters   []string `json:"fileFilters"`
+				ExecutionMode string   `json:"executionMode"`
+			} `json:"postUpgradeTasks"`
+		} `json:"packageRules"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	rules := 0
+	for _, r := range renovate.PackageRules {
+		if !slices.Equal(r.MatchDepNames, []string{mggDep}) {
+			continue
+		}
+		rules++
+		if want := []string{"./" + script}; !slices.Equal(r.PostUpgradeTasks.Commands, want) {
+			t.Errorf("%s: postUpgradeTasks.commands = %q, want %q: the runner allowlists exactly that command", config, r.PostUpgradeTasks.Commands, want)
+		}
+		if r.PostUpgradeTasks.ExecutionMode != "branch" {
+			t.Errorf("%s: postUpgradeTasks.executionMode = %q, want branch", config, r.PostUpgradeTasks.ExecutionMode)
+		}
+		if len(r.PostUpgradeTasks.FileFilters) == 0 {
+			t.Errorf("%s: postUpgradeTasks.fileFilters is empty, so Renovate commits none of the regenerated files", config)
+		}
+		for _, f := range r.PostUpgradeTasks.FileFilters {
+			if _, err := os.Stat(repoPath(t, f)); err != nil {
+				t.Errorf("%s: fileFilters entry %s: %v", config, f, err)
+			}
+		}
+	}
+	if rules != 1 {
+		t.Errorf("%s: %d package rules match %s, want 1", config, rules, mggDep)
+	}
+	info, err := os.Stat(repoPath(t, script))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm()&0o111 == 0 {
+		t.Errorf("%s is not executable (mode %v)", script, info.Mode())
 	}
 }

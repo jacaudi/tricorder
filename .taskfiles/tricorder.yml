@@ -14,16 +14,16 @@ tasks:
       - sh scripts/floor-check.sh
 
   generate:
-    desc: Regenerate generated files (go generate ./...)
+    desc: Regenerate generated files (hack/regenerate.sh, the entry point Renovate also runs)
     cmds:
-      - go generate ./...
+      - ./hack/regenerate.sh
 
   generate:check:
     desc: Fail if go generate would change the modern-go-guidelines block or the use-modern-go lock file
     cmds:
       # internal/gen/mgg downloads JetBrains' go-modern-guidelines at skillCommit into the module
       # cache and runs its CLI: that needs the network and a Go toolchain once.
-      - go generate ./...
+      - ./hack/regenerate.sh
       - git diff --exit-code -- agent-plugin/skills/go-standards/references/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json
       # git diff does not see a file that go generate created and nobody has added.
       - |
