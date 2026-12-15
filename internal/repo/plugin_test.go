@@ -91,13 +91,20 @@ func TestPluginManifests(t *testing.T) {
 	}
 
 	marker := regexp.MustCompile(`(?m)^  version: "(\d+\.\d+\.\d+)" # x-release-please-version$`)
+	// Each SKILL.md holds exactly one x-release-please-version marker, on its metadata version:
+	// line. tricorder-lint also holds exactly one x-release-please-start-version /
+	// x-release-please-end pair, around its OpenCode install line; go-standards holds none.
+	blocks := map[string]int{"tricorder-lint": 1, "go-standards": 0}
 	for _, skill := range []string{"tricorder-lint", "go-standards"} {
 		path := skillsDir + "/" + skill + "/SKILL.md"
 		text := readFile(t, path)
 		got := marker.FindStringSubmatch(text)
-		switch count := strings.Count(text, "x-release-please"); {
+		starts, ends := strings.Count(text, "x-release-please-start-version"), strings.Count(text, "x-release-please-end")
+		switch count := strings.Count(text, "x-release-please-version"); {
 		case count != 1 || got == nil:
-			t.Errorf("%s has %d x-release-please markers, want exactly one, on its metadata version: line (%s)", path, count, marker)
+			t.Errorf("%s has %d x-release-please-version markers, want exactly one, on its metadata version: line (%s)", path, count, marker)
+		case starts != blocks[skill] || ends != blocks[skill]:
+			t.Errorf("%s has %d x-release-please-start-version and %d x-release-please-end markers, want %d of each", path, starts, ends, blocks[skill])
 		case got[1] != release:
 			t.Errorf("%s metadata.version = %s, want the release %s from .github/.release-please-manifest.json", path, got[1], release)
 		}
@@ -111,7 +118,7 @@ func TestPluginManifests(t *testing.T) {
 // added first, tricorder installs and then fails to load, so every install text adds it before
 // installing tricorder, and names the OpenCode install.
 func TestInstallStepsAddJetBrainsMarketplaceFirst(t *testing.T) {
-	const openCode = "opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'"
+	const openCode = "opencode plugin add 'github:jacaudi/tricorder#v"
 	for _, path := range []string{"README.md", "docs/skills.md", "agent-plugin/skills/tricorder-lint/SKILL.md"} {
 		text := readFile(t, path)
 		a := strings.Index(text, "marketplace add JetBrains/go-modern-guidelines")

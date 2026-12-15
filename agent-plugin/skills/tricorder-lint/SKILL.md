@@ -36,11 +36,13 @@ Claude Code (JetBrains' marketplace first: tricorder depends on its plugin):
 
 OpenCode:
 
+<!-- x-release-please-start-version -->
 ```
-opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
+opencode plugin add 'github:jacaudi/tricorder#v1.1.0'
 ```
+<!-- x-release-please-end -->
 
-The first start downloads JetBrains' use-modern-go skill; if that fails, the plugin shows as failed with the reason in OpenCode's plugin list and log, and the next start retries.
+The line names the exact release, and each release PR updates it; to upgrade, re-run `opencode plugin add` with the new tag. The first start downloads JetBrains' use-modern-go skill; if that fails, the plugin shows as failed with the reason in OpenCode's plugin list and log, and the next start retries.
 
 ## Run it
 

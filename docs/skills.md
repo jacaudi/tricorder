@@ -30,9 +30,14 @@ installs and then fails to load.
 
 OpenCode:
 
+<!-- x-release-please-start-version -->
 ```bash
-opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
+opencode plugin add 'github:jacaudi/tricorder#v1.1.0'
 ```
+<!-- x-release-please-end -->
+
+The line names the exact release, and each release PR updates it. To upgrade, re-run
+`opencode plugin add` with the new tag.
 
 OpenCode cannot declare JetBrains' skill as a package dependency, so the plugin installs it
 itself. On first start it downloads JetBrains' use-modern-go skill from raw.githubusercontent.com

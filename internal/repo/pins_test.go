@@ -227,6 +227,7 @@ func TestReadmePinsAnnotated(t *testing.T) {
 var (
 	tricorderPinREs = []*regexp.Regexp{
 		regexp.MustCompile(`github\.com/jacaudi/tricorder(?:/[A-Za-z0-9_/.-]*)?@v(\d+\.\d+\.\d+)`),
+		regexp.MustCompile(`github:jacaudi/tricorder#v(\d+\.\d+\.\d+)`),
 	}
 	filePinREs = map[string]*regexp.Regexp{
 		"docs/examples/custom-gcl.yml": regexp.MustCompile(`^ +version: v(\d+\.\d+\.\d+)`),
@@ -292,6 +293,8 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 		{"after-the-block", "README.md", "<!-- x-release-please-start-version -->\n<!-- x-release-please-end -->\ngithub.com/jacaudi/tricorder@v0.7.0\n", 1, []int{3}},
 		{"unmarked-plugin-version", "docs/examples/custom-gcl.yml", "version: v2.14.0\nplugins:\n  - module: github.com/jacaudi/tricorder\n    version: v0.7.0\n", 1, []int{4}},
 		{"semver-before-the-pin-marked", "README.md", "x 1.2.3 github.com/jacaudi/tricorder@v0.7.0 # x-release-please-version\n", 1, []int{1}},
+		{"unmarked-opencode-pin", "docs/skills.md", "x\nopencode plugin add 'github:jacaudi/tricorder#v1.2.3'\n", 1, []int{2}},
+		{"opencode-pin-in-block", "docs/skills.md", "<!-- x-release-please-start-version -->\nopencode plugin add 'github:jacaudi/tricorder#v1.2.3'\n<!-- x-release-please-end -->\n", 1, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -303,7 +306,7 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 	}
 	t.Run("repo", func(t *testing.T) {
 		_, extraFiles := releasePlease(t)
-		paths := []string{"README.md", "docs/usage.md"}
+		paths := []string{"README.md", "docs/usage.md", "docs/skills.md", "agent-plugin/skills/tricorder-lint/SKILL.md"}
 		examples, err := os.ReadDir(repoPath(t, "docs/examples"))
 		if err != nil {
 			t.Fatal(err)

@@ -82,11 +82,14 @@ add JetBrains' marketplace first, because tricorder depends on its plugin:
 
 In OpenCode:
 
+<!-- x-release-please-start-version -->
 ```bash
-opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
+opencode plugin add 'github:jacaudi/tricorder#v1.1.0'
 ```
+<!-- x-release-please-end -->
 
-On first start the OpenCode plugin downloads JetBrains' use-modern-go skill and caches it; if that
+The OpenCode line names the exact release; each release PR updates it. To upgrade, re-run
+`opencode plugin add` with the new tag. On first start the OpenCode plugin downloads JetBrains' use-modern-go skill and caches it; if that
 fails, the plugin shows as failed with the reason. [Agent plugin](docs/skills.md) has the details.
 
 ## How It Works
