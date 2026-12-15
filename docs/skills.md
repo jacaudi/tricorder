@@ -3,27 +3,31 @@
 This page explains the Agent Skills tricorder ships, how they are checked, and how their files are
 generated and kept current.
 
-[`internal/skills/`](../internal/skills/) holds go-standards' guidance as
+[`agent-plugin/skills/`](../agent-plugin/skills/) holds go-standards' guidance as
 [Agent Skills](https://agentskills.io/specification), one directory per skill. It is the single
 source.
 
 | Skill | What it carries |
 |---|---|
-| [`tricorder-lint`](../internal/skills/tricorder-lint/SKILL.md) | How to run the lint, read a finding, fix it, and suppress one with a reason; `references/RULES.md` |
-| [`go-standards`](../internal/skills/go-standards/SKILL.md) | An index of go-standards §1–§16, plus the lines that supersede conflicting samber/cc-skills-golang skills; `references/` holds the standards and their two companions |
+| [`tricorder-lint`](../agent-plugin/skills/tricorder-lint/SKILL.md) | How to run the lint, read a finding, fix it, and suppress one with a reason; `references/RULES.md` |
+| [`go-standards`](../agent-plugin/skills/go-standards/SKILL.md) | An index of go-standards §1–§16, plus the lines that supersede conflicting samber/cc-skills-golang skills; `references/` holds the standards and their two companions |
 
-The files under `internal/skills/{tricorder-lint,go-standards}/references/` are copies of `RULES.md`
-and `docs/standards/*.md` without a page's trailing `[← Back to README]` line, which would point
-outside an installed skill. Edit the source, then run
+The standards live only in `agent-plugin/skills/go-standards/references/`; edit them there. The other
+files under `references/` are generated: `tricorder-lint/references/RULES.md` is a copy of `RULES.md`,
+and `sections/` and `rules/` are pieces of the standards and of `RULES.md`. After editing a source, run
 `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies;
 `TestSkillReferencesAreCurrent` fails while they differ.
+
+A link from a skill file to anything outside its skill is an absolute
+`https://github.com/jacaudi/tricorder/blob/main/<path>` URL, since an installed plugin holds only
+`agent-plugin/`; `TestSkillsAreValid` fails on a relative link that leaves its skill.
 
 `validateSkill` in `internal/repo/skillspec_test.go` is the one validator of a skill, and
 `TestSkillsAreValid` runs it on every skill directory. It holds each `SKILL.md` to the Agent Skills
 specification: the frontmatter `name` equals its directory and follows the name rules,
 `description` is 1–1024 characters, `compatibility`, if present, is 1–500, `license` is `MIT`, and
 the string fields read as the strings written. A new skill is a new directory under
-`internal/skills/`.
+`agent-plugin/skills/`.
 
 ## How the Modern-Go Guidance Is Generated
 
@@ -37,8 +41,7 @@ JetBrains' module at the commit of its use-modern-go plugin release (`skillCommi
 checksum-verified module cache, runs that module's CLI at the version in the skill's
 `scripts/VERSION`, and writes:
 
-- the generated block of [`docs/standards/modern-go-guidelines.md`](standards/modern-go-guidelines.md),
-  which `internal/skills/go-standards/references/` carries a copy of;
+- the generated block of [`modern-go-guidelines.md`](../agent-plugin/skills/go-standards/references/modern-go-guidelines.md);
 - `agent-plugin/use-modern-go.lock.json`, the commit, the CLI version and the sha256 of each of the
   skill's files, which the OpenCode plugin downloads and checks.
 

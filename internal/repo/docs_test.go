@@ -11,7 +11,7 @@ import (
 
 const (
 	snippetsDir  = "docs/standards/snippets"
-	standardsDoc = "docs/standards/go-standards.md"
+	standardsDoc = "agent-plugin/skills/go-standards/references/go-standards.md"
 	beginMarker  = "// doc:begin"
 	endMarker    = "// doc:end"
 )

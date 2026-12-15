@@ -78,7 +78,7 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 | Baseline config | `config/golangci.yml` | The golangci-lint v2 settings a repo copies |
 | Plugin | `plugin/`, `internal/analyzers/` | One analyzer per rule, built into `bin/custom-gcl` |
 | `tricorder module` | `cmd/tricorder/`, `internal/modrules/` | Rules that need the whole module |
-| Rules and standards | `RULES.md`, `docs/standards/` | The source of every rule, copied into the skills |
+| Rules and standards | `RULES.md`, `agent-plugin/skills/go-standards/references/` | The source of every rule; the standards live only in the go-standards skill |
 
 ### Stability
 
@@ -121,11 +121,11 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
 **Standards**
 
-- [Go Coding Standards](docs/standards/go-standards.md) — go-standards, the
+- [Go Coding Standards](agent-plugin/skills/go-standards/references/go-standards.md) — go-standards, the
   canonical copy the rules check.
-- [Modern Go Guidelines](docs/standards/modern-go-guidelines.md) — JetBrains'
+- [Modern Go Guidelines](agent-plugin/skills/go-standards/references/modern-go-guidelines.md) — JetBrains'
   guideline list plus local deltas.
-- [12-Factor App → Go Mapping](docs/standards/12-factor-go-mapping.md) — each
+- [12-Factor App → Go Mapping](agent-plugin/skills/go-standards/references/12-factor-go-mapping.md) — each
   factor's idiomatic Go implementation.
 - [Moved Standards](docs/proposed/standards-moved.md) — where the once-proposed
   standards went.

@@ -47,7 +47,7 @@ govulncheck fails only when tricorder calls the vulnerable code; it counts the r
 ## Commit Messages
 
 Every commit subject is `type(scope): subject`: the PR title, the squash subject and every branch
-commit ([go-standards §9.6](standards/go-standards.md#96-commit-messages)). This is jacaudi's rule
+commit ([go-standards §9.6](../agent-plugin/skills/go-standards/references/go-standards.md#96-commit-messages)). This is jacaudi's rule
 on top of [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/#specification),
 where the scope is optional. The check fails a subject with no scope or a blank one (`fix: x`,
 `deps( ): x`), one with no description after `: ` (`feat(cmd):`), and a branch commit whose
@@ -124,8 +124,9 @@ plugin/                  the golangci-lint module plugin, tricorder: the one pub
 internal/analyzers/      one analyzer per rule, which the plugin runs
 cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/)
 docs/examples/           custom-gcl.yml and the config and CI examples
-docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
-                         (kept beside the text it illustrates: a justified §2 variation)
+docs/standards/snippets/ the compiled reference code for the standards in the go-standards skill
+                         (kept as code, a justified §2 variation: the skill holds only the text)
+agent-plugin/skills/     the Agent Skills; go-standards holds the one copy of the standards
 ```
 
 A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with

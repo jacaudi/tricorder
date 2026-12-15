@@ -156,18 +156,20 @@ name: a
 description: "yes"
 license: '0755'
 compatibility: !!str 1.0
+allowed-tools: Bash(git:*) Read
 metadata:
   version: "1.0"
   "n": 'no'
   count: "3"
+  "a/b": c
 ---
 `))
 	if err != nil {
 		t.Fatalf("parseFrontmatter: %v", err)
 	}
 	meta, _ := fm["metadata"].(map[string]any)
-	topOK := fm["description"] == "yes" && fm["license"] == "0755" && fm["compatibility"] == "1.0"
-	metaOK := meta["version"] == "1.0" && meta["n"] == "no" && meta["count"] == "3"
+	topOK := fm["description"] == "yes" && fm["license"] == "0755" && fm["compatibility"] == "1.0" && fm["allowed-tools"] == "Bash(git:*) Read"
+	metaOK := meta["version"] == "1.0" && meta["n"] == "no" && meta["count"] == "3" && meta["a/b"] == "c"
 	if !topOK || !metaOK {
 		t.Errorf("frontmatter = %v, want every value as the string written", fm)
 	}
@@ -325,7 +327,8 @@ func TestValidateSkill(t *testing.T) {
 }
 
 // TestSkillsAreValid holds every skill under skillsDir to the Agent Skills
-// specification and tricorder's own rules (validateSkill).
+// specification and tricorder's own rules (validateSkill), and every link of its
+// markdown files to stay inside it (checkContained).
 func TestSkillsAreValid(t *testing.T) {
 	fsys := os.DirFS(repoPath(t, skillsDir))
 	dirs, err := fs.ReadDir(fsys, ".")
@@ -340,6 +343,25 @@ func TestSkillsAreValid(t *testing.T) {
 		n++
 		t.Run(d.Name(), func(t *testing.T) {
 			if err := validateSkill(fsys, d.Name()); err != nil {
+				t.Error(err)
+			}
+			err := fs.WalkDir(fsys, d.Name(), func(p string, e fs.DirEntry, err error) error {
+				if err != nil || e.IsDir() || !strings.HasSuffix(p, ".md") {
+					return err
+				}
+				data, err := fs.ReadFile(fsys, p)
+				if err != nil {
+					return err
+				}
+				name := skillsDir + "/" + p
+				for _, l := range relativeLinks(string(data)) {
+					if msg := checkContained(skillsDir+"/"+d.Name(), name, l); msg != "" {
+						t.Errorf("%s:%d: %s", name, l.line, msg)
+					}
+				}
+				return nil
+			})
+			if err != nil {
 				t.Error(err)
 			}
 		})
@@ -367,8 +389,6 @@ func isStringField(name string) bool {
 // yamlTyped matches a plain (unquoted) YAML scalar that a parser reads as something
 // other than the string written: null, a boolean (YAML 1.1 spells it y, n, yes, no,
 // on and off too), a number or a timestamp. Quote such a value to make it a string.
-//
-// validateSkill is the one validator of a skill.
 var yamlTyped = regexp.MustCompile(`(?i)^(?:|~|null|y|n|yes|no|true|false|on|off|` +
 	`[-+]?(?:0x[0-9a-f_]+|0o[0-7_]+|0b[01_]+|\d[\d_]*\.?(?:e[-+]?\d+)?|(?:\d[\d_]*)?\.\d[\d_]*(?:e[-+]?\d+)?|\.(?:inf|nan))|` +
 	`\d{4}-\d\d?-\d\d?(?:[t ]\d\d?:\d\d:\d\d\S*)?)$`)

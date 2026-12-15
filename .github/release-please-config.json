@@ -27,8 +27,8 @@
         { "type": "generic", "path": "docs/examples/taskfile.yml" },
         { "type": "generic", "path": "docs/examples/github-actions.yml" },
         { "type": "generic", "path": "README.md" },
-        { "type": "generic", "path": "internal/skills/tricorder-lint/SKILL.md" },
-        { "type": "generic", "path": "internal/skills/go-standards/SKILL.md" }
+        { "type": "generic", "path": "agent-plugin/skills/tricorder-lint/SKILL.md" },
+        { "type": "generic", "path": "agent-plugin/skills/go-standards/SKILL.md" }
       ],
       "include-v-in-tag": true
     }

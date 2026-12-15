@@ -4,8 +4,8 @@ The source of truth is JetBrains' **Modern Go Guidelines CLI** (`go-modern-guide
 agents consult before editing Go code; tricorder's agent plugin installs
 JetBrains' `use-modern-go` skill, which runs it. This file is a snapshot of its guideline list for offline reading, plus the local deltas
 that go-standards and tricorder apply on top. The list itself is JetBrains' work, redistributed
-here under the Apache-2.0 licence; the licence text is in tricorder at
-`internal/skills/go-standards/references/LICENSE-go-modern-guidelines`. Do not edit the generated block by hand: run
+here under the Apache-2.0 licence; the licence text is
+[LICENSE-go-modern-guidelines](LICENSE-go-modern-guidelines). Do not edit the generated block by hand: run
 `go generate ./...` in tricorder to refresh it (design D29, amended by the tricorder-mcp design).
 
 <!-- BEGIN GENERATED -->

@@ -4,21 +4,21 @@ Every rule tricorder's lint setup knows about: where it comes from, what enforce
 far. Enforcement comes from a linter in the baseline config (`config/golangci.yml`), from a
 tricorder analyzer, or from a rule of `tricorder module`, the second command that checks the whole
 module. "go-standards" in the tables is the personal Go standards document, kept canonically in this
-repository at [`docs/standards/go-standards.md`](docs/standards/go-standards.md) with its companions
-[`modern-go-guidelines.md`](docs/standards/modern-go-guidelines.md) and
-[`12-factor-go-mapping.md`](docs/standards/12-factor-go-mapping.md); a `§N` in a cell is a section there.
+repository at [`go-standards.md`](https://github.com/jacaudi/tricorder/blob/main/agent-plugin/skills/go-standards/references/go-standards.md) with its companions
+[`modern-go-guidelines.md`](https://github.com/jacaudi/tricorder/blob/main/agent-plugin/skills/go-standards/references/modern-go-guidelines.md) and
+[`12-factor-go-mapping.md`](https://github.com/jacaudi/tricorder/blob/main/agent-plugin/skills/go-standards/references/12-factor-go-mapping.md); a `§N` in a cell is a section there.
 
-The rows come from the research in [`docs/research/`](docs/research/) and from the decisions in
+The rows come from the research in [`docs/research/`](https://github.com/jacaudi/tricorder/blob/main/docs/research/) and from the decisions in
 the design documents:
-[Phase 1](docs/designs/2026-09-27-tricorder-design.md) (D1–D42),
-[Phase 2](docs/designs/2026-09-28-tricorder-phase2-design.md) (D43–D56),
-[Phase 3](docs/designs/2026-09-28-tricorder-phase3-design.md) (D57–D130),
-[Phase 4](docs/designs/2026-10-14-tricorder-phase4-design.md) (D131–D151), and
-[Phase 5](docs/designs/2026-10-16-tricorder-phase5-design.md) with its
-[slice 5a.1](docs/designs/2026-10-16-tricorder-phase5a1-addendum.md) and
-[slice 5c](docs/designs/2026-10-18-tricorder-phase5c-addendum.md) and
-[slices 5d–5g](docs/designs/2026-11-06-tricorder-phase5dg-addendum.md) addenda (D152–D231), and
-[Phase 6](docs/designs/2026-11-08-tricorder-phase6-design.md) (D232–D252).
+[Phase 1](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-09-27-tricorder-design.md) (D1–D42),
+[Phase 2](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-09-28-tricorder-phase2-design.md) (D43–D56),
+[Phase 3](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-09-28-tricorder-phase3-design.md) (D57–D130),
+[Phase 4](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-10-14-tricorder-phase4-design.md) (D131–D151), and
+[Phase 5](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-10-16-tricorder-phase5-design.md) with its
+[slice 5a.1](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-10-16-tricorder-phase5a1-addendum.md) and
+[slice 5c](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-10-18-tricorder-phase5c-addendum.md) and
+[slices 5d–5g](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-11-06-tricorder-phase5dg-addendum.md) addenda (D152–D231), and
+[Phase 6](https://github.com/jacaudi/tricorder/blob/main/docs/designs/2026-11-08-tricorder-phase6-design.md) (D232–D252).
 A row changes in the same commit as the analyzer or config change that moves it (roadmap,
 Maintenance).
 

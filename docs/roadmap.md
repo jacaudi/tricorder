@@ -466,18 +466,17 @@ ruled by jacaudi; one line each, with the reason.
 
 ## Maintenance (Every Phase)
 
-- **The standards are canonical in this repository** (`docs/standards/`, jacaudi 2026-11-09):
-  `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
-  `snippets/`. Edit them here, in the same commit as the rule or config change that follows from
-  the edit. This is the only copy (jacaudi 2026-11-29, issue #9): tools outside the repo read it from
-  GitHub, or through the `go-standards` skill. Do not install a copy
-  in `~/.config/reference/`: the agent image re-syncs that directory at every start, so a local copy
-  is lost at the next restart.
-- **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds copies of
-  `RULES.md` and `docs/standards/*.md` without a page's trailing `[← Back to README]` line, which
-  would point outside an installed skill. After editing a source, run
+- **The standards are canonical in this repository** (jacaudi 2026-11-09), in the go-standards skill
+  at `agent-plugin/skills/go-standards/references/`: `go-standards.md`, `modern-go-guidelines.md` and
+  `12-factor-go-mapping.md`; the compiled `snippets/` stay in `docs/standards/snippets/`. Edit them
+  here, in the same commit as the rule or config change that follows from the edit. This is the only
+  copy (jacaudi 2026-11-29, issue #9): tools outside the repo read it from GitHub, or through the
+  `go-standards` skill. Do not install a copy in `~/.config/reference/`: the agent image re-syncs that
+  directory at every start, so a local copy is lost at the next restart.
+- **Skill views:** `agent-plugin/skills/tricorder-lint/references/RULES.md` is a copy of `RULES.md`,
+  and `references/sections/` and `references/rules/` hold their pieces. After editing a source, run
   `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
-  commit. The generated block of `docs/standards/modern-go-guidelines.md` comes from
+  commit. The generated block of `modern-go-guidelines.md` comes from
   `go generate ./...`, and `task generate:check` is in `task ci`; use-modern-go is pinned by
   JetBrains' plugin-release commit in internal/gen/mgg (2026-12-15).
 - **go.mod pins:** `cmd/tricorder` is in the main module, so `task ci` covers it. `TestGoModPins` must

@@ -24,9 +24,9 @@ tasks:
       # internal/gen/mgg downloads JetBrains' go-modern-guidelines at skillCommit into the module
       # cache and runs its CLI: that needs the network and a Go toolchain once.
       - go generate ./...
-      - git diff --exit-code -- docs/standards/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json
+      - git diff --exit-code -- agent-plugin/skills/go-standards/references/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json
       # git diff does not see a file that go generate created and nobody has added.
       - |
         set -eu
-        new=$(git ls-files --others --exclude-standard -- docs/standards/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json)
+        new=$(git ls-files --others --exclude-standard -- agent-plugin/skills/go-standards/references/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json)
         [ -z "${new}" ] || { echo "go generate made files that are not in git:" >&2; echo "${new}" >&2; exit 1; }

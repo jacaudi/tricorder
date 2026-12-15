@@ -171,7 +171,7 @@ func TestSkillVersionsFollowRelease(t *testing.T) {
 	release, extraFiles := releasePlease(t)
 	want := regexp.MustCompile(`(?m)^  version: "(\d+\.\d+\.\d+)" # x-release-please-version$`)
 	for _, skill := range []string{"tricorder-lint", "go-standards"} {
-		path := "internal/skills/" + skill + "/SKILL.md"
+		path := skillsDir + "/" + skill + "/SKILL.md"
 		text := readFile(t, path)
 		m := want.FindStringSubmatch(text)
 		switch n := strings.Count(text, "x-release-please"); {
