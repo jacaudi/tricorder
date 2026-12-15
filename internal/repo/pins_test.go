@@ -186,31 +186,6 @@ func TestSkillVersionsFollowRelease(t *testing.T) {
 	}
 }
 
-// TestChartVersionFollowsRelease holds the same contract for the Helm chart: exactly two
-// markers, on version: and appVersion:, both at the release, and the file in extra-files.
-func TestChartVersionFollowsRelease(t *testing.T) {
-	const path = "chart/Chart.yaml"
-	release, extraFiles := releasePlease(t)
-	text := readFile(t, path)
-	if n := strings.Count(text, "x-release-please"); n != 2 {
-		t.Errorf("%s has %d x-release-please markers, want exactly two, on version: and appVersion:", path, n)
-	}
-	for _, want := range []*regexp.Regexp{
-		regexp.MustCompile(`(?m)^version: (\d+\.\d+\.\d+) # x-release-please-version$`),
-		regexp.MustCompile(`(?m)^appVersion: "(\d+\.\d+\.\d+)" # x-release-please-version$`),
-	} {
-		switch m := want.FindStringSubmatch(text); {
-		case m == nil:
-			t.Errorf("%s has no line matching %s", path, want)
-		case m[1] != release:
-			t.Errorf("%s: %s, want the release %s from .github/.release-please-manifest.json", path, m[0], release)
-		}
-	}
-	if !slices.Contains(extraFiles, extraFile{"generic", path}) {
-		t.Errorf(".github/release-please-config.json extra-files lacks %s; add it so release-please bumps its version", path)
-	}
-}
-
 type extraFile struct {
 	Type string `json:"type"`
 	Path string `json:"path"`
@@ -267,20 +242,15 @@ func TestReadmePinsAnnotated(t *testing.T) {
 	}
 }
 
-// tricorderPinREs match a tricorder release pin in any file: a Go module or image ref
-// at vX.Y.Z, the chart's --version before or after its OCI URL, and the release tag
-// git rev-parse resolves to its commit. filePinREs add a file's own form. Each captures
-// the pin's X.Y.Z. Third-party versions match none.
+// tricorderPinREs match a tricorder release pin in any file: a Go module at vX.Y.Z.
+// filePinREs add a file's own form. Each captures the pin's X.Y.Z. Third-party versions
+// match none.
 var (
 	tricorderPinREs = []*regexp.Regexp{
 		regexp.MustCompile(`github\.com/jacaudi/tricorder(?:/[A-Za-z0-9_/.-]*)?@v(\d+\.\d+\.\d+)`),
-		regexp.MustCompile(`ghcr\.io/jacaudi/tricorder:v(\d+\.\d+\.\d+)`),
-		regexp.MustCompile(`oci://ghcr\.io/jacaudi/charts/tricorder .*--version (\d+\.\d+\.\d+)|--version (\d+\.\d+\.\d+) .*oci://ghcr\.io/jacaudi/charts/tricorder`),
-		regexp.MustCompile(`rev-parse (?:--verify )?['"]?v(\d+\.\d+\.\d+)`),
 	}
 	filePinREs = map[string]*regexp.Regexp{
 		"docs/examples/custom-gcl.yml": regexp.MustCompile(`^ +version: v(\d+\.\d+\.\d+)`),
-		"docs/examples/flux.yaml":      regexp.MustCompile(`^ +tag: "?(\d+\.\d+\.\d+)"?`),
 	}
 	firstSemverRE = regexp.MustCompile(`\d+\.\d+\.\d+`)
 )
@@ -339,23 +309,10 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 	}{
 		{"no-pin", "README.md", "golangci-lint v2.14.0\nactions/checkout@v7.0.1\n", 0, nil},
 		{"inline-marker", "README.md", "go run github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0 module # x-release-please-version\n", 1, nil},
-		{"in-block", "README.md", "<!-- x-release-please-start-version -->\ndocker run ghcr.io/jacaudi/tricorder:v0.7.0 mcp\n<!-- x-release-please-end -->\n", 1, nil},
 		{"unmarked-module-pin", "README.md", "x\ngo install github.com/jacaudi/tricorder/cmd/tricorder@v0.7.0\n", 1, []int{2}},
-		{"unmarked-image-pin", "docs/deployment.md", "image: ghcr.io/jacaudi/tricorder:v0.7.0\n", 1, []int{1}},
-		{"unmarked-chart-pin", "docs/deployment.md", "helm install t oci://ghcr.io/jacaudi/charts/tricorder --version 0.7.0\n", 1, []int{1}},
 		{"after-the-block", "README.md", "<!-- x-release-please-start-version -->\n<!-- x-release-please-end -->\ngithub.com/jacaudi/tricorder@v0.7.0\n", 1, []int{3}},
 		{"unmarked-plugin-version", "docs/examples/custom-gcl.yml", "version: v2.14.0\nplugins:\n  - module: github.com/jacaudi/tricorder\n    version: v0.7.0\n", 1, []int{4}},
-		{"marked-flux-tag", "docs/examples/flux.yaml", "  ref:\n    tag: \"0.7.0\" # x-release-please-version\n", 1, nil},
-		{"unmarked-flux-tag", "docs/examples/flux.yaml", "  ref:\n    tag: 0.7.0\n", 1, []int{2}},
-		{"flux-tag-elsewhere", "docs/examples/helm-values.yaml", "  tag: 0.7.0\n", 0, nil},
-		{"semver-before-the-pin-in-a-block", "docs/deployment.md", "<!-- x-release-please-start-version -->\ndocker run -e TRICORDER_MCP_ADDR=0.0.0.0:8080 ghcr.io/jacaudi/tricorder:v0.7.0 mcp\n<!-- x-release-please-end -->\n", 1, []int{2}},
-		{"semver-before-the-pin-marked", "docs/deployment.md", "x 1.2.3 github.com/jacaudi/tricorder@v0.7.0 # x-release-please-version\n", 1, []int{1}},
-		{"chart-flag-before-the-url", "docs/deployment.md", "helm install t --version 0.7.0 oci://ghcr.io/jacaudi/charts/tricorder\n", 1, []int{1}},
-		{"chart-flag-before-the-url-marked", "docs/deployment.md", "helm install t --version 0.7.0 oci://ghcr.io/jacaudi/charts/tricorder # x-release-please-version\n", 1, nil},
-		{"unmarked-tag-commit", "docs/deployment.md", "commit=$(git rev-parse 'v0.7.0^{commit}')\n", 1, []int{1}},
-		{"unmarked-tag-commit-verify", "docs/deployment.md", "commit=$(git rev-parse --verify 'v0.7.0^{commit}')\n", 1, []int{1}},
-		{"unmarked-tag-commit-double-quoted", "docs/deployment.md", "commit=$(git rev-parse \"v0.7.0^{commit}\")\n", 1, []int{1}},
-		{"tag-commit-in-block", "docs/deployment.md", "<!-- x-release-please-start-version -->\n```bash\ncommit=$(git rev-parse 'v0.7.0^{commit}')\n```\n<!-- x-release-please-end -->\n", 1, nil},
+		{"semver-before-the-pin-marked", "README.md", "x 1.2.3 github.com/jacaudi/tricorder@v0.7.0 # x-release-please-version\n", 1, []int{1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -367,7 +324,7 @@ func TestTricorderPinsAnnotated(t *testing.T) {
 	}
 	t.Run("repo", func(t *testing.T) {
 		_, extraFiles := releasePlease(t)
-		paths := []string{"README.md", "docs/usage.md", "docs/mcp-server.md", "docs/deployment.md"}
+		paths := []string{"README.md", "docs/usage.md", "docs/mcp-server.md"}
 		examples, err := os.ReadDir(repoPath(t, "docs/examples"))
 		if err != nil {
 			t.Fatal(err)
@@ -714,7 +671,7 @@ func TestRenovateMovesToolDigests(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(content), &action); err != nil {
 		t.Fatalf("%s: %v", source, err)
 	}
-	want := map[string]string{"Install zizmor": "zizmorcore/zizmor", "Install hadolint": "hadolint/hadolint"}
+	want := map[string]string{"Install zizmor": "zizmorcore/zizmor"}
 	for _, s := range action.Runs.Steps {
 		if s.Env.SHA256 == "" {
 			continue
@@ -779,81 +736,31 @@ func renovateCaptures(t *testing.T, content string) []map[string]string {
 }
 
 // TestRenovateTypesCIOnlyUpdates holds .github/renovate.json to jacaudi's ruling on #122: an
-// update only CI uses reads ci(<scope>):, hidden from the release notes, and one the image or
-// chart uses reads deps(<scope>):, decided by output (go-standards §9.6). A group branch takes
+// update only CI uses reads ci(<scope>):, hidden from the release notes, and one the shipped
+// code uses reads deps(<scope>):, decided by output (go-standards §9.6). A group branch takes
 // the highest of chore, ci, build, fix and feat among its updates' types, and deps is not one
 // of them (Renovate lib/workers/repository/updates/generate.ts), so one ci update turns a whole
-// group ci: the publish-path actions get a group of their own, out of the base preset's
-// "GitHub Actions", and the go-toolchain group is deps as a whole. The publishing group holds
-// only github-actions updates, so its subject keeps one scope: azure/setup-helm's version:
-// input, which the github-actions manager reads as depName helm, joins it, and the custom.regex
-// helm/helm pin in ci-chart.yml stays deps on a branch of its own, with no group. Each row
-// names the update's depName and packageName as Renovate sets them.
+// group ci: the go-toolchain group is deps as a whole. Each row names the update's depName and
+// packageName as Renovate sets them.
 func TestRenovateTypesCIOnlyUpdates(t *testing.T) {
-	const (
-		config     = ".github/renovate.json"
-		publishing = "image and chart publishing"
-	)
+	const config = ".github/renovate.json"
 	type row struct{ manager, dep, pkg, wantType, wantGroup string }
 	tests := []row{
 		{"github-actions", "actions/checkout", "actions/checkout", "ci", ""},
-		{"github-actions", "docker/login-action", "docker/login-action", "ci", ""},
 		{"github-actions", "googleapis/release-please-action", "googleapis/release-please-action", "ci", ""},
 		{"custom.regex", "rhysd/actionlint", "rhysd/actionlint", "ci", ""},
-		{"custom.regex", "hadolint/hadolint", "hadolint/hadolint", "ci", ""},
 		{"custom.regex", "zizmorcore/zizmor", "zizmorcore/zizmor", "ci", ""},
 		{"bun", "bun", "bun", "ci", ""},
-		{"dockerfile", "docker/dockerfile", "docker/dockerfile", "deps", ""}, // the syntax frontend turns the Dockerfile into the image's layers and config
-		{"dockerfile", "gcr.io/distroless/static-debian13", "gcr.io/distroless/static-debian13", "deps", ""},
 		{"gomod", "github.com/modelcontextprotocol/go-sdk", "github.com/modelcontextprotocol/go-sdk", "deps", ""},
-		{"helmv3", "common", "common", "deps", ""},
 		{"gomod", "go", "go", "deps", "go-toolchain"},
-		{"dockerfile", "golang", "golang", "deps", "go-toolchain"},
 		// deps by its own output too, whatever its group: consumers copy docs/examples/github-actions.yml,
 		// whose installer pin TestExampleInstallerPinned holds to this one. govulncheck is ci by its
 		// own output, and deps only as a go-toolchain member.
 		{"custom.regex", "golangci/golangci-lint", "golangci/golangci-lint", "deps", "go-toolchain"},
 		{"custom.regex", "golang.org/x/vuln", "golang.org/x/vuln", "deps", "go-toolchain"},
 		{"custom.regex", "go", "go", "deps", "go-toolchain"}, // the go preset's go-version: inputs
-		{"custom.regex", "helm/helm", "helm/helm", "deps", ""},
-		// Version inputs of publish-path actions, as Renovate 45.17.1's github-actions manager reads
-		// them (known-actions/github-releases.ts): azure/setup-helm's version: (:69-73),
-		// docker/setup-buildx-action's version: (:120-124) and sigstore/cosign-installer's
-		// cosign-release: (:313-317, depName defaults to the packageName). The last two are unset
-		// today; setting one must not hide a change to what ships.
-		{"github-actions", "helm", "helm/helm", "deps", publishing},
-		{"github-actions", "buildx", "docker/buildx", "deps", publishing},
-		{"github-actions", "sigstore/cosign", "sigstore/cosign", "deps", publishing},
 	}
-	actions := []string{
-		"docker/build-push-action", "docker/setup-buildx-action", "docker/metadata-action",
-		"anchore/sbom-action", "sigstore/cosign-installer", "actions/attest", "azure/setup-helm",
-	}
-	for _, action := range actions {
-		tests = append(tests, row{"github-actions", action, action, "deps", publishing})
-	}
-	actions = append(actions, "helm", "buildx", "sigstore/cosign") // the publishing group may also list the inputs above
 	data := []byte(readFile(t, config))
-	var renovate struct {
-		PackageRules []struct {
-			GroupName         string   `json:"groupName"`
-			MatchDepNames     []string `json:"matchDepNames"`
-			MatchPackageNames []string `json:"matchPackageNames"`
-		} `json:"packageRules"`
-	}
-	if err := json.Unmarshal(data, &renovate); err != nil {
-		t.Fatalf("%s: %v", config, err)
-	}
-	for _, r := range renovate.PackageRules {
-		if r.GroupName != publishing {
-			continue
-		}
-		for _, name := range slices.Concat(r.MatchDepNames, r.MatchPackageNames) {
-			if !slices.Contains(actions, name) {
-				t.Errorf("%s: the %q group lists %s; it holds only the publish-path actions, so its subject keeps the github-actions scope", config, publishing, name)
-			}
-		}
-	}
 	for _, tt := range tests {
 		t.Run(tt.manager+"/"+tt.dep, func(t *testing.T) {
 			gotType, gotGroup, err := renovateApply(data, tt.manager, tt.dep, tt.pkg)

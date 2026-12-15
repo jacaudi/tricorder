@@ -35,10 +35,6 @@ implementation.
   go-standards section, Effective Go, or an upstream style guide.
 - **Agent Skills** *(optional)* — `tricorder mcp` serves the standards and the
   rule list to coding agents over stdio or HTTP.
-- **Container image** — `ghcr.io/jacaudi/tricorder` runs `tricorder mcp` over
-  stdio or HTTP.
-- **Helm chart** — `oci://ghcr.io/jacaudi/charts/tricorder` serves it on
-  Kubernetes. See [Deployment](docs/deployment.md).
 
 ## Quick Start
 
@@ -106,10 +102,7 @@ every 1.x release keeps this [public API](https://semver.org/#spec-item-5):
 - `tricorder mcp`'s `TRICORDER_MCP_ADDR` and `TRICORDER_MCP_DRAIN` (`mcp.addr`,
   `mcp.drain`), its `/mcp`, `GET /healthz` and `GET /readyz` endpoints, and the
   skill paths `skill://<name>/SKILL.md` of `go-standards`, `tricorder-lint` and
-  `use-modern-go`;
-- the image `ghcr.io/jacaudi/tricorder`, and the Helm chart
-  `oci://ghcr.io/jacaudi/charts/tricorder` and its keys in
-  [`chart/values.yaml`](chart/values.yaml).
+  `use-modern-go`.
 
 Which code a rule reports is not part of this API: a new rule ships in a
 [minor release](https://semver.org/#spec-item-7), and a fix that makes a rule
@@ -132,8 +125,6 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
   generated.
 - [MCP Server](docs/mcp-server.md) — run `tricorder mcp` over stdio or HTTP, and
   what it serves.
-- [Deployment](docs/deployment.md) — run `tricorder mcp` as a binary, a container,
-  or on Kubernetes with Helm or Flux.
 
 **Standards**
 

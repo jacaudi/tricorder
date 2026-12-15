@@ -498,7 +498,7 @@ ruled by jacaudi; one line each, with the reason.
   `docs/examples/custom-gcl.yml`, the line marked `x-release-please-version` (the generic updater;
   `TestConsumerPluginPinAnnotated` keeps the marker on that line alone), README.md's pins, each
   in an `x-release-please-start-version` block or behind an inline marker (`TestReadmePinsAnnotated`
-  fails on an unmarked pin), the tricorder pins of `docs/deployment.md` and `docs/examples/`, marked
+  fails on an unmarked pin), the tricorder pins of `docs/examples/`, marked
   the same way (`TestTricorderPinsAnnotated` fails on an unmarked pin or a file missing from
   `extra-files`), and the `metadata.version` line of the `tricorder-lint` and
   `go-standards` SKILL.md files, marked `x-release-please-version` (`TestSkillVersionsFollowRelease`

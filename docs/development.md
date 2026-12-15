@@ -21,14 +21,8 @@ What is done and what is next is in the [roadmap](roadmap.md).
 
 `.github/workflows/ci.yaml` runs on every branch push. `commits` runs first and checks the
 branch's commit messages (see [Commit Messages](#commit-messages)). `test` runs `task ci`, which also audits
-the workflows with zizmor when they change. When the branch has an open pull request (a draft counts), or
-on `main`, `build` builds the multi-arch image to GHCR, signs it with keyless cosign and attaches an SBOM
-per platform and SLSA provenance as attestations (go-standards §9.5;
-[Verify the Image](deployment.md#verify-the-image)), and
-`smoke` runs `task smoke` against it: `tricorder version`, then an MCP `initialize` over stdio and
-over HTTP, with `/healthz` and `/readyz`. On `main`, `release` runs release-please; when it cuts a
-release, the tagged image is built and smoked again. `ci` is the one check to require: it fails
-unless every stage passed, or build and smoke were skipped because no PR is open. Renovate puts patch
+the workflows with zizmor when they change. On `main`, `release` runs release-please. `ci` is the one
+check to require: it fails unless `commits` and `test` passed. Renovate puts patch
 updates and digest updates of 1.0+ versions on branches of their own, never with a minor or major
 update, and turns on GitHub auto-merge for them, so GitHub merges each PR as soon as `ci` passes
 and the branch is up to date; 0.x, minor and major updates wait for the owner. Renovate leaves
@@ -49,27 +43,6 @@ auto-merge like any patch update, so it lands once `ci` passes: until it does, g
 every PR. If that toolchain needs a newer golangci-lint, the PR fails CI and waits for the owner to
 move golangci-lint and govulncheck with it. `task ci`'s
 govulncheck fails only when tricorder calls the vulnerable code; it counts the rest in its summary.
-
-Run the smoke locally with a release-shaped version (main.go's default, `dev`, fails the smoke's
-version check):
-
-```sh
-podman build --build-arg VERSION=v0.0.0-dev -t localhost/tricorder:dev .
-CONTAINER_CLI=podman IMAGE=localhost/tricorder:dev task smoke
-```
-
-If host port 18080 is busy, pick another with `SMOKE_PORT`, for example `SMOKE_PORT=18081`.
-
-`build` pushes the image, and its tags (`sha-…`, `latest` on `main`, the version tags on a release)
-move to the new digest before the SBOM, attestation and signing steps run. A Sigstore, GitHub
-attestation API or GHCR outage in those steps therefore fails the job and leaves the tags on an
-unsigned, unattested digest. Re-run the failed job with `gh run rerun <run-id> --failed`. For a
-release, `release-republish` with mode `rebuild` also repairs the image (a retag would copy that
-release run's `sha-…` image, which the outage left unsigned), but not the chart: `release-chart`
-needs `release-image` and `release-republish` never publishes the chart, so only re-running the
-failed run publishes it. A re-run builds a new digest, because the build
-stamps the run's time into the binary (`DATE`, `ci-build.yml`), and moves the tags to it. That
-follows from the workflow; it has not been watched on a live re-run.
 
 ## Commit Messages
 
@@ -107,8 +80,8 @@ under which tags it is published (#102's signed images with SBOM and provenance 
 `build(supply-chain)`). The release notes show it under "Build and Release", and a build-only
 change opens a release PR for a patch bump. `ci(<scope>)` is a change to the build machinery that
 leaves those outputs the same (a stricter Dockerfile check, a `.dockerignore` line that drops
-nothing shipped), plus test and lint jobs, lint settings for this repo's own checks (hadolint,
-yamllint, zizmor and the like), the commit check, this repo's Renovate config (which writes the
+nothing shipped), plus test and lint jobs, lint settings for this repo's own checks (yamllint,
+zizmor and the like), the commit check, this repo's Renovate config (which writes the
 `deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `chore` and
 `style`. `docs` is shown: `docs(standards)` and `docs(rules)` under "Standards", any other scope
 under "Documentation" (the scope match is exact), and any `docs` commit opens a release PR for a
@@ -151,8 +124,7 @@ plugin/                  the golangci-lint module plugin, tricorder: the one pub
 internal/analyzers/      one analyzer per rule, which the plugin runs
 cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/),
                          and tricorder mcp, an MCP server for the Agent Skills in internal/skills/
-docs/examples/           custom-gcl.yml and the config, CI and deployment examples; task examples:check
-                         renders the chart with helm-values.yaml
+docs/examples/           custom-gcl.yml and the config and CI examples
 docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
                          (kept beside the text it illustrates: a justified §2 variation)
 ```
