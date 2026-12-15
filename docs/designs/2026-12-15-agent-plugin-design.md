@@ -39,9 +39,9 @@ maintained file exists once, and the plugin holds it.
 2. Remove skills over MCP: `tricorder mcp` (and its HTTP `serve` path), `internal/skillserver`,
    the `internal/skills` embed package, and the MCP-only dependencies.
 3. Ship one agent plugin, installable in Claude Code and OpenCode, that provides:
-   - **use-modern-go** (JetBrains), as a declared prerequisite: a plugin dependency in Claude
-     Code and an enforced start-up check in OpenCode. The other two skills name it as a
-     prerequisite;
+   - **use-modern-go** (JetBrains), installed as a prerequisite and named as one in the other
+     two skills. In Claude Code it is a plugin dependency. In OpenCode the plugin downloads it at
+     a pinned, sha256-checked commit (§5.3);
    - **tricorder-lint**: how to set up, run and read the tricorder golangci-lint plugin and
      `tricorder module`, and how to suppress a finding;
    - **go-standards**: the standards index, with the per-section reference breakdown
@@ -129,7 +129,7 @@ maintained file exists once, and the plugin holds it.
 | | A. Don't vendor; declare JetBrains' skill as a prerequisite (**chosen**) | B. Keep vendoring it |
 |---|---|---|
 | Claude Code | `plugin.json` `dependencies` → `modern-go-guidelines@goland-claude-marketplace` | The plugin ships all three skills |
-| OpenCode | npm can't install JetBrains' repo (§3); the plugin checks at start-up and the user installs JetBrains' skill with JetBrains' documented command | Same three skills, one install |
+| OpenCode | npm can't install JetBrains' repo (§3), so the plugin downloads JetBrains' skill files at a pinned commit, checks each sha256 and registers the skill (owner, 2026-12-15; §5.3) | Same three skills, one install |
 | Removed | 61 vendored files, `PROVENANCE.md` and its digest test, `task skills:sync`, `internal/gen/mggsync` | Nothing |
 | Risk | JetBrains decides the skill's content and version | Users with JetBrains' plugin see the skill twice |
 
@@ -154,8 +154,9 @@ package.json                           # OpenCode plugin manifest (root, so git 
 RULES.md                               # 3-line stub pointing at the moved file (§5.5)
 agent-plugin/                          # the plugin root, shared by both agents
 ├── .claude-plugin/plugin.json         # Claude Code manifest
-├── server.ts                          # OpenCode server part
+├── server.ts                          # OpenCode server part: installs use-modern-go, registers skills
 ├── server.test.ts                     # bun test
+├── use-modern-go.lock.json            # generated: JetBrains commit + file digests (§5.3, §5.7)
 └── skills/
     ├── tricorder-lint/
     │   ├── SKILL.md
@@ -217,6 +218,17 @@ User install, in the README and `tricorder-lint`:
 
 ### 5.3 OpenCode
 
+Verified in `docs/designs/2026-12-15-agent-plugin-opencode-findings.md`. Two of those findings
+shape this section:
+
+- A plugin's `setup` can't see disk skills, because OpenCode builds the skill list after every
+  `setup` returns. So a start-up check for `use-modern-go` is impossible.
+- A plugin whose `setup` throws shows `failed` with its error, and its skills are rolled back.
+
+**Decision (owner, 2026-12-15): the plugin installs `use-modern-go` itself.** It downloads
+JetBrains' skill files at a pinned commit, checks each sha256, caches them and registers the
+skill. Nothing of JetBrains' is vendored in this repo.
+
 Root `package.json`:
 
 ```json
@@ -227,83 +239,74 @@ Root `package.json`:
   "type": "module",
   "packageManager": "bun@1.4.5",
   "exports": { ".": "./agent-plugin/server.ts" },
-  "files": ["agent-plugin/server.ts", "agent-plugin/skills"]
+  "files": ["agent-plugin/server.ts", "agent-plugin/use-modern-go.lock.json", "agent-plugin/skills"]
 }
 ```
 
 - `version` is stamped by release-please.
-- `packageManager` equals `scripts/commits/package.json`'s. `TestPluginManifests` asserts it.
-- **No `bun.lock` and no `dependencies`**, unless open item 3 requires `@opencode/plugin`. Bun
-  can't write a lockfile for a package with no dependencies (§3).
-- **`detect.sh` change.** Its existing local modification (line 39-42: a `package.json` beside a
-  `bun.lock` is bun's) gains a second test. A `package.json` whose `packageManager` starts with
-  `"bun@"` is also bun's, not Node's. So the root manifest neither triggers `setup-node` nor
-  needs a lockfile. `bunpkg` is unchanged (still `scripts/commits/package.json`).
-- If open item 3 adds a dependency, `bun.lock` is committed at the root. `bunpkg` then becomes
-  the root `package.json`, whose `packageManager` the test already ties to the same pin.
-  Renovate types `@opencode/plugin` updates `deps`, not the CI-only `ci(bun)`, because it
-  ships in the plugin.
+- `packageManager` equals `scripts/commits/package.json`'s, and `TestPluginManifests` asserts it.
+- There are no `dependencies` and no root `bun.lock`. A plain `export default { id, setup }`
+  loads (findings, item 3), and bun writes no lockfile for a package without dependencies (§3).
+- **`detect.sh`:** its local modification (lines 39-42) gains a second test. A `package.json`
+  whose `packageManager` starts with `"bun@"` is bun's, not Node's. `bunpkg` stays
+  `scripts/commits/package.json`.
 
-`agent-plugin/server.ts` exports `makePlugin()`, which returns a fresh `{ id: "tricorder", setup }`
-with its own state, including the log-once flag. Its default export is `makePlugin()`, or
-`Plugin.define(makePlugin())` per open item 3. Each `server.test.ts` case calls `makePlugin()`,
-so no state leaks between cases. `setup` does the following:
+**The pin: `agent-plugin/use-modern-go.lock.json`.** It is generated by `go generate` (§5.7) and
+never edited by hand:
 
-1. Lists the skill directories under `agent-plugin/skills/`, found from `import.meta.dir`.
-2. For each one, reads `SKILL.md`, splits off the frontmatter, and reads `name` and `description`
-   with `Bun.YAML.parse`. It registers
-   `{ id: name, name, description, path: <absolute SKILL.md path>, content: <body> }` in one
-   `ctx.skill.transform`, skipping any id the editor already holds (`editor.get(id)`).
-3. Checks the prerequisite. If `use-modern-go` is not registered, it throws:
-   `tricorder needs JetBrains' use-modern-go skill. Install it with: npx skills add JetBrains/go-modern-guidelines --skill use-modern-go -g, then restart OpenCode.`
-   The `npx` form is JetBrains' documented command. The plugin then fails to load, as Claude
-   Code does with a missing dependency.
+```json
+{
+  "version": "v0.1.1",
+  "commit": "937827b86eeff98f45150ce00236bc34a30ed20f",
+  "dir": "plugin/skills/use-modern-go",
+  "files": {
+    "SKILL.md": "333346bebb212d7acded062cdeb1f5a01e421ebdab976c4c4fcb02cca31508f7",
+    "scripts/VERSION": "d0b4f9120ba026c00fa23cb84b4e1620a2e6436592e58155a5151653179572c0",
+    "scripts/run-tool.ps1": "7bd7bd8c8394e9cdbd290251b143e54639e527d52a1099135f1ba91edb5a677b",
+    "scripts/run-tool.sh": "a593b2484834fc7d068e7cbe1a09f92b149ed61b9a07556ea50790d95f50a25b"
+  }
+}
+```
 
-User install, next to the Claude Code steps:
+`version` is mgg's `cliVersion`. Bumping that one constant and running `go generate` updates
+this lock file and the standards block together.
+
+**`agent-plugin/server.ts`** exports `makePlugin(deps?)`, which returns `{ id: "tricorder", setup }`.
+`deps` defaults to `{ fetch, cacheDir }`, so tests can inject a fake fetch and a temporary
+directory. The default export is `makePlugin()`. `setup` does three things:
+
+1. **Ensure JetBrains' skill.** The directory is `<cacheDir>/use-modern-go/<commit>/`, where
+   `cacheDir` defaults to `$XDG_CACHE_HOME/opencode-tricorder`, or `~/.cache/opencode-tricorder`.
+   For each `files` entry, it keeps a cached file whose sha256 matches. Otherwise it fetches
+   `https://raw.githubusercontent.com/JetBrains/go-modern-guidelines/<commit>/<dir>/<file>`,
+   checks the sha256, and writes it with `scripts/*.sh` mode `0755`.
+   - Any failure (HTTP status, network error or digest mismatch) throws
+     `tricorder could not install JetBrains' use-modern-go skill (<file>: <reason>); check the network and restart OpenCode`.
+     The plugin then shows `failed` with that text, and its skills are rolled back (findings,
+     item 4).
+   - A mismatch never writes the file.
+2. **Register the skills.** It registers three skills: `use-modern-go` from the cached directory,
+   and `tricorder-lint` and `go-standards` from `agent-plugin/skills/` (found from
+   `import.meta.dir`).
+   - For each one, it reads `SKILL.md`, splits off the frontmatter, and reads `name` and
+     `description` with `Bun.YAML.parse`.
+   - All three go into one `ctx.skill.transform` as
+     `{ id: name, name, description, path: <absolute SKILL.md path>, content: <body> }`.
+   - It skips any id the editor already holds (`editor.get(id)`). A user's own disk copy of
+     `use-modern-go` wins anyway (findings, item 1, probe 3).
+3. **No other check.** The prerequisite is met by construction.
+
+**User install** (README and `tricorder-lint`):
 
 ```
-npx skills add JetBrains/go-modern-guidelines --skill use-modern-go -g
 opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
 ```
 
-`#semver:^1.1.0` follows every release from 1.1.0 up to v2 (opencode.ai/docs/plugins, "Manage").
-So neither the README nor `SKILL.md` holds a release literal that goes stale, and each
-`SKILL.md` keeps exactly one release-please marker (§5.6). The range starts at 1.1.0 because
-v1.0.0 has no `package.json`. Between this PR merging and the 1.1.0 tag, the install fails with
-"no matching version" instead of installing a broken plugin.
-
-**Open items, verified in the plan's first task.** Use isolated `XDG_CONFIG_HOME`,
-`XDG_DATA_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` in the scratchpad, and add the plugin from a
-local `git+file://` clone of the branch. Each item has a defined fallback, and the plan records
-which path the verification chose.
-
-1. **Does `ctx.skill.list()` inside `setup` include skills discovered from disk?**
-   - **Fallback (designer's call):** the check moves into tricorder's own transform callback,
-     through `editor.get("use-modern-go")`. When the skill is missing, the callback adds none of
-     tricorder's skills and logs the step-3 message with `console.error`, once per process
-     through the per-instance flag that `makePlugin()` creates, because transforms replay on
-     every registry change.
-   - It does not throw, because a throw inside a transform could break the whole skill
-     registry, other plugins' skills included.
-   - If transforms run before disk discovery, so `editor.get` can't see an installed skill
-     either, the check is dropped and the prerequisite stays documentation only. The owner is
-     told about that deviation.
-2. **Where does `skills add … -g` install, and does OpenCode discover it?** OpenCode's documented
-   sources include `~/.agents/skills` and `~/.config/opencode/skills`.
-   - **Fallback:** the install line and the message use the `skills add` form the task verifies,
-     for example `--agent opencode`.
-3. **Does OpenCode 2.4.2 load a plain `{ id, setup }` default export?**
-   - **Fallback:** add `@opencode/plugin`, pinned to an exact version that loads in 2.4.2, and
-     wrap the export in `Plugin.define`.
-4. **Where does a thrown `setup` error show to the user?** Check the `opencode plugin list`
-   status, the TUI and the server log.
-   - The README and `tricorder-lint` say where to look. If it shows nowhere a user would see,
-     step 3 switches to the item-1 fallback behavior.
-5. **Does `#semver:^1.1.0` resolve** against a `git+file://` clone that has a `v1.1.0` tag (made in
-   the scratch clone only)?
-   - **Fallback:** the install line pins `#v1.1.0` inside the README's existing
-     `x-release-please-start-version` block. `SKILL.md` names no ref:
-     `opencode plugin add github:jacaudi/tricorder`.
+- `#semver:^1.1.0` follows every release from 1.1.0 up to v2. Before 1.1.0 is tagged it fails
+  cleanly with "No matching version" (findings, item 5).
+- So no release literal goes stale, and each `SKILL.md` keeps exactly one release-please marker.
+- The first start needs network access to `raw.githubusercontent.com`. After that the skill
+  is served from the cache.
 
 ### 5.4 The skills
 
@@ -312,8 +315,8 @@ which path the verification chose.
 - Both `SKILL.md` files gain a **Prerequisite** section near the top:
 
   > Load the `use-modern-go` skill (JetBrains' Modern Go Guidelines) before writing or reviewing
-  > Go code; tricorder's rules assume its idioms. The tricorder plugin requires it: Claude Code
-  > installs it as a dependency, and OpenCode won't load tricorder without it.
+  > Go code; tricorder's rules assume its idioms. The tricorder plugin installs it: as a
+  > dependency in Claude Code, and by itself in OpenCode.
 
   Their `compatibility` field names it too, in at most 500 characters. go-standards gains the
   field.
@@ -434,7 +437,7 @@ limits, MIME types) go with the package.
   - `plugin.json` `dependencies` is exactly the JetBrains entry, and its marketplace is in
     `allowCrossMarketplaceDependenciesOn`;
   - `package.json` `exports["."]` is `./agent-plugin/server.ts`, its `files` is exactly
-    `["agent-plugin/server.ts", "agent-plugin/skills"]`, its `packageManager` equals
+    `["agent-plugin/server.ts", "agent-plugin/use-modern-go.lock.json", "agent-plugin/skills"]`, its `packageManager` equals
     `scripts/commits/package.json`'s, and no dependency names `go-modern-guidelines`;
   - `plugin.json` `version`, `package.json` `version` and both skills' `metadata.version` equal
     the release-please manifest version;
@@ -457,22 +460,27 @@ limits, MIME types) go with the package.
     coverage stays.
   - Drop the `automemlimit` and `goleak` uses that exist only for the server, if `go mod tidy`
     then removes those requires.
-- **`agent-plugin/server.test.ts`** (bun test) runs `setup` against a fake context:
-  1. Both tricorder skills are registered with absolute `path`s and bodies without frontmatter.
-  2. An id already present is not replaced.
-  3. With no `use-modern-go`, the chosen path behaves as §5.3 says: `setup` throws the message,
-     or (item-1 fallback) no tricorder skill is added and the message is logged exactly once
-     across two transform replays.
-  4. With `use-modern-go` present, everything registers and nothing is logged.
+- **`agent-plugin/server.test.ts`** (bun test, offline) runs `makePlugin({ fetch, cacheDir })`
+  against a fake `ctx`, a fake `fetch` serving the lock file's four files from memory, and a
+  temporary `cacheDir`:
+  1. An empty cache: four fetches of the exact `raw.githubusercontent.com/…/<commit>/<dir>/<file>`
+     URLs. Files are written, `scripts/run-tool.sh` is executable, and `use-modern-go`,
+     `tricorder-lint` and `go-standards` are registered with absolute `path`s and bodies without
+     frontmatter.
+  2. A warm cache: zero fetches, same three registrations.
+  3. A corrupted cached file: refetched and replaced.
+  4. A fetch returning wrong bytes: `setup` rejects with the §5.3 message naming the file. The
+     bad file is not written and nothing is registered.
+  5. A fetch that rejects (network error) or returns 404: the same rejection.
+  6. An id already in the editor (for example `use-modern-go`) is not replaced.
 - A new **`repo:plugin:test`** task (`.taskfiles/repo.yml`, beside `commits:test`) runs
-  `bun test agent-plugin` at the root, after `bun install --frozen-lockfile` only if a root
-  `bun.lock` exists. `repo:ci` runs it.
+  `bun test agent-plugin` at the root. `repo:ci` runs it.
 
 ### 5.7 The modern-go generator (`internal/gen/mgg`)
 
 - **Where `go:generate` lives.** The directive moves from `internal/skills/skills.go:15` (deleted)
   to `internal/gen/mgg/doc.go`:
-  `//go:generate go run . ../../../agent-plugin/skills/go-standards/references/modern-go-guidelines.md`.
+  `//go:generate` with the two paths given under "What it writes" below.
   `task generate:check` then still runs it through `go generate ./...`, and its `git diff`/untracked
   paths in `.taskfiles/tricorder.yml:34-38` become that one file.
 - **What it runs.** It no longer runs the vendored `run-tool.sh`; it runs
@@ -480,8 +488,25 @@ limits, MIME types) go with the package.
   - `cliVersion` is a constant in `main.go`, `v0.1.1`.
   - The `goVersion`/`futureGoVersion` guard and the `--version` == `cliVersion` check stay.
   - It adds nothing to `go.mod`.
-- **What it writes.** Only the generated block of the moved `modern-go-guidelines.md`. The
-  `use-modern-go/references/*` output is removed.
+- **What it writes.** Two files, and nothing else. The `use-modern-go/references/*` output is
+  removed.
+  1. The generated block of the moved `modern-go-guidelines.md`.
+  2. `agent-plugin/use-modern-go.lock.json` (§5.3).
+     - It runs `go mod download -json github.com/JetBrains/go-modern-guidelines@<cliVersion>`:
+       `Origin.Hash` is `commit`, and the files come from `Dir`.
+     - It walks `Dir/plugin/skills/use-modern-go`, taking every regular file, with the sha256
+       of each.
+     - It writes `{version, commit, dir, files}` with sorted keys, two-space indent and a
+       trailing newline.
+     - Go's checksum database already verifies that module download, so the pin needs no
+       network beyond what `go generate` already uses.
+
+  The `//go:generate` line passes both paths:
+  `go run . ../../../agent-plugin/skills/go-standards/references/modern-go-guidelines.md ../../../agent-plugin/use-modern-go.lock.json`.
+  `generate:check` covers both files.
+- **Testability.** `generate` takes a second injected function,
+  `download func(version string) (commit, dir string, err error)`. The tests pass a fake that
+  returns a temporary directory holding fake skill files, so `go test` never reaches the network.
 - **Renovate flow for `cliVersion`.**
   - The constant carries `// renovate: datasource=github-tags depName=JetBrains/go-modern-guidelines`.
   - A new custom regex manager matches `internal/gen/mgg/main.go`. The existing one reads only
@@ -508,7 +533,7 @@ limits, MIME types) go with the package.
 | Renovate | Rules that exist only for the image or chart: the "build, sign, attest or publish" `deps` rule, the `helm/helm` rule, the `dockerfile` rule, the docker `golang` rule, and the `renovate-config:helm` preset. Plus the `pins_test.go` cases that name them, including the hadolint entry at `:717` | Add the §5.7 custom manager and its `deps` typing. Add one rule, `matchDepNames: ["bun"]` with `groupName: "bun"`, so that both `packageManager: bun@…` pins (root and `scripts/commits`) move in one PR and `TestPluginManifests`' equality holds. Both pins are CI-only and keep their `ci` type. Only if open item 3 adds `@opencode/plugin`, add `matchDepNames: ["@opencode/plugin"]` typed `deps`, matching by name and never by file, because `renovateApply` rejects unmodelled `match*` keys (`pins_test.go:923-931`). The plan checks which manager owns the root pin with `bunx renovate-config-validator` and a `TestRenovateTypesCIOnlyUpdates` case |
 | release-please | `extra-files`: `chart/Chart.yaml`, `docs/deployment.md`, `docs/examples/flux.yaml` | Repath both `SKILL.md` entries; add `agent-plugin/.claude-plugin/plugin.json` and `package.json` as `{"type":"json","path":…,"jsonpath":"$.version"}` |
 | Tasks | root `smoke`; `repo:docker`, `repo:chart:deps`, `repo:helm`; `tricorder:skills:sync`; `tricorder:examples:check` (it renders the chart) and its call in `taskfile.yml:23` | `.taskfiles/go.yml:48-49` excludes; `generate:check` paths (§5.7); add `repo:plugin:test` and `tricorder:generate` (§5.7). The root `build` task stays (it doesn't build the image) |
-| Pin tests | `tricorderPinREs` image and chart patterns, the `flux.yaml` file pattern (`pins_test.go:275-283`); `docs/mcp-server.md` and `docs/deployment.md` in the repo path list (`:370`) | Add `github:jacaudi/tricorder#v(\d+\.\d+\.\d+)` to `tricorderPinREs`, used only if open item 5's fallback applies |
+| Pin tests | `tricorderPinREs` image and chart patterns, the `flux.yaml` file pattern (`pins_test.go:275-283`); `docs/mcp-server.md` and `docs/deployment.md` in the repo path list (`:370`) | — |
 | Repo files | — | `.gitattributes`: drop the `internal/skills/** -text` rule and its comment. `.gitignore`: drop removed paths (it already has `node_modules/`) |
 | Docs | `docs/deployment.md`, `docs/mcp-server.md`, `docs/examples/{helm-values.yaml,flux.yaml,mcp.json}` | `README.md` (§5.9). `docs/skills.md`, rewritten as the agent-plugin page. `docs/usage.md` and `docs/examples/config.yaml` drop `mcp.*`. `docs/development.md`, `docs/roadmap.md` (the "canonical in docs/standards" note), `docs/proposed/standards-moved.md`, `docs/images/architecture.svg`. `config/golangci.yml:1` gets the new standards path |
 
@@ -562,13 +587,12 @@ limits, MIME types) go with the package.
   added by path). Both `tricorder` and `modern-go-guidelines` must show `✔ enabled`.
 - In isolated OpenCode `XDG_*` dirs:
   - the install copies only `package.json` and `agent-plugin/{server.ts,skills}`;
-  - without `use-modern-go`, the §5.3 behavior is seen where open item 4 says;
-  - after the documented `skills add`, the skill list holds `tricorder-lint`, `go-standards` and
-    `use-modern-go`.
+  - with no `use-modern-go` anywhere on disk, after start-up `GET /api/skill` holds
+    `use-modern-go` (from the plugin's cache), `tricorder-lint` and `go-standards`.
 - This grep returns nothing:
 
   ```bash
-  git grep -nE 'skillserver|internal/skills|tricorder mcp|TRICORDER_MCP|skill://|ghcr\.io/jacaudi|charts/tricorder|chart/values|docs/standards/(go-standards|modern-go-guidelines|12-factor-go-mapping)\.md|blob/main/RULES\.md|use-modern-go/references|run-tool\.sh|mggsync|skills:sync|hadolint|an MCP server' \
+  git grep -nE 'skillserver|internal/skills|tricorder mcp|TRICORDER_MCP|skill://|ghcr\.io/jacaudi|charts/tricorder|chart/values|docs/standards/(go-standards|modern-go-guidelines|12-factor-go-mapping)\.md|blob/main/RULES\.md|use-modern-go/references|mggsync|skills:sync|hadolint|an MCP server' \
     -- ':!docs/designs' ':!docs/plans' ':!docs/research' ':!CHANGELOG.md' ':!RULES.md' ':!scripts/commits'
   ```
 
@@ -582,4 +606,6 @@ limits, MIME types) go with the package.
 
 ## 8. Open questions
 
-The five open items in §5.3. Each has a defined fallback, and the plan's first task settles them.
+None. The five §5.3 open items were verified on 2026-12-15, and the results are in
+`docs/designs/2026-12-15-agent-plugin-opencode-findings.md`. Item 1 changed the OpenCode
+design: the plugin installs use-modern-go itself (owner decision).
