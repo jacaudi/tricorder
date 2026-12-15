@@ -86,7 +86,7 @@ The source of truth for modern idioms is the Modern Go Guidelines CLI (JetBrains
 and `explain <id>` prints one guideline's details and examples.
 
 `./hack/regenerate.sh` (`task generate`) runs one step, [`internal/gen/mgg`](../internal/gen/mgg/main.go). It downloads
-JetBrains' module at the commit of its use-modern-go plugin release (`skillCommit`) into Go's
+JetBrains' module at the pinned commit (`skillCommit`) into Go's
 checksum-verified module cache, runs that module's CLI at the version in the skill's
 `scripts/VERSION`, and writes:
 
