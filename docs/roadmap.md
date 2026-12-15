@@ -478,7 +478,7 @@ ruled by jacaudi; one line each, with the reason.
 - **Skill views:** `agent-plugin/skills/tricorder-lint/references/RULES.md` is the only copy of
   RULES.md (the root `RULES.md` is a stub); `references/sections/` and `references/rules/` hold
   its pieces and are the only generated files. After editing a source, run
-  `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
+  `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the generated pieces in the same
   commit. The generated block of `modern-go-guidelines.md` comes from
   `go generate ./...`, and `task generate:check` is in `task ci`; use-modern-go is pinned by
   JetBrains' plugin-release commit in internal/gen/mgg (2026-12-15).

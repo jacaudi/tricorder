@@ -53,7 +53,7 @@ file in its one place.
 
 The other files under `references/` are generated: `sections/` and `rules/` are pieces of the
 standards and of `RULES.md`. After editing a source, run
-`go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies;
+`go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the generated pieces;
 `TestSkillReferencesAreCurrent` fails while they differ.
 
 A link from a skill file to anything outside its skill is an absolute
