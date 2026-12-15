@@ -31,8 +31,7 @@ what has to land before v1.0.0 is the
 [v1.0.0 milestone](https://github.com/jacaudi/tricorder/milestone/1). `RULES.md` lists every rule
 `All()` and `modrules.All()` hold.
 
-2026-12-15: 1.1.0 replaced tricorder
-mcp, the image and the chart with the agent plugin
+2026-12-15: 1.1.0 replaced tricorder mcp, the image and the chart with the agent plugin
 
 **How to pick up a phase or slice:**
 1. Read this file and the phase's design.

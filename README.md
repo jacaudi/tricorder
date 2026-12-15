@@ -117,7 +117,9 @@ every 1.x release keeps this [public API](https://semver.org/#spec-item-5):
 - `tricorder module`'s flags `--tags`, `--disable` and `--format`, also read as
   `TRICORDER_MODULE_<FLAG>` and `module.<flag>`, and `--json`; its `text`,
   `json` and `sarif` formats; its exit codes 0, 1 and 2; and its directive
-  `//tricorder:ignore <rule>[,<rule>] // <why>`.
+  `//tricorder:ignore <rule>[,<rule>] // <why>`;
+- the agent plugin's names: marketplace and plugin `tricorder`, OpenCode package `opencode-tricorder`,
+  and the skills `tricorder-lint` and `go-standards`.
 
 Which code a rule reports is not part of this API: a new rule ships in a
 [minor release](https://semver.org/#spec-item-7), and a fix that makes a rule
@@ -128,12 +130,9 @@ fail a CI run that passed before. Removing or renaming anything above is a
 [Go's import compatibility rule](https://go.dev/ref/mod#major-version-suffixes)
 requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
-The agent plugin's names are part of the API too: marketplace and plugin `tricorder`, OpenCode
-package `opencode-tricorder`, and the skills `tricorder-lint` and `go-standards`. 1.1.0 removed
-`tricorder
-mcp`, the container image and the Helm chart, which 1.0.0 listed here. The Go import API did not
-change, so the removal shipped as a minor release; the published 1.0.0 image and chart stay
-available.
+1.1.0 removed `tricorder mcp`, the container image and the Helm chart, which 1.0.0 listed here.
+The Go import API did not change, so the removal shipped as a minor release; the published 1.0.0
+image and chart stay available.
 
 ## Documentation
 

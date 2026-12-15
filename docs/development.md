@@ -52,13 +52,13 @@ on top of [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 where the scope is optional. The check fails a subject with no scope or a blank one (`fix: x`,
 `deps( ): x`), one with no description after `: ` (`feat(cmd):`), and a branch commit whose
 subject is not conventional at all (`wip`, a merge, `Apply suggestions from code review`). The
-bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(npm):`),
+bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(go):`),
 except that a package rule scopes updates from the custom regex manager by datasource
 (`deps(github-releases): …`), and release-please titles its PR
 `chore(release): release <version>`. An update only CI uses reads `ci(<manager or datasource>): …`
 instead, hidden, and one the shipped code or the agent plugin uses stays `deps`, decided by output
-as `build` is below; the go-toolchain group is `deps` as a whole, since Renovate types a group with one `ci` update `ci` (#122). Update a
-branch that falls behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and
+as `build` is below; the go-toolchain group is `deps` as a whole, since Renovate types a group
+with one `ci` update `ci` (#122). Update a branch that falls behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and
 release-please's own rebase), never with a merge commit, the release PR included: the check fails
 a `Merge branch …` subject, and `ci`, which needs `commits`, is the required check. GitHub's
 Revert button and `git revert` write `Revert "<original subject>"`, which the check fails:
@@ -78,8 +78,8 @@ change to what users get: an artifact's contents, its signatures, SBOMs or prove
 under which tags it is published (signed release binaries with SBOM and provenance would be
 `build(supply-chain)`). The release notes show it under "Build and Release", and a build-only
 change opens a release PR for a patch bump. `ci(<scope>)` is a change to the build machinery that
-leaves those outputs the same (a stricter yamllint rule, a CI cache key), plus test and lint jobs, lint settings for this repo's own checks (yamllint,
-zizmor and the like), the commit check, this repo's Renovate config (which writes the
+leaves those outputs the same (a stricter yamllint rule, a CI cache key), plus test and lint jobs,
+lint settings for this repo's own checks (yamllint, zizmor and the like), the commit check, this repo's Renovate config (which writes the
 `deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `chore` and
 `style`. `docs` is shown: `docs(standards)` and `docs(rules)` under "Standards", any other scope
 under "Documentation" (the scope match is exact), and any `docs` commit opens a release PR for a
