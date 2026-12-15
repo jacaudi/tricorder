@@ -1,4 +1,4 @@
-# Orchestrator (service variant) — local reusable stages (commit check, test, release), one required check `ci`. Rationale: github-actions-align/templates/README.md#ciserviceyaml
+# Orchestrator (library variant) — local reusable stages (commit check, test, release), one required check `ci`. Rationale: github-actions-align/templates/README.md#ciserviceyaml
 name: CI
 
 # push only, no pull_request — branch-push checks surface on the PR anyway, and

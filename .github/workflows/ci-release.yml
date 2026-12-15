@@ -1,4 +1,4 @@
-# Stage e — release-please; exposes release_created so the image builds off the OUTPUT, not the tag push. Rationale: github-actions-align/templates/README.md#ci-releaseyml
+# Stage e — release-please; exposes release_created, tag_name and version as outputs. Rationale: github-actions-align/templates/README.md#ci-releaseyml
 name: ci-release
 
 on:
@@ -20,12 +20,6 @@ on:
       version:
         description: Version released (e.g. 1.2.3); empty when none
         value: ${{ jobs.release.outputs.version }}
-      chart_release_created:
-        description: '"true" when the chart package released; empty in single-package repos'
-        value: ${{ jobs.release.outputs.chart_release_created }}
-      chart_version:
-        description: Chart version released (e.g. 0.3.1); empty when none
-        value: ${{ jobs.release.outputs.chart_version }}
 
 permissions:
   contents: read
@@ -47,8 +41,6 @@ jobs:
       release_created: ${{ steps.rp.outputs.release_created }}
       tag_name: ${{ steps.rp.outputs.tag_name }}
       version: ${{ steps.rp.outputs.version }}
-      chart_release_created: ${{ steps.rp.outputs['chart--release_created'] }}
-      chart_version: ${{ steps.rp.outputs['chart--version'] }}
     steps:
       - name: Generate a GitHub App token
         id: app-token
