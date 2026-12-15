@@ -475,8 +475,9 @@ ruled by jacaudi; one line each, with the reason.
   copy (jacaudi 2026-11-29, issue #9): tools outside the repo read it from GitHub, or through the
   `go-standards` skill. Do not install a copy in `~/.config/reference/`: the agent image re-syncs that
   directory at every start, so a local copy is lost at the next restart.
-- **Skill views:** `agent-plugin/skills/tricorder-lint/references/RULES.md` is a copy of `RULES.md`,
-  and `references/sections/` and `references/rules/` hold their pieces. After editing a source, run
+- **Skill views:** `agent-plugin/skills/tricorder-lint/references/RULES.md` is the only copy of
+  RULES.md (the root `RULES.md` is a stub); `references/sections/` and `references/rules/` hold
+  its pieces and are the only generated files. After editing a source, run
   `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
   commit. The generated block of `modern-go-guidelines.md` comes from
   `go generate ./...`, and `task generate:check` is in `task ci`; use-modern-go is pinned by
@@ -496,8 +497,9 @@ ruled by jacaudi; one line each, with the reason.
   fails on an unmarked pin), the tricorder pins of `docs/examples/`, marked
   the same way (`TestTricorderPinsAnnotated` fails on an unmarked pin or a file missing from
   `extra-files`), and the `metadata.version` line of the `tricorder-lint` and
-  `go-standards` SKILL.md files, marked `x-release-please-version` (`TestSkillVersionsFollowRelease`
-  holds it to the manifest). `bump-minor-pre-major`
+  `go-standards` SKILL.md files, marked `x-release-please-version`, plus
+  `agent-plugin/.claude-plugin/plugin.json` and `package.json` (`TestPluginManifests` holds every
+  one of them to the manifest). `bump-minor-pre-major`
   makes a breaking change before v1.0.0 bump the minor version, so v1.0.0 stays a deliberate
   `Release-As` commit. The workflow uses a GitHub App token when the `APP_ID` and `APP_PRIVATE_KEY`
   secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.
