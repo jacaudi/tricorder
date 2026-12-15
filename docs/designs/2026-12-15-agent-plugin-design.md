@@ -257,26 +257,30 @@ never edited by hand:
 ```json
 {
   "version": "v0.1.1",
-  "commit": "937827b86eeff98f45150ce00236bc34a30ed20f",
+  "commit": "40781f167719913666fe2a7dc1c77ea6f256df0a",
   "dir": "plugin/skills/use-modern-go",
   "files": {
-    "SKILL.md": "333346bebb212d7acded062cdeb1f5a01e421ebdab976c4c4fcb02cca31508f7",
-    "scripts/VERSION": "d0b4f9120ba026c00fa23cb84b4e1620a2e6436592e58155a5151653179572c0",
+    "SKILL.md": "7a94e3467b184953584c66a96e9afcb35f04c80446369be860e82627a8a61c86",
+    "scripts/VERSION": "588f5d8e92b8639ca0f92b568a7f881a32531a06112de4bb7705f4fbeede5ae5",
     "scripts/run-tool.ps1": "7bd7bd8c8394e9cdbd290251b143e54639e527d52a1099135f1ba91edb5a677b",
     "scripts/run-tool.sh": "a593b2484834fc7d068e7cbe1a09f92b149ed61b9a07556ea50790d95f50a25b"
   }
 }
 ```
 
-`version` is mgg's `cliVersion`. Bumping that one constant and running `go generate` updates
-this lock file and the standards block together.
+`commit` is mgg's `skillCommit` (JetBrains' plugin 1.1.1), and `version` is the CLI version
+read from that commit's `scripts/VERSION` (§5.7). Bumping `skillCommit` and running `go generate`
+updates this lock file and the standards block together.
 
 **`agent-plugin/server.ts`** exports `makePlugin(deps?)`, which returns `{ id: "tricorder", setup }`.
-`deps` defaults to `{ fetch, cacheDir }`, so tests can inject a fake fetch and a temporary
-directory. The default export is `makePlugin()`. `setup` does three things:
+`deps` is `{ fetch?, cacheDir?, lock?, timeoutMs? }`. They default to the global `fetch`, the
+cache directory below, the imported lock file and `30_000`, so tests can inject fakes and a
+temporary directory. The default export is `makePlugin()`. `setup` does three things:
 
 1. **Ensure JetBrains' skill.** The directory is `<cacheDir>/use-modern-go/<commit>/`, where
-   `cacheDir` defaults to `$XDG_CACHE_HOME/opencode-tricorder`, or `~/.cache/opencode-tricorder`.
+   `cacheDir` defaults to `$XDG_CACHE_HOME/opencode-tricorder` when that variable is non-empty,
+   or `~/.cache/opencode-tricorder`. Each fetch is bounded by `AbortSignal.timeout(30_000)`, so a
+   hung network fails the start-up after at most 30 s per file instead of stalling it.
    For each `files` entry, it keeps a cached file whose sha256 matches. Otherwise it fetches
    `https://raw.githubusercontent.com/JetBrains/go-modern-guidelines/<commit>/<dir>/<file>`,
    checks the sha256, and writes it with `scripts/*.sh` mode `0755`.
@@ -473,53 +477,65 @@ limits, MIME types) go with the package.
      bad file is not written and nothing is registered.
   5. A fetch that rejects (network error) or returns 404: the same rejection.
   6. An id already in the editor (for example `use-modern-go`) is not replaced.
+  7. A fetch that never resolves, with `timeoutMs: 50`, rejects with the §5.3 message and the
+     reason `timeout`.
 - A new **`repo:plugin:test`** task (`.taskfiles/repo.yml`, beside `commits:test`) runs
   `bun test agent-plugin` at the root. `repo:ci` runs it.
 
 ### 5.7 The modern-go generator (`internal/gen/mgg`)
 
-- **Where `go:generate` lives.** The directive moves from `internal/skills/skills.go:15` (deleted)
-  to `internal/gen/mgg/doc.go`:
-  `//go:generate` with the two paths given under "What it writes" below.
-  `task generate:check` then still runs it through `go generate ./...`, and its `git diff`/untracked
-  paths in `.taskfiles/tricorder.yml:34-38` become that one file.
-- **What it runs.** It no longer runs the vendored `run-tool.sh`; it runs
-  `go run github.com/JetBrains/go-modern-guidelines@<cliVersion> list|explain`.
-  - `cliVersion` is a constant in `main.go`, `v0.1.1`.
-  - The `goVersion`/`futureGoVersion` guard and the `--version` == `cliVersion` check stay.
-  - It adds nothing to `go.mod`.
-- **What it writes.** Two files, and nothing else. The `use-modern-go/references/*` output is
-  removed.
-  1. The generated block of the moved `modern-go-guidelines.md`.
-  2. `agent-plugin/use-modern-go.lock.json` (§5.3).
-     - It runs `go mod download -json github.com/JetBrains/go-modern-guidelines@<cliVersion>`:
-       `Origin.Hash` is `commit`, and the files come from `Dir`.
-     - It walks `Dir/plugin/skills/use-modern-go`, taking every regular file, with the sha256
-       of each.
-     - It writes `{version, commit, dir, files}` with sorted keys, two-space indent and a
-       trailing newline.
-     - Go's checksum database already verifies that module download, so the pin needs no
-       network beyond what `go generate` already uses.
+**The one pin (owner, 2026-12-15): JetBrains' plugin-release commit, not the CLI tag.**
+JetBrains tagged `v0.1.1` before bumping the skill: at that tag the skill's `scripts/VERSION`
+still says `v0.1.0`. Their release that matches CLI v0.1.1 is plugin 1.1.1, commit
+`40781f167719913666fe2a7dc1c77ea6f256df0a` (2026-08-19, untagged). Claude Code users get that
+release from JetBrains' marketplace. Pinning that commit gives OpenCode users the same skill.
+The CLI version is then **read from that commit's `scripts/VERSION`**, so the OpenCode skill
+and our generated docs run the same CLI by construction.
 
-  The `//go:generate` line passes both paths:
-  `go run . ../../../agent-plugin/skills/go-standards/references/modern-go-guidelines.md ../../../agent-plugin/use-modern-go.lock.json`.
-  `generate:check` covers both files.
-- **Testability.** `generate` takes a second injected function,
-  `download func(version string) (commit, dir string, err error)`. The tests pass a fake that
-  returns a temporary directory holding fake skill files, so `go test` never reaches the network.
-- **Renovate flow for `cliVersion`.**
-  - The constant carries `// renovate: datasource=github-tags depName=JetBrains/go-modern-guidelines`.
-  - A new custom regex manager matches `internal/gen/mgg/main.go`. The existing one reads only
-    YAML and `# renovate:` lines (`renovate.json:33-37`).
-  - Its updates are typed `deps(github-tags)`, not `ci(…)`, because the generated text ships in
-    the plugin.
-  - The PR goes red on `generate:check` until someone runs `task tricorder:generate` on its
-    branch and pushes. That task is new; it runs `go generate ./...`. `docs/skills.md`
-    documents the step. Red is intended: a person reviews the changed guideline text.
-- **Tests without the network.** `TestWrapperRunsTheSkillsScript` goes. mgg's CLI call is
-  injected as a function value (`run func(ctx, args ...string) ([]byte, error)`). The tests drive
-  it with a fake that returns canned `list`/`explain`/`--version` output, so `go test` never
-  reaches the network. Only `go generate` runs the real CLI.
+- **The constant.** `skillCommit = "40781f167719913666fe2a7dc1c77ea6f256df0a"` in `main.go`'s
+  const block, with the comment
+  `// JetBrains go-modern-guidelines plugin 1.1.1; bump by hand to the commit of JetBrains' next plugin release`.
+  - JetBrains doesn't tag plugin releases, so Renovate can't follow them. There is no Renovate
+    manager for this pin.
+  - Bumping is by hand: set `skillCommit`, then run `task generate`, then run the OpenCode
+    sandbox install check (§7). `docs/skills.md` documents that sequence.
+- **Where `go:generate` lives.** The directive moves from `internal/skills/skills.go:15`
+  (deleted) to `internal/gen/mgg/doc.go`:
+  `//go:generate go run . ../../../agent-plugin/skills/go-standards/references/modern-go-guidelines.md ../../../agent-plugin/use-modern-go.lock.json`.
+  `task generate:check` runs it through `go generate ./...`, and its `git diff` and untracked
+  paths in `.taskfiles/tricorder.yml:34-38` become those two files.
+- **What it runs.**
+  1. `go mod download -json github.com/JetBrains/go-modern-guidelines@<skillCommit>`. Go
+     resolves a pseudo-version, `v0.1.2-0.20260819173952-40781f167719`, verified 2026-12-15.
+     - `Origin.Hash` must equal `skillCommit`, or mgg fails.
+     - `Dir` holds the files.
+     - Go's checksum database verifies the download.
+  2. Read `Dir/plugin/skills/use-modern-go/scripts/VERSION` (trimmed). This is `cliVersion`,
+     `v0.1.1` at the pin. It must match `^v\d+\.\d+\.\d+$`, or mgg fails.
+  3. `go run github.com/JetBrains/go-modern-guidelines@<cliVersion> list|explain`. The
+     `goVersion`/`futureGoVersion` guard stays, and so does the check that the CLI's
+     `--version` equals `cliVersion`.
+
+  It adds nothing to `go.mod`, and `go mod download mod@version` leaves `go.sum` alone.
+- **What it writes.** Exactly two files. The `use-modern-go/references/*` output is removed.
+  1. The generated block of the moved `modern-go-guidelines.md`. Its provenance line names
+     `cliVersion` and the plugin commit.
+  2. `agent-plugin/use-modern-go.lock.json` (§5.3) holds `{version: cliVersion, commit:
+     skillCommit, dir: "plugin/skills/use-modern-go", files: {<path>: <sha256>}}`.
+     - `files` covers every regular file under `Dir/plugin/skills/use-modern-go`.
+     - It is written with sorted keys, two-space indent and a trailing newline.
+     - mgg creates `agent-plugin/` if it is missing.
+- **Tests without the network.** `TestWrapperRunsTheSkillsScript` goes. `generate` takes two
+  injected functions:
+  - the existing `cli`, `func(args ...string) (string, error)`;
+  - `download func(ref string) (commit, dir string, err error)`.
+
+  The tests pass fakes that return canned CLI output and a temporary module directory, so
+  `go test` never reaches the network. Only `go generate` does.
+- **Why the module copy is safe to pin.** The module cache and
+  `raw.githubusercontent.com/JetBrains/go-modern-guidelines/<commit>/…`, where OpenCode users
+  download from, served byte-identical files at `40781f1` (verified 2026-12-15). The bump
+  sequence re-checks that with the sandbox install.
 
 ### 5.8 Removals and adjustments
 
@@ -530,7 +546,7 @@ limits, MIME types) go with the package.
 | Deployment | `Dockerfile`, `.dockerignore`, `.hadolint.yaml`, `chart/` | — |
 | CI workflows | `ci-build.yml`, `ci-chart.yml`, `ci-smoke.yml`, `release-republish.yml` | `ci.yaml` target: jobs `commits`, `test`, `release` (`needs: [test]`, same `if`), and aggregate `ci` (`needs: [commits, test]`). Delete `context`, `build`, `smoke`, `release-image`, `release-smoke`, `release-chart` and the "Reject a skipped image build" step. The `ci` job's "Assert required stages" step (`ci.yaml:205-226`) checks only `needs.commits` and `needs.test`. Drop its `pull-requests: read` permission (`:200-202`) if nothing left uses it. `.github/zizmor.yml`: drop the `release-republish.yml` ignore. `action.yml`: drop the hadolint step (lines 144-162) and the hadolint mention in the comment at line 23 |
 | Setup action | — | `detect.sh`: the `packageManager: "bun@…"` test (§5.3) |
-| Renovate | Rules that exist only for the image or chart: the "build, sign, attest or publish" `deps` rule, the `helm/helm` rule, the `dockerfile` rule, the docker `golang` rule, and the `renovate-config:helm` preset. Plus the `pins_test.go` cases that name them, including the hadolint entry at `:717` | Add the §5.7 custom manager and its `deps` typing. Add one rule, `matchDepNames: ["bun"]` with `groupName: "bun"`, so that both `packageManager: bun@…` pins (root and `scripts/commits`) move in one PR and `TestPluginManifests`' equality holds. Both pins are CI-only and keep their `ci` type. Only if open item 3 adds `@opencode/plugin`, add `matchDepNames: ["@opencode/plugin"]` typed `deps`, matching by name and never by file, because `renovateApply` rejects unmodelled `match*` keys (`pins_test.go:923-931`). The plan checks which manager owns the root pin with `bunx renovate-config-validator` and a `TestRenovateTypesCIOnlyUpdates` case |
+| Renovate | Rules that exist only for the image or chart: the "build, sign, attest or publish" `deps` rule, the `helm/helm` rule, the `dockerfile` rule, the docker `golang` rule, and the `renovate-config:helm` preset. Plus the `pins_test.go` cases that name them, including the hadolint entry at `:717` | Add one rule `{"matchDepNames": ["bun"], "groupName": "bun", "semanticCommitType": "ci"}`, so both `packageManager: bun@…` pins (root and `scripts/commits`) move in one PR whichever manager owns them, and `TestPluginManifests`' equality holds. There is no Renovate manager for the JetBrains pin (§5.7) |
 | release-please | `extra-files`: `chart/Chart.yaml`, `docs/deployment.md`, `docs/examples/flux.yaml` | Repath both `SKILL.md` entries; add `agent-plugin/.claude-plugin/plugin.json` and `package.json` as `{"type":"json","path":…,"jsonpath":"$.version"}` |
 | Tasks | root `smoke`; `repo:docker`, `repo:chart:deps`, `repo:helm`; `tricorder:skills:sync`; `tricorder:examples:check` (it renders the chart) and its call in `taskfile.yml:23` | `.taskfiles/go.yml:48-49` excludes; `generate:check` paths (§5.7); add `repo:plugin:test` and `tricorder:generate` (§5.7). The root `build` task stays (it doesn't build the image) |
 | Pin tests | `tricorderPinREs` image and chart patterns, the `flux.yaml` file pattern (`pins_test.go:275-283`); `docs/mcp-server.md` and `docs/deployment.md` in the repo path list (`:370`) | — |

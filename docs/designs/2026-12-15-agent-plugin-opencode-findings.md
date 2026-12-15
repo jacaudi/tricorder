@@ -48,7 +48,19 @@ A `setup` that polled `ctx.skill.list()` for up to 8 s never returned a result. 
    | `scripts/run-tool.ps1` | `7bd7bd8c8394e9cdbd290251b143e54639e527d52a1099135f1ba91edb5a677b` |
    | `scripts/VERSION` | `d0b4f9120ba026c00fa23cb84b4e1620a2e6436592e58155a5151653179572c0` |
 
-   The vendored copy's `PROVENANCE.md` has different digests for `SKILL.md` and `VERSION`. It was synced from the Claude plugin cache (plugin 1.1.1), not from the v0.1.1 tag. The tag is the pin from now on.
+6. **Superseded pin: owner, 2026-12-15, after the plan gate.** At the `v0.1.1` tag, the skill's `scripts/VERSION` still says `v0.1.0`; JetBrains bumped it later.
+   - Their plugin release 1.1.1 is commit `40781f167719913666fe2a7dc1c77ea6f256df0a` (2026-08-19, untagged). Its `scripts/VERSION` says `v0.1.1`, and Claude Code users get that release from JetBrains' marketplace.
+   - The pin is therefore that commit. `go mod download …@40781f1…` resolves `v0.1.2-0.20260819173952-40781f167719` with `Origin.Hash` equal to the commit.
+   - `raw.githubusercontent.com` serves byte-identical files at that commit. The pinned digests are:
+
+   | File | sha256 |
+   |---|---|
+   | `SKILL.md` | `7a94e3467b184953584c66a96e9afcb35f04c80446369be860e82627a8a61c86` |
+   | `scripts/VERSION` | `588f5d8e92b8639ca0f92b568a7f881a32531a06112de4bb7705f4fbeede5ae5` |
+   | `scripts/run-tool.ps1` | `7bd7bd8c8394e9cdbd290251b143e54639e527d52a1099135f1ba91edb5a677b` |
+   | `scripts/run-tool.sh` | `a593b2484834fc7d068e7cbe1a09f92b149ed61b9a07556ea50790d95f50a25b` |
+
+   The CLI version (`v0.1.1`) is read from that `scripts/VERSION` (design §5.7).
 
 ## Item 4: where a thrown `setup` error shows
 
