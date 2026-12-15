@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 	"github.com/jacaudi/tricorder/internal/varident"
@@ -20,7 +21,7 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a parent test's assert.New(t) or require.New(t) value used inside a t.Run subtest
 
 (go-standards §8.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-assertreuse",
+	URL: rulesurl.TR("assertreuse"),
 	Run: run,
 }
 

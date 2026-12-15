@@ -11,6 +11,7 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -30,7 +31,7 @@ assignment between
 Handle an error once.
 
 (Uber: handle errors once)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-logandreturn",
+	URL: rulesurl.TR("logandreturn"),
 	Run: run,
 }
 

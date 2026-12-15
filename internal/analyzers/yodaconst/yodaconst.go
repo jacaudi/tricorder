@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -27,7 +28,7 @@ are skipped, since true == b is a boolean-expression smell, not a Yoda
 condition; so are the ordering operators. Test files are checked too.
 
 (Google style: conditionals and loops)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-yodaconst",
+	URL: rulesurl.TR("yodaconst"),
 	Run: run,
 }
 

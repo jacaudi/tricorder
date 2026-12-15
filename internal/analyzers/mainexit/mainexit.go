@@ -12,6 +12,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -29,7 +30,7 @@ errors.Is/errors.As/errors.AsType in main, a function it calls directly or a
 same-package exit-code function (codes above 2 allowed)
 
 (Uber: exit once; go-standards §6.3)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mainexit",
+	URL: rulesurl.TR("mainexit"),
 	Run: run,
 }
 

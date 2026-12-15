@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -29,7 +30,7 @@ A zero-length array ([0]T, or a pointer to one) is not reported: its loop runs
 zero times, but clear(p[:]) on a nil *[0]T panics (D135).
 
 (Go 1.21)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-clearloop",
+	URL: rulesurl.TR("clearloop"),
 	Run: run,
 }
 

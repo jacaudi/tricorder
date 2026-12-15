@@ -15,12 +15,10 @@ inputs:
 runs:
   using: composite
   steps:
-    # Detection is a shell step, not inline hashFiles(), for two reasons found by
-    # running it against real repos:
-    #   - NOTHING is guaranteed to be at the repo root, Go included. A root-only
-    #     check silently skips setup for a module in a subdirectory.
-    #   - `**/Dockerfile*` matches junk like <tool-dir>/Dockerfile.json, which
-    #     would install hadolint and then lint a JSON file.
+    # Detection is a shell step, not inline hashFiles(), for a reason found by
+    # running it against real repos: NOTHING is guaranteed to be at the repo
+    # root, Go included. A root-only check silently skips setup for a module in
+    # a subdirectory.
     # Detection lives in detect.sh so tests/detect-test.sh exercises the SAME
     # code that ships here. Three fail-silent find traps are documented there.
     # GITHUB_ACTION_PATH (env), not the github.action_path expression: no template
@@ -140,26 +138,6 @@ runs:
         # renovate: datasource=go depName=golang.org/x/vuln
         VERSION: v1.11.0
       run: go install "golang.org/x/vuln/cmd/govulncheck@${VERSION}"
-
-    # Local modification: the exact asset name, verified against the SHA-256 from
-    # the release's checksums.sha256 before install (#40).
-    - name: Install hadolint
-      if: ${{ inputs.lint-tools == 'true' && steps.d.outputs.docker == 'true' }}
-      shell: bash
-      env:
-        # renovate: datasource=github-release-attachments depName=hadolint/hadolint
-        VERSION: v2.15.1
-        # Renovate moves this with VERSION (the release tag), from the new release's checksums.sha256,
-        # unless the release's asset layout changes: see .github/renovate.json.
-        SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
-      run: |
-        set -euo pipefail
-        tmp=$(mktemp)
-        curl -sSfLo "${tmp}" \
-          "https://github.com/hadolint/hadolint/releases/download/${VERSION}/hadolint-linux-x86_64"
-        echo "${SHA256}  ${tmp}" | sha256sum -c -
-        sudo install -m 0755 "${tmp}" /usr/local/bin/hadolint
-        hadolint --version
 
     - name: Install cargo-audit
       if: ${{ inputs.lint-tools == 'true' && steps.d.outputs.rust == 'true' }}

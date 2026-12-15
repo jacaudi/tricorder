@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -38,7 +39,7 @@ var Analyzer = &analysis.Analyzer{
 auto-fix, D7)
 
 (Go 1.19; D7)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sprintfbytes",
+	URL: rulesurl.TR("sprintfbytes"),
 	Run: run,
 }
 

@@ -8,32 +8,25 @@ tasks:
     cmds:
       - go test -tags e2e -count=1 ./e2e/...
 
-  examples:check:
-    desc: Render the chart with docs/examples/helm-values.yaml
-    cmds:
-      - task: repo:chart:deps
-      - helm template t chart -f docs/examples/helm-values.yaml >/dev/null
-
   floor:check:
     desc: Assert config/golangci.yml is a superset of the fleet floor (design §8.1)
     cmds:
       - sh scripts/floor-check.sh
 
-  skills:sync:
-    desc: Re-copy the use-modern-go skill from the newest installed modern-go-guidelines plugin; then run go generate and the -update test
+  generate:
+    desc: Regenerate generated files (hack/regenerate.sh, the entry point Renovate also runs)
     cmds:
-      - go run ./internal/gen/mggsync internal/skills/use-modern-go
+      - ./hack/regenerate.sh
 
   generate:check:
-    desc: Fail if go generate would change the use-modern-go references or the modern-go-guidelines block
+    desc: Fail if ./hack/regenerate.sh would change the modern-go-guidelines block or the use-modern-go lock file
     cmds:
-      # internal/gen/mgg runs JetBrains' own scripts/run-tool.sh, which installs the CLI named by
-      # the skill's scripts/VERSION into ~/.cache/go-modern-guidelines on its first run: that needs
-      # the network and a Go toolchain once, and the cache directory afterwards.
-      - go generate ./...
-      - git diff --exit-code -- internal/skills/use-modern-go docs/standards/modern-go-guidelines.md
-      # git diff does not see a file that go generate created and nobody has added.
+      # internal/gen/mgg downloads JetBrains' go-modern-guidelines at skillCommit into the module
+      # cache and runs its CLI: that needs the network and a Go toolchain once.
+      - ./hack/regenerate.sh
+      - git diff --exit-code -- agent-plugin/skills/go-standards/references/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json
+      # git diff does not see a file that regenerate.sh created and nobody has added.
       - |
         set -eu
-        new=$(git ls-files --others --exclude-standard -- internal/skills/use-modern-go docs/standards)
-        [ -z "${new}" ] || { echo "go generate made files that are not in git:" >&2; echo "${new}" >&2; exit 1; }
+        new=$(git ls-files --others --exclude-standard -- agent-plugin/skills/go-standards/references/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json)
+        [ -z "${new}" ] || { echo "hack/regenerate.sh made files that are not in git:" >&2; echo "${new}" >&2; exit 1; }

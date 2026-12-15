@@ -10,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -26,7 +27,7 @@ Loop that scans a slice, seeded with its first element, for its largest or
 smallest integer or string element → slices.Max / slices.Min (no auto-fix)
 
 (Go 1.21)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-minmaxloop",
+	URL: rulesurl.TR("minmaxloop"),
 	Run: run,
 }
 

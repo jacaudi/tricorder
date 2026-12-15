@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 )
 
 const (
@@ -85,7 +87,7 @@ func writeSARIF(w io.Writer, m *Module, findings []Finding, version string) erro
 		run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, sarifRule{
 			ID:               r.Name,
 			ShortDescription: sarifText{r.Title()},
-			HelpURI:          repoURL + "/blob/main/RULES.md#tm-" + r.Name,
+			HelpURI:          rulesurl.TM(r.Name),
 		})
 	}
 	run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, sarifRule{ID: ruleIgnore, ShortDescription: sarifText{ignoreTitle}})

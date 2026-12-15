@@ -7,6 +7,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -17,7 +18,7 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a cobra handler that calls context.Background or context.TODO instead of cmd.Context()
 
 (Google Go best practices: complex command-line interfaces)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobractx",
+	URL: rulesurl.TR("cobractx"),
 	Run: run,
 }
 

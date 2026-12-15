@@ -7,6 +7,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/dirident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -27,7 +28,7 @@ other uncommented one, so neither is reported here. Generated files are
 skipped. Test files are not read.
 
 (Google style: blank imports)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-blankimport",
+	URL: rulesurl.TR("blankimport"),
 	Run: run,
 }
 

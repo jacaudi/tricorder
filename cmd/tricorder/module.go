@@ -40,7 +40,7 @@ unreadable or unparsable config file, 2 a usage error.
   tricorder module --disable geninst`,
 		Args: noArgs,
 		PreRunE: func(cmd *cobra.Command, _ []string) error {
-			loaded, err := loadConfig[moduleSection](cmd.Flags())
+			loaded, err := loadConfig(cmd.Flags())
 			if err != nil {
 				return err
 			}

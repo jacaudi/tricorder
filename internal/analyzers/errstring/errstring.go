@@ -10,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/printident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -28,7 +29,7 @@ checked for ? only)
 
 (Go code review comments: error strings; Uber: error wrapping; Google best
 practices: placement of %w)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errstring",
+	URL: rulesurl.TR("errstring"),
 	Run: run,
 }
 

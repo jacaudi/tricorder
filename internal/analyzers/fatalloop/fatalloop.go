@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -27,7 +28,7 @@ field of the row variable whose name starts with want, since there the failure
 belongs to one entry
 
 (Go test comments: keep going)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fatalloop",
+	URL: rulesurl.TR("fatalloop"),
 	Run: run,
 }
 

@@ -1,0 +1,11 @@
+{
+  "version": "v0.1.1",
+  "commit": "40781f167719913666fe2a7dc1c77ea6f256df0a",
+  "dir": "plugin/skills/use-modern-go",
+  "files": {
+    "SKILL.md": "7a94e3467b184953584c66a96e9afcb35f04c80446369be860e82627a8a61c86",
+    "scripts/VERSION": "588f5d8e92b8639ca0f92b568a7f881a32531a06112de4bb7705f4fbeede5ae5",
+    "scripts/run-tool.ps1": "7bd7bd8c8394e9cdbd290251b143e54639e527d52a1099135f1ba91edb5a677b",
+    "scripts/run-tool.sh": "a593b2484834fc7d068e7cbe1a09f92b149ed61b9a07556ea50790d95f50a25b"
+  }
+}

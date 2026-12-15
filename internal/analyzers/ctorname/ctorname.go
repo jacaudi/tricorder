@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/nameident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -44,7 +45,7 @@ i, NewIPv4Conn: advice NewPv4Conn); suppress with
 //nolint:tricorder // ctorname: <why>.
 
 (Effective Go: package names; Google style: repetitive with package)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctorname",
+	URL: rulesurl.TR("ctorname"),
 	Run: run,
 }
 

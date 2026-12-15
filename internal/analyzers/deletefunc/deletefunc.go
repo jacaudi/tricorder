@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -31,7 +32,7 @@ Map loop that deletes only the entries matching a condition → maps.DeleteFunc
 (no auto-fix)
 
 (Go 1.21)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-deletefunc",
+	URL: rulesurl.TR("deletefunc"),
 	Run: run,
 }
 

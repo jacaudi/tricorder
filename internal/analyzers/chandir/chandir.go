@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -19,7 +20,7 @@ var Analyzer = &analysis.Analyzer{
 Bidirectional channel parameter used in one direction → chan<- / <-chan
 
 (go-standards §13)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-chandir",
+	URL: rulesurl.TR("chandir"),
 	Run: run,
 }
 

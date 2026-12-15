@@ -9,8 +9,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/modcheck"
 )
 
-// versionInfo is what the version command prints, the MCP server reports and SARIF
-// names as the tool version.
+// versionInfo is what the version command prints and SARIF names as the tool version.
 type versionInfo struct {
 	Version, Commit, Date string
 }

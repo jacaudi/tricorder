@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -35,7 +36,7 @@ irrelevant or unexported; suppress with //nolint:tricorder // fieldcompare:
 files only.
 
 (Go test comments: compare full structures, compare stable results; Google style: full structure comparisons)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fieldcompare",
+	URL: rulesurl.TR("fieldcompare"),
 	Run: run,
 }
 

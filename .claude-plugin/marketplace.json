@@ -1,0 +1,7 @@
+{
+  "name": "tricorder",
+  "owner": { "name": "jacaudi" },
+  "metadata": { "description": "tricorder's Go standards and lint skills" },
+  "allowCrossMarketplaceDependenciesOn": ["goland-claude-marketplace"],
+  "plugins": [{ "name": "tricorder", "source": "./agent-plugin" }]
+}

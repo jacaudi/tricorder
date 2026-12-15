@@ -2,7 +2,6 @@ package repo
 
 import (
 	"cmp"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,43 +16,25 @@ import (
 	"testing"
 	"testing/fstest"
 	"unicode"
-
-	"github.com/jacaudi/tricorder/internal/skills"
-	"github.com/jacaudi/tricorder/internal/skillserver"
 )
 
 // skillsDir holds one directory per Agent Skill (https://agentskills.io/specification).
-const skillsDir = "internal/skills"
+const skillsDir = "agent-plugin/skills"
 
-// skillReferences are the generated copies under internal/skills/*/references/ and the
-// file each one copies. Their sources stay canonical; TestSkillReferencesAreCurrent
-// keeps the copies equal to them without their trailing back link (withoutBackLink).
-var skillReferences = []struct{ src, dst string }{
-	{"RULES.md", "internal/skills/tricorder-lint/references/RULES.md"},
-	{"docs/standards/go-standards.md", "internal/skills/go-standards/references/go-standards.md"},
-	{"docs/standards/modern-go-guidelines.md", "internal/skills/go-standards/references/modern-go-guidelines.md"},
-	{"docs/standards/12-factor-go-mapping.md", "internal/skills/go-standards/references/12-factor-go-mapping.md"},
-}
-
-// skillSplits are the generated directories under internal/skills/*/references/ that
+// skillSplits are the generated directories under agent-plugin/skills/*/references/ that
 // hold a source cut into small files, so a host reads one section or one rule, not the
 // whole file: each directory holds exactly split(source).
 var skillSplits = []struct {
 	src, dir string
 	split    func(string) (map[string]string, error)
 }{
-	{standardsDoc, "internal/skills/go-standards/references/sections", standardsSections},
-	{"RULES.md", "internal/skills/tricorder-lint/references/rules", ruleRows},
+	{standardsDoc, "agent-plugin/skills/go-standards/references/sections", standardsSections},
+	{rulesPath, "agent-plugin/skills/tricorder-lint/references/rules", ruleRows},
 }
 
 // generatedCopy reports whether name, a slash-separated path from the repository
-// root, is one of skillReferences' copies or in one of skillSplits' directories.
+// root, is in one of skillSplits' directories.
 func generatedCopy(name string) bool {
-	for _, r := range skillReferences {
-		if r.dst == name {
-			return true
-		}
-	}
 	for _, s := range skillSplits {
 		if strings.HasPrefix(name, s.dir+"/") {
 			return true
@@ -63,19 +44,13 @@ func generatedCopy(name string) bool {
 }
 
 // TestSkillReferencesAreCurrent makes the standards and RULES.md the one place
-// that text is written: each internal/skills/*/references file is a copy of its source
-// without the source's trailing back link (withoutBackLink), or a piece of one (skillSplits).
-// After a source changes, run `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`
+// that text is written: each generated references file is a piece
+// of its source (skillSplits). After a source changes, run `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`
 // and commit the copies.
 func TestSkillReferencesAreCurrent(t *testing.T) {
 	var stale []string
-	for _, ref := range skillReferences {
-		if !copyIsCurrent(t, withoutBackLink(readFile(t, ref.src)), ref.dst) {
-			stale = append(stale, ref.dst)
-		}
-	}
 	for _, s := range skillSplits {
-		files, err := s.split(withoutBackLink(readFile(t, s.src)))
+		files, err := s.split(readFile(t, s.src))
 		if err != nil {
 			t.Fatalf("split %s: %v", s.src, err)
 		}
@@ -86,39 +61,6 @@ func TestSkillReferencesAreCurrent(t *testing.T) {
 	if len(stale) > 0 {
 		t.Fatalf("%s: stale or missing; run `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`, review the diff and commit it", strings.Join(stale, ", "))
 	}
-}
-
-// backLink matches a page's last line linking back to the root README, after a blank line.
-var backLink = regexp.MustCompile(`\n\n\[← Back to README\]\([^)\s]+\)\n$`)
-
-// withoutBackLink drops text's trailing back link, which the README standard (§4) puts
-// on every page: in an installed skill its relative path points outside the skill root.
-func withoutBackLink(text string) string {
-	return backLink.ReplaceAllString(text, "\n")
-}
-
-// copyIsCurrent reports whether dst holds exactly want. Under -update it rewrites a
-// differing dst and reports it current.
-func copyIsCurrent(t *testing.T, want, dst string) bool {
-	t.Helper()
-	dstPath := repoPath(t, dst)
-	got, err := os.ReadFile(dstPath)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("read %s: %v", dst, err)
-	}
-	if string(got) == want {
-		return true
-	}
-	if !*update {
-		return false
-	}
-	if err := os.MkdirAll(filepath.Dir(dstPath), 0o750); err != nil {
-		t.Fatalf("create %s: %v", filepath.Dir(dst), err)
-	}
-	if err := os.WriteFile(dstPath, []byte(want), 0o600); err != nil {
-		t.Fatalf("write %s: %v", dst, err)
-	}
-	return true
 }
 
 // splitIsCurrent reports whether directory dir holds exactly the files of want, by
@@ -462,22 +404,6 @@ func TestHeadingSlugs(t *testing.T) {
 	}
 }
 
-func TestWithoutBackLink(t *testing.T) {
-	tests := []struct{ name, text, want string }{
-		{"root-readme", "# T\n\nBody.\n\n[← Back to README](../../README.md)\n", "# T\n\nBody.\n"},
-		{"any-relative-path", "# T\n\nBody.\n\n[← Back to README](../README.md)\n", "# T\n\nBody.\n"},
-		{"none", "# T\n\nBody.\n", "# T\n\nBody.\n"},
-		{"not-last-line", "[← Back to README](../README.md)\n\nMore.\n", "[← Back to README](../README.md)\n\nMore.\n"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := withoutBackLink(tt.text); got != tt.want {
-				t.Errorf("withoutBackLink(%q) = %q, want %q", tt.text, got, tt.want)
-			}
-		})
-	}
-}
-
 // sectionLink matches the tail of an inline link, ](destination title?), as in
 // CommonMark 0.31.2, 6.3 Links. Group 1 is a <…> destination without its brackets
 // (no line ending, < or > inside); group 2 is a bare destination (it does not start
@@ -527,6 +453,36 @@ type relativeLink struct {
 // spans, in document order, that name a file or an anchor of text itself (#y): not a
 // URL, not a bare #.
 func relativeLinks(text string) []relativeLink {
+	return linksIn(text, func(dest string) (string, bool) {
+		target, anchor, _ := strings.Cut(dest, "#")
+		return dest, (target != "" || anchor != "") && !urlScheme.MatchString(target)
+	})
+}
+
+// repoBlobURL is how a skill file links to a repository file outside its skill: a
+// link inside an installed plugin cannot be relative to anything outside it.
+const repoBlobURL = "https://github.com/jacaudi/tricorder/blob/main/"
+
+// repoBlobPath returns the repository path, with its #anchor, that target names when
+// target is an absolute link to a file of this repository on main.
+func repoBlobPath(target string) (path string, ok bool) {
+	path, ok = strings.CutPrefix(target, repoBlobURL)
+	if !ok || path == "" || strings.HasPrefix(path, "#") {
+		return "", false
+	}
+	return path, true
+}
+
+// blobLinks returns the links of markdown text, found as relativeLinks finds them,
+// that repoBlobPath accepts; each one's target is the repository path.
+func blobLinks(text string) []relativeLink {
+	return linksIn(text, repoBlobPath)
+}
+
+// linksIn returns the links of markdown text outside code fences and code spans, in
+// document order, whose destination accept takes; accept returns the destination to
+// record, which is then cut at its first # into a target and an anchor.
+func linksIn(text string, accept func(dest string) (string, bool)) []relativeLink {
 	var links []relativeLink
 	for first, block := range inlineBlocks(text) {
 		block = stripCodeSpans(block)
@@ -543,7 +499,8 @@ func relativeLinks(text string) []relativeLink {
 					break
 				}
 			}
-			if target, anchor, _ := strings.Cut(dest, "#"); (target != "" || anchor != "") && !urlScheme.MatchString(target) {
+			if kept, ok := accept(dest); ok {
+				target, anchor, _ := strings.Cut(kept, "#")
 				links = append(links, relativeLink{first + strings.Count(block[:m[0]], "\n"), block[m[0]:m[1]], target, anchor})
 			}
 		}
@@ -555,7 +512,7 @@ func relativeLinks(text string) []relativeLink {
 // file to an anchor, or to another section file, names a heading of the file it
 // lands in.
 func TestStandardsSectionLinksResolve(t *testing.T) {
-	files, err := standardsSections(withoutBackLink(readFile(t, standardsDoc)))
+	files, err := standardsSections(readFile(t, standardsDoc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -642,8 +599,8 @@ func TestLinkPath(t *testing.T) {
 
 // TestMarkdownLinksResolve checks that every relative link of every git-tracked
 // markdown file lands on a file or directory: from the repository root for a target
-// starting with /, as GitHub resolves it, from the skill's root for a file of a
-// skill, else from the linking file's directory. A link's #anchor into another
+// starting with /, as GitHub resolves it, else from the linking file's directory, and
+// that every absolute blob link to this repository does (fileLinkProblems). A link's #anchor into another
 // markdown file must land in it (hasAnchor; a line only with ?plain=1). A link with
 // an empty path, #y or ?plain=1#L3, names the linking file itself (RFC 3986, 5.2.2),
 // and its anchor must land there.
@@ -657,24 +614,42 @@ func TestMarkdownLinksResolve(t *testing.T) {
 	}
 	fsys := os.DirFS(root)
 	for name := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
-		if generatedCopy(name) || strings.HasPrefix(name, "docs/research/sources/") {
-			continue // copies: their sources are checked; sources/ are verbatim external pages linking relative to their sites
+		if generatedCopy(name) || slices.ContainsFunc([]string{"docs/research/sources/", "docs/designs/", "docs/plans/"}, func(p string) bool { return strings.HasPrefix(name, p) }) {
+			continue // copies: their sources are checked; the rest are dated records, and sources/ are verbatim external pages linking relative to their sites
 		}
-		dir := filepath.Dir(name)
-		if rest, ok := strings.CutPrefix(name, skillsDir+"/"); ok {
-			// Agent Skills spec, "File references": "use relative paths from the skill root".
-			// MCP ext-skills, "Relative References": "A client resolves a relative reference against the skill's root".
-			// GitHub resolves from the file's own directory, so such a link may render broken there.
-			skill, _, _ := strings.Cut(rest, "/")
-			dir = skillsDir + "/" + skill
-		}
-		text := readFile(t, name)
-		for _, l := range relativeLinks(text) {
-			if msg := checkLink(fsys, name, dir, text, l); msg != "" {
-				t.Errorf("%s:%d: %s", name, l.line, msg)
-			}
+		for _, msg := range fileLinkProblems(fsys, name, readFile(t, name)) {
+			t.Error(msg)
 		}
 	}
+}
+
+// fileLinkProblems returns one message per link of file name, whose text is text, that
+// lands on nothing in fsys: its relative links, resolved from the file's directory, and
+// its absolute blob links to this repository (blobLinks), resolved from the root.
+func fileLinkProblems(fsys fs.FS, name, text string) []string {
+	var problems []string
+	for _, l := range relativeLinks(text) {
+		if msg := checkLink(fsys, name, filepath.Dir(name), text, l); msg != "" {
+			problems = append(problems, fmt.Sprintf("%s:%d: %s", name, l.line, msg))
+		}
+	}
+	for _, l := range blobLinks(text) {
+		if msg := checkLink(fsys, name, ".", text, l); msg != "" {
+			problems = append(problems, fmt.Sprintf("%s:%d: %s", name, l.line, msg))
+		}
+	}
+	return problems
+}
+
+// checkContained returns why relative link l of file name, a repository path inside the
+// skill at skillDir, leaves the skill, or "" when it stays inside. An installed plugin
+// holds only agent-plugin/, so a link out of its skill is dead there.
+func checkContained(skillDir, name string, l relativeLink) string {
+	rel := linkPath(filepath.Dir(name), l.target)
+	if rel == skillDir || strings.HasPrefix(rel, skillDir+"/") {
+		return ""
+	}
+	return fmt.Sprintf("link %s resolves to %s, which leaves the skill %s; link it with its %s URL", l.link, rel, skillDir, repoBlobURL)
 }
 
 // checkLink returns why link l of file name, whose text is text and whose links
@@ -783,6 +758,78 @@ func TestPlainView(t *testing.T) {
 	}
 }
 
+func TestCheckContained(t *testing.T) {
+	const skill = "agent-plugin/skills/go-standards"
+	const ref = skill + "/references/go-standards.md"
+	tests := []struct {
+		name, file, doc, want string
+	}{
+		{"sibling", ref, "[x](modern-go-guidelines.md)", ""},
+		{"below", ref, "[x](sections/8.md)", ""},
+		{"anchor-only", ref, "[x](#a)", ""},
+		{"other-skill", ref, "[x](../../tricorder-lint/references/RULES.md)", "leaves the skill"},
+		{"html-above", skill + "/SKILL.md", `<a href="../../x">x</a>`, "leaves the skill"},
+		{"climbs-above", skill + "/SKILL.md", "[x](../../x.md)", "leaves the skill"},
+		// relativeLinks keeps a target starting with /, and it names the repository root.
+		{"absolute-path", skill + "/SKILL.md", "[x](/etc/passwd)", "leaves the skill"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			links := relativeLinks(tt.doc)
+			if len(links) != 1 {
+				t.Fatalf("relativeLinks(%q) = %v, want one link", tt.doc, links)
+			}
+			got := checkContained(skill, tt.file, links[0])
+			if tt.want == "" && got != "" || tt.want != "" && !strings.Contains(got, tt.want) {
+				t.Errorf("checkContained(%q) = %q, want %q", tt.doc, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRepoBlobPath(t *testing.T) {
+	tests := []struct {
+		in, want string
+		ok       bool
+	}{
+		{"https://github.com/jacaudi/tricorder/blob/main/README.md#tricorder", "README.md#tricorder", true},
+		{"https://github.com/jacaudi/tricorder/blob/main/a/b.md", "a/b.md", true},
+		{"https://github.com/other/x/blob/main/a.md", "", false},
+		{"https://github.com/jacaudi/tricorder/blob/main/#x", "", false},
+		{"docs/a.md", "", false},
+	}
+	for _, tt := range tests {
+		if got, ok := repoBlobPath(tt.in); got != tt.want || ok != tt.ok {
+			t.Errorf("repoBlobPath(%q) = (%q, %t), want (%q, %t)", tt.in, got, ok, tt.want, tt.ok)
+		}
+	}
+}
+
+func TestFileLinkProblems(t *testing.T) {
+	fsys := fstest.MapFS{
+		"README.md": {Data: []byte("# tricorder\n")},
+		"docs/a.md": {Data: []byte("# a\n")},
+	}
+	tests := []struct {
+		name, text, want string // want is "" for no problem, else text one problem mentions
+	}{
+		{"blob-link-lands", "[x](https://github.com/jacaudi/tricorder/blob/main/README.md#tricorder)", ""},
+		{"blob-link-gone", "[x](https://github.com/jacaudi/tricorder/blob/main/nope.md)", "nope.md"},
+		{"relative-link-lands", "[x](../README.md)", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := fileLinkProblems(fsys, "docs/a.md", tt.text)
+			switch {
+			case tt.want == "" && len(got) != 0:
+				t.Errorf("fileLinkProblems(%q) = %q, want none", tt.text, got)
+			case tt.want != "" && (len(got) != 1 || !strings.Contains(got[0], tt.want)):
+				t.Errorf("fileLinkProblems(%q) = %q, want one problem mentioning %q", tt.text, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestRuleRows(t *testing.T) {
 	doc := "Prose names [ctxname](#tr-ctxname).\n\n" +
 		"| ID | Rule |\n|---|---|\n| <a id=\"tr-ctxname\"></a>TR-ctxname | ctx |\n| GS-1 | other |\n\n" +
@@ -827,100 +874,5 @@ func TestSplitIsCurrentFlagsStaleFiles(t *testing.T) {
 				t.Error("splitIsCurrent() = true, want false")
 			}
 		})
-	}
-}
-
-// TestSkillsAreValid holds every skill under internal/skills to the Agent Skills
-// specification by building the catalog tricorder mcp builds at startup, from the
-// skills.FS it serves: a skill the server would refuse fails here first. The rules live
-// in internal/skillserver and are tested there.
-func TestSkillsAreValid(t *testing.T) {
-	if _, err := skillserver.New(skills.FS, "test", nil); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TestSkillsFSHoldsEveryFile proves skills.FS, the copy tricorder mcp serves,
-// holds every file under internal/skills/ and nothing else. Like //go:embed, it leaves out
-// files whose names begin with "." or "_".
-func TestSkillsFSHoldsEveryFile(t *testing.T) {
-	var want, got []string
-	dir := repoPath(t, skillsDir)
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		if d.IsDir() || !strings.Contains(rel, string(filepath.Separator)) || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_") {
-			return nil // skills.go and the like sit beside the skill directories
-		}
-		want = append(want, filepath.ToSlash(rel))
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", skillsDir, err)
-	}
-	err = fs.WalkDir(skills.FS, ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			got = append(got, p)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatalf("walk skills.FS: %v", err)
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("skills.FS holds %q, want the files under %s: %q; list every skill directory in skills.go's //go:embed", got, skillsDir, want)
-	}
-}
-
-// provenanceLine finds an entry of the list of upstream files in
-// use-modern-go/PROVENANCE.md, which internal/gen/mggsync writes: "  - `<path>` <sha256>".
-var provenanceLine = regexp.MustCompile("(?m)^ {2}- `([^`]+)` ([0-9a-f]{64})$")
-
-// TestVerbatimFilesMatchProvenance keeps use-modern-go's JetBrains files byte for byte
-// without the plugin: it recomputes the sha256 of every file PROVENANCE.md lists as
-// copied, and requires that every file in the skill directory beside LICENSE,
-// PROVENANCE.md and references/ is listed.
-func TestVerbatimFilesMatchProvenance(t *testing.T) {
-	const skill = skillsDir + "/use-modern-go"
-	listed := map[string]string{}
-	for _, m := range provenanceLine.FindAllStringSubmatch(readFile(t, skill+"/PROVENANCE.md"), -1) {
-		listed[m[1]] = m[2]
-	}
-	if len(listed) == 0 {
-		t.Fatalf("%s/PROVENANCE.md lists no copied file with a sha256; run `task skills:sync`", skill)
-	}
-	for path, want := range listed {
-		if got := fmt.Sprintf("%x", sha256.Sum256([]byte(readFile(t, skill+"/"+path)))); got != want {
-			t.Errorf("%s/%s has sha256 %s, PROVENANCE.md records %s: the file is meant to be JetBrains' bytes; restore it, or run `task skills:sync` for a newer plugin", skill, path, got, want)
-		}
-	}
-	root := repoPath(t, skill)
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		switch {
-		case rel == "references":
-			return filepath.SkipDir
-		case d.IsDir(), rel == "LICENSE", rel == "PROVENANCE.md":
-		default:
-			if _, ok := listed[rel]; !ok {
-				t.Errorf("%s/%s is not listed in PROVENANCE.md: a file that is not JetBrains' belongs in references/", skill, rel)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", skill, err)
 	}
 }

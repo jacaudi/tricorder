@@ -45,8 +45,6 @@ tasks:
       - exclude: 'cmd/tricorder/**'
       - exclude: 'internal/modcheck/**'
       - exclude: 'internal/modrules/**'
-      - exclude: 'internal/skillserver/**'
-      - exclude: 'internal/skills/**'
       - exclude: 'internal/gen/**'
       - exclude: 'internal/repo/**'
     generates:

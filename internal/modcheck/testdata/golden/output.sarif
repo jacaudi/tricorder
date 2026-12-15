@@ -14,14 +14,14 @@
               "shortDescription": {
                 "text": "demo reports fixed findings."
               },
-              "helpUri": "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tm-demo"
+              "helpUri": "https://github.com/jacaudi/tricorder/blob/main/agent-plugin/skills/tricorder-lint/references/RULES.md#tm-demo"
             },
             {
               "id": "quiet",
               "shortDescription": {
                 "text": "quiet reports fixed findings."
               },
-              "helpUri": "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tm-quiet"
+              "helpUri": "https://github.com/jacaudi/tricorder/blob/main/agent-plugin/skills/tricorder-lint/references/RULES.md#tm-quiet"
             },
             {
               "id": "ignore",

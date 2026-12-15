@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -31,7 +32,7 @@ test imports a package that imports p; suppress it with
 //nolint:tricorder // xtestfunc: <why>.
 
 (go-standards §8.1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-xtestfunc",
+	URL: rulesurl.TR("xtestfunc"),
 	Run: run,
 }
 

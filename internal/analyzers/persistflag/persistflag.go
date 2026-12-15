@@ -10,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/flagident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/varident"
 )
@@ -24,7 +25,7 @@ Persistent cobra flag other than json, verbose, config and log-format → define
 it with cmd.Flags()
 
 (go-standards §6, §7)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-persistflag",
+	URL: rulesurl.TR("persistflag"),
 	Run: run,
 }
 

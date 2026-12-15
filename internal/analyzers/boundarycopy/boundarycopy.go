@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -39,7 +40,7 @@ positive (D153): a setter documented as taking ownership of its argument;
 suppress with //nolint:tricorder // boundarycopy: <why>
 
 (Uber: copy slices and maps at boundaries)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-boundarycopy",
+	URL: rulesurl.TR("boundarycopy"),
 	Run: run,
 }
 

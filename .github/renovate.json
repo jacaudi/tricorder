@@ -3,7 +3,6 @@
   "extends": [
     "github>jacaudi/renovate-config:base",
     "github>jacaudi/renovate-config:go",
-    "github>jacaudi/renovate-config:helm",
     "github>jacaudi/renovate-config:automerge",
     "helpers:pinGitHubActionDigestsToSemver"
   ],
@@ -29,12 +28,22 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tool pins annotated `# renovate: datasource=<ds> depName=<name>` (setup action: actionlint, golangci-lint, govulncheck, hadolint, zizmor; ci-chart.yml: helm). Any number of `#` lines may sit between the annotation and the `KEY: value` line. From jacaudi/stormglass#295. A `SHA256: <hex>` line after it, `#` lines between, is captured as the pin's currentDigest (#129; Renovate 45.17.0 lib/modules/manager/custom/regex/readme.md, Required capture groups and Digest pinning: an optional currentDigest group in the same match string, updated in place). Its annotation names datasource=github-release-attachments, whose getDigest finds the asset the digest pins in the currentValue release (a checksum manifest under 5 KiB, else the hashed asset) and returns the same asset's digest in the new one (lib/modules/datasource/github-release-attachments/index.ts, getDigest); it fetches releases/tags/<currentValue>, so VERSION is the release tag, v included. When a new release changes its asset layout (no checksum file, or no asset with the pinned name; hadolint did this at v2.15.0), Renovate cannot map the digest and opens no PR, leaving a \"Could not determine new digest\" warning on the Renovate Dashboard; then move VERSION and SHA256 by hand in one commit.",
+      "description": "Tool pins annotated `# renovate: datasource=<ds> depName=<name>` (setup action: actionlint, golangci-lint, govulncheck, zizmor). Any number of `#` lines may sit between the annotation and the `KEY: value` line. From jacaudi/stormglass#295. A `SHA256: <hex>` line after it, `#` lines between, is captured as the pin's currentDigest (#129; Renovate 45.17.0 lib/modules/manager/custom/regex/readme.md, Required capture groups and Digest pinning: an optional currentDigest group in the same match string, updated in place). Its annotation names datasource=github-release-attachments, whose getDigest finds the asset the digest pins in the currentValue release (a checksum manifest under 5 KiB, else the hashed asset) and returns the same asset's digest in the new one (lib/modules/datasource/github-release-attachments/index.ts, getDigest); it fetches releases/tags/<currentValue>, so VERSION is the release tag, v included. When a new release changes its asset layout (no checksum file, or no asset with the pinned name), Renovate cannot map the digest and opens no PR, leaving a \"Could not determine new digest\" warning on the Renovate Dashboard; then move VERSION and SHA256 by hand in one commit.",
       "managerFilePatterns": [
         "/\\.ya?ml$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n(?:\\s*#[^\\n]*\\n)*\\s*\\w+: ['\"]?(?:[\\w-]+@)?(?<currentValue>[^\\s'\"]+)(?:['\"]?\\n(?:\\s*#[^\\n]*\\n)*\\s*SHA256: (?<currentDigest>[a-f0-9]{64}))?"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "The JetBrains go-modern-guidelines commit internal/gen/mgg pins as skillCommit. The git-refs datasource (docs.renovatebot.com/modules/datasource/git-refs) tracks the HEAD of the branch named in currentValue, and the commit is the currentDigest. The package rule below regenerates the files built from the pin.",
+      "managerFilePatterns": [
+        "/^internal/gen/mgg/main\\.go$/"
+      ],
+      "matchStrings": [
+        "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) currentValue=(?<currentValue>\\S+)\\n\\s*skillCommit = \"(?<currentDigest>[a-f0-9]{40})\""
       ]
     }
   ],
@@ -47,14 +56,14 @@
       "semanticCommitType": "deps"
     },
     {
-      "description": "jacaudi's choice (#112): a custom regex manager's name says how Renovate found the pin, not what it is, so its updates (the tool pins in .github/actions/setup/action.yml and ci-chart.yml, and the go preset's go-version inputs) name their source instead: deps(github-releases):, ci(github-release-attachments):, deps(go):, deps(golang-version):. matchManagers takes the custom. prefix for custom managers (Renovate docs, configuration-options matchManagers).",
+      "description": "jacaudi's choice (#112): a custom regex manager's name says how Renovate found the pin, not what it is, so its updates (the tool pins in .github/actions/setup/action.yml and the go preset's go-version inputs) name their source instead: deps(github-releases):, ci(github-release-attachments):, deps(go):, deps(golang-version):. matchManagers takes the custom. prefix for custom managers (Renovate docs, configuration-options matchManagers).",
       "matchManagers": [
         "custom.regex"
       ],
       "semanticCommitScope": "{{{datasource}}}"
     },
     {
-      "description": "jacaudi's ruling (#122): an update only CI uses reads ci(<manager or datasource>):, hidden from the release notes; one the image or chart uses stays deps, decided by output (go-standards §9.6: artifact contents, signatures, SBOM, provenance, where and under which tags it is published). Actions, the setup action's tool pins (actionlint, zizmor, golangci-lint, govulncheck, hadolint) and scripts/commits's bun packages (the commit check, run only in CI) are CI's; the rules below take back what builds or publishes what ships.",
+      "description": "jacaudi's ruling (#122): an update only CI uses reads ci(<manager or datasource>):, hidden from the release notes; one the shipped code uses stays deps, decided by output (go-standards §9.6: artifact contents, signatures, SBOM, provenance, where and under which tags it is published). Actions, the setup action's tool pins (actionlint, zizmor, golangci-lint, govulncheck) and scripts/commits's bun packages (the commit check, run only in CI) are CI's; the rules below take back what builds what ships.",
       "matchManagers": [
         "github-actions",
         "custom.regex",
@@ -63,31 +72,15 @@
       "semanticCommitType": "ci"
     },
     {
-      "description": "These actions build, sign, attest or publish the image and chart, so they stay deps (#122, go-standards §9.6); helm, buildx and sigstore/cosign are the version inputs of azure/setup-helm (version:), docker/setup-buildx-action (version:) and sigstore/cosign-installer (cosign-release:), which Renovate's github-actions manager reads itself (lib/modules/manager/github-actions/known-actions/github-releases.ts:69-73, 120-124, 313-317); the last two are unset today, and setting one must not hide a change to what ships. A group branch takes the highest of chore, ci, build, fix and feat among its updates' types, and deps is not one of them (Renovate lib/workers/repository/updates/generate.ts:230,442-462, the same lines in 44.264.1, 45.17.0 and 45.17.1): in the base preset's GitHub Actions group with the ci actions they would read ci, so they get a group of their own, which holds only github-actions updates so its subject keeps one scope.",
+      "description": "bun is pinned twice, by packageManager in scripts/commits/package.json (the bun manager) and in the root package.json (the npm manager), and one PR moves both so the two never part (TestPluginManifests holds them equal). ci for both, as the rule above for the first: the root package.json's is the OpenCode plugin's manifest, but its packageManager pins only the runtime that loads server.ts and ships nothing built.",
       "matchDepNames": [
-        "docker/build-push-action",
-        "docker/setup-buildx-action",
-        "docker/metadata-action",
-        "anchore/sbom-action",
-        "sigstore/cosign-installer",
-        "actions/attest",
-        "azure/setup-helm",
-        "helm",
-        "buildx",
-        "sigstore/cosign"
+        "bun"
       ],
-      "semanticCommitType": "deps",
-      "groupName": "image and chart publishing"
+      "groupName": "bun",
+      "semanticCommitType": "ci"
     },
     {
-      "description": "The custom.regex helm/helm pin in ci-chart.yml packages the chart, so it stays deps (#122, go-standards §9.6). It needs no group: the base preset's GitHub Actions group matches only the github-actions manager, so it has a branch of its own. azure/setup-helm's version: input, read by the github-actions manager as depName helm, joins the publishing group above.",
-      "matchDepNames": [
-        "helm/helm"
-      ],
-      "semanticCommitType": "deps"
-    },
-    {
-      "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass. The whole group is deps (#122): the toolchain builds what ships, and golangci-lint is deps by its own output too (consumers copy docs/examples/github-actions.yml, whose installer pin TestExampleInstallerPinned holds to the setup action's, which Renovate moves). govulncheck is ci by its own output, but Renovate types a group by the highest of chore, ci, build, fix and feat among its updates, and deps is not one of them (see the publishing rule), so every member is set to deps: deps is shown and ci hidden, so the group reads as the change it ships. go and golang are the go preset's members, listed again for go-version: inputs: setup-go's own, which the github-actions manager reads as depName go, and the go preset's custom.regex ones; the go.mod toolchain and the golang builder image never match the ci rule.",
+      "description": "golangci-lint and govulncheck must lead every Go toolchain bump (newer toolchains emit export data older lint builds cannot read); one PR moves all three. Mirrors jacaudi/stormglass. The whole group is deps (#122): the toolchain builds what ships, and golangci-lint is deps by its own output too (consumers copy docs/examples/github-actions.yml, whose installer pin TestExampleInstallerPinned holds to the setup action's, which Renovate moves). govulncheck is ci by its own output, but Renovate types a group by the highest of chore, ci, build, fix and feat among its updates, and deps is not one of them (Renovate lib/workers/repository/updates/generate.ts), so every member is set to deps: deps is shown and ci hidden, so the group reads as the change it ships. go and golang are the go preset's members, listed again for go-version: inputs: setup-go's own, which the github-actions manager reads as depName go, and the go preset's custom.regex ones; the go.mod toolchain never matches the ci rule.",
       "matchDepNames": [
         "golangci/golangci-lint",
         "golang.org/x/vuln",
@@ -150,23 +143,6 @@
       "allowedVersions": "<1.28"
     },
     {
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "golang"
-      ],
-      "allowedVersions": "<1.28"
-    },
-    {
-      "description": "The Dockerfile's images (the syntax frontend and both FROM bases) are pinned to their manifest-list digest, keeping the tag, and Renovate keeps the digest current (go-standards §9.5, OpenSSF Scorecard Pinned-Dependencies). Scoped to the dockerfile manager, not the docker:pinDigests preset: a dry run showed the preset would also pin the helm-values manager's image in chart/values.yaml, whose empty tag the chart fills with v<appVersion>. timestamp-optional because the golang and distroless digests carry no release timestamp (gcr.io gives none, nonroot is not a version, and Docker Hub refuses anonymous tag paging past 1,000 tags); under the default timestamp-required their digest updates are held forever and get no branch (key-concepts/minimum-release-age.md, digest updates). With it they get a branch, and the digest rule below merges them once CI's build and smoke pass.",
-      "matchManagers": [
-        "dockerfile"
-      ],
-      "pinDigests": true,
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
-    },
-    {
       "description": "Digest updates automerge, each group's on its own digest-<group> branch so a digest never shares an auto-merge PR with a minor or major. minimumReleaseAge does not protect them: a force-pushed tag ages from its original release date (key-concepts/minimum-release-age.md).",
       "matchUpdateTypes": [
         "digest"
@@ -200,6 +176,28 @@
       "matchCurrentVersion": "/^v?0\\./",
       "automerge": false,
       "additionalBranchPrefix": "zero-"
+    },
+    {
+      "description": "JetBrains' use-modern-go skill, pinned by commit as skillCommit in internal/gen/mgg/main.go: one PR a month, on the whole 1st (the runner's 8-hour schedule is in its own timezone), never automerged, typed deps because the generated standards ship. Last, so its automerge false and null minimumReleaseAge win over the digest rule above (automerge true, 3 days): git-refs commits carry no release timestamp, so the age never resolves and Renovate would hold the branch pending forever; review is by hand instead. Its postUpgradeTasks regenerate the standards block and the lock file with ./hack/regenerate.sh, which the self-hosted runner allowlists exactly: home-ops kubernetes/main/apps/renovate-system/resources/github.yaml, RENOVATE_ALLOWED_COMMANDS (^\\./hack/regenerate\\.sh$), so the command takes no arguments. It also follows the ci rule, so deps wins.",
+      "matchDepNames": [
+        "https://github.com/JetBrains/go-modern-guidelines"
+      ],
+      "semanticCommitType": "deps",
+      "schedule": [
+        "* * 1 * *"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": null,
+      "postUpgradeTasks": {
+        "commands": [
+          "./hack/regenerate.sh"
+        ],
+        "fileFilters": [
+          "agent-plugin/use-modern-go.lock.json",
+          "agent-plugin/skills/go-standards/references/modern-go-guidelines.md"
+        ],
+        "executionMode": "branch"
+      }
     }
   ]
 }

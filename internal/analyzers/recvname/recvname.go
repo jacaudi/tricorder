@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/canonident"
 	"github.com/jacaudi/tricorder/internal/nameident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -44,7 +45,7 @@ Known false positive (D153): a role letter instead of the type's, as h for a
 handler type or f for a fake; suppress with //nolint:tricorder // recvname: <why>.
 
 (Go code review comments: receiver names; Google style: receiver names)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-recvname",
+	URL: rulesurl.TR("recvname"),
 	Run: run,
 }
 

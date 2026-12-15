@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -33,7 +34,7 @@ are modernize's omitzero; strings, slices and maps keep omitempty. Test files
 are checked too; generated files are not.
 
 (modern-go-guidelines Go 1.24)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-omitzeronum",
+	URL: rulesurl.TR("omitzeronum"),
 	Run: run,
 }
 

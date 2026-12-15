@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -34,7 +35,7 @@ atomic.Pointer[jar]), an anonymous struct behind a wrapper
 packages reach through an alias, a defined type or embedding
 
 (go-standards §12 carve-out, §1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-fieldiface",
+	URL: rulesurl.TR("fieldiface"),
 	Run: run,
 }
 

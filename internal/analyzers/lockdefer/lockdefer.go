@@ -11,6 +11,7 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -75,7 +76,7 @@ or a TryLock loop that takes it back (for !mu.TryLock() { wait() });
 suppress with //nolint:tricorder // lockdefer: <why>
 
 (Uber: defer to clean up)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-lockdefer",
+	URL: rulesurl.TR("lockdefer"),
 	Run: run,
 }
 

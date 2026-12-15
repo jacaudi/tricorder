@@ -12,6 +12,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/printident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -37,7 +38,7 @@ message that prints the got value first as "= %v" and adds a trailing
 //nolint:tricorder // gotwant: <why>. Checks _test.go files only.
 
 (Go test comments: got before want; Google style: got before want)`,
-	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-gotwant",
+	URL:      rulesurl.TR("gotwant"),
 	Requires: []*analysis.Analyzer{printf.Analyzer},
 	Run:      run,
 }

@@ -7,6 +7,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/cobraident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -20,7 +21,7 @@ Package-level cobra.Command / *cobra.Command var → build it in a newXxxCmd()
 constructor
 
 (go-standards §6)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobravar",
+	URL: rulesurl.TR("cobravar"),
 	Run: run,
 }
 

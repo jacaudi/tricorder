@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/docident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -33,7 +34,7 @@ in-memory production implementation documented as "a fake …"; suppress with
 merely ends in test (latest)
 
 (Google best practices: test doubles)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testdouble",
+	URL: rulesurl.TR("testdouble"),
 	Run: run,
 }
 

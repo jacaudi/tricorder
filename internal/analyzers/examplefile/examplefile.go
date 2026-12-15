@@ -5,6 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -26,7 +27,7 @@ parameters, results or no body). Generated files are skipped. Test files are
 not read. Whether a package has examples is not checked.
 
 (Google style: examples)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-examplefile",
+	URL: rulesurl.TR("examplefile"),
 	Run: run,
 }
 

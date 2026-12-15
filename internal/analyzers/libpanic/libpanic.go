@@ -7,6 +7,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/panicident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -18,7 +19,7 @@ var Analyzer = &analysis.Analyzer{
 panic in library code outside Must*, init and recovering functions
 
 (go-standards §4.5)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libpanic",
+	URL: rulesurl.TR("libpanic"),
 	Run: run,
 }
 

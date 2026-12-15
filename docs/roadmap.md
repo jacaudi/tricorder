@@ -31,6 +31,8 @@ what has to land before v1.0.0 is the
 [v1.0.0 milestone](https://github.com/jacaudi/tricorder/milestone/1). `RULES.md` lists every rule
 `All()` and `modrules.All()` hold.
 
+2026-12-15: 1.1.0 replaced tricorder mcp, the image and the chart with the agent plugin
+
 **How to pick up a phase or slice:**
 1. Read this file and the phase's design.
 2. Read `RULES.md` for current status.
@@ -362,8 +364,7 @@ golden lines. Order: 7a and 7b first (7b's helpers are used by 7c and 7d); 7e is
   - The tasks are in `repo:ci` (`taskfile:check`, `readme:check`) and `go:ci` (`vendor:check`,
     `cgo:check` with an empty `CGO_ALLOW`, `cross:check`, `fuzz:check`); `lint`, `fmt` and
     `fmt:check` pass `-c .golangci.yml`. `readme:check` needs Node.js (`npx`, markdownlint-cli2
-    0.24.2). The README's Skills and MCP server sections moved to `docs/skills.md` and
-    `docs/mcp-server.md`.
+    0.24.2). The README's Skills section moved to `docs/skills.md`.
 
 ---
 
@@ -467,42 +468,38 @@ ruled by jacaudi; one line each, with the reason.
 
 ## Maintenance (Every Phase)
 
-- **The standards are canonical in this repository** (`docs/standards/`, jacaudi 2026-11-09):
-  `go-standards.md`, `modern-go-guidelines.md`, `12-factor-go-mapping.md` and the compiled
-  `snippets/`. Edit them here, in the same commit as the rule or config change that follows from
-  the edit. This is the only copy (jacaudi 2026-11-29, issue #9): tools outside the repo read it from
-  GitHub, or through the `go-standards` skill that `tricorder mcp` serves. Do not install a copy
-  in `~/.config/reference/`: the agent image re-syncs that directory at every start, so a local copy
-  is lost at the next restart.
-- **Skills copies:** `internal/skills/{tricorder-lint,go-standards}/references/` holds copies of
-  `RULES.md` and `docs/standards/*.md` without a page's trailing `[← Back to README]` line, which
-  would point outside an installed skill. After editing a source, run
-  `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the copies in the same
-  commit. `internal/skills/use-modern-go/` is JetBrains' skill, unmodified (`SKILL.md`, `scripts/`);
-  `references/` and the generated block of `docs/standards/modern-go-guidelines.md` come from
-  `go generate ./...`: `internal/gen/mgg` runs the skill's own `scripts/run-tool.sh` (the CLI version
-  is its `scripts/VERSION`), and `task generate:check` is in `task ci`. To take a newer guideline set,
-  install the newer plugin and run `task skills:sync` (`internal/gen/mggsync` re-copies the skill from the
-  newest installed plugin and rewrites `PROVENANCE.md` with each file's sha256; it is not a
-  `go:generate` step), then `go generate ./...`, then the `-update` command.
-- **tricorder mcp:** `cmd/tricorder` is in the main module, so `task ci` covers it. Bump
-  `github.com/modelcontextprotocol/go-sdk` deliberately: re-run the Inspector check in
-  `docs/mcp-server.md`, and `TestGoModPins` must stay green: no require newer than golangci-lint's,
-  except the modules in `hostOverrides` (`internal/repo/pins_test.go`) at exactly their version.
+- **The standards are canonical in this repository** (jacaudi 2026-11-09), in the go-standards skill
+  at `agent-plugin/skills/go-standards/references/`: `go-standards.md`, `modern-go-guidelines.md` and
+  `12-factor-go-mapping.md`; the compiled `snippets/` stay in `docs/standards/snippets/`. Edit them
+  here, in the same commit as the rule or config change that follows from the edit. This is the only
+  copy (jacaudi 2026-11-29, issue #9): tools outside the repo read it from GitHub, or through the
+  `go-standards` skill. Do not install a copy in `~/.config/reference/`: the agent image re-syncs that
+  directory at every start, so a local copy is lost at the next restart.
+- **Skill views:** `agent-plugin/skills/tricorder-lint/references/RULES.md` is the only copy of
+  RULES.md (the root `RULES.md` is a stub); `references/sections/` and `references/rules/` hold
+  its pieces and are the only generated files. After editing a source, run
+  `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the generated pieces in the same
+  commit. The generated block of `modern-go-guidelines.md` comes from
+  `./hack/regenerate.sh`, and `task generate:check` is in `task ci`; use-modern-go is pinned by a
+  JetBrains `main` commit in internal/gen/mgg, which Renovate tracks monthly (2026-12-15).
+- **go.mod pins:** `cmd/tricorder` is in the main module, so `task ci` covers it. `TestGoModPins` must
+  stay green: no require newer than golangci-lint's, except the modules in `hostOverrides`
+  (`internal/repo/pins_test.go`) at exactly their version.
 - **Releasing (jacaudi 2026-11-29, commit 3de1ea4):** releases come from release-please PRs, never a hand-cut
   tag. On each push to `main`, the `release` job of `.github/workflows/ci.yaml` (which replaced
-  `release.yml`; it runs only after `test`, `build` and `smoke` pass) opens or updates a release PR from the
+  `release.yml`; it runs only after `test` passes) opens or updates a release PR from the
   Conventional Commits since the last release; nothing is tagged until that PR is merged. Merging it
   creates the tag and GitHub release through the API, so release tags are unsigned (accepted). The
   PR writes `CHANGELOG.md`, `.github/.release-please-manifest.json` and the plugin `version:` in
   `docs/examples/custom-gcl.yml`, the line marked `x-release-please-version` (the generic updater;
   `TestConsumerPluginPinAnnotated` keeps the marker on that line alone), README.md's pins, each
   in an `x-release-please-start-version` block or behind an inline marker (`TestReadmePinsAnnotated`
-  fails on an unmarked pin), the tricorder pins of `docs/deployment.md` and `docs/examples/`, marked
+  fails on an unmarked pin), the tricorder pins of `docs/examples/`, marked
   the same way (`TestTricorderPinsAnnotated` fails on an unmarked pin or a file missing from
   `extra-files`), and the `metadata.version` line of the `tricorder-lint` and
-  `go-standards` SKILL.md files, marked `x-release-please-version` (`TestSkillVersionsFollowRelease`
-  holds it to the manifest). `bump-minor-pre-major`
+  `go-standards` SKILL.md files, marked `x-release-please-version`, plus
+  `agent-plugin/.claude-plugin/plugin.json` and `package.json` (`TestPluginManifests` holds every
+  one of them to the manifest). `bump-minor-pre-major`
   makes a breaking change before v1.0.0 bump the minor version, so v1.0.0 stays a deliberate
   `Release-As` commit. The workflow uses a GitHub App token when the `APP_ID` and `APP_PRIVATE_KEY`
   secrets exist, else `GITHUB_TOKEN`; a release PR opened with `GITHUB_TOKEN` triggers no workflows.

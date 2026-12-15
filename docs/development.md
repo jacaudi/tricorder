@@ -21,14 +21,8 @@ What is done and what is next is in the [roadmap](roadmap.md).
 
 `.github/workflows/ci.yaml` runs on every branch push. `commits` runs first and checks the
 branch's commit messages (see [Commit Messages](#commit-messages)). `test` runs `task ci`, which also audits
-the workflows with zizmor when they change. When the branch has an open pull request (a draft counts), or
-on `main`, `build` builds the multi-arch image to GHCR, signs it with keyless cosign and attaches an SBOM
-per platform and SLSA provenance as attestations (go-standards §9.5;
-[Verify the Image](deployment.md#verify-the-image)), and
-`smoke` runs `task smoke` against it: `tricorder version`, then an MCP `initialize` over stdio and
-over HTTP, with `/healthz` and `/readyz`. On `main`, `release` runs release-please; when it cuts a
-release, the tagged image is built and smoked again. `ci` is the one check to require: it fails
-unless every stage passed, or build and smoke were skipped because no PR is open. Renovate puts patch
+the workflows with zizmor when they change. On `main`, `release` runs release-please. `ci` is the one
+check to require: it fails unless `commits` and `test` passed. Renovate puts patch
 updates and digest updates of 1.0+ versions on branches of their own, never with a minor or major
 update, and turns on GitHub auto-merge for them, so GitHub merges each PR as soon as `ci` passes
 and the branch is up to date; 0.x, minor and major updates wait for the owner. Renovate leaves
@@ -50,43 +44,21 @@ every PR. If that toolchain needs a newer golangci-lint, the PR fails CI and wai
 move golangci-lint and govulncheck with it. `task ci`'s
 govulncheck fails only when tricorder calls the vulnerable code; it counts the rest in its summary.
 
-Run the smoke locally with a release-shaped version (main.go's default, `dev`, fails the smoke's
-version check):
-
-```sh
-podman build --build-arg VERSION=v0.0.0-dev -t localhost/tricorder:dev .
-CONTAINER_CLI=podman IMAGE=localhost/tricorder:dev task smoke
-```
-
-If host port 18080 is busy, pick another with `SMOKE_PORT`, for example `SMOKE_PORT=18081`.
-
-`build` pushes the image, and its tags (`sha-…`, `latest` on `main`, the version tags on a release)
-move to the new digest before the SBOM, attestation and signing steps run. A Sigstore, GitHub
-attestation API or GHCR outage in those steps therefore fails the job and leaves the tags on an
-unsigned, unattested digest. Re-run the failed job with `gh run rerun <run-id> --failed`. For a
-release, `release-republish` with mode `rebuild` also repairs the image (a retag would copy that
-release run's `sha-…` image, which the outage left unsigned), but not the chart: `release-chart`
-needs `release-image` and `release-republish` never publishes the chart, so only re-running the
-failed run publishes it. A re-run builds a new digest, because the build
-stamps the run's time into the binary (`DATE`, `ci-build.yml`), and moves the tags to it. That
-follows from the workflow; it has not been watched on a live re-run.
-
 ## Commit Messages
 
 Every commit subject is `type(scope): subject`: the PR title, the squash subject and every branch
-commit ([go-standards §9.6](standards/go-standards.md#96-commit-messages)). This is jacaudi's rule
+commit ([go-standards §9.6](../agent-plugin/skills/go-standards/references/go-standards.md#96-commit-messages)). This is jacaudi's rule
 on top of [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/#specification),
 where the scope is optional. The check fails a subject with no scope or a blank one (`fix: x`,
 `deps( ): x`), one with no description after `: ` (`feat(cmd):`), and a branch commit whose
 subject is not conventional at all (`wip`, a merge, `Apply suggestions from code review`). The
-bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(dockerfile):`),
+bots follow it: Renovate writes `deps(<manager>): …` (`deps(gomod):`, `deps(go):`),
 except that a package rule scopes updates from the custom regex manager by datasource
 (`deps(github-releases): …`), and release-please titles its PR
 `chore(release): release <version>`. An update only CI uses reads `ci(<manager or datasource>): …`
-instead, hidden, and one the image or chart uses stays `deps`, decided by output as `build` is
-below; the publish-path actions are `deps` in a group of their own and the go-toolchain group is
-`deps` as a whole, since Renovate types a group with one `ci` update `ci` (#122). Update a
-branch that falls behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and
+instead, hidden, and one the shipped code or the agent plugin uses stays `deps`, decided by output
+as `build` is below; the go-toolchain group is `deps` as a whole, since Renovate types a group
+with one `ci` update `ci` (#122). Update a branch that falls behind main by rebase (`gh pr update-branch --rebase`, or Renovate's and
 release-please's own rebase), never with a merge commit, the release PR included: the check fails
 a `Merge branch …` subject, and `ci`, which needs `commits`, is the required check. GitHub's
 Revert button and `git revert` write `Revert "<original subject>"`, which the check fails:
@@ -97,22 +69,21 @@ recommends; `revert` is a shown changelog section here.
 
 `build` and `ci` classify changes to the build and release machinery; a change to the product's
 code or documentation keeps its own type (`feat`, `fix`, `perf`, `refactor`, `docs`, `test`), even
-documentation the image embeds, such as the skills' references. Among machinery changes, `build`
+documentation the plugin ships, such as the skills' references. Among machinery changes, `build`
 is decided by output, not by which file changed: a changelog lists notable changes
 ([Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)), and a release whose outputs are
 identical has none. `feat`, `fix` and `perf` describe the product and come first; adding an
-artifact users install or run, such as the Helm chart, is `feat`. `build(<scope>)` is any other
+artifact users install or run, such as the agent plugin, is `feat`. `build(<scope>)` is any other
 change to what users get: an artifact's contents, its signatures, SBOMs or provenance, or where and
-under which tags it is published (#102's signed images with SBOM and provenance would have been
+under which tags it is published (signed release binaries with SBOM and provenance would be
 `build(supply-chain)`). The release notes show it under "Build and Release", and a build-only
 change opens a release PR for a patch bump. `ci(<scope>)` is a change to the build machinery that
-leaves those outputs the same (a stricter Dockerfile check, a `.dockerignore` line that drops
-nothing shipped), plus test and lint jobs, lint settings for this repo's own checks (hadolint,
-yamllint, zizmor and the like), the commit check, this repo's Renovate config (which writes the
+leaves those outputs the same (a stricter yamllint rule, a CI cache key), plus test and lint jobs,
+lint settings for this repo's own checks (yamllint, zizmor and the like), the commit check, this repo's Renovate config (which writes the
 `deps` and `ci` types) and release-PR mechanics; the notes hide it, with `test`, `chore` and
 `style`. `docs` is shown: `docs(standards)` and `docs(rules)` under "Standards", any other scope
 under "Documentation" (the scope match is exact), and any `docs` commit opens a release PR for a
-patch bump, since the skills embed the standards and `RULES.md` and ship in the binary.
+patch bump, since the skills carry the standards and `RULES.md` and ship in the plugin.
 `CHANGELOG.md` is the record of a standards change; its reason goes in the PR body and the
 commit body (#155).
 `config/golangci.yml` ships to consumers, the baseline they copy, so a change to it, comments
@@ -149,17 +120,20 @@ run `task repo:commits:check-message FILE=<file>` on it before `gh pr merge`.
 config/                  the baseline golangci.yml that repos copy
 plugin/                  the golangci-lint module plugin, tricorder: the one public package
 internal/analyzers/      one analyzer per rule, which the plugin runs
-cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/),
-                         and tricorder mcp, an MCP server for the Agent Skills in internal/skills/
-docs/examples/           custom-gcl.yml and the config, CI and deployment examples; task examples:check
-                         renders the chart with helm-values.yaml
-docs/standards/          go-standards, the canonical copy; snippets/ is its compiled reference code
-                         (kept beside the text it illustrates: a justified §2 variation)
+cmd/tricorder/           tricorder module, the rules that need the whole module (internal/modrules/)
+docs/examples/           custom-gcl.yml and the config and CI examples
+docs/standards/snippets/ the compiled reference code for the standards in the go-standards skill
+                         (kept as code, a justified §2 variation: the skill holds only the text)
+agent-plugin/            the Claude Code and OpenCode plugin: server.ts, the use-modern-go lock file
+agent-plugin/skills/     the Agent Skills; go-standards holds the one copy of the standards,
+                         tricorder-lint the one copy of RULES.md
+internal/rulesurl/       the one place a finding's URL into RULES.md is built
+internal/gen/mgg/        go generate: the modern-go block and the lock file, from one pinned commit
 ```
 
 A golangci-lint plugin sees one package at a time, so rules such as "an exported interface with
-one implementation" run in `tricorder module` instead. The skills and the server are described in
-[Skills](skills.md) and [MCP Server](mcp-server.md).
+one implementation" run in `tricorder module` instead. The skills are described in
+[Skills](skills.md).
 
 ## Add a Rule
 

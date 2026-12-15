@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -36,7 +37,7 @@ if s == nil { s = []T{} }, where len(s) == 0 works too; suppress with
 //nolint:tricorder // emptyslice: <why>.
 
 (Uber: nil is a valid slice; Google style: nil slices)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-emptyslice",
+	URL: rulesurl.TR("emptyslice"),
 	Run: run,
 }
 

@@ -3,8 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,26 +28,69 @@ const (
 
 	beginMarker = "<!-- BEGIN GENERATED -->"
 	endMarker   = "<!-- END GENERATED -->"
+
+	module = "github.com/JetBrains/go-modern-guidelines"
+
+	// skillDir is the use-modern-go skill's directory inside the module.
+	skillDir = "plugin/skills/use-modern-go"
+
+	// A commit on JetBrains' go-modern-guidelines main; the CLI version it installs is in
+	// agent-plugin/use-modern-go.lock.json. Renovate proposes a bump monthly (the annotation below),
+	// and ./hack/regenerate.sh regenerates the files built from it.
+	// renovate: datasource=git-refs depName=https://github.com/JetBrains/go-modern-guidelines currentValue=main
+	skillCommit = "40781f167719913666fe2a7dc1c77ea6f256df0a"
 )
+
+// versionPattern is what the skill's scripts/VERSION must hold.
+var versionPattern = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
 
 // cli runs the CLI with args and returns what it prints. Tests substitute a fake.
 type cli func(args ...string) (string, error)
 
-// wrapper is the real CLI: JetBrains' own scripts/run-tool.sh in the skill directory,
-// which installs the CLI version named by scripts/VERSION into
-// ~/.cache/go-modern-guidelines on its first run (it needs the network and a Go
-// toolchain then) and execs it.
-func wrapper(ctx context.Context, skill string) cli {
-	script := filepath.Join(skill, "scripts", "run-tool.sh")
+// goRunArgs is the go command line that runs the CLI at version.
+func goRunArgs(version string, args ...string) []string {
+	return append([]string{"run", module + "@" + version}, args...)
+}
+
+// goRun is the real CLI: go run at version, built from Go's checksum-verified module cache.
+func goRun(ctx context.Context, version string) cli {
 	return func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, "sh", append([]string{script}, args...)...) //nolint:gosec // G204: the script is the skill's own, and the arguments are our own constants and the ids the CLI itself lists
+		cmd := exec.CommandContext(ctx, "go", goRunArgs(version, args...)...) //nolint:gosec // G204: the arguments are our own constants and the ids the CLI itself lists
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
 		if err != nil {
-			return "", fmt.Errorf("sh %s %s: %s: %w", script, strings.Join(args, " "), strings.TrimSpace(stderr.String()), err)
+			return "", fmt.Errorf("go run %s@%s %s: %s: %w", module, version, strings.Join(args, " "), strings.TrimSpace(stderr.String()), err)
 		}
 		return string(out), nil
+	}
+}
+
+// downloader fetches the module at ref into the module cache and reports the commit it
+// resolved to and the directory it is in. Tests substitute a fake.
+type downloader func(ref string) (commit, dir string, err error)
+
+// goModDownload is the real downloader: go mod download, whose result Go verifies against
+// the checksum database.
+func goModDownload(ctx context.Context) downloader {
+	return func(ref string) (string, string, error) {
+		cmd := exec.CommandContext(ctx, "go", "mod", "download", "-json", module+"@"+ref) //nolint:gosec // G204: the module is a constant and the ref is skillCommit
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if err != nil {
+			return "", "", fmt.Errorf("go mod download %s@%s: %s: %w", module, ref, strings.TrimSpace(stderr.String()), err)
+		}
+		var info struct {
+			Dir    string `json:"Dir"`
+			Origin struct {
+				Hash string `json:"Hash"`
+			} `json:"Origin"`
+		}
+		if err := json.Unmarshal(out, &info); err != nil {
+			return "", "", fmt.Errorf("go mod download %s@%s: %w", module, ref, err)
+		}
+		return info.Origin.Hash, info.Dir, nil
 	}
 }
 
@@ -54,45 +101,62 @@ func main() {
 	}
 }
 
-// run reads the two paths go generate passes (see skills.go) and generates.
+// run reads the two paths go generate passes (see doc.go) and generates.
 func run() error {
 	if len(os.Args) != 3 {
-		return errors.New("usage: mgg <use-modern-go skill directory> <modern-go-guidelines.md>")
+		return errors.New("usage: mgg <modern-go-guidelines.md> <use-modern-go.lock.json>")
 	}
-	return generate(wrapper(context.Background(), os.Args[1]), os.Args[1], os.Args[2])
+	ctx := context.Background()
+	return generate(func(version string) cli { return goRun(ctx, version) }, goModDownload(ctx), os.Args[1], os.Args[2])
 }
 
-// guideline is one entry of the CLI's list, with the Go version its explain output
-// says it applies from.
-type guideline struct{ id, summary, since, explain string }
+// skillLock is agent-plugin/use-modern-go.lock.json: what the OpenCode plugin downloads
+// and checks.
+type skillLock struct {
+	Version string            `json:"version"`
+	Commit  string            `json:"commit"`
+	Dir     string            `json:"dir"`
+	Files   map[string]string `json:"files"`
+}
 
-// sinceLine finds the version in the explain output's "  Since: Go 1.19" line.
-var sinceLine = regexp.MustCompile(`(?m)^\s+Since: Go (\d+\.\d+)\s*$`)
-
-// generate writes the skill's references/guidelines.md and references/<id>.md for
-// every guideline run lists, deletes the other .md files there, and rewrites the
-// generated block of the standards document from the same list. Its output depends on
-// nothing but the CLI's and the skill's scripts/VERSION, so a second run changes
-// nothing.
-func generate(run cli, skill, standards string) error {
-	version, err := os.ReadFile(filepath.Join(skill, "scripts", "VERSION")) //nolint:gosec // G304: the path is the go:generate directive's own argument
+// generate downloads the module at skillCommit, takes the CLI version from the skill's
+// scripts/VERSION, and rewrites the generated block of the standards document from that
+// CLI's list and the lock file from the skill's files. Its output depends on nothing but
+// skillCommit, so a second run changes nothing.
+func generate(newCLI func(version string) cli, download downloader, standards, lock string) error {
+	commit, dir, err := download(skillCommit)
 	if err != nil {
 		return err
 	}
-	cliVersion := strings.TrimSpace(string(version))
-	// The wrapper runs whatever binary the environment points it at (GO_MODERN_GUIDELINES_DEV
-	// names a dev build), so check it is the version scripts/VERSION names before stamping
-	// that version on everything written.
+	if commit != skillCommit {
+		return fmt.Errorf("the module resolved to commit %s, not skillCommit %s", commit, skillCommit)
+	}
+	skill := filepath.Join(dir, filepath.FromSlash(skillDir))
+	data, err := os.ReadFile(filepath.Join(skill, "scripts", "VERSION")) //nolint:gosec // G304: the directory is the module cache's
+	if err != nil {
+		return err
+	}
+	version := strings.TrimSpace(string(data))
+	if !versionPattern.MatchString(version) {
+		return fmt.Errorf("scripts/VERSION holds %q, want a version like v0.1.1", version)
+	}
+	run := newCLI(version)
+	// go run builds the version asked for, so this only guards a CLI that misreports itself.
 	reported, err := run("--version")
 	if err != nil {
 		return err
 	}
-	if reported = strings.TrimSpace(reported); reported != cliVersion {
-		return fmt.Errorf("the CLI reports %q but scripts/VERSION names %q: unset GO_MODERN_GUIDELINES_DEV or fix the installed binary", reported, cliVersion)
+	if reported = strings.TrimSpace(reported); reported != version {
+		return fmt.Errorf("the CLI reports %q but scripts/VERSION names %q", reported, version)
 	}
 	list, err := run("list", "--go-version", goVersion)
 	if err != nil {
 		return err
+	}
+	for line := range strings.Lines(list) {
+		if line = strings.TrimSpace(line); line != "" && !strings.Contains(line, ": ") {
+			return fmt.Errorf("the CLI's list has a line that is not <id>: <summary>: %q", line)
+		}
 	}
 	future, err := run("list", "--go-version", futureGoVersion)
 	if err != nil {
@@ -101,29 +165,10 @@ func generate(run cli, skill, standards string) error {
 	if missing := newIDs(list, future); len(missing) > 0 {
 		return fmt.Errorf("the CLI lists %s for Go %s but not for Go %s: raise goVersion in internal/gen/mgg/main.go", strings.Join(missing, ", "), futureGoVersion, goVersion)
 	}
-	var guidelines []guideline
-	for line := range strings.Lines(list) {
-		if line = strings.TrimSpace(line); line == "" {
-			continue
-		}
-		id, summary, ok := strings.Cut(line, ": ")
-		if !ok {
-			return fmt.Errorf("list line %q is not <id>: <summary>", line)
-		}
-		explain, err := run("explain", id)
-		if err != nil {
-			return err
-		}
-		m := sinceLine.FindStringSubmatch(explain)
-		if m == nil {
-			return fmt.Errorf(`explain %s prints no "Since: Go <version>" line`, id)
-		}
-		guidelines = append(guidelines, guideline{id, summary, m[1], strings.TrimSpace(explain)})
-	}
-	if err := writeReferences(filepath.Join(skill, "references"), cliVersion, guidelines); err != nil {
+	if err := writeStandards(standards, version, list); err != nil {
 		return err
 	}
-	return writeStandards(standards, cliVersion, list)
+	return writeLock(lock, version, skill)
 }
 
 // newIDs returns the ids list2 has and list1 lacks, both being CLI list output.
@@ -138,46 +183,6 @@ func newIDs(list1, list2 string) []string {
 	}
 	have := ids(list1)
 	return slices.DeleteFunc(ids(list2), func(id string) bool { return slices.Contains(have, id) })
-}
-
-// provenance is the first line of every generated file.
-func provenance(cliVersion, command string) string {
-	return "Generated by go generate from go-modern-guidelines " + cliVersion + ", `" + command + "`."
-}
-
-func writeReferences(dir, cliVersion string, guidelines []guideline) error {
-	if err := os.MkdirAll(dir, 0o750); err != nil { //nolint:gosec // G703: the path is the go:generate directive's own argument
-		return err
-	}
-	var index strings.Builder
-	index.WriteString("# Modern Go guidelines\n\n" + provenance(cliVersion, "list --go-version "+goVersion) + " Do not edit.\n\n" +
-		"Newest Go version first. A guideline applies when the Go version of the code (go.mod's `go` directive)\n" +
-		"is at least the version shown. Read a guideline's file for its details and before/after examples.\n\n")
-	files := map[string]string{}
-	for _, g := range guidelines {
-		// ]\( renders as ]( but keeps errors.AsType[T](err) from being a link to err.
-		fmt.Fprintf(&index, "- [%s](references/%s.md), Go %s+: %s\n", g.id, g.id, g.since, strings.ReplaceAll(g.summary, "](", `]\(`))
-		files[g.id+".md"] = "# " + g.id + "\n\n" + provenance(cliVersion, "explain "+g.id) + " Do not edit.\n\n```text\n" + g.explain + "\n```\n"
-	}
-	files["guidelines.md"] = index.String()
-
-	stale, err := filepath.Glob(filepath.Join(dir, "*.md"))
-	if err != nil {
-		return err
-	}
-	for _, path := range stale {
-		if _, kept := files[filepath.Base(path)]; !kept {
-			if err := os.Remove(path); err != nil { //nolint:gosec // G703: the path is the go:generate directive's own argument
-				return err
-			}
-		}
-	}
-	for name, text := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil { //nolint:gosec // G703: the path is the go:generate directive's own argument
-			return err
-		}
-	}
-	return nil
 }
 
 // writeStandards rewrites what sits between the markers of the standards document:
@@ -195,8 +200,42 @@ func writeStandards(path, cliVersion, list string) error {
 	if !found {
 		return fmt.Errorf("%s: no %s line after %s", path, endMarker, beginMarker)
 	}
-	block := beginMarker + "\n" + provenance(cliVersion, "list --go-version "+goVersion) + "\n" +
-		"The details and examples of each guideline are in the use-modern-go skill's references/<id>.md.\n\n" +
+	block := beginMarker + "\n" +
+		"Generated by tricorder's internal/gen/mgg from JetBrains' go-modern-guidelines CLI " + cliVersion + ", the version JetBrains' use-modern-go skill at " + skillCommit[:12] + " installs.\n" +
+		"The CLI's `list --go-version " + goVersion + "` prints:\n\n" +
 		"```text\n" + strings.TrimSpace(list) + "\n```\n" + endMarker + "\n"
 	return os.WriteFile(path, []byte(before+block+after), 0o600) //nolint:gosec // G703: the path is the go:generate directive's own argument
+}
+
+// writeLock writes the lock file: the sha256 of every regular file under the skill
+// directory, keyed by its slash-separated path relative to it.
+func writeLock(path, version, skill string) error {
+	files := map[string]string{}
+	err := filepath.WalkDir(skill, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		data, err := os.ReadFile(p) //nolint:gosec // G304: p is under the module cache's skill directory
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(skill, p)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		files[filepath.ToSlash(rel)] = hex.EncodeToString(sum[:])
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	out, err := json.MarshalIndent(skillLock{Version: version, Commit: skillCommit, Dir: skillDir, Files: files}, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil { //nolint:gosec // G703: the path is the go:generate directive's own argument
+		return err
+	}
+	return os.WriteFile(path, append(out, '\n'), 0o600) //nolint:gosec // G703: the path is the go:generate directive's own argument
 }

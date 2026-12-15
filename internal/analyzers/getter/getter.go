@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/ifaceident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -50,7 +51,7 @@ interface's own method is reported. Suppress with
 //nolint:tricorder // getter: <why>.
 
 (Effective Go: getters; Google style: getters)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-getter",
+	URL: rulesurl.TR("getter"),
 	Run: run,
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -30,7 +31,7 @@ govet testinggoroutine and SA2002; _test.go files included
 The call ends only that goroutine, not the test.
 
 (Google best practices: don't call t.Fatal from separate goroutines)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-gofatal",
+	URL: rulesurl.TR("gofatal"),
 	Run: run,
 }
 

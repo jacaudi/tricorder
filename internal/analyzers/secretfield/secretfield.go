@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -22,7 +23,7 @@ string Secret; secret-named plain field in a config struct, one with a
 mapstructure, env, envconfig or koanf tag
 
 (go-standards §15.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-secretfield",
+	URL: rulesurl.TR("secretfield"),
 	Run: run,
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -43,7 +44,7 @@ call the compiler devirtualizes; a func variable bound to a concrete closure
 The conversion allocates on every iteration.
 
 (Uber: avoid repeated string-to-byte conversions)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-constbytes",
+	URL: rulesurl.TR("constbytes"),
 	Run: run,
 }
 

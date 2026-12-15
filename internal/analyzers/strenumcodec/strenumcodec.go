@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -18,7 +19,7 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a string enum that declares MarshalJSON, UnmarshalJSON or a MarshalText without UnmarshalText
 
 (go-standards §4.3)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-strenumcodec",
+	URL: rulesurl.TR("strenumcodec"),
 	Run: run,
 }
 

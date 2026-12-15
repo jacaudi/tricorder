@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/testident"
@@ -39,7 +40,7 @@ tags are not loaded, so a reference to the Once or a result variable in such a
 file is not seen; the rewrite then fails to compile on that platform, loudly
 
 (Go 1.21)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-oncefunc",
+	URL: rulesurl.TR("oncefunc"),
 	Run: run,
 }
 

@@ -9,6 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -23,7 +24,7 @@ if e != nil (e implementing error) or if !ok body; comparator-shaped functions
 and _test.go files skipped
 
 (Google style: in-band errors)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-inband",
+	URL: rulesurl.TR("inband"),
 	Run: run,
 }
 

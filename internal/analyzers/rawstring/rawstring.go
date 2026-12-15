@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -35,7 +36,7 @@ without the final \n is not reported. _test.go files included. Suppress with
 
 (Uber: use raw string literals to avoid escaping; Google best practices:
 constant strings)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-rawstring",
+	URL: rulesurl.TR("rawstring"),
 	Run: run,
 }
 

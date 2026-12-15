@@ -14,6 +14,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/ifaceident"
 	"github.com/jacaudi/tricorder/internal/nameident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -60,7 +61,7 @@ and a word that names the result type ((c *Config) TLSConfig() *tls.Config, as
 std's tls.Conn.NetConn does); suppress with //nolint:tricorder // namerepeat: <why>.
 
 (Google best practices: avoid repetition; Google style: repetitive with type)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-namerepeat",
+	URL: rulesurl.TR("namerepeat"),
 	Run: run,
 }
 

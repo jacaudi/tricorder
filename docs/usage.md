@@ -49,14 +49,11 @@ tricorder reads its settings from flags, then `TRICORDER_*` environment variable
 in the working directory, then its defaults; the first that sets a key wins. The file is
 `config.yaml`, `config.yml`, `config.json` or `config.toml`; every other `config.*` file is
 ignored. When several of them exist, Viper reads the first in the order `config.json`,
-`config.toml`, `config.yaml`, `config.yml`. `mcp.*` keys are [`tricorder mcp`'s](mcp-server.md) and `module.*` keys are
-[`tricorder module`'s](#run-the-whole-module-checks);
-each command reads only its own section, so a bad value in the other one never stops it. A config
-file that cannot be read or parsed exits 1; a value that does not decode or validate exits 2.
+`config.toml`, `config.yaml`, `config.yml`. `module.*` keys are
+[`tricorder module`'s](#run-the-whole-module-checks); any other section is ignored. A config file that
+cannot be read or parsed exits 1; a value that does not decode or validate exits 2.
 
 ```yaml
-mcp:
-  addr: "8787"
 module:
   tags: [integration, e2e]
 ```
@@ -68,7 +65,7 @@ checks from Task and from GitHub Actions; the workflow uploads the module findin
 
 ## Suppress or Disable a Rule
 
-[`RULES.md`](../RULES.md) lists every rule, where it comes from and what enforces it, and how to
+[`RULES.md`](../agent-plugin/skills/tricorder-lint/references/RULES.md) lists every rule, where it comes from and what enforces it, and how to
 suppress or disable one.
 
 [← Back to README](../README.md)

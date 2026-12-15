@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -30,7 +31,7 @@ checked. A directive with a space after // is not one golangci-lint
 honours, and is not checked. Generated files are skipped.
 
 (go-standards §8.5)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nolintdupl",
+	URL: rulesurl.TR("nolintdupl"),
 	Run: run,
 }
 

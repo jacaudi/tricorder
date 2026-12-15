@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/printident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -35,7 +36,7 @@ reports them)
 Use a pointer instead of copying.
 
 (Go code review comments: copying)`,
-	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nocopy",
+	URL:      rulesurl.TR("nocopy"),
 	Requires: []*analysis.Analyzer{printf.Analyzer},
 	Run:      run,
 }

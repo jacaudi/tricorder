@@ -17,7 +17,7 @@ run inside a golangci-lint binary you build with `golangci-lint custom`.
 
 You copy tricorder's baseline config into a Go repository, build a
 golangci-lint binary with the tricorder plugin in it, and lint as usual. Each
-finding names its rule and the standard behind it, and [`RULES.md`](RULES.md)
+finding names its rule and the standard behind it, and [`RULES.md`](agent-plugin/skills/tricorder-lint/references/RULES.md)
 traces every rule to its source. A second command, `tricorder module`, checks
 what a per-package linter cannot see, such as an exported interface with one
 implementation.
@@ -33,12 +33,8 @@ implementation.
   as text, JSON or SARIF.
 - **Traceable findings** — every rule in `RULES.md` names its source: the
   go-standards section, Effective Go, or an upstream style guide.
-- **Agent Skills** *(optional)* — `tricorder mcp` serves the standards and the
-  rule list to coding agents over stdio or HTTP.
-- **Container image** — `ghcr.io/jacaudi/tricorder` runs `tricorder mcp` over
-  stdio or HTTP.
-- **Helm chart** — `oci://ghcr.io/jacaudi/charts/tricorder` serves it on
-  Kubernetes. See [Deployment](docs/deployment.md).
+- **Agent plugin** — the tricorder-lint and go-standards skills for Claude Code and OpenCode, with
+  JetBrains' use-modern-go installed as a prerequisite; see [Agent plugin](docs/skills.md).
 
 ## Quick Start
 
@@ -73,17 +69,39 @@ that name their rule:
 cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-standards §6) (tricorder)
 ```
 
+## Install the Agent Plugin
+
+Optional. The plugin gives a coding agent the standards and the rule list as skills. In Claude Code,
+add JetBrains' marketplace first, because tricorder depends on its plugin:
+
+```text
+/plugin marketplace add JetBrains/go-modern-guidelines
+/plugin marketplace add jacaudi/tricorder
+/plugin install tricorder@tricorder
+```
+
+In OpenCode:
+
+<!-- x-release-please-start-version -->
+```bash
+opencode plugin add 'github:jacaudi/tricorder#v1.1.0'
+```
+<!-- x-release-please-end -->
+
+The OpenCode line names the exact release; each release PR updates it. To upgrade, re-run
+`opencode plugin add` with the new tag. On first start the OpenCode plugin downloads JetBrains' use-modern-go skill and caches it; if that
+fails, the plugin shows as failed with the reason. [Agent plugin](docs/skills.md) has the details.
+
 ## How It Works
 
-![tricorder ships a baseline config, a plugin, the module rules and an MCP server; in your repository the copied .golangci.yml drives bin/custom-gcl, which golangci-lint custom builds with the plugin to check each package, go run starts tricorder module to check the whole module, and a coding agent reads the skills over stdio or HTTP.](docs/images/architecture.svg)
+![tricorder's parts: the golangci-lint plugin and baseline config, tricorder module, and the agent plugin with its skills.](docs/images/architecture.svg)
 
 | Component | Where | Role |
 |---|---|---|
 | Baseline config | `config/golangci.yml` | The golangci-lint v2 settings a repo copies |
 | Plugin | `plugin/`, `internal/analyzers/` | One analyzer per rule, built into `bin/custom-gcl` |
 | `tricorder module` | `cmd/tricorder/`, `internal/modrules/` | Rules that need the whole module |
-| `tricorder mcp` | `cmd/tricorder/`, `internal/skills/` | Serves the Agent Skills to MCP clients |
-| Rules and standards | `RULES.md`, `docs/standards/` | The source of every rule, copied into the skills |
+| Rules and standards | `agent-plugin/skills/tricorder-lint/references/RULES.md`, `agent-plugin/skills/go-standards/references/` | The source of every rule; the standards live only in the go-standards skill |
 
 ### Stability
 
@@ -91,8 +109,8 @@ tricorder follows [Semantic Versioning 2.0.0](https://semver.org/). From 1.0.0
 every 1.x release keeps this [public API](https://semver.org/#spec-item-5):
 
 - the linter name `tricorder` that `//nolint:tricorder` names, the rule names
-  in RULES.md's [analyzer](RULES.md#tricorder-analyzers) and
-  [module](RULES.md#tricorder-module-rules) tables, and the `<rule>: ` prefix
+  in RULES.md's [analyzer](agent-plugin/skills/tricorder-lint/references/RULES.md#tricorder-analyzers) and
+  [module](agent-plugin/skills/tricorder-lint/references/RULES.md#tricorder-module-rules) tables, and the `<rule>: ` prefix
   of each finding's text;
 - the plugin import path `github.com/jacaudi/tricorder/plugin` and its settings
   `disable` and `application`;
@@ -103,13 +121,8 @@ every 1.x release keeps this [public API](https://semver.org/#spec-item-5):
   `TRICORDER_MODULE_<FLAG>` and `module.<flag>`, and `--json`; its `text`,
   `json` and `sarif` formats; its exit codes 0, 1 and 2; and its directive
   `//tricorder:ignore <rule>[,<rule>] // <why>`;
-- `tricorder mcp`'s `TRICORDER_MCP_ADDR` and `TRICORDER_MCP_DRAIN` (`mcp.addr`,
-  `mcp.drain`), its `/mcp`, `GET /healthz` and `GET /readyz` endpoints, and the
-  skill paths `skill://<name>/SKILL.md` of `go-standards`, `tricorder-lint` and
-  `use-modern-go`;
-- the image `ghcr.io/jacaudi/tricorder`, and the Helm chart
-  `oci://ghcr.io/jacaudi/charts/tricorder` and its keys in
-  [`chart/values.yaml`](chart/values.yaml).
+- the agent plugin's names: marketplace and plugin `tricorder`, OpenCode package `opencode-tricorder`,
+  and the skills `tricorder-lint` and `go-standards`.
 
 Which code a rule reports is not part of this API: a new rule ships in a
 [minor release](https://semver.org/#spec-item-7), and a fix that makes a rule
@@ -120,28 +133,28 @@ fail a CI run that passed before. Removing or renaming anything above is a
 [Go's import compatibility rule](https://go.dev/ref/mod#major-version-suffixes)
 requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
+1.1.0 removed `tricorder mcp`, the container image and the Helm chart, which 1.0.0 listed here.
+The Go import API did not change, so the removal shipped as a minor release; the published 1.0.0
+image and chart stay available.
+
 ## Documentation
 
 **Use**
 
 - [Usage](docs/usage.md) — upgrade, editor setup, configuration, and
   `tricorder module` flags and exit codes.
-- [Rules](RULES.md) — every rule, its source, what enforces it, and how to
+- [Rules](agent-plugin/skills/tricorder-lint/references/RULES.md) — every rule, its source, what enforces it, and how to
   suppress it.
-- [Skills](docs/skills.md) — the Agent Skills tricorder ships and how they are
-  generated.
-- [MCP Server](docs/mcp-server.md) — run `tricorder mcp` over stdio or HTTP, and
-  what it serves.
-- [Deployment](docs/deployment.md) — run `tricorder mcp` as a binary, a container,
-  or on Kubernetes with Helm or Flux.
+- [Agent plugin](docs/skills.md) — the Claude Code and OpenCode plugin, its skills, and how they
+  are generated.
 
 **Standards**
 
-- [Go Coding Standards](docs/standards/go-standards.md) — go-standards, the
+- [Go Coding Standards](agent-plugin/skills/go-standards/references/go-standards.md) — go-standards, the
   canonical copy the rules check.
-- [Modern Go Guidelines](docs/standards/modern-go-guidelines.md) — JetBrains'
+- [Modern Go Guidelines](agent-plugin/skills/go-standards/references/modern-go-guidelines.md) — JetBrains'
   guideline list plus local deltas.
-- [12-Factor App → Go Mapping](docs/standards/12-factor-go-mapping.md) — each
+- [12-Factor App → Go Mapping](agent-plugin/skills/go-standards/references/12-factor-go-mapping.md) — each
   factor's idiomatic Go implementation.
 - [Moved Standards](docs/proposed/standards-moved.md) — where the once-proposed
   standards went.
@@ -157,7 +170,8 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
 - **JetBrains** — the `use-modern-go` skill and the
   [Modern Go Guidelines](https://github.com/JetBrains/go-modern-guidelines) CLI
-  (Apache-2.0), shipped unmodified.
+  (Apache-2.0), installed alongside: a Claude Code plugin dependency, and downloaded at a pinned
+  commit by the OpenCode plugin.
 - **The Go team** — Effective Go, Go Code Review Comments, Go Doc Comments and
   Go Test Comments (CC BY 4.0), the canon behind many rules.
 - **Google** and **Uber** — their Go style guides (CC BY 3.0 and CC BY 4.0).

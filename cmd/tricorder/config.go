@@ -1,15 +1,11 @@
 package main
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
-	"net"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/pflag"
@@ -19,22 +15,6 @@ import (
 	"github.com/jacaudi/tricorder/internal/modrules"
 )
 
-const (
-	// addrEnv selects Streamable HTTP and the address it listens on. Unset, the
-	// server speaks MCP over stdio.
-	addrEnv = "TRICORDER_MCP_ADDR"
-
-	// loopbackHost is the host a bare port gets: a plaintext listener is reachable
-	// from this machine only unless the operator names another host.
-	loopbackHost = "127.0.0.1"
-)
-
-// mcpConfig is the mcp section: tricorder mcp's settings.
-type mcpConfig struct {
-	Addr  string        `mapstructure:"addr"`
-	Drain time.Duration `mapstructure:"drain"`
-}
-
 // moduleConfig is the module section: tricorder module's settings.
 type moduleConfig struct {
 	Tags    []string `mapstructure:"tags"`
@@ -42,29 +22,24 @@ type moduleConfig struct {
 	Format  string   `mapstructure:"format"`
 }
 
-// mcpSection and moduleSection are what mcp and module each decode: their own
-// section of the config and nothing else.
-type (
-	mcpSection struct {
-		MCP mcpConfig `mapstructure:"mcp"`
-	}
-	moduleSection struct {
-		Module moduleConfig `mapstructure:"module"`
-	}
-)
+// moduleSection is what module decodes: its own section of the config and nothing
+// else, so a stale mcp section in a 1.0.0 user's file is ignored.
+type moduleSection struct {
+	Module moduleConfig `mapstructure:"module"`
+}
 
-// loadConfig resolves T, one command's section of the config, by go-standards
+// loadConfig resolves the module section of the config, by go-standards
 // §10.3: flags, then TRICORDER_* variables, then a file named config in the working
-// directory, then the defaults. Only T's keys are decoded, so a bad value in another
-// command's section cannot stop this one. The file is config.yaml, config.yml,
+// directory, then the defaults. Only the module keys are decoded, so a bad value in
+// another section cannot stop it. The file is config.yaml, config.yml,
 // config.json or config.toml; any other config.* file is not tricorder's and counts
 // as none. A config file that cannot be read or parsed is a plain error; a value
 // that does not decode is a usageError. When a file was read, its message names the
 // file and the TRICORDER_* environment, either of which the value came from;
 // otherwise it names the environment alone, the only source left: each bound flag
 // has its field's type and the defaults decode.
-func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
-	var cfg T
+func loadConfig(flags *pflag.FlagSet) (moduleSection, error) {
+	var cfg moduleSection
 	v := newViper()
 	v.SetConfigName("config")
 	v.AddConfigPath(".")
@@ -88,7 +63,6 @@ func loadConfig[T any](flags *pflag.FlagSet) (T, error) {
 	}
 	hook := viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
 		mapstructure.TextUnmarshallerHookFunc(),
-		mapstructure.StringToTimeDurationHookFunc(),
 		mapstructure.StringToSliceHookFunc(","), // DecodeHook replaces Viper's defaults; keep TRICORDER_MODULE_TAGS=a,b → [a b]
 	))
 	if err := v.Unmarshal(&cfg, hook); err != nil {
@@ -108,7 +82,6 @@ func newViper() *viper.Viper {
 	v.SetEnvPrefix("TRICORDER")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // TRICORDER_MODULE_TAGS overrides module.tags
 	v.AutomaticEnv()
-	v.SetDefault("mcp.drain", "0s")
 	v.SetDefault("module.format", modcheck.FormatText)
 	return v
 }
@@ -118,15 +91,6 @@ func newViper() *viper.Viper {
 // a properties, hcl, tfvars, dotenv, env or ini file it finds never hides one.
 func readable(file string) bool {
 	return slices.Contains([]string{"json", "toml", "yaml", "yml"}, strings.TrimPrefix(filepath.Ext(file), "."))
-}
-
-// validate reports every problem of the mcp section at once.
-func (c mcpConfig) validate() error {
-	_, err := parseAddr(c.Addr)
-	if c.Drain < 0 {
-		err = errors.Join(err, fmt.Errorf("TRICORDER_MCP_DRAIN (mcp.drain) %s: want a duration of 0s or more, such as 5s", c.Drain))
-	}
-	return err
 }
 
 // validate reports every problem of the module section at once.
@@ -139,27 +103,4 @@ func (c moduleConfig) validate() error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
-}
-
-// parseAddr turns the value of TRICORDER_MCP_ADDR (mcp.addr) into a listen address:
-// "" for stdio, otherwise host:port, where a bare port or ":port" listens on loopback.
-func parseAddr(raw string) (string, error) {
-	if raw == "" {
-		return "", nil
-	}
-	hostPort := raw
-	if !strings.Contains(raw, ":") {
-		hostPort = ":" + raw
-	}
-	host, portText, err := net.SplitHostPort(hostPort)
-	if err == nil {
-		var port uint64
-		if port, err = strconv.ParseUint(portText, 10, 16); err == nil && port == 0 {
-			err = errors.New("port must be 1 to 65535")
-		}
-	}
-	if err != nil {
-		return "", fmt.Errorf("%s (mcp.addr) %q: want [host:]port, such as 8080 or 127.0.0.1:8080: %w", addrEnv, raw, err)
-	}
-	return net.JoinHostPort(cmp.Or(host, loopbackHost), portText), nil
 }

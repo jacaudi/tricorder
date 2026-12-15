@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/ifaceident"
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/optionident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -36,7 +37,7 @@ repeatedly, in a loop or callback, to see changes made elsewhere; suppress
 with //nolint:tricorder // ptrparam: <why>
 
 (Go code review comments: pass values)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ptrparam",
+	URL: rulesurl.TR("ptrparam"),
 	Run: run,
 }
 

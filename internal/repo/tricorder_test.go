@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jacaudi/tricorder/internal/analyzers"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 )
 
 func TestMissingAnchors(t *testing.T) {
@@ -31,13 +32,13 @@ func TestMissingAnchors(t *testing.T) {
 func TestAnalyzerURLsHaveRulesAnchors(t *testing.T) {
 	var names []string
 	for _, a := range analyzers.All() {
-		if want := "RULES.md#tr-" + a.Name; !strings.HasSuffix(a.URL, want) {
-			t.Errorf("rule %s URL = %q, want it to end in %q", a.Name, a.URL, want)
+		if want := rulesurl.TR(a.Name); a.URL != want {
+			t.Errorf("rule %s URL = %q, want %q", a.Name, a.URL, want)
 		}
 		names = append(names, a.Name)
 	}
-	if missing := missingAnchors(readFile(t, "RULES.md"), names); len(missing) > 0 {
-		t.Errorf("RULES.md lacks the anchors for %q", missing)
+	if missing := missingAnchors(readFile(t, rulesPath), names); len(missing) > 0 {
+		t.Errorf("%s lacks the anchors for %q", rulesPath, missing)
 	}
 }
 

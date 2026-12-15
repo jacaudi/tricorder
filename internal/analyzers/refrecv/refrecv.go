@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -28,7 +29,7 @@ narrowing design §7.6), once per type at its first such method; slices skipped
 Use a value receiver.
 
 (Go code review comments: receiver type)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-refrecv",
+	URL: rulesurl.TR("refrecv"),
 	Run: run,
 }
 

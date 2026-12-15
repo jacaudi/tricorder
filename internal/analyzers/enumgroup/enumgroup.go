@@ -9,6 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -32,7 +33,7 @@ Known false positive: an enum split on purpose, such as one block per build
 tag or platform file; suppress it with //nolint:tricorder // enumgroup: <why>.
 
 (go-standards §4.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-enumgroup",
+	URL: rulesurl.TR("enumgroup"),
 	Run: run,
 }
 

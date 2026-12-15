@@ -6,6 +6,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/docident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -25,7 +26,7 @@ package doc. A directive-only comment group (//nolint:x above the package
 clause) is not a doc comment.
 
 (go-standards §11.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-pkgdocfile",
+	URL: rulesurl.TR("pkgdocfile"),
 	Run: run,
 }
 
