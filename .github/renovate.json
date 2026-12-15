@@ -91,27 +91,6 @@
       "semanticCommitType": "deps"
     },
     {
-      "description": "JetBrains' use-modern-go skill, pinned by commit as skillCommit in internal/gen/mgg/main.go: one PR a month, on the whole 1st (the runner's 8-hour schedule is in its own timezone), never automerged, typed deps because the generated standards ship. Its postUpgradeTasks regenerate the standards block and the lock file with ./hack/regenerate.sh, which the self-hosted runner allowlists exactly: home-ops kubernetes/main/apps/renovate-system/resources/github.yaml, RENOVATE_ALLOWED_COMMANDS (^\\./hack/regenerate\\.sh$), so the command takes no arguments. After the ci rule above, so deps wins.",
-      "matchDepNames": [
-        "https://github.com/JetBrains/go-modern-guidelines"
-      ],
-      "semanticCommitType": "deps",
-      "schedule": [
-        "* * 1 * *"
-      ],
-      "automerge": false,
-      "postUpgradeTasks": {
-        "commands": [
-          "./hack/regenerate.sh"
-        ],
-        "fileFilters": [
-          "agent-plugin/use-modern-go.lock.json",
-          "agent-plugin/skills/go-standards/references/modern-go-guidelines.md"
-        ],
-        "executionMode": "branch"
-      }
-    },
-    {
       "description": "golangci-lint pins these exactly, or TestGoModPins caps them at golangci-lint's version (internal/repo/pins_test.go): a bump past it overrides golangci-lint's modules in consumers' custom-gcl. They move by hand with a golangci-lint bump. TestRenovateSkipsCappedModules fails when a direct require golangci-lint's go.mod also requires is missing here (#72).",
       "matchPackageNames": [
         "github.com/spf13/viper",
@@ -197,6 +176,28 @@
       "matchCurrentVersion": "/^v?0\\./",
       "automerge": false,
       "additionalBranchPrefix": "zero-"
+    },
+    {
+      "description": "JetBrains' use-modern-go skill, pinned by commit as skillCommit in internal/gen/mgg/main.go: one PR a month, on the whole 1st (the runner's 8-hour schedule is in its own timezone), never automerged, typed deps because the generated standards ship. Last, so its automerge false and null minimumReleaseAge win over the digest rule above (automerge true, 3 days): git-refs commits carry no release timestamp, so the age never resolves and Renovate would hold the branch pending forever; review is by hand instead. Its postUpgradeTasks regenerate the standards block and the lock file with ./hack/regenerate.sh, which the self-hosted runner allowlists exactly: home-ops kubernetes/main/apps/renovate-system/resources/github.yaml, RENOVATE_ALLOWED_COMMANDS (^\\./hack/regenerate\\.sh$), so the command takes no arguments. It also follows the ci rule, so deps wins.",
+      "matchDepNames": [
+        "https://github.com/JetBrains/go-modern-guidelines"
+      ],
+      "semanticCommitType": "deps",
+      "schedule": [
+        "* * 1 * *"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": null,
+      "postUpgradeTasks": {
+        "commands": [
+          "./hack/regenerate.sh"
+        ],
+        "fileFilters": [
+          "agent-plugin/use-modern-go.lock.json",
+          "agent-plugin/skills/go-standards/references/modern-go-guidelines.md"
+        ],
+        "executionMode": "branch"
+      }
     }
   ]
 }

@@ -964,3 +964,42 @@ func TestRenovateRegeneratesSkillCommit(t *testing.T) {
 		t.Errorf("%s is not executable (mode %v)", script, info.Mode())
 	}
 }
+
+// TestRenovateSkillCommitRuleWinsOverDigestRule holds the mgg package rule to the owner's ruling
+// that its updates never automerge. Renovate applies package rules in order, and the general
+// digest rule (automerge true, minimumReleaseAge "3 days") matches the git-refs commit update
+// too, so the mgg rule comes after every rule matching digest updates and sets automerge false
+// itself. It nulls minimumReleaseAge as well: git-refs commits carry no release timestamp, so
+// the age never resolves and Renovate holds the branch pending forever (dry run, Renovate 45).
+func TestRenovateSkillCommitRuleWinsOverDigestRule(t *testing.T) {
+	const config = ".github/renovate.json"
+	var renovate struct {
+		PackageRules []map[string]json.RawMessage `json:"packageRules"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, config)), &renovate); err != nil {
+		t.Fatalf("%s: %v", config, err)
+	}
+	mgg, lastDigest := -1, -1
+	for i, r := range renovate.PackageRules {
+		var deps, updateTypes []string
+		if json.Unmarshal(r["matchDepNames"], &deps) == nil && slices.Contains(deps, mggDep) {
+			mgg = i
+		}
+		if json.Unmarshal(r["matchUpdateTypes"], &updateTypes) == nil && slices.Contains(updateTypes, "digest") {
+			lastDigest = i
+		}
+	}
+	if mgg < 0 {
+		t.Fatalf("%s: no package rule matches %s", config, mggDep)
+	}
+	if mgg < lastDigest {
+		t.Errorf("%s: the %s rule is package rule %d, before the digest rule at %d, which would override it; make it come after", config, mggDep, mgg, lastDigest)
+	}
+	r := renovate.PackageRules[mgg]
+	if got := string(r["automerge"]); got != "false" {
+		t.Errorf("%s: the %s rule sets automerge %q, want false", config, mggDep, got)
+	}
+	if raw, ok := r["minimumReleaseAge"]; !ok || string(raw) != "null" {
+		t.Errorf("%s: the %s rule sets minimumReleaseAge %q (present: %t), want null", config, mggDep, raw, ok)
+	}
+}
