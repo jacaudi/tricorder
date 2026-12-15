@@ -58,7 +58,8 @@
   - `go test ./internal/repo -run '<Test>' -update -count=1` for the RULES.md tables and the skill views;
   - `go test ./internal/modcheck -update -count=1` for the golden SARIF;
   - `go generate ./...` for `modern-go-guidelines.md`'s block and `agent-plugin/use-modern-go.lock.json`.
-- The JetBrains pin is mgg's `cliVersion = "v0.1.1"`; the lock file derives from it.
+- The JetBrains pin is mgg's `skillCommit = "40781f167719913666fe2a7dc1c77ea6f256df0a"` (plugin 1.1.1). The CLI version (`v0.1.1`) and the lock file derive from it.
+- Line numbers cited in Tasks 2–7 are at plan BASE `c5fdd03`. Earlier tasks shift them, so locate each target by the quoted content and use the number only as a hint.
 - The Claude Code dependency entry is exactly `{"name": "modern-go-guidelines", "marketplace": "goland-claude-marketplace"}`.
 - **TDD exemption:** a step that only deletes files or edits configuration with no observable runtime behavior is verified by the named commands instead of a failing test. Each task below says which steps those are.
 
@@ -75,7 +76,7 @@
 2. **OpenCode first start offline, or a tampered download.** The plugin must fail visibly with the file and the reason, write nothing bad, and register nothing. Pinned by `server.test.ts` cases 4 and 5 (Task 6).
 3. **A finding URL from a v1.0.0 binary** (`…/blob/main/RULES.md#tr-x`) must land on the root stub, which links the new file. Pinned by `TestRootRulesStubPointsAtTheRules` (Task 5).
 4. **A skill reference file that links outside its skill.** The link is dead in an installed plugin, which holds only `agent-plugin/`. Pinned by `TestCheckContained` and `TestSkillsAreValid` (Task 4).
-5. **A release bump or Renovate bump that leaves a pin behind.** Pinned by `TestPluginManifests` (Task 6: versions and `extra-files`) and `generate:check` (Task 3: the lock file versus `cliVersion`).
+5. **A release bump, or a hand bump of `skillCommit`, that leaves a pin behind.** Pinned by `TestPluginManifests` (Task 6: versions and `extra-files`) and `generate:check` (Task 3: the lock file and the standards block versus `skillCommit`).
 
 ---
 
@@ -100,7 +101,7 @@ Kind: rewrite
   - The `ghcr.io/jacaudi/tricorder:v` and `oci://ghcr.io/jacaudi/charts/tricorder` entries of `tricorderPinREs`, and the `docs/examples/flux.yaml` entry of `filePinREs`.
   - `docs/deployment.md` in the repo path list (`:370`).
   - `TestChartVersionFollowsRelease`.
-  - In `TestRenovateTypesCIOnlyUpdates`, rows `:800, :803, :806, :807, :809, :811, :818, :824-826` and the loop at `:832-834`: every row whose dependency or manager is one of `docker/build-push-action`, `docker/setup-buildx-action`, `docker/metadata-action`, `anchore/sbom-action`, `sigstore/cosign-installer`, `actions/attest`, `azure/setup-helm`, `helm`, `helm/helm`, `buildx`, `sigstore/cosign`, the `dockerfile` manager, or docker `golang`.
+  - In `TestRenovateTypesCIOnlyUpdates`, delete the rows at `:800, :803, :806, :807, :809, :811, :818, :824-826` and the loop at `:832-834`. Also delete the `publishing` group check (`:795`, `:828-831`, `:835`, `:837-856`), which tests the "build, sign, attest or publish" rule deleted in Step 4. Every one of those rows names an image or chart dependency or manager; if a listed line holds anything else, stop and report it.
   - The hadolint entry in `TestRenovateMovesToolDigests` (`:717`).
 - [ ] **Step 2: Delete the files** listed above with `git rm -r`. This step is TDD-exempt: deletion only.
 - [ ] **Step 3: Reshape `ci.yaml`** to jobs `commits`, `test`, `release` and `ci`.
@@ -115,7 +116,7 @@ Kind: rewrite
     - delete the packageRule whose `matchDepNames` begins with `docker/build-push-action`;
     - delete the rule with `matchDepNames: ["helm/helm"]`;
     - delete the rule with `matchManagers: ["dockerfile"]`;
-    - delete the rule with only `matchDepNames: ["golang"]`;
+    - delete the docker golang rule at `.github/renovate.json:152-160` (`matchDatasources: ["docker"]`, `matchPackageNames: ["golang"]`). Keep the go-toolchain rule at `:90-99`, whose `matchDepNames` includes `golang`;
     - delete `github>jacaudi/renovate-config:helm` from `extends`.
   - `.github/release-please-config.json`: delete the `chart/Chart.yaml`, `docs/deployment.md` and `docs/examples/flux.yaml` entries of `extra-files`.
   - `.gitignore`: delete `/chart/charts/`.
@@ -129,10 +130,15 @@ Kind: rewrite
 
   In GS-113, set "Enforced by" to `— (go-standards §9.5 text; a service repo's own renovate.json)` and "Phase" to `—`. No other cell changes. Then regenerate the copy:
   - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/repo -run TestSkillReferencesAreCurrent -update -count=1`
-  - Expected: `ok`. `git status --short internal/skills` shows only `references/RULES.md` and `references/rules/gs-10[6-9].md`, `gs-110.md` and `gs-113.md` modified.
+  - Expected: `ok`. `git status --short internal/skills` shows only `internal/skills/tricorder-lint/references/RULES.md` modified. The per-rule view holds only `tr-*`/`tm-*` rows, so it doesn't change.
 - [ ] **Step 7: Sentences about the deleted files.**
-  - Run: `git grep -nE 'deployment\.md|helm-values|flux\.yaml|chart/values|ci-build\.yml|ci-chart\.yml|ci-smoke\.yml|release-republish|task smoke|examples:check' -- ':!docs/designs' ':!docs/plans' ':!docs/research' ':!CHANGELOG.md' ':!RULES.md' ':!internal/skills'`
-  - Rewrite or delete each hit's sentence. In `README.md`, delete the "Container image" and "Helm chart" feature bullets. In `docs/development.md`, delete the image, smoke and chart paragraphs (`:24-110`, the `build`/`smoke`/`release-*` parts only).
+  - Run: `git grep -nE 'deployment\.md|helm-values|flux\.yaml|chart/values|ci-build\.yml|ci-chart\.yml|ci-smoke\.yml|release-republish|task smoke|examples:check|hadolint' -- ':!docs/designs' ':!docs/plans' ':!docs/research' ':!CHANGELOG.md' ':!RULES.md' ':!internal/skills' ':!docs/standards' ':!scripts/commits'`
+  - Rewrite or delete each hit's sentence:
+    - In `README.md`, delete the "Container image" and "Helm chart" feature bullets.
+    - In `docs/development.md`, delete the image, smoke and chart paragraphs (`:24-110`, the `build`/`smoke`/`release-*` parts only) and the hadolint mention at `:110`.
+    - In `.github/renovate.json:57`, delete the word `hadolint` from the description's tool list.
+    - `docs/standards/` is the go-standards text, and its mentions of these names describe other repos, so it is excluded.
+    - `scripts/commits/check.test.ts` is a verbatim fixture, so it is excluded.
   - Expected: rerunning the grep prints nothing.
 - [ ] **Step 8: Verify.** Run `git add -A` first.
   - Run: `sh /mnt/scratch/tricorder-ci/run.sh . task ci`. Expected: exit 0, with `repo:ci` now passing in full.
@@ -150,7 +156,8 @@ Kind: rewrite
   - root `doc.go`, `go.mod`, `go.sum`, `internal/gen/mgg/doc.go`;
   - `internal/repo/skills_test.go`, `internal/repo/pins_test.go`, `internal/repo/doc.go`;
   - `.taskfiles/go.yml:48`;
-  - `docs/examples/config.yaml`, `docs/usage.md`, `README.md`, `docs/skills.md`, `docs/development.md` (MCP sentences and links only).
+  - `docs/examples/config.yaml`, `docs/usage.md`, `README.md`, `docs/skills.md`, `docs/development.md`, `docs/roadmap.md` (MCP sentences and links only);
+  - `docs/images/architecture.svg` (only the text node at `:77` that the Step 10 grep hits; Task 7 redraws the figure).
 - Test: `cmd/tricorder/main_test.go`, `internal/repo/skillspec_test.go`
 
 **Interfaces:** Produces `func validateSkill(fsys fs.FS, dir string) error` in `internal/repo/skillspec_test.go`. It checks one skill directory:
@@ -203,12 +210,14 @@ Kind: rewrite
     - `jsonModeError` stays (`module.go:87` uses it).
   - `config.go`: delete `mcpConfig`, `addrEnv`, the drain env, `parseAddr` and every `mcp.*` key; keep `moduleConfig`, `loadConfig` and `newViper`.
   - `version.go:10-12`: the comment drops "the MCP server reports".
-- [ ] **Step 7: `config_test.go`, test by test.**
-  - Delete: `TestParseAddr` and `TestDrainEnvNeedsAUnitExceptZero`.
-  - Re-base onto `module.*` keys (`module.tags`, `TRICORDER_MODULE_TAGS`, `module.disable`), each test keeping its assertion's intent: `TestConfigEnvOnlyNestedKey`, `TestConfigPrecedence`, `TestConfigFileInWorkingDirectory`, `TestConfigDirectoryIsNotAFile`, `TestConfigFileUnparsable`, `TestConfigDecodeFailureIsUsageError`, `TestConfigDecodeFailureFromEnvNamesFileAndEnv`, `TestConfigDecodeFailureFromEnvWithoutFileNamesEnv`, `TestConfigUndecodableFileIsIgnored`.
-  - `TestSectionsAreIndependent`: keep the row "an-undecodable-mcp-addr-leaves-module" (`:361`), renamed `a-stale-mcp-section-is-ignored-by-module`. Its `config.yaml` still holds an `mcp:` section, as a 1.0.0 user's does, and `module` must still load. Delete the rows that load an `mcp` command.
-  - `TestExampleConfigLoads`: unchanged; it follows `docs/examples/config.yaml`, whose `mcp:` section is deleted.
-  - Keep `TestModuleHelpNamesUnboundFlags` unchanged.
+- [ ] **Step 7: `config_test.go` and `config.go`, test by test.**
+  - Delete `TestParseAddr`, `FuzzParseAddr` (if present) and `TestDrainEnvNeedsAUnitExceptZero`.
+  - Delete `TestConfigDecodeFailureFromEnvNamesFileAndEnv` (`:234`) and `TestConfigDecodeFailureFromEnvWithoutFileNamesEnv` (`:276`). Both need an env value that fails to decode, and every `module.*` key is a string or string list, which always decodes.
+  - `config.go:96-98`, the env-only decode-failure branch: leave it unchanged. It becomes unreachable, because every `moduleConfig` field is a string or a `[]string` and the hooks always decode env text. It is two lines of error handling, so the ruling is to keep it rather than strip it. The branch with a file stays covered by `TestConfigDecodeFailureIsUsageError`.
+  - Leave unchanged (already module-only): `TestModuleHelpNamesUnboundFlags`, `TestConfigEnvOnlyNestedKey`, `TestConfigPrecedence`, `TestConfigFileInWorkingDirectory`, `TestConfigDirectoryIsNotAFile`, `TestConfigFileUnparsable`, `TestConfigDecodeFailureIsUsageError`. If any of them references `mcp`, replace that reference with the matching `module.tags`/`TRICORDER_MODULE_TAGS`, keeping the assertion.
+  - `TestConfigUndecodableFileIsIgnored` (`:292-335`): delete its `mcp` rows, and keep its `module` rows.
+  - `TestSectionsAreIndependent` (`:352-385`): keep the row "an-undecodable-mcp-addr-leaves-module" (`:361`), renamed `a-stale-mcp-section-is-ignored-by-module`. Its `config.yaml` still holds an `mcp:` section, as a 1.0.0 user's does, and `module` must load with that section ignored. Delete the rows that load the `mcp` section.
+  - `TestExampleConfigLoads` (`:391-410`): delete its `mcpSection`/`mcpConfig` half (`:397-405`), and keep the `module` half.
 - [ ] **Step 8: `main_test.go`.**
   - Delete the go-sdk import and the MCP session tests that start at lines 222, 288, 333, 348, 364, 387 and 478.
   - In the four generic tests (lines 70, 104, 130, 431), delete only their MCP rows (79, 83, 440). Equivalent `module`/`version` rows already exist, so no re-basing is needed.
@@ -241,71 +250,88 @@ Kind: rewrite
 - Create: `agent-plugin/use-modern-go.lock.json` (generated)
 - Modify:
   - `internal/gen/mgg/main.go`, `main_test.go`, `doc.go`;
-  - `.taskfiles/tricorder.yml`, `.gitattributes`, `.github/renovate.json`;
-  - `internal/repo/skills_test.go`, `internal/repo/skillspec_test.go`, `internal/repo/pins_test.go`;
-  - `docs/standards/modern-go-guidelines.md`, its copy `internal/skills/go-standards/references/modern-go-guidelines.md` (regenerated);
-  - `internal/skills/go-standards/SKILL.md`, `docs/skills.md`, `README.md:156-160`.
-- Test: `internal/gen/mgg/main_test.go`, `internal/repo/pins_test.go`
+  - `.taskfiles/tricorder.yml`, `.gitattributes`;
+  - `internal/repo/skills_test.go`, `internal/repo/skillspec_test.go`;
+  - `docs/standards/modern-go-guidelines.md` and its copy `internal/skills/go-standards/references/modern-go-guidelines.md` (regenerated);
+  - `internal/skills/go-standards/SKILL.md`;
+  - `docs/skills.md` (`:14`, `:40-49`, `:64`), `docs/roadmap.md` (`:483`, `:485`), `README.md:156-160`.
+- Test: `internal/gen/mgg/main_test.go`
 
-**Interfaces:**
-- In `mgg`:
-  - the existing `const` block gains `cliVersion = "v0.1.1"`, with the line above it `// renovate: datasource=github-tags depName=JetBrains/go-modern-guidelines`;
-  - `type cli func(args ...string) (string, error)` stays (this keeps the current shape);
-  - `func goRunArgs(version string, args ...string) []string` returns `["run", "github.com/JetBrains/go-modern-guidelines@" + version, args...]`;
-  - `func goRun(ctx context.Context) cli` runs `go` with `goRunArgs(cliVersion, args...)`;
-  - `type downloader func(version string) (commit, dir string, err error)`;
-  - `func goModDownload(ctx context.Context) downloader` runs `go mod download -json github.com/JetBrains/go-modern-guidelines@<version>` and returns `Origin.Hash` and `Dir`;
-  - `type skillLock struct { Version string `json:"version"`; Commit string `json:"commit"`; Dir string `json:"dir"`; Files map[string]string `json:"files"` }`;
-  - `func generate(run cli, download downloader, standards, lock string) error`.
+**Interfaces** (design §5.7):
+- In mgg's `const` block, add `skillCommit = "40781f167719913666fe2a7dc1c77ea6f256df0a"`, with the line above it reading `// JetBrains go-modern-guidelines plugin 1.1.1; bump by hand to the commit of JetBrains' next plugin release`. There is no `cliVersion` constant: the CLI version is read at run time.
+- `type cli func(args ...string) (string, error)` stays.
+- `func goRunArgs(version string, args ...string) []string` returns `["run", "github.com/JetBrains/go-modern-guidelines@" + version, args...]`.
+- `func goRun(ctx context.Context, version string) cli`.
+- `type downloader func(ref string) (commit, dir string, err error)`.
+- `func goModDownload(ctx context.Context) downloader` runs `go mod download -json github.com/JetBrains/go-modern-guidelines@<ref>` and returns `Origin.Hash` and `Dir`.
+- `type skillLock struct { Version string `json:"version"`; Commit string `json:"commit"`; Dir string `json:"dir"`; Files map[string]string `json:"files"` }`.
+- `func generate(newCLI func(version string) cli, download downloader, standards, lock string) error`:
+  1. `download(skillCommit)`; the returned commit must equal `skillCommit`;
+  2. read `<dir>/plugin/skills/use-modern-go/scripts/VERSION`, trimmed, which must match `^v\d+\.\d+\.\d+$`; that is the CLI version;
+  3. `newCLI(version)` for `list`/`explain`/`--version`, checking that `--version` equals it;
+  4. write both files.
 - Usage: `mgg <modern-go-guidelines.md> <use-modern-go.lock.json>`.
-- Produces `agent-plugin/use-modern-go.lock.json`, which Task 6 reads. `dir` is `plugin/skills/use-modern-go`, `files` maps each regular file's path (relative to `dir`, slash-separated) to its lowercase hex sha256, and the JSON is encoded with `json.MarshalIndent(…, "", "  ")` plus `"\n"`.
+- Produces `agent-plugin/use-modern-go.lock.json` for Task 6:
+  - `version` is the CLI version, `commit` is `skillCommit`, and `dir` is `plugin/skills/use-modern-go`;
+  - `files` maps each regular file under that directory (path relative to it, slash-separated) to its lowercase hex sha256;
+  - it is encoded with `json.MarshalIndent(…, "", "  ")` plus `"\n"`;
+  - mgg creates the parent directory (`os.MkdirAll(…, 0o750)`).
 
 - [ ] **Step 1: Write the tests.**
   - `TestGoRunArgs`: `goRunArgs("v0.1.1", "list", "--go-version", "1.27")` equals `[]string{"run", "github.com/JetBrains/go-modern-guidelines@v0.1.1", "list", "--go-version", "1.27"}`.
-  - Rename `TestGenerateWritesTheReferencesAndTheStandardsBlock` to `TestGenerateWritesTheStandardsBlockAndTheLock`. It calls `generate(fake.run, fakeDownload, doc, lock)`, where `fakeDownload` returns `("0123abc", tmp)` and `tmp/plugin/skills/use-modern-go` holds `SKILL.md` = `"a"` and `scripts/x.sh` = `"b"`. It asserts:
-    - the standards block changes;
+  - `TestGenerateWritesTheStandardsBlockAndTheLock` replaces `TestGenerateWritesTheReferencesAndTheStandardsBlock`. It sets up:
+    - `fakeDownload`, which returns `(skillCommit, tmp)`;
+    - `tmp/plugin/skills/use-modern-go`, holding `SKILL.md` = `"a"` and `scripts/VERSION` = `"v0.0.9\n"`;
+    - the fake CLI's `--version`, which prints `v0.0.9` (the existing test constant at `main_test.go:23`, `"v0.0.9"`, stays as the fake CLI version).
+
+    It asserts:
+    - the standards block changes, and its provenance line names `v0.0.9` and `skillCommit`;
     - no `references/` directory is created;
-    - the lock decodes to `{Version: cliVersion, Commit: "0123abc", Dir: "plugin/skills/use-modern-go", Files: {"SKILL.md": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb", "scripts/x.sh": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"}}`;
+    - the lock decodes to `{Version: "v0.0.9", Commit: skillCommit, Dir: "plugin/skills/use-modern-go", Files: {"SKILL.md": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb", "scripts/VERSION": <sha256 of "v0.0.9\n", computed in the test with crypto/sha256>}}`;
     - the file ends in `"}\n"`.
-  - `TestGenerateIsDeterministic` covers both files.
-  - `TestGenerateRejects` keeps the `--version` mismatch case and adds "download error is returned".
+  - `TestGenerateIsDeterministic`: running it twice leaves both files byte-identical.
+  - `TestGenerateRejects` keeps the `--version` mismatch case and adds:
+    - the download returns another commit → error containing `skillCommit`;
+    - `scripts/VERSION` is `"latest"` → error containing `scripts/VERSION`;
+    - the download error is returned.
   - Delete `TestGenerateNeedsTheSkillsVersionFile` and `TestWrapperRunsTheSkillsScript`.
-  - `pins_test.go`: add `TestRenovateCapturesCLIVersion`. It uses `renovateCaptures(t, readFile(t, "internal/gen/mgg/main.go"))`, expects exactly one capture with `depName=JetBrains/go-modern-guidelines` and `currentValue=v0.1.1`, plus a `TestRenovateTypesCIOnlyUpdates` row asserting that `JetBrains/go-modern-guidelines` (manager `custom.regex`) gets type `deps`.
 - [ ] **Step 2: Run them to see them fail.**
-  - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/gen/mgg ./internal/repo -run 'TestGoRunArgs|TestGenerate|TestRenovate' -count=1`
-  - Expected: FAIL. `goRunArgs` is undefined, `generate`'s arity is wrong, and there are no Renovate captures.
+  - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/gen/mgg -count=1`
+  - Expected: FAIL. `goRunArgs`/`skillCommit` are undefined, and `generate`'s arity is wrong.
 - [ ] **Step 3: Implement mgg.**
   - Replace `wrapper` with `goRun`, and make `run()` take the two paths.
-  - Delete `writeReferences` and the `scripts/VERSION` read. The `--version` check compares against `cliVersion`.
-  - Add `writeLock`, which walks `dir` with `fs.WalkDir` over `os.DirFS(filepath.Join(moduleDir, lock.Dir))`. It creates the lock file's parent directory with `os.MkdirAll(…, 0o750)`, because `agent-plugin/` doesn't exist until this run.
-  - `writeStandards`' provenance line becomes: `Generated by tricorder's internal/gen/mgg from JetBrains' go-modern-guidelines CLI <cliVersion>; the use-modern-go skill (JetBrains' Modern Go Guidelines plugin) runs the same CLI.`
+  - Delete `writeReferences`.
+  - `writeStandards`' provenance line becomes `Generated by tricorder's internal/gen/mgg from JetBrains' go-modern-guidelines CLI <version>, the version JetBrains' use-modern-go skill at commit <skillCommit[:12]> (plugin 1.1.1) installs.`
+  - Add `writeLock`.
   - `doc.go`'s `//go:generate` becomes `go run . ../../../docs/standards/modern-go-guidelines.md ../../../agent-plugin/use-modern-go.lock.json`.
 - [ ] **Step 4: Delete the vendored copy.**
-  - `git mv internal/skills/use-modern-go/LICENSE internal/skills/go-standards/references/LICENSE-go-modern-guidelines`, then `git rm -r internal/skills/use-modern-go internal/gen/mggsync`.
+  - Run `git mv internal/skills/use-modern-go/LICENSE internal/skills/go-standards/references/LICENSE-go-modern-guidelines`, then `git rm -r internal/skills/use-modern-go internal/gen/mggsync`.
   - Delete `TestVerbatimFilesMatchProvenance` and `provenanceLine` from `skills_test.go`.
   - Delete the LICENSE exception from `validateSkill` (Task 2), so every skill must be `license: MIT`.
   - `.taskfiles/tricorder.yml`:
     - delete `skills:sync`;
-    - in `generate:check`, make the `git diff --exit-code`/untracked paths `docs/standards/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json`;
-    - add `generate: { desc: "Regenerate generated files (go generate ./...)", cmds: ["go generate ./..."] }`.
+    - in `generate:check`, the `git diff --exit-code` and untracked paths become `docs/standards/modern-go-guidelines.md agent-plugin/use-modern-go.lock.json`;
+    - add `generate: { desc: "Regenerate generated files (go generate ./...)", cmds: ["go generate ./..."] }`. `taskfile.yml` flattens this file, so the task is `task generate`.
   - `.gitattributes`: delete the `internal/skills/** -text` rule and its two comment lines.
-- [ ] **Step 5: Renovate.**
-  - Add a `customManagers` entry: `{"customType": "regex", "managerFilePatterns": ["/^internal/gen/mgg/main\\.go$/"], "matchStrings": ["// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*cliVersion\\s*=\\s*\"(?<currentValue>[^\"]+)\""]}`.
-  - Add a packageRule `{"matchDepNames": ["JetBrains/go-modern-guidelines"], "semanticCommitType": "deps"}` after the `ci` typing rule (today `:57-64`), so it wins.
-- [ ] **Step 6: Generate.**
-  - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go generate ./...`. Expected: exit 0. `agent-plugin/use-modern-go.lock.json` holds commit `937827b86eeff98f45150ce00236bc34a30ed20f` and the four digests listed in the findings doc's item 1.
-  - Then regenerate the skill copy: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/repo -run TestSkillReferencesAreCurrent -update -count=1`. Expected: `ok`.
-- [ ] **Step 7: Texts that pointed at the vendored files.** TDD-exempt: docs.
-  - `docs/standards/modern-go-guidelines.md:4` and its licence line: the licence line links `../../internal/skills/go-standards/references/LICENSE-go-modern-guidelines`.
+  - TDD-exempt: deletions and configuration.
+- [ ] **Step 5: Generate.**
+  - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go generate ./...`
+  - Expected: exit 0. `jq -r .version,.commit agent-plugin/use-modern-go.lock.json` prints `v0.1.1` and `40781f167719913666fe2a7dc1c77ea6f256df0a`, and its `files` holds exactly the four digests in the findings doc's item 1, entry 6.
+  - Then: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/repo -run TestSkillReferencesAreCurrent -update -count=1`. Expected: `ok`.
+- [ ] **Step 6: Texts that pointed at the vendored files.** TDD-exempt: docs.
+  - `docs/standards/modern-go-guidelines.md:4` and its licence line: the licence links `../../internal/skills/go-standards/references/LICENSE-go-modern-guidelines`.
   - go-standards `SKILL.md` "Companions": names the use-modern-go skill as the source.
-  - `docs/skills.md:14` and its table: drop the `use-modern-go` row and links into the deleted directory.
-  - `README.md:156-160` ("shipped unmodified") becomes: JetBrains' skill is installed alongside, not shipped.
-  - Then run the `-update` from Step 6 again.
+  - `docs/skills.md`: `:14` and its table drop the `use-modern-go` row, and `:40-49` and `:64` (the vendoring and `skills:sync` text) become two sentences:
+    1. JetBrains' skill is installed alongside: a dependency in Claude Code, and downloaded at the pinned commit by the OpenCode plugin.
+    2. To bump it: set `skillCommit` to the commit of JetBrains' next plugin release, run `task generate`, then run Task 6 Step 10.3's sandbox install check.
+  - `docs/roadmap.md:483`, `:485`: replace the vendoring and `skills:sync` sentences with "use-modern-go is pinned by JetBrains' plugin-release commit in internal/gen/mgg (2026-12-15)".
+  - `README.md:156-160` ("shipped unmodified") becomes "installed alongside: a Claude Code plugin dependency; downloaded at a pinned commit by the OpenCode plugin".
+  - Then rerun the `-update` from Step 5.
   - Run: `git grep -nE 'use-modern-go/(references|scripts|PROVENANCE|SKILL)|skills:sync|mggsync|run-tool' -- ':!docs/designs' ':!docs/plans' ':!docs/research' ':!CHANGELOG.md' ':!agent-plugin/use-modern-go.lock.json'`. Expected: no output.
-- [ ] **Step 8: Verify.** Run `git add -A` first.
+- [ ] **Step 7: Verify.** Run `git add -A` first.
   - Run: `sh /mnt/scratch/tricorder-ci/run.sh . task generate:check`. Expected: exit 0.
   - Run: `sh /mnt/scratch/tricorder-ci/run.sh . task ci`. Expected: exit 0.
-- [ ] **Step 9: Commit.** `git commit -m "refactor(mgg): run JetBrains' CLI directly, pin use-modern-go by commit, stop vendoring it" -m "Co-Authored-By: …"`.
+- [ ] **Step 8: Commit.** `git commit -m "refactor(mgg): pin JetBrains' use-modern-go by plugin-release commit and stop vendoring it" -m "Co-Authored-By: …"`.
 
 ### Task 4: Move the skills and the standards into `agent-plugin/` (one copy)
 Kind: rewrite
@@ -329,6 +355,8 @@ Kind: rewrite
 - `skillSplits` is repointed under `agent-plugin/skills/`.
 - `func checkContained(skillDir, name string, l relativeLink) string` returns `""` when relative link `l` of file `name` (a repo path) resolves inside `skillDir`, else a message containing `leaves the skill`.
 - `func repoBlobPath(target string) (path string, ok bool)`: for `https://github.com/jacaudi/tricorder/blob/main/<path>[#frag]` it returns `<path>[#frag]`, true; for anything else, "", false.
+- `func blobLinks(text string) []relativeLink` uses the same Markdown syntax as `relativeLinks`, but keeps only links whose target `repoBlobPath` accepts. Each returned `relativeLink.target` is the repo path that `repoBlobPath` returns.
+- `func fileLinkProblems(fsys fs.FS, name, text string) []string` returns the problem messages for one file: `checkLink` over `relativeLinks` (resolved from the file's directory) and over `blobLinks` (resolved from the repo root). `TestMarkdownLinksResolve` calls it per file.
 
 - [ ] **Step 1: Write the tests.**
   - `TestCheckContained`, with skill `agent-plugin/skills/go-standards`:
@@ -348,18 +376,22 @@ Kind: rewrite
     | `https://github.com/jacaudi/tricorder/blob/main/a/b.md` | `("a/b.md", true)` |
     | `https://github.com/other/x/blob/main/a.md` | `("", false)` |
     | `docs/a.md` | `("", false)` |
+  - `TestFileLinkProblems` uses an `fstest.MapFS` holding `README.md` (with a `# tricorder` heading) and `docs/a.md`. For file `docs/a.md`:
+    - text `[x](https://github.com/jacaudi/tricorder/blob/main/README.md#tricorder)` → no problems;
+    - text `[x](https://github.com/jacaudi/tricorder/blob/main/nope.md)` → one problem mentioning `nope.md`;
+    - text `[x](../README.md)` → no problems.
 
   - `TestSkillsAreValid` also runs `checkContained` on every `relativeLinks` result of every `*.md` under each skill.
 - [ ] **Step 2: Run them to see them fail.**
-  - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/repo -run 'TestCheckContained|TestRepoBlobPath' -count=1`
-  - Expected: FAIL (both undefined).
+  - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/repo -run 'TestCheckContained|TestRepoBlobPath|TestFileLinkProblems' -count=1`
+  - Expected: FAIL (all three helpers undefined).
 - [ ] **Step 3: Move the files** with `git mv`/`git rm`, as listed above. From each moved standards doc, delete the trailing `[← Back to README](…)` line **and the blank line before it**.
 - [ ] **Step 4: Test code.**
   - Update `skillsDir`, `standardsDoc`, `skillReferences` and `skillSplits`.
   - Delete the three standards pairs, `withoutBackLink` and `TestWithoutBackLink`. RULES.md has no back link, so its remaining copy check compares bytes directly.
   - In `TestMarkdownLinksResolve`:
     - delete the skill-root special case (`:666-672`);
-    - after the relative links, also check every link target for which `repoBlobPath` returns ok, as a repo-root path, through `checkLink`;
+    - the per-file loop body becomes `fileLinkProblems` (relative links and `blobLinks`);
     - skip `docs/designs/` and `docs/plans/`, beside `docs/research/sources/`.
   - Implement `checkContained` and `repoBlobPath`.
 - [ ] **Step 5: Links in the moved files.**
@@ -454,10 +486,10 @@ Kind: rewrite
 - Consumes: `agent-plugin/use-modern-go.lock.json` (Task 3).
 - `server.ts` exports:
   - `type Lock = { version: string; commit: string; dir: string; files: Record<string, string> }`;
-  - `makePlugin(deps?: { fetch?: typeof fetch; cacheDir?: string; lock?: Lock }): { id: "tricorder"; setup(ctx: any): Promise<void> }`, where `lock` defaults to the imported `./use-modern-go.lock.json`;
+  - `makePlugin(deps?: { fetch?: typeof fetch; cacheDir?: string; lock?: Lock; timeoutMs?: number }): { id: "tricorder"; setup(ctx: any): Promise<void> }`, where `lock` defaults to the imported `./use-modern-go.lock.json` and `timeoutMs` to `30_000`;
   - `default makePlugin()`;
   - `installError(file: string, reason: string): string`, which returns `` `tricorder could not install JetBrains' use-modern-go skill (${file}: ${reason}); check the network and restart OpenCode` ``.
-- `cacheDir` defaults to `join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "opencode-tricorder")`. The skill directory is `<cacheDir>/use-modern-go/<commit>/`.
+- `cacheDir` defaults to `join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "opencode-tricorder")`. Use `||` so that an empty variable falls back too. The skill directory is `<cacheDir>/use-modern-go/<commit>/`.
 - The fake `ctx` shape, as verified: `ctx.skill.transform(cb)` calls `cb(editor)`, where the editor has `get(id)`, `add({id, name, description, path, content})` and `list()`.
 
 - [ ] **Step 1: Write `internal/repo/plugin_test.go` `TestPluginManifests`.** It asserts:
@@ -473,10 +505,14 @@ Kind: rewrite
   - each `SKILL.md` has exactly one `x-release-please` marker.
 
   Delete `TestSkillVersionsFollowRelease`.
-- [ ] **Step 2: Write `agent-plugin/server.test.ts`** (`bun:test`; offline). Each case:
-  - calls `makePlugin({ fetch: fakeFetch, cacheDir: mkdtempSync(join(tmpdir(), "trc-")) })`;
-  - uses a fake `ctx` whose editor is a `Map`;
-  - uses a `fakeFetch` that serves, from memory, bytes whose sha256 matches the real lock file. Build the lock fixture by writing a test lock with `sha256` of known strings, and pass it through a `lock` dep. So add `lock?: Lock` to `deps`, defaulting to the imported JSON.
+- [ ] **Step 2: Write `agent-plugin/server.test.ts`** (`bun:test`; offline; no JetBrains bytes in the test).
+  - The fixture is a test lock, `{version: "v0.0.9", commit: "c0ffee", dir: "plugin/skills/use-modern-go", files}`. `files` maps four names to the sha256 of in-memory bodies:
+    - `SKILL.md` = `"---\nname: use-modern-go\ndescription: test\n---\nbody\n"`;
+    - `scripts/VERSION` = `"v0.0.9\n"`;
+    - `scripts/run-tool.sh` = `"#!/bin/sh\n"`;
+    - `scripts/run-tool.ps1` = `"#ps\n"`.
+  - `fakeFetch(url)` serves those bodies by URL suffix and counts its calls.
+  - Each case calls `makePlugin({ fetch: fakeFetch, cacheDir: mkdtempSync(join(tmpdir(), "trc-")), lock: testLock, timeoutMs: 50 })` with a fake `ctx` whose editor is backed by a `Map`.
 
   The cases:
   1. Empty cache: 4 fetch calls to `https://raw.githubusercontent.com/JetBrains/go-modern-guidelines/<commit>/plugin/skills/use-modern-go/<file>`. The files are written, `scripts/run-tool.sh` has mode `0o755`, and `use-modern-go`, `tricorder-lint` and `go-standards` are added with absolute `path`s ending `/SKILL.md` and `content` not starting with `---`.
@@ -485,6 +521,7 @@ Kind: rewrite
   4. `fakeFetch` returns wrong bytes for `SKILL.md`: `setup` rejects with `installError("SKILL.md", "sha256 mismatch")`, the file does not exist, and nothing is added.
   5. `fakeFetch` rejects with `TypeError("fetch failed")` → rejects with `installError("SKILL.md", "fetch failed")`. A 404 → `installError("SKILL.md", "HTTP 404")`.
   6. An editor that already holds `use-modern-go`: that entry is not replaced (same object).
+  7. `fakeFetch` never resolves: `setup` rejects within 1 s with `installError("SKILL.md", "timeout")`.
 - [ ] **Step 3: Run them to see them fail.**
   - Run: `sh /mnt/scratch/tricorder-ci/run.sh . go test ./internal/repo -run TestPluginManifests -count=1`. Expected: FAIL (the files are missing).
   - Run: `sh /mnt/scratch/tricorder-ci/run.sh . bun test agent-plugin`. Expected: FAIL (module not found).
@@ -503,6 +540,7 @@ Kind: rewrite
   - `release-please-config.json`: add the two JSON entries.
 - [ ] **Step 5: Implement `server.ts`** per design §5.3:
   - `ensure` loops over `lock.files` in sorted order.
+  - Each fetch passes `signal: AbortSignal.timeout(timeoutMs)`. An `AbortError` or `TimeoutError` maps to the reason `timeout`, any other rejection to its `message`, and a non-OK status to `HTTP <status>`.
   - `sha256` uses `new Bun.CryptoHasher("sha256")`.
   - Frontmatter goes through `Bun.YAML.parse`, and skill directories are found from `import.meta.dir`.
   - Files are written via `Bun.write` only after the digest matches. `chmod 0o755` applies to `scripts/*.sh`.
@@ -527,7 +565,7 @@ Kind: rewrite
   - Run: `sh /mnt/scratch/tricorder-ci/run.sh . task ci`. Expected: exit 0, including `repo:plugin:test`.
 - [ ] **Step 9: Commit.** `git commit -m "feat(plugin): add the Claude Code and OpenCode agent plugin" -m "Co-Authored-By: …"`.
 - [ ] **Step 10: Install checks, against the commit.** Run each one from the worktree root.
-  1. Run: `claude plugin validate . && claude plugin validate ./agent-plugin`. Expected: each prints `Validation passed` (`with warnings` is allowed only for the author email and marketplace description).
+  1. Run: `C=$(mktemp -d); CLAUDE_CONFIG_DIR=$C claude plugin validate . && CLAUDE_CONFIG_DIR=$C claude plugin validate ./agent-plugin; rm -rf "$C"`. Expected: each prints `Validation passed` (`with warnings` is allowed only for the author email and the marketplace description).
   2. Run: `C=$(mktemp -d); CLAUDE_CONFIG_DIR=$C claude plugin marketplace add JetBrains/go-modern-guidelines && CLAUDE_CONFIG_DIR=$C claude plugin marketplace add "$PWD" && CLAUDE_CONFIG_DIR=$C claude plugin install tricorder@tricorder && CLAUDE_CONFIG_DIR=$C claude plugin list; rm -rf "$C"`. Expected: `tricorder@tricorder` and `modern-go-guidelines@goland-claude-marketplace` both `✔ enabled`.
   3. OpenCode, in a sandbox stripped by `env -i`:
 
@@ -537,15 +575,21 @@ Kind: rewrite
      $E opencode plugin add "git+file://$PWD#feat/agent-plugin"
      (cd "$S/proj" && $E opencode serve --port 47812 --hostname 127.0.0.1 > "$S/serve.log" 2>&1) & PID=$!
      trap 'kill $PID; rm -rf "$S"' EXIT
-     sleep 15
+     for i in $(seq 1 60); do grep -q '^server password ' "$S/serve.log" 2>/dev/null && break; sleep 1; done
      PW=$(sed -n 's/^server password //p' "$S/serve.log")
-     curl -s -u "opencode:$PW" "http://127.0.0.1:47812/api/skill?location%5Bdirectory%5D=$S/proj" | jq -c '[.data[].id] | map(select(. == "use-modern-go" or . == "tricorder-lint" or . == "go-standards")) | sort'
+     Q="http://127.0.0.1:47812/api/skill?location%5Bdirectory%5D=$S/proj"
+     for i in $(seq 1 60); do
+       R=$(curl -s -u "opencode:$PW" "$Q" | jq -c '[.data[].id] | map(select(. == "use-modern-go" or . == "tricorder-lint" or . == "go-standards")) | sort')
+       [ "$R" = '["go-standards","tricorder-lint","use-modern-go"]' ] && break
+       sleep 2
+     done
+     echo "$R"
      find "$S/k" -path '*node_modules/opencode-tricorder*' -type f | sed 's|.*opencode-tricorder/||' | sort
      ```
 
      Expected:
      - `["go-standards","tricorder-lint","use-modern-go"]`;
-     - the file list is exactly `agent-plugin/server.ts`, `agent-plugin/use-modern-go.lock.json`, `package.json` and the files under `agent-plugin/skills/`.
+     - the file list is exactly `LICENSE`, `README.md`, `agent-plugin/server.ts`, `agent-plugin/use-modern-go.lock.json`, `package.json` and the files under `agent-plugin/skills/`. npm always packs `README*` and `LICENSE*`, whatever `files` says.
   4. Record all outputs in the task report.
 
 ### Task 7: Documentation and the final sweep
@@ -573,10 +617,10 @@ Kind: rewrite
     - both installs;
     - how the OpenCode plugin installs use-modern-go (the lock file and the cache directory);
     - the one-copy rule;
-    - regeneration: `task tricorder:generate`, and that a Renovate `cliVersion` PR stays red until it is run;
+    - regeneration: `task generate`, and the hand bump of `skillCommit`, followed by Task 6 Step 10.3's sandbox install check (design §5.7);
     - `TestSkillsAreValid`'s rules.
   - `docs/usage.md`: drop any remaining MCP text.
-  - `docs/development.md`: the repo map shows `agent-plugin/` and `internal/rulesurl/`, and drops `internal/skills/`, `internal/skillserver/` and `chart/`. Delete the line `:162` link to `mcp-server.md`.
+  - `docs/development.md`: the repo map shows `agent-plugin/` and `internal/rulesurl/`, and drops `internal/skills/`, `internal/skillserver/` and `chart/` (Task 2 already removed the `mcp-server.md` link).
   - `docs/roadmap.md`: one dated line, `2026-12-15: 1.1.0 replaced tricorder mcp, the image and the chart with the agent plugin`.
   - `docs/images/architecture.svg`: delete every element whose text mentions MCP, the image, GHCR or the chart. Add one box labelled `agent plugin (Claude Code, OpenCode)` beside the skills.
     - Run: `grep -ciE 'mcp|ghcr|helm|chart' docs/images/architecture.svg`. Expected: `0`.
