@@ -402,6 +402,11 @@ opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
     `https://github.com/jacaudi/tricorder/blob/main/RULES.md` URL.
   - It builds that URL from two string parts (`"blob/main/" + "RULES.md"`), so its own source
     doesn't match the §7 grep.
+- **Tests of the stub and the URLs (new):**
+  - `TestRootRulesStubPointsAtTheRules` proves a finding URL from a v1.0.0 binary lands on the
+    root stub, and that the stub links the new file.
+  - `TestTRAndTM` pins `rulesurl.TR` and `rulesurl.TM` to the anchors `#tr-<name>` and
+    `#tm-<name>`.
 - `references/rules/*.md` stays a generated view of the moved `RULES.md`.
 
 ### 5.6 Tests: skill validation reworked, links, manifests
@@ -434,6 +439,8 @@ limits, MIME types) go with the package.
   - It skips dated records (`docs/designs/`, `docs/plans/`) as it already skips
     `docs/research/sources/`. Those documents describe the repo as it was. One of them,
     `docs/designs/2026-09-28-tricorder-phase3-design.md:1052`, links a moved file.
+- **TestInstallStepsAddJetBrainsMarketplaceFirst** (new) pins §5.2: every install text adds
+  JetBrains' marketplace before it installs `tricorder`.
 - **TestPluginManifests** (new):
   - the three manifests parse;
   - the marketplace has one plugin, `name: tricorder`, `source: ./agent-plugin`, and no
@@ -541,7 +548,7 @@ and our generated docs run the same CLI by construction.
 
 | Area | Remove | Adjust |
 |---|---|---|
-| CLI | `cmd/tricorder/mcp.go`, `serve.go`, `serve_test.go` | `main.go`: the root registers `module` and `version` only, help drops MCP, and `reportError` loses its `httpError`/`eventHandler`/`transportHTTP` branch. `config.go`/`config_test.go`: drop `mcp.*` keys and `TRICORDER_MCP_*`, keep `module.*`. `cmd/tricorder/doc.go`, root `doc.go` |
+| CLI | `cmd/tricorder/mcp.go`, `serve.go`, `serve_test.go` | `main.go`: the root registers `module` and `version` only, help drops MCP, and `reportError` loses its `httpError`/`eventHandler`/`transportHTTP` branch. `config.go`/`config_test.go`: drop `mcp.*` keys and `TRICORDER_MCP_*`, keep `module.*`. `cmd/tricorder/doc.go`, root `doc.go`. New tests: `TestRootHasOnlyModuleAndVersion` (`main_test.go`: the root offers `module` and `version` and nothing else of its own) and `TestStaleMCPSectionIsIgnoredByModule` (`config_test.go`: a 1.0.0 user's `mcp:` config section is ignored by `module`) |
 | Go packages | `internal/skillserver/` (after §5.6 moves its spec checks), `internal/skills/`, `internal/gen/mggsync/` | `go mod tidy` drops go-sdk and every requirement that becomes unused |
 | Deployment | `Dockerfile`, `.dockerignore`, `.hadolint.yaml`, `chart/` | — |
 | CI workflows | `ci-build.yml`, `ci-chart.yml`, `ci-smoke.yml`, `release-republish.yml` | `ci.yaml` target: jobs `commits`, `test`, `release` (`needs: [test]`, same `if`), and aggregate `ci` (`needs: [commits, test]`). Delete `context`, `build`, `smoke`, `release-image`, `release-smoke`, `release-chart` and the "Reject a skipped image build" step. The `ci` job's "Assert required stages" step (`ci.yaml:205-226`) checks only `needs.commits` and `needs.test`. Drop its `pull-requests: read` permission (`:200-202`) if nothing left uses it. `.github/zizmor.yml`: drop the `release-republish.yml` ignore. `action.yml`: drop the hadolint step (lines 144-162) and the hadolint mention in the comment at line 23 |
@@ -549,7 +556,7 @@ and our generated docs run the same CLI by construction.
 | Renovate | Rules that exist only for the image or chart: the "build, sign, attest or publish" `deps` rule, the `helm/helm` rule, the `dockerfile` rule, the docker `golang` rule, and the `renovate-config:helm` preset. Plus the `pins_test.go` cases that name them, including the hadolint entry at `:717` | Add one rule `{"matchDepNames": ["bun"], "groupName": "bun", "semanticCommitType": "ci"}`, so both `packageManager: bun@…` pins (root and `scripts/commits`) move in one PR whichever manager owns them, and `TestPluginManifests`' equality holds. There is no Renovate manager for the JetBrains pin (§5.7) |
 | release-please | `extra-files`: `chart/Chart.yaml`, `docs/deployment.md`, `docs/examples/flux.yaml` | Repath both `SKILL.md` entries; add `agent-plugin/.claude-plugin/plugin.json` and `package.json` as `{"type":"json","path":…,"jsonpath":"$.version"}` |
 | Tasks | root `smoke`; `repo:docker`, `repo:chart:deps`, `repo:helm`; `tricorder:skills:sync`; `tricorder:examples:check` (it renders the chart) and its call in `taskfile.yml:23` | `.taskfiles/go.yml:48-49` excludes; `generate:check` paths (§5.7); add `repo:plugin:test` and `tricorder:generate` (§5.7). The root `build` task stays (it doesn't build the image) |
-| Pin tests | `tricorderPinREs` image and chart patterns, the `flux.yaml` file pattern (`pins_test.go:275-283`); `docs/mcp-server.md` and `docs/deployment.md` in the repo path list (`:370`) | — |
+| Pin tests | `tricorderPinREs` image and chart patterns, the `flux.yaml` file pattern (`pins_test.go:275-283`); the `rev-parse` tag-commit pattern `rev-parse (?:--verify )?['"]?v(\d+\.\d+\.\d+)` and its cases (`unmarked-tag-commit`, `unmarked-tag-commit-verify`, `unmarked-tag-commit-double-quoted`, `tag-commit-in-block`), whose only consumer was `docs/deployment.md`; `docs/mcp-server.md` and `docs/deployment.md` in the repo path list (`:370`) | — |
 | Repo files | — | `.gitattributes`: drop the `internal/skills/** -text` rule and its comment. `.gitignore`: drop removed paths (it already has `node_modules/`) |
 | Docs | `docs/deployment.md`, `docs/mcp-server.md`, `docs/examples/{helm-values.yaml,flux.yaml,mcp.json}` | `README.md` (§5.9). `docs/skills.md`, rewritten as the agent-plugin page. `docs/usage.md` and `docs/examples/config.yaml` drop `mcp.*`. `docs/development.md`, `docs/roadmap.md` (the "canonical in docs/standards" note), `docs/proposed/standards-moved.md`, `docs/images/architecture.svg`. `config/golangci.yml:1` gets the new standards path |
 
@@ -609,8 +616,12 @@ and our generated docs run the same CLI by construction.
 
   ```bash
   git grep -nE 'skillserver|internal/skills|tricorder mcp|TRICORDER_MCP|skill://|ghcr\.io/jacaudi|charts/tricorder|chart/values|docs/standards/(go-standards|modern-go-guidelines|12-factor-go-mapping)\.md|blob/main/RULES\.md|use-modern-go/references|mggsync|skills:sync|hadolint|an MCP server' \
-    -- ':!docs/designs' ':!docs/plans' ':!docs/research' ':!CHANGELOG.md' ':!RULES.md' ':!scripts/commits'
+    -- ':!docs/designs' ':!docs/plans' ':!docs/research' ':!CHANGELOG.md' ':!RULES.md' ':!scripts/commits' \
+    | grep -vF '1.1.0 removed `tricorder mcp`' | grep -vF '1.1.0 replaced tricorder mcp'
   ```
+
+  The two `grep -vF` filters exempt the two intentional history lines: the README §5.9 sentence
+  and the roadmap's 2026-12-15 line.
 
   The excluded paths are:
   - the dated records;
