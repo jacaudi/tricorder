@@ -148,10 +148,10 @@ runs:
       shell: bash
       env:
         # renovate: datasource=github-release-attachments depName=hadolint/hadolint
-        VERSION: v2.15.1
+        VERSION: v2.16.1
         # Renovate moves this with VERSION (the release tag), from the new release's checksums.sha256,
         # unless the release's asset layout changes: see .github/renovate.json.
-        SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+        SHA256: a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244
       run: |
         set -euo pipefail
         tmp=$(mktemp)
