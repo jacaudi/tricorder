@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -22,7 +23,7 @@ error mid-chain, or records errors in an error/[]error field while Build
 returns no error
 
 (go-standards §5.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-buildererr",
+	URL: rulesurl.TR("buildererr"),
 	Run: run,
 }
 

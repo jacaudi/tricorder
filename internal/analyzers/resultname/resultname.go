@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -31,7 +32,7 @@ Unnamed and blank results, two pointers, slices, maps and type parameters are
 not reported; naked returns are nakedret's. Test files are checked too.
 
 (Go code review comments: named result parameters)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-resultname",
+	URL: rulesurl.TR("resultname"),
 	Run: run,
 }
 

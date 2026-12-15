@@ -12,6 +12,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -35,7 +36,7 @@ p *T assigns nil); an identifier inside if x != nil { … } not reassigned there
 before the use; a value assigned to _, as in var _ error = (*T)(nil)
 
 (Google style: returning errors)`,
-	URL:       "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-typednilerr",
+	URL:       rulesurl.TR("typednilerr"),
 	Run:       run,
 	FactTypes: []analysis.Fact{new(nonNil)},
 }

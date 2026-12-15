@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -24,7 +25,7 @@ integration tag (a legacy // +build line alone is reported: go-standards §8.1
 requires the //go:build form)
 
 (go-standards §8.1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-integtag",
+	URL: rulesurl.TR("integtag"),
 	Run: run,
 }
 

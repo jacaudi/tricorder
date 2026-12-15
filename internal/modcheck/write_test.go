@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files under testdata/golden")
@@ -282,7 +284,7 @@ func TestWriteSARIF(t *testing.T) {
 		ids = append(ids, r.ID)
 		switch r.ID {
 		case "demo":
-			if r.ShortDescription.Text != "demo reports fixed findings." || r.HelpURI != "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tm-demo" {
+			if r.ShortDescription.Text != "demo reports fixed findings." || r.HelpURI != rulesurl.TM("demo") {
 				t.Errorf("rule demo = %q %q, want its Doc title and the RULES.md anchor", r.ShortDescription.Text, r.HelpURI)
 			}
 		case "ignore":

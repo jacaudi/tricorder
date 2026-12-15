@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/ifaceident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -46,7 +47,7 @@ ctxerr: <why>
 Return the error.
 
 (Google style: returning errors)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxerr",
+	URL: rulesurl.TR("ctxerr"),
 	Run: run,
 }
 

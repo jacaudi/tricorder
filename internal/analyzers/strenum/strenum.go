@@ -11,6 +11,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/constident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -38,7 +39,7 @@ HTTP method or header value, compared with the fixed strings it knows about;
 suppress it with //nolint:tricorder // strenum: <why>.
 
 (go-standards §4.1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-strenum",
+	URL: rulesurl.TR("strenum"),
 	Run: run,
 }
 

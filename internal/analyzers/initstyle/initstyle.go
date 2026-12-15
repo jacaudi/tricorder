@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -39,7 +40,7 @@ reported wherever it appears); _test.go files included
 
 (Effective Go: allocation with make, composite literals; Uber: local variable
 declarations)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-initstyle",
+	URL: rulesurl.TR("initstyle"),
 	Run: run,
 }
 

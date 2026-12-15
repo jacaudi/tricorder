@@ -9,6 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/gover"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -23,7 +24,7 @@ var Analyzer = &analysis.Analyzer{
 Suggest for b.Loop() over a b.N loop (no auto-fix)
 
 (Go 1.24; no auto-fix, D7)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-benchloop",
+	URL: rulesurl.TR("benchloop"),
 	Run: run,
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/ifaceident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -49,7 +50,7 @@ outside the package, such as a plugin's exported symbol; suppress with
 //nolint:tricorder // printfname: <why>.
 
 (Uber: naming printf style functions)`,
-	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-printfname",
+	URL:      rulesurl.TR("printfname"),
 	Requires: []*analysis.Analyzer{printf.Analyzer},
 	Run:      run,
 }

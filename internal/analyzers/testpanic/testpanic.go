@@ -7,6 +7,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/panicident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -18,7 +19,7 @@ var Analyzer = &analysis.Analyzer{
 panic in a test file outside recovering functions → t.Fatal / t.FailNow
 
 (Uber Go style: don't panic)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testpanic",
+	URL: rulesurl.TR("testpanic"),
 	Run: run,
 }
 

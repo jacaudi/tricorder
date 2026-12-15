@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -25,7 +26,7 @@ Loop that returns the index of the first matching slice element, or -1 →
 slices.Index / slices.IndexFunc (no auto-fix)
 
 (Go 1.21)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sliceindex",
+	URL: rulesurl.TR("sliceindex"),
 	Run: run,
 }
 

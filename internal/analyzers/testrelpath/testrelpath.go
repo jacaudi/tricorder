@@ -14,6 +14,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -24,7 +25,7 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a test that writes to a constant relative path outside testdata instead of a t.TempDir() directory
 
 (go-standards §8.1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-testrelpath",
+	URL: rulesurl.TR("testrelpath"),
 	Run: run,
 }
 

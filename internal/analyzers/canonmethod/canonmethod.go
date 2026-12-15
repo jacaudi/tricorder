@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/canonident"
 	"github.com/jacaudi/tricorder/internal/ifaceident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -47,7 +48,7 @@ type that implements no interface (httptest.Server.Close, csv.Writer.Flush);
 suppress with //nolint:tricorder // canonmethod: <why>.
 
 (Effective Go: interface names)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-canonmethod",
+	URL: rulesurl.TR("canonmethod"),
 	Run: run,
 }
 

@@ -9,6 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -25,7 +26,7 @@ counts as handed on, so neither field is reported) → chan struct{}, close or a
 context.Context; parameters, results and exported objects skipped
 
 (Effective Go: channels)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-sigchan",
+	URL: rulesurl.TR("sigchan"),
 	Run: run,
 }
 

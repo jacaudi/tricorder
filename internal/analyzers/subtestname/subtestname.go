@@ -13,6 +13,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -45,7 +46,7 @@ test reads for anything but the subtest name (renaming it could change the
 test's input).
 
 (Google style: subtest names)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-subtestname",
+	URL: rulesurl.TR("subtestname"),
 	Run: run,
 }
 

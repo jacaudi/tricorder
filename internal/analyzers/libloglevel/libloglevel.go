@@ -13,6 +13,7 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -35,7 +36,7 @@ library code: not package main, not in a cmd/ directory of its module
 setting not in an internal directory of its module
 
 (go-standards §7)`,
-		URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-libloglevel",
+		URL: rulesurl.TR("libloglevel"),
 		Run: func(pass *analysis.Pass) (any, error) { return run(pass, application) },
 	}
 	a.Flags.BoolVar(&application, "application", false, "treat a package in an internal directory of its module as application code, which may log at Info and above")

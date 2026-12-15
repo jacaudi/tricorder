@@ -11,6 +11,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/printident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -37,7 +38,7 @@ _test.go files included
 The value is printed without calling the method.
 
 (Effective Go: printing)`,
-	URL:      "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ptrstringer",
+	URL:      rulesurl.TR("ptrstringer"),
 	Requires: []*analysis.Analyzer{printf.Analyzer},
 	Run:      run,
 }

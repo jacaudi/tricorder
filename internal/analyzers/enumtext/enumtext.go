@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/enumident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -22,7 +23,7 @@ Exported sequential iota enum outside package main without MarshalText /
 UnmarshalText
 
 (go-standards §4.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-enumtext",
+	URL: rulesurl.TR("enumtext"),
 	Run: run,
 }
 

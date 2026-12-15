@@ -20,7 +20,7 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the generated files: the tr-table and tm-table tables in RULES.md, and the copies under agent-plugin/skills/*/references/")
 
-const rulesPath = "RULES.md"
+const rulesPath = "agent-plugin/skills/tricorder-lint/references/RULES.md"
 
 // table is one generated RULES.md table: the rules of one family, rendered by
 // ruleTable.

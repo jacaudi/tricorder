@@ -17,7 +17,7 @@ run inside a golangci-lint binary you build with `golangci-lint custom`.
 
 You copy tricorder's baseline config into a Go repository, build a
 golangci-lint binary with the tricorder plugin in it, and lint as usual. Each
-finding names its rule and the standard behind it, and [`RULES.md`](RULES.md)
+finding names its rule and the standard behind it, and [`RULES.md`](agent-plugin/skills/tricorder-lint/references/RULES.md)
 traces every rule to its source. A second command, `tricorder module`, checks
 what a per-package linter cannot see, such as an exported interface with one
 implementation.
@@ -78,7 +78,7 @@ cobra.go:8:3: cobrarune: Run swallows errors; use RunE and return the error (go-
 | Baseline config | `config/golangci.yml` | The golangci-lint v2 settings a repo copies |
 | Plugin | `plugin/`, `internal/analyzers/` | One analyzer per rule, built into `bin/custom-gcl` |
 | `tricorder module` | `cmd/tricorder/`, `internal/modrules/` | Rules that need the whole module |
-| Rules and standards | `RULES.md`, `agent-plugin/skills/go-standards/references/` | The source of every rule; the standards live only in the go-standards skill |
+| Rules and standards | `agent-plugin/skills/tricorder-lint/references/RULES.md`, `agent-plugin/skills/go-standards/references/` | The source of every rule; the standards live only in the go-standards skill |
 
 ### Stability
 
@@ -86,8 +86,8 @@ tricorder follows [Semantic Versioning 2.0.0](https://semver.org/). From 1.0.0
 every 1.x release keeps this [public API](https://semver.org/#spec-item-5):
 
 - the linter name `tricorder` that `//nolint:tricorder` names, the rule names
-  in RULES.md's [analyzer](RULES.md#tricorder-analyzers) and
-  [module](RULES.md#tricorder-module-rules) tables, and the `<rule>: ` prefix
+  in RULES.md's [analyzer](agent-plugin/skills/tricorder-lint/references/RULES.md#tricorder-analyzers) and
+  [module](agent-plugin/skills/tricorder-lint/references/RULES.md#tricorder-module-rules) tables, and the `<rule>: ` prefix
   of each finding's text;
 - the plugin import path `github.com/jacaudi/tricorder/plugin` and its settings
   `disable` and `application`;
@@ -114,7 +114,7 @@ requires. Before 1.0.0, [anything may change](https://semver.org/#spec-item-4).
 
 - [Usage](docs/usage.md) — upgrade, editor setup, configuration, and
   `tricorder module` flags and exit codes.
-- [Rules](RULES.md) — every rule, its source, what enforces it, and how to
+- [Rules](agent-plugin/skills/tricorder-lint/references/RULES.md) — every rule, its source, what enforces it, and how to
   suppress it.
 - [Skills](docs/skills.md) — the Agent Skills tricorder ships and how they are
   generated.

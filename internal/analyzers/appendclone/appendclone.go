@@ -9,6 +9,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -23,7 +24,7 @@ append(s[:0:0], s...) / append([]T(nil), s...) → slices.Clone / bytes.Clone
 (no auto-fix)
 
 (Go 1.21)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-appendclone",
+	URL: rulesurl.TR("appendclone"),
 	Run: run,
 }
 

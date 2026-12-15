@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -31,7 +32,7 @@ unused on purpose), and specs or assignments with more than one name; _test.go
 files included
 
 (Uber: verify interface compliance; Effective Go: the blank identifier)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-blankvar",
+	URL: rulesurl.TR("blankvar"),
 	Run: run,
 }
 

@@ -161,7 +161,7 @@ metadata:
   version: "1.0"
   "n": 'no'
   count: "3"
-  "a/b": c
+  a/b: c
 ---
 `))
 	if err != nil {

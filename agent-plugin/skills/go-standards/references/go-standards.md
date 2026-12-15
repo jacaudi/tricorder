@@ -6,7 +6,7 @@ The audience is human engineers and AI agents working together. Standards optimi
 
 **Companion reference:** [Modern Go Guidelines](modern-go-guidelines.md) — version-specific idioms from Go 1.0 through 1.26. Always use modern alternatives when available for the project's target version.
 
-**External references.** This standard builds on the sources below. Where a rule here speaks, it wins. Where it is silent, follow them, except where tricorder's [`RULES.md`](https://github.com/jacaudi/tricorder/blob/main/RULES.md) records a departure (`DECLINED` rows) or settles a conflict between them ([Upstream conflicts](https://github.com/jacaudi/tricorder/blob/main/RULES.md#upstream-conflicts)). [Modern Go Guidelines](modern-go-guidelines.md) wins over Effective Go where Go has changed since 2009.
+**External references.** This standard builds on the sources below. Where a rule here speaks, it wins. Where it is silent, follow them, except where tricorder's [`RULES.md`](https://github.com/jacaudi/tricorder/blob/main/agent-plugin/skills/tricorder-lint/references/RULES.md) records a departure (`DECLINED` rows) or settles a conflict between them ([Upstream conflicts](https://github.com/jacaudi/tricorder/blob/main/agent-plugin/skills/tricorder-lint/references/RULES.md#upstream-conflicts)). [Modern Go Guidelines](modern-go-guidelines.md) wins over Effective Go where Go has changed since 2009.
 
 - [Effective Go](https://go.dev/doc/effective_go): baseline idiomatic Go.
 - [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) and [Go Test Comments](https://go.dev/wiki/TestComments): review checklists.

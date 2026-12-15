@@ -66,7 +66,7 @@ checks from Task and from GitHub Actions; the workflow uploads the module findin
 
 ## Suppress or Disable a Rule
 
-[`RULES.md`](../RULES.md) lists every rule, where it comes from and what enforces it, and how to
+[`RULES.md`](../agent-plugin/skills/tricorder-lint/references/RULES.md) lists every rule, where it comes from and what enforces it, and how to
 suppress or disable one.
 
 [← Back to README](../README.md)

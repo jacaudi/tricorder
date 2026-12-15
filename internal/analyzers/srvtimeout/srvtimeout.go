@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -21,7 +22,7 @@ var Analyzer = &analysis.Analyzer{
 http.Server literal without all four timeouts, or with one set ≤ 0
 
 (go-standards §13.1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-srvtimeout",
+	URL: rulesurl.TR("srvtimeout"),
 	Run: run,
 }
 

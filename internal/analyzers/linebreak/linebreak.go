@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -32,7 +33,7 @@ interface methods are skipped. Generated files are skipped; test files are
 checked too.
 
 (Google style: function formatting, conditionals and loops)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-linebreak",
+	URL: rulesurl.TR("linebreak"),
 	Run: run,
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -30,7 +31,7 @@ per field, at its declaration; a row copy (tt := tt) is not resolved. Bool
 fields that branch the loop are not reported. Checks _test.go files only.
 
 (Go test comments: identify the input; Uber: test tables)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-tablerow",
+	URL: rulesurl.TR("tablerow"),
 	Run: run,
 }
 

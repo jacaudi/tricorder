@@ -10,6 +10,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 )
@@ -24,7 +25,7 @@ var Analyzer = &analysis.Analyzer{
 Loop that reverses a slice one swap at a time → slices.Reverse (no auto-fix)
 
 (Go 1.21)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-reverseloop",
+	URL: rulesurl.TR("reverseloop"),
 	Run: run,
 }
 

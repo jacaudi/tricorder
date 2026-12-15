@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/ctorident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -27,7 +28,7 @@ constructor whose Close calls it says so with
 //nolint:tricorder // nogoinctor: <why>.
 
 (go-standards §13)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-nogoinctor",
+	URL: rulesurl.TR("nogoinctor"),
 	Run: run,
 }
 

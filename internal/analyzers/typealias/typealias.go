@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/docident"
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -33,7 +34,7 @@ internal/client/enroll/oidc_test.go:71); suppress with //nolint:tricorder //
 typealias: <why>
 
 (Google style: type aliases)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-typealias",
+	URL: rulesurl.TR("typealias"),
 	Run: run,
 }
 

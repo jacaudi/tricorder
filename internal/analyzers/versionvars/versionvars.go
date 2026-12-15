@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/pathident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -23,7 +24,7 @@ examples/, tools/, hack/, internal/)
 The variables are for -ldflags -X injection.
 
 (go-standards §9.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-versionvars",
+	URL: rulesurl.TR("versionvars"),
 	Run: run,
 }
 

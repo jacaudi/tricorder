@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -34,7 +35,7 @@ same type, for a pointer builder and a value builder alike, since each
 statement assigns the result back.
 
 (go-standards §5.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-chainlen",
+	URL: rulesurl.TR("chainlen"),
 	Run: run,
 }
 

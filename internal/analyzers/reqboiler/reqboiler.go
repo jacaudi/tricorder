@@ -11,6 +11,7 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -40,7 +41,7 @@ fewer than 3 (such as two streaming methods that need the raw body). _test.go
 files are not counted. Report only.
 
 (go-standards §15.1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-reqboiler",
+	URL: rulesurl.TR("reqboiler"),
 	Run: run,
 }
 

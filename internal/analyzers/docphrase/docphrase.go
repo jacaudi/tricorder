@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/docident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -46,7 +47,7 @@ Known false positives: an exported bool function whose doc says what it does
 in other words ("Sent reports a successful delivery"); a test's TODO: placeholder.
 
 (Go doc comments: functions, deprecations, notes)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-docphrase",
+	URL: rulesurl.TR("docphrase"),
 	Run: run,
 }
 

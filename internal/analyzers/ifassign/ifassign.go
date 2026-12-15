@@ -12,6 +12,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -50,7 +51,7 @@ got := f(); if got != want themselves). Test files are checked too; suppress
 with //nolint:tricorder // ifassign: <why>.
 
 (Uber: unnecessary else, reduce scope of variables)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ifassign",
+	URL: rulesurl.TR("ifassign"),
 	Run: run,
 }
 

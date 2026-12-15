@@ -13,6 +13,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/objident"
 	"github.com/jacaudi/tricorder/internal/pathident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -58,7 +59,7 @@ unneeded. golangci-lint keeps only the test variant, so the shipped
 configuration does not reach it.
 
 (Google style: import renaming)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-importalias",
+	URL: rulesurl.TR("importalias"),
 	Run: run,
 }
 

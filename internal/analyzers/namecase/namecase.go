@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/ifaceident"
 	"github.com/jacaudi/tricorder/internal/nameident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -44,7 +45,7 @@ Known false positive (D153): a kilo unit constant such as KHz or KBps; suppress
 with //nolint:tricorder // namecase: <why>.
 
 (Google style: constant names; Google style: initialisms)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-namecase",
+	URL: rulesurl.TR("namecase"),
 	Run: run,
 }
 

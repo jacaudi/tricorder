@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/ctorident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -30,7 +31,7 @@ unconditional for holding no return, break or goto is named as looping
 forever; goroutines nogoinctor reports are left to it; _test.go files included
 
 (go-standards §13)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-golife",
+	URL: rulesurl.TR("golife"),
 	Run: run,
 }
 

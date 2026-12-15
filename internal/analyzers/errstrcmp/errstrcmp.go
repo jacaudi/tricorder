@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -31,7 +32,7 @@ Contains/NotContains with the error text as the container, Equal/NotEqual with
 it as either value; _test.go files included
 
 (Google style: error structure)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-errstrcmp",
+	URL: rulesurl.TR("errstrcmp"),
 	Run: run,
 }
 

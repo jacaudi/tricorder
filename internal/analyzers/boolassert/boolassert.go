@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/testident"
 )
@@ -61,7 +62,7 @@ string and prints it garbled (matryer/is#63, open). Checks _test.go files
 only.
 
 (Go code review: useful test failures)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-boolassert",
+	URL: rulesurl.TR("boolassert"),
 	Run: run,
 }
 

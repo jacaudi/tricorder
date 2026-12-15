@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/optionident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -17,7 +18,7 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports an option constructor not named With…, taking a pointer to a non-struct, or taking no value
 
 (go-standards §5.1)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-optionstyle",
+	URL: rulesurl.TR("optionstyle"),
 	Run: run,
 }
 

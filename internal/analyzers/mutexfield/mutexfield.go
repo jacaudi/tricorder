@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/typeident"
 )
@@ -21,7 +22,7 @@ deliberately shared between structs; suppress with //nolint:tricorder //
 mutexfield: <why>
 
 (Uber: zero-value mutexes are valid)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-mutexfield",
+	URL: rulesurl.TR("mutexfield"),
 	Run: run,
 }
 

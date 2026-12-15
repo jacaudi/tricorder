@@ -8,6 +8,7 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/jacaudi/tricorder/internal/exprident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -23,7 +24,7 @@ type, after one pointer, is a named type declared in the package whose value
 or pointer implements context.Context → take ctx context.Context
 
 (Google style: custom contexts)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ctxtype",
+	URL: rulesurl.TR("ctxtype"),
 	Run: run,
 }
 

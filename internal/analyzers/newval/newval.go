@@ -16,6 +16,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -44,7 +45,7 @@ slice, map or chan: initstyle reports new of one, and var x T with &x is the
 form it accepts, as in json.Unmarshal(b, &v).
 
 (Go 1.26 for new(expr))`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-newval",
+	URL: rulesurl.TR("newval"),
 	Run: run,
 }
 

@@ -7,6 +7,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/jacaudi/tricorder/internal/optionident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -40,7 +41,7 @@ rand.Source, a Clock) and a one-method interface for a sealed set (a Node with a
 node method); suppress with //nolint:tricorder // ifacename: <why>.
 
 (Effective Go: interface names)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-ifacename",
+	URL: rulesurl.TR("ifacename"),
 	Run: run,
 }
 

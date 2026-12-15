@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/cobraident"
 	"github.com/jacaudi/tricorder/internal/constident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -24,7 +25,7 @@ cobra.Command Short that ends with a period or starts lower-case; runnable
 command without Long or Example
 
 (go-standards §6.2)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobrahelp",
+	URL: rulesurl.TR("cobrahelp"),
 	Run: run,
 }
 

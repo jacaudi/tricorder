@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/docident"
 	"github.com/jacaudi/tricorder/internal/pathident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -34,7 +35,7 @@ is whatever precedes the first whitespace, less trailing punctuation ("Asm,
 typically …"). Other packages and files with no doc are not read.
 
 (Go doc comments: commands)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cmddoc",
+	URL: rulesurl.TR("cmddoc"),
 	Run: run,
 }
 

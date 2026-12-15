@@ -14,6 +14,7 @@ import (
 	"github.com/jacaudi/tricorder/internal/exprident"
 	"github.com/jacaudi/tricorder/internal/gover"
 	"github.com/jacaudi/tricorder/internal/objident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 	"github.com/jacaudi/tricorder/internal/stmtident"
 	"github.com/jacaudi/tricorder/internal/typeident"
@@ -32,7 +33,7 @@ if x == <zero> { x = d } default on a local, singly or in a chain → cmp.Or (no
 auto-fix)
 
 (Go 1.22)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cmpor",
+	URL: rulesurl.TR("cmpor"),
 	Run: run,
 }
 

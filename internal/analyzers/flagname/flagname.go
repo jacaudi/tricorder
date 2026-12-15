@@ -8,6 +8,7 @@ import (
 
 	"github.com/jacaudi/tricorder/internal/constident"
 	"github.com/jacaudi/tricorder/internal/flagident"
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -18,7 +19,7 @@ var Analyzer = &analysis.Analyzer{
 	Doc: `reports a pflag flag whose name is not kebab-case or whose shorthand is longer than one ASCII character
 
 (go-standards §6)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-flagname",
+	URL: rulesurl.TR("flagname"),
 	Run: run,
 }
 

@@ -52,6 +52,9 @@ var ruleIDPrefix = regexp.MustCompile(`^([A-Za-z0-9-]+): `)
 // nestedUpstream is the fixture module nested in upstream/ (design D52).
 const nestedUpstream = "up124"
 
+// rulesPath is the file of the rules, in the tricorder-lint skill.
+const rulesPath = "agent-plugin/skills/tricorder-lint/references/RULES.md"
+
 func repoPath(t *testing.T, parts ...string) string {
 	t.Helper()
 	root, err := filepath.Abs("..")
@@ -377,9 +380,9 @@ const upstreamRowCells = 6
 // upstreamRowStatuses reads RULES.md and returns parseUpstreamRows' result.
 func upstreamRowStatuses(t *testing.T) (map[string]string, []string) {
 	t.Helper()
-	data, err := os.ReadFile(repoPath(t, "RULES.md"))
+	data, err := os.ReadFile(repoPath(t, rulesPath))
 	if err != nil {
-		t.Fatalf("read RULES.md: %v", err)
+		t.Fatalf("read %s: %v", rulesPath, err)
 	}
 	return parseUpstreamRows(string(data))
 }

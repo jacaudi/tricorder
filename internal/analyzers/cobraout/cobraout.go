@@ -3,6 +3,7 @@ package cobraout
 import (
 	"golang.org/x/tools/go/analysis"
 
+	"github.com/jacaudi/tricorder/internal/rulesurl"
 	"github.com/jacaudi/tricorder/internal/scope"
 )
 
@@ -17,7 +18,7 @@ Cobra handler that writes to os.Stdout, os.Stderr, fmt.Print* or print; root
 command executed without SilenceUsage: true
 
 (go-standards §6, §6.3)`,
-	URL: "https://github.com/jacaudi/tricorder/blob/main/RULES.md#tr-cobraout",
+	URL: rulesurl.TR("cobraout"),
 	Run: run,
 }
 

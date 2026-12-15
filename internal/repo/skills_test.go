@@ -21,13 +21,6 @@ import (
 // skillsDir holds one directory per Agent Skill (https://agentskills.io/specification).
 const skillsDir = "agent-plugin/skills"
 
-// skillReferences are the generated copies under agent-plugin/skills/*/references/ and the
-// file each one copies. The standards live only in go-standards' references; the one copy
-// left is RULES.md, which TestSkillReferencesAreCurrent keeps equal to its source.
-var skillReferences = []struct{ src, dst string }{
-	{"RULES.md", "agent-plugin/skills/tricorder-lint/references/RULES.md"},
-}
-
 // skillSplits are the generated directories under agent-plugin/skills/*/references/ that
 // hold a source cut into small files, so a host reads one section or one rule, not the
 // whole file: each directory holds exactly split(source).
@@ -36,17 +29,12 @@ var skillSplits = []struct {
 	split    func(string) (map[string]string, error)
 }{
 	{standardsDoc, "agent-plugin/skills/go-standards/references/sections", standardsSections},
-	{"RULES.md", "agent-plugin/skills/tricorder-lint/references/rules", ruleRows},
+	{rulesPath, "agent-plugin/skills/tricorder-lint/references/rules", ruleRows},
 }
 
 // generatedCopy reports whether name, a slash-separated path from the repository
-// root, is one of skillReferences' copies or in one of skillSplits' directories.
+// root, is in one of skillSplits' directories.
 func generatedCopy(name string) bool {
-	for _, r := range skillReferences {
-		if r.dst == name {
-			return true
-		}
-	}
 	for _, s := range skillSplits {
 		if strings.HasPrefix(name, s.dir+"/") {
 			return true
@@ -56,16 +44,11 @@ func generatedCopy(name string) bool {
 }
 
 // TestSkillReferencesAreCurrent makes the standards and RULES.md the one place
-// that text is written: each generated references file is a copy of its source or a piece
-// of one (skillSplits). After a source changes, run `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`
+// that text is written: each generated references file is a piece
+// of its source (skillSplits). After a source changes, run `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`
 // and commit the copies.
 func TestSkillReferencesAreCurrent(t *testing.T) {
 	var stale []string
-	for _, ref := range skillReferences {
-		if !copyIsCurrent(t, readFile(t, ref.src), ref.dst) {
-			stale = append(stale, ref.dst)
-		}
-	}
 	for _, s := range skillSplits {
 		files, err := s.split(readFile(t, s.src))
 		if err != nil {
@@ -78,30 +61,6 @@ func TestSkillReferencesAreCurrent(t *testing.T) {
 	if len(stale) > 0 {
 		t.Fatalf("%s: stale or missing; run `go test -run TestSkillReferencesAreCurrent ./internal/repo -update`, review the diff and commit it", strings.Join(stale, ", "))
 	}
-}
-
-// copyIsCurrent reports whether dst holds exactly want. Under -update it rewrites a
-// differing dst and reports it current.
-func copyIsCurrent(t *testing.T, want, dst string) bool {
-	t.Helper()
-	dstPath := repoPath(t, dst)
-	got, err := os.ReadFile(dstPath)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("read %s: %v", dst, err)
-	}
-	if string(got) == want {
-		return true
-	}
-	if !*update {
-		return false
-	}
-	if err := os.MkdirAll(filepath.Dir(dstPath), 0o750); err != nil {
-		t.Fatalf("create %s: %v", filepath.Dir(dst), err)
-	}
-	if err := os.WriteFile(dstPath, []byte(want), 0o600); err != nil {
-		t.Fatalf("write %s: %v", dst, err)
-	}
-	return true
 }
 
 // splitIsCurrent reports whether directory dir holds exactly the files of want, by
@@ -508,7 +467,7 @@ const repoBlobURL = "https://github.com/jacaudi/tricorder/blob/main/"
 // target is an absolute link to a file of this repository on main.
 func repoBlobPath(target string) (path string, ok bool) {
 	path, ok = strings.CutPrefix(target, repoBlobURL)
-	if !ok || path == "" {
+	if !ok || path == "" || strings.HasPrefix(path, "#") {
 		return "", false
 	}
 	return path, true
@@ -690,7 +649,7 @@ func checkContained(skillDir, name string, l relativeLink) string {
 	if rel == skillDir || strings.HasPrefix(rel, skillDir+"/") {
 		return ""
 	}
-	return fmt.Sprintf("link %s resolves to %s, which leaves the skill %s; link it with its https://github.com/jacaudi/tricorder/blob/main/ URL", l.link, rel, skillDir)
+	return fmt.Sprintf("link %s resolves to %s, which leaves the skill %s; link it with its %s URL", l.link, rel, skillDir, repoBlobURL)
 }
 
 // checkLink returns why link l of file name, whose text is text and whose links
@@ -836,6 +795,7 @@ func TestRepoBlobPath(t *testing.T) {
 		{"https://github.com/jacaudi/tricorder/blob/main/README.md#tricorder", "README.md#tricorder", true},
 		{"https://github.com/jacaudi/tricorder/blob/main/a/b.md", "a/b.md", true},
 		{"https://github.com/other/x/blob/main/a.md", "", false},
+		{"https://github.com/jacaudi/tricorder/blob/main/#x", "", false},
 		{"docs/a.md", "", false},
 	}
 	for _, tt := range tests {
