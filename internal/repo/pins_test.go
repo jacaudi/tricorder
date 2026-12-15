@@ -980,6 +980,7 @@ func TestRenovateSkillCommitRuleWinsOverDigestRule(t *testing.T) {
 		t.Fatalf("%s: %v", config, err)
 	}
 	mgg, lastDigest := -1, -1
+	n := len(renovate.PackageRules)
 	for i, r := range renovate.PackageRules {
 		var deps, updateTypes []string
 		if json.Unmarshal(r["matchDepNames"], &deps) == nil && slices.Contains(deps, mggDep) {
@@ -992,12 +993,19 @@ func TestRenovateSkillCommitRuleWinsOverDigestRule(t *testing.T) {
 	if mgg < 0 {
 		t.Fatalf("%s: no package rule matches %s", config, mggDep)
 	}
+	if mgg != n-1 {
+		t.Errorf("%s: the %s rule is package rule %d of %d, want the last: a rule after it overrides its automerge and release age", config, mggDep, mgg, n)
+	}
 	if mgg < lastDigest {
 		t.Errorf("%s: the %s rule is package rule %d, before the digest rule at %d, which would override it; make it come after", config, mggDep, mgg, lastDigest)
 	}
 	r := renovate.PackageRules[mgg]
 	if got := string(r["automerge"]); got != "false" {
 		t.Errorf("%s: the %s rule sets automerge %q, want false", config, mggDep, got)
+	}
+	var schedule []string
+	if err := json.Unmarshal(r["schedule"], &schedule); err != nil || !slices.Equal(schedule, []string{"* * 1 * *"}) {
+		t.Errorf(`%s: the %s rule sets schedule %s (%v), want ["* * 1 * *"], the whole 1st of the month`, config, mggDep, r["schedule"], err)
 	}
 	if raw, ok := r["minimumReleaseAge"]; !ok || string(raw) != "null" {
 		t.Errorf("%s: the %s rule sets minimumReleaseAge %q (present: %t), want null", config, mggDep, raw, ok)

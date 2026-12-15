@@ -480,8 +480,8 @@ ruled by jacaudi; one line each, with the reason.
   its pieces and are the only generated files. After editing a source, run
   `go test -run TestSkillReferencesAreCurrent ./internal/repo -update` and commit the generated pieces in the same
   commit. The generated block of `modern-go-guidelines.md` comes from
-  `go generate ./...`, and `task generate:check` is in `task ci`; use-modern-go is pinned by
-  JetBrains' plugin-release commit in internal/gen/mgg (2026-12-15).
+  `./hack/regenerate.sh`, and `task generate:check` is in `task ci`; use-modern-go is pinned by a
+  JetBrains `main` commit in internal/gen/mgg, which Renovate tracks monthly (2026-12-15).
 - **go.mod pins:** `cmd/tricorder` is in the main module, so `task ci` covers it. `TestGoModPins` must
   stay green: no require newer than golangci-lint's, except the modules in `hostOverrides`
   (`internal/repo/pins_test.go`) at exactly their version.

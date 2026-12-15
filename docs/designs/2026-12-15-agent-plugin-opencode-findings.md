@@ -87,6 +87,10 @@ A `setup` that polled `ctx.skill.list()` for up to 8 s never returned a result. 
 
 **Decision:** the design default holds. The docs use `opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'`. Before 1.1.0 is tagged it fails cleanly instead of installing a broken plugin.
 
+Amended 2026-12-15 (owner): the OpenCode install line is an exact `#vX.Y.Z` pin inside release-please start/end blocks (README, docs/skills.md, tricorder-lint SKILL.md), and Renovate tracks `skillCommit` via git-refs on JetBrains' main monthly, running `./hack/regenerate.sh` as an allowlisted postUpgradeTask; the JetBrains rule is last with automerge false and minimumReleaseAge null.
+
+Verified 2026-12-15 (controller, same env -i sandbox method): `opencode plugin add "git+file://<repo>#v1.1.0"` against a repo tagged v1.1.0 installs and is recorded verbatim in `plugins`; `#v1.2.0` (no such tag) fails with `NpmInstallFailedError: … The git reference could not be found`.
+
 ## Also observed
 
 - `opencode plugin add` has no `--standalone` flag. It writes the sandbox's `opencode.json` and installs into the sandbox's `XDG_CACHE_HOME`.

@@ -95,11 +95,16 @@ checksum-verified module cache, runs that module's CLI at the version in the ski
 - `agent-plugin/use-modern-go.lock.json`: the commit, the CLI version and the sha256 of each of the
   skill's files, which the OpenCode plugin downloads and checks.
 
-`skillCommit` is JetBrains' plugin 1.1.1 commit. JetBrains' plugin releases are untagged, so no
-tool can follow them, and the pin is bumped by hand:
+`skillCommit` is a commit on JetBrains' go-modern-guidelines `main`; the CLI version it installs is
+in [`agent-plugin/use-modern-go.lock.json`](../agent-plugin/use-modern-go.lock.json). Renovate opens
+a `deps(git-refs)` PR on the 1st of each month that moves `skillCommit` to `main`'s HEAD, and
+`./hack/regenerate.sh` regenerates the lock file and the guideline block inside that PR. The PR
+never automerges: the reviewer runs the bump check (step 3) before merging. Renovate follows `main`
+HEAD, not a plugin release, so a proposed commit may sit between JetBrains releases, and the
+reviewer decides whether to take it. A hand bump works the same way:
 
-1. Set `skillCommit` to the commit of JetBrains' next plugin release.
-2. Run `task generate`, which updates the lock file and the standards block.
+1. Set `skillCommit` to the commit to pin.
+2. Run `./hack/regenerate.sh` (`task generate`), which updates the lock file and the standards block.
 3. Run the bump check, an OpenCode install in an isolated sandbox: `env -i` with a private `HOME`
    and private `XDG_*` directories, `opencode plugin add git+file://<checkout>#<branch>`, then
    `opencode serve` on a private port, then `GET /api/skill`. Confirm `use-modern-go` loads.

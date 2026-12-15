@@ -312,6 +312,8 @@ opencode plugin add 'github:jacaudi/tricorder#semver:^1.1.0'
 - The first start needs network access to `raw.githubusercontent.com`. After that the skill
   is served from the cache.
 
+Amended 2026-12-15 (owner): the OpenCode install line is an exact `#vX.Y.Z` pin inside release-please start/end blocks (README, docs/skills.md, tricorder-lint SKILL.md), and Renovate tracks `skillCommit` via git-refs on JetBrains' main monthly, running `./hack/regenerate.sh` as an allowlisted postUpgradeTask; the JetBrains rule is last with automerge false and minimumReleaseAge null.
+
 ### 5.4 The skills
 
 - Move `internal/skills/tricorder-lint/` and `internal/skills/go-standards/` to
@@ -543,6 +545,8 @@ and our generated docs run the same CLI by construction.
   `raw.githubusercontent.com/JetBrains/go-modern-guidelines/<commit>/…`, where OpenCode users
   download from, served byte-identical files at `40781f1` (verified 2026-12-15). The bump
   sequence re-checks that with the sandbox install.
+
+Amended 2026-12-15 (owner): the OpenCode install line is an exact `#vX.Y.Z` pin inside release-please start/end blocks (README, docs/skills.md, tricorder-lint SKILL.md), and Renovate tracks `skillCommit` via git-refs on JetBrains' main monthly, running `./hack/regenerate.sh` as an allowlisted postUpgradeTask; the JetBrains rule is last with automerge false and minimumReleaseAge null.
 
 ### 5.8 Removals and adjustments
 
