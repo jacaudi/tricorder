@@ -11,6 +11,7 @@ const bodies: Record<string, string> = {
   "scripts/VERSION": "v0.0.9\n",
   "scripts/run-tool.sh": "#!/bin/sh\n",
   "scripts/run-tool.ps1": "#ps\n",
+  "references/example.sh": "#!/bin/sh\n",
 }
 const testLock: Lock = {
   version: "v0.0.9",
@@ -50,21 +51,25 @@ describe("tricorder OpenCode plugin", () => {
     expect(f.urls.sort()).toEqual(Object.keys(bodies).sort().map((x) => base + x))
     for (const [file, body] of Object.entries(bodies)) expect(readFileSync(join(r.dir, file), "utf8")).toBe(body)
     expect(statSync(join(r.dir, "scripts/run-tool.sh")).mode & 0o777).toBe(0o755)
+    expect(statSync(join(r.dir, "references/example.sh")).mode & 0o111).toBe(0)
     expect([...r.editor.keys()].sort()).toEqual(["go-standards", "tricorder-lint", "use-modern-go"])
     for (const s of r.editor.values()) {
       expect(s.path.startsWith("/")).toBe(true)
       expect(s.path.endsWith("/SKILL.md")).toBe(true)
       expect(s.content.startsWith("---")).toBe(false)
     }
+    expect(r.editor.get("use-modern-go").path).toBe(join(r.dir, "SKILL.md"))
   })
 
-  test("warm cache: the second start fetches nothing", async () => {
+  test("warm cache: a second start with a fresh editor fetches nothing and registers the three skills", async () => {
     const f = fakeFetch()
     const r = run(f)
     await r.setup()
     f.urls.length = 0
-    await r.setup()
+    const again = run(f, r.cacheDir)
+    await again.setup()
     expect(f.urls).toHaveLength(0)
+    expect([...again.editor.keys()].sort()).toEqual(["go-standards", "tricorder-lint", "use-modern-go"])
   })
 
   test("a corrupted cached file is fetched again and replaced", async () => {
@@ -106,5 +111,16 @@ describe("tricorder OpenCode plugin", () => {
     const t0 = performance.now()
     await expect(r.setup()).rejects.toThrow(installError("SKILL.md", "timeout"))
     expect(performance.now() - t0).toBeLessThan(1000)
+  })
+
+  test("a SKILL.md without frontmatter fails naming the file", async () => {
+    const body = "no frontmatter\n"
+    const lock: Lock = { ...testLock, files: { "SKILL.md": sha(body) } }
+    const cacheDir = mkdtempSync(join(tmpdir(), "trc-"))
+    const get = (async () => new Response(body)) as unknown as typeof fetch
+    const plugin = makePlugin({ fetch: get, cacheDir, lock })
+    await expect(plugin.setup({ skill: { transform: async () => {} } })).rejects.toThrow(
+      `${join(cacheDir, "use-modern-go", "c0ffee", "SKILL.md")}: no frontmatter`,
+    )
   })
 })

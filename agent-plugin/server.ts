@@ -32,12 +32,14 @@ export function makePlugin(deps: { fetch?: typeof fetch; cacheDir?: string; lock
     }
     if (sha256(body) !== want) throw new Error(installError(file, "sha256 mismatch"))
     await Bun.write(dest, body)
-    if (file.endsWith(".sh")) chmodSync(dest, 0o755)
+    if (file.startsWith("scripts/") && file.endsWith(".sh")) chmodSync(dest, 0o755)
   }
 
   async function skill(skillDir: string) {
     const path = join(skillDir, "SKILL.md")
-    const [, front, content] = (await Bun.file(path).text()).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)!
+    const match = (await Bun.file(path).text()).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+    if (!match) throw new Error(`${path}: no frontmatter`)
+    const [, front, content] = match
     const { name, description } = Bun.YAML.parse(front) as { name: string; description: string }
     return { id: name, name, description, path, content }
   }
