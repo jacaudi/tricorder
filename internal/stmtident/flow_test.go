@@ -235,6 +235,79 @@ func TestRegion(t *testing.T) {
 	}
 }
 
+// debtTransfer is testTransfer with a debt, as lockdefer keeps one: g()
+// while defer g() is pending owes it (Released), and x = 1 takes the
+// resource again, which settles it.
+func debtTransfer(n ast.Node, f Fact) (Fact, bool) {
+	switch n := n.(type) {
+	case *ast.ExprStmt:
+		if isG(n.X) && f.Deferred != nil && f.Released == nil {
+			f.Released = n
+		}
+	case *ast.AssignStmt:
+		if types.ExprString(n.Rhs[0]) == "1" {
+			f.Open, f.Released = true, nil
+			return f, true
+		}
+	}
+	return testTransfer(n, f)
+}
+
+// owes formats Held's verdict on body for a debt: owes@line of the g() that
+// owes the deferred release (Verdict.Released), "held" when held instead,
+// or "". The graph is that of the function, or literal, around x = 0.
+func owes(t *testing.T, body string) string {
+	t.Helper()
+	file, block, info := parseBody(t, body)
+	r := Region{Start: []Fact{{Open: true}}, Transfer: debtTransfer}
+	Lists(block, func(list []ast.Stmt) {
+		for i, s := range list {
+			if a, ok := s.(*ast.AssignStmt); ok && r.Taken == nil && types.ExprString(a.Rhs[0]) == "0" {
+				r.Taken, r.Rest = a, list[i+1:]
+			}
+		}
+	})
+	v := NewGraphs(info).Of(file, r.Taken).Held(r)
+	switch {
+	case v.Held:
+		return "held"
+	case v.Released.Released != nil:
+		return fmt.Sprintf("owes@%d", line(body, v.Released.Released.Pos()))
+	}
+	return ""
+}
+
+// TestRegionOwes pins the debt a path carries out of the region (check.owe):
+// on to the function's exits, past a labelled break or a goto, until a take
+// again settles it, and only through its own function's graph: a function
+// literal's statements are neither entered nor left.
+func TestRegionOwes(t *testing.T) {
+	tests := []struct{ name, body, want string }{
+		{"past_the_end_of_an_if_to_a_return", "if x > 0 {\nx = 0\ndefer g()\ng()\n}\nreturn", "owes@7"},
+		{"settled_by_a_take_again", "if x > 0 {\nx = 0\ndefer g()\ng()\n}\nx = 1\nreturn", ""},
+		{"labelled_break_to_a_return", "l: for {\nx = 0\ndefer g()\nfor {\ng()\nbreak l\n}\n}\nreturn", "owes@8"},
+		{"labelled_break_over_a_take_again", "l: for {\nx = 0\ndefer g()\nfor {\ng()\nbreak l\n}\nx = 1\n}\nreturn", "owes@8"},
+		{"goto_out_of_the_region", "{\nx = 0\ndefer g()\ng()\ngoto out\n}\nx++\nout:\nreturn", "owes@7"},
+		{"goto_over_a_take_again", "{\nx = 0\ndefer g()\ng()\ngoto out\n}\nx = 1\nout:\nreturn", "owes@7"},
+		{"goto_to_a_take_again", "{\nx = 0\ndefer g()\ng()\ngoto in\n}\nreturn\nin:\nx = 1\nreturn", ""},
+		{"settled_and_held_back_at_the_take", "for {\n{\nx = 0\ndefer g()\ng()\n}\nx = 1\n}", "held"},
+		// A return in a literal is no exit of f, and a take again in one
+		// does not settle f's debt.
+		{"return_in_a_literal", "if x > 0 {\nx = 0\ndefer g()\ng()\n}\nfunc() { return }()\nx = 1\nreturn", ""},
+		{"take_again_in_a_literal", "if x > 0 {\nx = 0\ndefer g()\ng()\n}\nfunc() { x = 1 }()\nreturn", "owes@7"},
+		// In a literal, the debt reaches the literal's return, not f's
+		// statements after it.
+		{"out_of_a_literal", "func() {\nif x > 0 {\nx = 0\ndefer g()\ng()\n}\n}()\nx = 1\nreturn", "owes@8"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := owes(t, tt.body); got != tt.want {
+				t.Errorf("Held(%q) = %q, want %q", tt.body, got, tt.want)
+			}
+		})
+	}
+}
+
 // TestRegionNamesForwardGoto pins that a path that took a forward goto to a
 // label inside the region is reported at that goto.
 func TestRegionNamesForwardGoto(t *testing.T) {

@@ -330,6 +330,7 @@ type check struct {
 	first    Verdict
 	released Fact // Verdict.Released
 	seen     map[point]bool
+	owed     map[point]bool // the points owe has queued, nil until it runs
 	// freed holds the blocks in which a held fact, open with no deferred
 	// release, is released, deferred or ended (also by a process exit),
 	// even if a Lock that restores it follows; stuck those it leaves held.
@@ -393,9 +394,7 @@ func (c *check) through(b *cfg.Block, from int, f Fact) (Fact, bool) {
 			if f.Open && (f.Deferred == nil || c.again(b, j)) {
 				c.report(f, token.NoPos, "")
 			}
-			if _, exit := c.g.exits[n]; exit || c.again(b, j) {
-				c.release(f) // falling off the function's end returns
-			}
+			c.owe(b, j, f)
 			return f, false
 		}
 		var ok bool
@@ -438,8 +437,8 @@ func holds(f Fact) bool {
 // region, else out of it.
 func (c *check) leave(b, t *cfg.Block, f Fact) {
 	br := c.g.jumps[b]
-	if !c.member(t) && c.again(t, 0) {
-		c.release(f)
+	if !c.member(t) {
+		c.owe(t, 0, f)
 	}
 	switch {
 	case c.member(t):
@@ -456,6 +455,68 @@ func (c *check) leave(b, t *cfg.Block, f Fact) {
 	default:
 		c.report(f, token.NoPos, "")
 	}
+}
+
+// owe follows f, leaving the region at b's from-th node, through the rest
+// of the function while it owes a deferred release (Released): a deferred
+// call runs when the function returns, whichever block registered it (Go
+// spec, Defer statements). A function exit records it (release), also
+// falling off the function's end, and so does a path back to Taken, which
+// registers the deferred release again. Transfer settles it (a take again)
+// or ends the path, and so does a call that never returns. Settled, the
+// path runs on: back at Taken, which then finds the resource held, it is
+// reported at the region's end.
+func (c *check) owe(b *cfg.Block, from int, f Fact) {
+	if f.Released == nil {
+		return
+	}
+	if c.owed == nil {
+		c.owed = map[point]bool{}
+	}
+	var work []point
+	for {
+		var ok bool
+		if f, ok = c.outside(b, from, f); ok && (f.Released != nil || f.Open) {
+			for _, t := range b.Succs {
+				if p := (point{t, f}); !c.owed[p] {
+					c.owed[p] = true
+					work = append(work, p)
+				}
+			}
+		}
+		if len(work) == 0 {
+			return
+		}
+		b, from, f = work[len(work)-1].b, 0, work[len(work)-1].f
+		work = work[:len(work)-1]
+	}
+}
+
+// outside runs f, a path owe follows, through b's nodes from the from-th;
+// false when its path ends in b.
+func (c *check) outside(b *cfg.Block, from int, f Fact) (Fact, bool) {
+	for _, n := range b.Nodes[from:] {
+		if n == c.r.Taken {
+			if f.Released != nil {
+				c.release(f)
+			} else if f.Open {
+				c.report(f, token.NoPos, "")
+			}
+			return f, false
+		}
+		var ok bool
+		if f, ok = c.r.Transfer(n, f); !ok {
+			return f, false
+		}
+		if _, exit := c.g.exits[n]; exit {
+			c.release(f)
+			return f, false
+		}
+		if c.g.cuts[n] {
+			return f, false
+		}
+	}
+	return f, true
 }
 
 // parked reports whether a path holds the resource for good: a block it
