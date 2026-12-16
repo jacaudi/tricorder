@@ -4,7 +4,7 @@ description: Index of the personal Go coding standards (go-standards sections 1 
 compatibility: "Needs JetBrains' use-modern-go skill, which the tricorder plugin installs: as a dependency in Claude Code, by itself in OpenCode."
 license: MIT
 metadata:
-  version: "1.0.0" # x-release-please-version
+  version: "1.1.0" # x-release-please-version
 ---
 
 # go-standards

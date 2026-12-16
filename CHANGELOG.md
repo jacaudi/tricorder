@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.1.0](https://github.com/jacaudi/tricorder/compare/v1.0.0...v1.1.0) (2026-12-16)
+
+
+### Features
+
+* **plugin:** ship tricorder as a Claude Code and OpenCode plugin, replacing tricorder mcp, the image and the chart ([#182](https://github.com/jacaudi/tricorder/issues/182)) ([6a791bb](https://github.com/jacaudi/tricorder/commit/6a791bb09f166d314e48e775bdc8dced0604ece2))
+
+
+### Bug Fixes
+
+* **lockdefer:** report a deferred Unlock that runs at return on an unlocked mutex ([#185](https://github.com/jacaudi/tricorder/issues/185)) ([04f4a2b](https://github.com/jacaudi/tricorder/commit/04f4a2b374dd57fb9e5465a2ce05b9556e59b311)), closes [#137](https://github.com/jacaudi/tricorder/issues/137)
+
+
+### Dependencies
+
+* **dockerfile:** upgrading golang from a9a4851 to 7e64013 ([#177](https://github.com/jacaudi/tricorder/issues/177)) ([62450ac](https://github.com/jacaudi/tricorder/commit/62450acc6674d2ebade209237ac3412647cd4f50))
+* **github-releases:** upgrading helm/helm from v4.3.2 to v4.3.3 ([#173](https://github.com/jacaudi/tricorder/issues/173)) ([a42cb56](https://github.com/jacaudi/tricorder/commit/a42cb56be4580c956ba4164234e57b1094176a60))
+* **gomod:** upgrading github.com/modelcontextprotocol/go-sdk from v1.9.0 to v1.9.1 ([#176](https://github.com/jacaudi/tricorder/issues/176)) ([33f7059](https://github.com/jacaudi/tricorder/commit/33f70599f8f308337386915f9d07d1aa3ea85410))
+* **gomod:** upgrading go from 1.27.4 to 1.27.5 [SECURITY] ([#175](https://github.com/jacaudi/tricorder/issues/175)) ([58e23d0](https://github.com/jacaudi/tricorder/commit/58e23d0e72572e871d34c408260f0fe0517869ad))
+* **go:** upgrading go-toolchain (minor) ([#168](https://github.com/jacaudi/tricorder/issues/168)) ([ad44470](https://github.com/jacaudi/tricorder/commit/ad4447085d3e00c4642ef7df03e84cd37ee28889))
+
+
+### Standards
+
+* **standards:** align go-standards with the 2026-12-12 rulings ([#183](https://github.com/jacaudi/tricorder/issues/183)) ([7a81bf8](https://github.com/jacaudi/tricorder/commit/7a81bf874618eb7b9a8155bc6ee8f3e1495e8175))
+
 ## [1.0.0](https://github.com/jacaudi/tricorder/compare/v0.8.5...v1.0.0) (2026-12-09)
 
 
