@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"reflect"
@@ -124,6 +125,30 @@ func TestParseFrontmatterRejectsAPlainMergeValue(t *testing.T) {
 	}
 }
 
+// YAML ends a document at a ... line, and a decoder reads the first document only:
+// name: a, ..., b: 2 would publish no b and report no error. The block is one document.
+func TestParseFrontmatterRejectsMoreThanOneDocument(t *testing.T) {
+	tests := []struct {
+		name, block, wantLine string
+	}{
+		{"after-document-end", "name: a\n...\nb: 2\n", "line 3"},
+		// A bare --- ends the block; one with a trailing space is a YAML marker inside it.
+		{"second-document", "name: a\n--- \nb: 2\n", "line 3"},
+		{"document-end-then-marker", "name: a\n...\n--- \nb: 2\n", "line 4"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, _, err := parseFrontmatter([]byte("---\n" + tt.block + "---\nbody\n")); err == nil || !strings.Contains(err.Error(), "more than one YAML document") || !strings.Contains(err.Error(), tt.wantLine) { //nolint:tricorder // errstrcmp: the operator-facing message is under test
+				t.Errorf("parseFrontmatter(%q) error = %v, want one naming %s of a second YAML document", tt.block, err, tt.wantLine)
+			}
+		})
+	}
+	// A lone ... is empty frontmatter, as before; the catalog refuses it for its missing name.
+	if fm, _, err := parseFrontmatter([]byte("---\n...\n---\nbody\n")); err != nil || len(fm) != 0 {
+		t.Errorf("parseFrontmatter(...) = %v, %v, want empty frontmatter and no error", fm, err)
+	}
+}
+
 // Every mapping's keys are checked, those inside a sequence too: x: [{1: a, 01: b}]
 // would otherwise resolve both keys to 1 and publish only b.
 func TestParseFrontmatterChecksKeysInSequences(t *testing.T) {
@@ -191,6 +216,9 @@ func FuzzParseFrontmatter(f *testing.F) {
 		"---\nname: a\ndescription: d\n  continued\n---\n",
 		"---\nname: a\ndescription: [x]\n---\n",
 		"---\nname: a\ndescription: d\nbase: &b {license: yes}\n<<: *b\n---\n",
+		"---\nname: a\n...\nb: 2\n---\n",
+		"---\nname: a\n--- \nb: 2\n---\n",
+		"---\n...\n---\n",
 		"---\nname: a\n",
 		"# a\n",
 		"",
@@ -420,9 +448,18 @@ func parseFrontmatter(src []byte) (fm map[string]any, body []byte, err error) {
 }
 
 func unmarshalFrontmatter(block []byte) (map[string]any, error) {
-	// Unmarshal, unlike Load, takes an empty block as no frontmatter.
+	// A decoder reads one document at a time; an empty block is io.EOF, no frontmatter.
+	dec := yaml.NewDecoder(bytes.NewReader(block))
 	var doc yaml.Node
-	if err := yaml.Unmarshal(block, &doc); err != nil {
+	if err := dec.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("parse frontmatter: %w", err)
+	}
+	// Whatever follows a ... line or a --- marker is a second document, which would be dropped.
+	var next yaml.Node
+	switch err := dec.Decode(&next); {
+	case err == nil:
+		return nil, fmt.Errorf("frontmatter line %d starts more than one YAML document; keep the fields in one", next.Content[0].Line)
+	case !errors.Is(err, io.EOF):
 		return nil, fmt.Errorf("parse frontmatter: %w", err)
 	}
 	var fm map[string]any
