@@ -38,7 +38,7 @@ const (
 	// agent-plugin/use-modern-go.lock.json. Renovate proposes a bump monthly (the annotation below),
 	// and ./hack/regenerate.sh regenerates the files built from it.
 	// renovate: datasource=git-refs depName=https://github.com/JetBrains/go-modern-guidelines currentValue=main
-	skillCommit = "40781f167719913666fe2a7dc1c77ea6f256df0a"
+	skillCommit = "155dc7ca10da5e1f6c841503086957b1b37f5815"
 )
 
 // versionPattern is what the skill's scripts/VERSION must hold.
